@@ -1,0 +1,102 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, ScrollView, Switch, Text, View } from 'react-native';
+
+import { Button, Card, Chip, Field, Label, s } from '@/components/ui';
+import { formatYMD, parseYMD, toLocalDate } from '@/lib/dates';
+import { newId, useOshi, useStore } from '@/lib/store';
+import { T } from '@/lib/theme';
+import { KIND_LABELS, type AnniversaryKind } from '@/lib/types';
+
+const KINDS: AnniversaryKind[] = ['birthday', 'debut', 'oshi-start', 'event'];
+
+export default function EditAnniversary() {
+  const { oshiId, id } = useLocalSearchParams<{ oshiId: string; id?: string }>();
+  const { data, saveAnniversary, deleteAnniversary } = useStore();
+  const oshi = useOshi(oshiId);
+  const existing = data.anniversaries.find((a) => a.id === id);
+
+  const [kind, setKind] = useState<AnniversaryKind>(existing?.kind ?? 'birthday');
+  const [title, setTitle] = useState(existing?.title ?? KIND_LABELS.birthday);
+  const [titleEdited, setTitleEdited] = useState(!!existing);
+  const [date, setDate] = useState<Date>(existing ? toLocalDate(parseYMD(existing.date)) : new Date());
+  const [repeat, setRepeat] = useState(existing?.repeatYearly ?? true);
+
+  const pickKind = (k: AnniversaryKind) => {
+    setKind(k);
+    if (!titleEdited) setTitle(KIND_LABELS[k]);
+    setRepeat(k !== 'event');
+  };
+
+  const save = () => {
+    saveAnniversary({
+      id: existing?.id ?? newId(),
+      oshiId: oshiId!,
+      kind,
+      title: title.trim() || KIND_LABELS[kind],
+      date: formatYMD(date),
+      repeatYearly: repeat,
+    });
+    router.back();
+  };
+
+  const remove = () => {
+    Alert.alert('この記念日を削除しますか？', undefined, [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除',
+        style: 'destructive',
+        onPress: () => {
+          deleteAnniversary(existing!.id);
+          router.back();
+        },
+      },
+    ]);
+  };
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <Text style={s.h1}>{oshi?.name}の記念日</Text>
+        <Label>種類</Label>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {KINDS.map((k) => (
+            <Chip key={k} label={KIND_LABELS[k]} selected={kind === k} onPress={() => pickKind(k)} />
+          ))}
+        </View>
+        <Field
+          label="名前"
+          value={title}
+          onChangeText={(t) => {
+            setTitle(t);
+            setTitleEdited(true);
+          }}
+          placeholder="例：生誕祭、1stライブ"
+          maxLength={24}
+        />
+        <Label>日付</Label>
+        <Card style={{ alignItems: 'center', paddingVertical: 8 }}>
+          <DateTimePicker
+            value={date}
+            mode="date"
+            display="spinner"
+            locale="ja-JP"
+            minimumDate={new Date(1900, 0, 1)}
+            maximumDate={new Date(2100, 11, 31)}
+            onValueChange={(_e, d) => d && setDate(d)}
+          />
+        </Card>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: T.text, fontWeight: '700' }}>毎年くり返す</Text>
+            <Text style={s.sub}>誕生日・記念日はオン、ライブなど1回きりの予定はオフ</Text>
+          </View>
+          <Switch value={repeat} onValueChange={setRepeat} trackColor={{ true: T.accent }} />
+        </Card>
+        <Button title="保存する" onPress={save} />
+        {existing ? <Button title="削除" kind="danger" onPress={remove} /> : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

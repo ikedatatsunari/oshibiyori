@@ -1,0 +1,73 @@
+import * as Notifications from 'expo-notifications';
+
+import { NOTIFY_HOUR } from './config';
+import { upcoming, yearsAt } from './dates';
+import type { Anniversary, AppData } from './types';
+
+// iOS は予約できる通知が最大64件。余裕を持って60件までにする
+const MAX_PENDING = 60;
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+export async function ensurePermission(): Promise<boolean> {
+  const cur = await Notifications.getPermissionsAsync();
+  if (cur.granted) return true;
+  if (!cur.canAskAgain) return false;
+  const req = await Notifications.requestPermissionsAsync();
+  return req.granted;
+}
+
+function milestone(a: Anniversary, on: Date): string {
+  if (!a.repeatYearly) return '';
+  const n = yearsAt(a.date, on);
+  if (n <= 0) return '';
+  return a.kind === 'birthday' ? `（${n}歳）` : `（${n}周年）`;
+}
+
+export function buildMessages(data: AppData, today: Date) {
+  const names = new Map(data.oshis.map((o) => [o.id, o.name]));
+  const out: { at: Date; title: string; body: string; anniversaryId: string; oshiId: string }[] = [];
+  for (const item of upcoming(data.anniversaries, today)) {
+    if (item.days > 365) continue;
+    const a = item.anniversary;
+    const name = names.get(a.oshiId) ?? '推し';
+    const dayAt = new Date(item.date.getFullYear(), item.date.getMonth(), item.date.getDate(), NOTIFY_HOUR);
+    const eveAt = new Date(dayAt.getTime() - 86_400_000);
+    const m = milestone(a, item.date);
+    if (eveAt > new Date()) {
+      out.push({ at: eveAt, title: `明日は${name}の${a.title}${m}`, body: '前日のうちに画像を準備しておこう', anniversaryId: a.id, oshiId: a.oshiId });
+    }
+    if (dayAt > new Date()) {
+      out.push({ at: dayAt, title: `今日は${name}の${a.title}${m} 🎉`, body: 'タップしてお祝い画像を作ろう', anniversaryId: a.id, oshiId: a.oshiId });
+    }
+  }
+  return out.sort((x, y) => x.at.getTime() - y.at.getTime()).slice(0, MAX_PENDING);
+}
+
+let running: Promise<void> | null = null;
+
+export async function rescheduleNotifications(data: AppData) {
+  // 連続保存で予約が重複しないよう直列化
+  const prev = running;
+  const job = (async () => {
+    if (prev) await prev.catch(() => {});
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return;
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    for (const m of buildMessages(data, new Date())) {
+      await Notifications.scheduleNotificationAsync({
+        content: { title: m.title, body: m.body, data: { anniversaryId: m.anniversaryId, oshiId: m.oshiId } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: m.at },
+      });
+    }
+  })();
+  running = job;
+  return job;
+}

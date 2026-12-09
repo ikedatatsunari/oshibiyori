@@ -1,0 +1,97 @@
+import * as MediaLibrary from 'expo-media-library';
+import { useLocalSearchParams } from 'expo-router';
+import * as Sharing from 'expo-sharing';
+import { useRef, useState } from 'react';
+import { Alert, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+
+import { TEMPLATES, TemplateView, type TemplateHandle, type TemplateKind } from '@/components/templates';
+import { Button, Chip, Label, s } from '@/components/ui';
+import { useOshi, useStore } from '@/lib/store';
+
+export default function Create() {
+  const params = useLocalSearchParams<{ oshiId: string; anniversaryId?: string }>();
+  const oshi = useOshi(params.oshiId);
+  const { data } = useStore();
+  const mine = data.anniversaries.filter((a) => a.oshiId === params.oshiId);
+  const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
+  const [kind, setKind] = useState<TemplateKind>('celebrate');
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<TemplateHandle>(null);
+  const { width } = useWindowDimensions();
+
+  if (!oshi) return null;
+  const anniversary = mine.find((a) => a.id === annId);
+  const size = TEMPLATES.find((t) => t.kind === kind)!.size;
+  const scale = Math.min(1, (width - 32) / size.w);
+
+  const capture = async () => {
+    // 表示上の縮小に関係なく、元サイズ×端末の解像度で書き出す
+    return captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      // 写真への「追加のみ」の許可。ライブラリ全体の閲覧許可は求めない
+      const perm = await MediaLibrary.requestPermissionsAsync(true);
+      if (!perm.granted) {
+        Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');
+        return;
+      }
+      const uri = await capture();
+      await MediaLibrary.Asset.create(uri);
+      Alert.alert('保存しました', kind === 'wallpaper' ? '写真アプリから壁紙に設定できます。' : '写真アプリに保存しました。');
+    } catch {
+      Alert.alert('保存に失敗しました', 'もう一度お試しください。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async () => {
+    setBusy(true);
+    try {
+      const uri = await capture();
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
+    } catch {
+      // キャンセル時も含め何もしない
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      <Label>テンプレート</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {TEMPLATES.map((t) => (
+          <Chip key={t.kind} label={t.label} selected={kind === t.kind} onPress={() => setKind(t.kind)} />
+        ))}
+      </View>
+      {mine.length > 0 ? (
+        <>
+          <Label>記念日</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {mine.map((a) => (
+              <Chip key={a.id} label={a.title} selected={annId === a.id} onPress={() => setAnnId(a.id)} />
+            ))}
+          </ScrollView>
+        </>
+      ) : (
+        <Text style={s.sub}>記念日を登録すると、日付やカウントダウンが自動で入ります。</Text>
+      )}
+
+      <View style={{ alignItems: 'center' }}>
+        <View style={{ width: size.w * scale, height: size.h * scale, borderRadius: 16, overflow: 'hidden' }}>
+          <View style={{ width: size.w, height: size.h, transform: [{ scale }], transformOrigin: 'top left' }}>
+            <TemplateView ref={ref} kind={kind} oshi={oshi} anniversary={anniversary} today={new Date()} />
+          </View>
+        </View>
+      </View>
+
+      <Button title="写真に保存" onPress={save} disabled={busy} />
+      <Button title="Xなどに共有" kind="secondary" onPress={share} disabled={busy} />
+    </ScrollView>
+  );
+}

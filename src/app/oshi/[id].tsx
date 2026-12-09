@@ -1,0 +1,94 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+
+import { Button, Card, OshiAvatar, s } from '@/components/ui';
+import { gradientColors, readableTextColor } from '@/lib/colors';
+import { countdownLabel, dayCountSince, daysUntil, formatJP, nextOccurrence, parseYMD, upcoming } from '@/lib/dates';
+import { useOshi, useStore } from '@/lib/store';
+import { T } from '@/lib/theme';
+import { KIND_LABELS } from '@/lib/types';
+
+export default function OshiDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const oshi = useOshi(id);
+  const { data, setWidgetOshi } = useStore();
+  if (!oshi) return null;
+
+  const today = new Date();
+  const mine = data.anniversaries.filter((a) => a.oshiId === oshi.id);
+  const order = upcoming(mine, today).map((x) => x.anniversary.id);
+  const sorted = [...mine].sort((a, b) => {
+    const ia = order.indexOf(a.id);
+    const ib = order.indexOf(b.id);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
+  const start = mine.find((a) => a.kind === 'oshi-start');
+  const fg = readableTextColor(oshi.colors[0] ?? '#FF6FA5');
+  const isWidget = data.widgetOshiId === oshi.id;
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      <Stack.Screen
+        options={{
+          title: oshi.name,
+          headerRight: () => (
+            <Pressable onPress={() => router.push({ pathname: '/oshi/edit', params: { id: oshi.id } })}>
+              <Text style={{ color: T.accent, fontWeight: '700' }}>編集</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <LinearGradient colors={gradientColors(oshi.colors)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 20, alignItems: 'center', gap: 8 }}>
+        <OshiAvatar oshi={oshi} size={104} />
+        <Text style={{ color: fg, fontSize: 24, fontWeight: '900' }}>{oshi.name}</Text>
+        {start ? (
+          <Text style={{ color: fg, fontWeight: '700' }}>推して {dayCountSince(start.date, today).toLocaleString()} 日目</Text>
+        ) : null}
+      </LinearGradient>
+
+      <Button title="🎉 お祝い画像・壁紙を作る" onPress={() => router.push({ pathname: '/create', params: { oshiId: oshi.id, anniversaryId: order[0] ?? '' } })} />
+
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={s.h2}>記念日</Text>
+        <Pressable onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id } })}>
+          <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 追加</Text>
+        </Pressable>
+      </View>
+      {sorted.length === 0 ? (
+        <Card style={{ gap: 10 }}>
+          <Text style={s.sub}>誕生日やデビュー日を追加すると、カウントダウンと当日の通知が届きます。</Text>
+          <Button title="記念日を追加" kind="secondary" onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id } })} />
+        </Card>
+      ) : (
+        <Card style={{ gap: 14 }}>
+          {sorted.map((a) => {
+            const d = daysUntil(a, today);
+            const next = nextOccurrence(a, today);
+            const base = parseYMD(a.date);
+            return (
+              <Pressable key={a.id} onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id, id: a.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: T.text, fontWeight: '700' }}>{a.title}</Text>
+                  <Text style={s.sub}>
+                    {KIND_LABELS[a.kind]} · {a.repeatYearly ? `毎年 ${base.m}月${base.d}日` : `${base.y}年${base.m}月${base.d}日`}
+                    {next ? ` · 次は${formatJP(next)}` : ''}
+                  </Text>
+                </View>
+                <Text style={{ color: d === null ? T.sub : T.accent, fontWeight: '800' }}>{d === null ? '終了' : countdownLabel(d)}</Text>
+              </Pressable>
+            );
+          })}
+        </Card>
+      )}
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: T.text, fontWeight: '700' }}>ウィジェットに表示</Text>
+          <Text style={s.sub}>オフのときは、次の記念日が一番近い推しを表示します</Text>
+        </View>
+        <Switch value={isWidget} onValueChange={(v) => setWidgetOshi(v ? oshi.id : undefined)} trackColor={{ true: T.accent }} />
+      </Card>
+    </ScrollView>
+  );
+}
