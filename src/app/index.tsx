@@ -30,6 +30,7 @@ export default function Home() {
           <Text style={s.sub}>3. ホーム画面を長押し →「+」→ このアプリのウィジェットを追加</Text>
         </Card>
         <Button title="推しを登録する" onPress={() => router.push('/oshi/edit')} />
+        <Button title="Oshibana から引っ越す" kind="secondary" onPress={() => router.push('/import')} />
       </ScrollView>
     );
   }
@@ -112,6 +113,9 @@ export default function Home() {
           </Card>
         </>
       ) : null}
+      <Pressable onPress={() => router.push('/import')}>
+        <Text style={[s.sub, { textAlign: 'center', color: T.accent }]}>Oshibana からデータを引っ越す</Text>
+      </Pressable>
       <Text style={[s.sub, { textAlign: 'center' }]}>{formatJP(today)}</Text>
     </ScrollView>
   );

@@ -43,6 +43,7 @@ function Root() {
         <Stack.Screen name="oshi/[id]" options={{ title: '' }} />
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />
         <Stack.Screen name="create" options={{ title: '画像を作る' }} />
+        <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
       </Stack>
     </>
   );
