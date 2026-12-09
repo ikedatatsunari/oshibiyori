@@ -77,6 +77,34 @@
     },
     "platforms": [
       "ios"
-    ]
+    ],
+    "owner": "tatsunaris-team",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ExpoWidgetsTarget",
+                  "bundleIdentifier": "jp.oshikinenbi.app.ExpoWidgetsTarget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.jp.oshikinenbi.app"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "9242debb-e403-4d52-81c1-8712e150e71b"
+      }
+    }
   }
 }
