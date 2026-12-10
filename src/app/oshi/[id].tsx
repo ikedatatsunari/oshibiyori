@@ -33,7 +33,7 @@ export default function OshiDetail() {
         options={{
           title: oshi.name,
           headerRight: () => (
-            <Pressable onPress={() => router.push({ pathname: '/oshi/edit', params: { id: oshi.id } })}>
+            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push({ pathname: '/oshi/edit', params: { id: oshi.id } })}>
               <Text style={{ color: T.accent, fontWeight: '700' }}>編集</Text>
             </Pressable>
           ),
@@ -51,7 +51,7 @@ export default function OshiDetail() {
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={s.h2}>記念日</Text>
-        <Pressable onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id } })}>
+        <Pressable accessibilityRole="button" accessibilityLabel="記念日を追加" hitSlop={12} onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id } })}>
           <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 追加</Text>
         </Pressable>
       </View>
@@ -67,7 +67,7 @@ export default function OshiDetail() {
             const next = nextOccurrence(a, today);
             const base = parseYMD(a.date);
             return (
-              <Pressable key={a.id} onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id, id: a.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable key={a.id} accessibilityRole="button" accessibilityHint="記念日を編集" onPress={() => router.push({ pathname: '/anniversary/edit', params: { oshiId: oshi.id, id: a.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: T.text, fontWeight: '700' }}>{a.title}</Text>
                   <Text style={s.sub}>
@@ -87,7 +87,7 @@ export default function OshiDetail() {
           <Text style={{ color: T.text, fontWeight: '700' }}>ウィジェットに表示</Text>
           <Text style={s.sub}>オフのときは、次の記念日が一番近い推しを表示します</Text>
         </View>
-        <Switch value={isWidget} onValueChange={(v) => setWidgetOshi(v ? oshi.id : undefined)} trackColor={{ true: T.accent }} />
+        <Switch accessibilityLabel="ウィジェットに表示" value={isWidget} onValueChange={(v) => setWidgetOshi(v ? oshi.id : undefined)} trackColor={{ true: T.accent }} />
       </Card>
     </ScrollView>
   );

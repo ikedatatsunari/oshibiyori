@@ -29,6 +29,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 }, style]}>
@@ -41,7 +42,7 @@ export function Field({ label, ...props }: { label: string } & TextInputProps) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor="#B9AFC2" style={s.input} {...props} />
+      <TextInput accessibilityLabel={label} placeholderTextColor="#B9AFC2" style={s.input} {...props} />
     </View>
   );
 }
@@ -53,6 +54,8 @@ export function Label({ children }: { children: ReactNode }) {
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={[s.chip, selected ? { backgroundColor: T.accent, borderColor: T.accent } : null]}>
       <Text style={{ color: selected ? '#FFF' : T.text, fontWeight: '600', fontSize: 13 }}>{label}</Text>
@@ -63,7 +66,14 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
 export function OshiAvatar({ oshi, size = 56 }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size?: number }) {
   const colors = gradientColors(oshi.colors);
   return (
-    <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size / 2, padding: 3 }}>
+    <LinearGradient
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`${oshi.name || '推し'}の写真`}
+      colors={colors}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ width: size, height: size, borderRadius: size / 2, padding: 3 }}>
       {oshi.photoUri ? (
         <Image source={{ uri: oshi.photoUri }} style={{ flex: 1, borderRadius: size / 2 }} contentFit="cover" />
       ) : (
@@ -79,7 +89,7 @@ export function OshiAvatar({ oshi, size = 56 }: { oshi: Pick<Oshi, 'name' | 'col
 
 export function ColorDots({ colors, size = 12 }: { colors: string[]; size?: number }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 4 }}>
+    <View accessible accessibilityLabel={`推しカラー ${colors.join('、')}`} style={{ flexDirection: 'row', gap: 4 }}>
       {colors.map((c, i) => (
         <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c, borderWidth: 1, borderColor: '#0001' }} />
       ))}

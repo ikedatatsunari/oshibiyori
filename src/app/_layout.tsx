@@ -1,8 +1,9 @@
 import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -38,7 +39,7 @@ function Root() {
           contentStyle: { backgroundColor: T.bg },
           headerBackButtonDisplayMode: 'minimal',
         }}>
-        <Stack.Screen name="index" options={{ title: '推し記念日' }} />
+        <Stack.Screen name="index" options={{ title: '推し日和' }} />
         <Stack.Screen name="oshi/edit" options={{ title: '推しを登録', presentation: 'modal' }} />
         <Stack.Screen name="oshi/[id]" options={{ title: '' }} />
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />
@@ -54,5 +55,22 @@ export default function Layout() {
     <StoreProvider>
       <Root />
     </StoreProvider>
+  );
+}
+
+// 予期しないエラーで真っ白にならないよう、やり直し画面を出す（データは端末に残る）
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, backgroundColor: T.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+      <Text style={{ fontSize: 40 }}>🙏</Text>
+      <Text style={{ fontSize: 18, fontWeight: '800', color: T.text }}>うまく表示できませんでした</Text>
+      <Text style={{ color: T.sub, textAlign: 'center' }}>登録したデータは消えていません。もう一度お試しください。</Text>
+      <Text style={{ color: T.sub, fontSize: 11 }} numberOfLines={2}>
+        {error.message}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={retry} style={{ backgroundColor: T.accent, borderRadius: 14, paddingHorizontal: 24, paddingVertical: 12 }}>
+        <Text style={{ color: '#fff', fontWeight: '700' }}>やり直す</Text>
+      </Pressable>
+    </View>
   );
 }

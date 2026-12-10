@@ -1,13 +1,28 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button, Card, ColorDots, OshiAvatar, s } from '@/components/ui';
 import { gradientColors, readableTextColor } from '@/lib/colors';
+import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+
+function FooterLinks() {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20, marginTop: 8 }}>
+      <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/support.html`)}>
+        <Text style={[s.sub, { textDecorationLine: 'underline' }]}>サポート</Text>
+      </Pressable>
+      <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy.html`)}>
+        <Text style={[s.sub, { textDecorationLine: 'underline' }]}>プライバシーポリシー</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function Home() {
   const { data } = useStore();
@@ -31,6 +46,7 @@ export default function Home() {
         </Card>
         <Button title="推しを登録する" onPress={() => router.push('/oshi/edit')} />
         <Button title="Oshibana から引っ越す" kind="secondary" onPress={() => router.push('/import')} />
+        <FooterLinks />
       </ScrollView>
     );
   }
@@ -41,7 +57,10 @@ export default function Home() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
       {hero && heroOshi ? (
-        <Pressable onPress={() => router.push({ pathname: '/create', params: { oshiId: heroOshi.id, anniversaryId: hero.anniversary.id } })}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`次の記念日、${heroOshi.name}の${hero.anniversary.title}、${countdownLabel(hero.days)}。お祝い画像を作る`}
+          onPress={() => router.push({ pathname: '/create', params: { oshiId: heroOshi.id, anniversaryId: hero.anniversary.id } })}>
           <LinearGradient
             colors={gradientColors(heroOshi.colors)}
             start={{ x: 0, y: 0 }}
@@ -68,14 +87,18 @@ export default function Home() {
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={s.h2}>推し</Text>
-        <Pressable onPress={() => router.push('/oshi/edit')}>
+        <Pressable accessibilityRole="button" accessibilityLabel="推しを追加" hitSlop={12} onPress={() => router.push('/oshi/edit')}>
           <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 追加</Text>
         </Pressable>
       </View>
       {data.oshis.map((o) => {
         const next = list.find((x) => x.anniversary.oshiId === o.id);
         return (
-          <Pressable key={o.id} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: o.id } })}>
+          <Pressable
+            key={o.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${o.name}、${next ? `${next.anniversary.title} ${countdownLabel(next.days)}` : '記念日なし'}`}
+            onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: o.id } })}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <OshiAvatar oshi={o} />
               <View style={{ flex: 1, gap: 4 }}>
@@ -117,6 +140,7 @@ export default function Home() {
         <Text style={[s.sub, { textAlign: 'center', color: T.accent }]}>Oshibana からデータを引っ越す</Text>
       </Pressable>
       <Text style={[s.sub, { textAlign: 'center' }]}>{formatJP(today)}</Text>
+      <FooterLinks />
     </ScrollView>
   );
 }

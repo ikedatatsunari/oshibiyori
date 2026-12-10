@@ -2,4 +2,5 @@
 export const BUNDLE_ID = 'jp.oshikinenbi.app';
 export const APP_GROUP = `group.${BUNDLE_ID}`;
 export const NOTIFY_HOUR = 8;
-export const APP_NAME = '推し記念日';
+export const APP_NAME = '推し日和';
+export const SITE_URL = 'https://oshibiyori.netlify.app';

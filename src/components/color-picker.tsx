@@ -24,7 +24,7 @@ export function ColorPicker({ value, onChange }: { value: string[]; onChange: (v
         {PRESET_COLORS.map((c) => {
           const idx = value.findIndex((v) => v.toLowerCase() === c.hex.toLowerCase());
           return (
-            <Pressable key={c.hex} onPress={() => toggle(c.hex)} accessibilityLabel={c.name} style={{ alignItems: 'center', width: 52 }}>
+            <Pressable key={c.hex} onPress={() => toggle(c.hex)} accessibilityRole="button" accessibilityLabel={c.name} accessibilityState={{ selected: idx >= 0 }} style={{ alignItems: 'center', width: 52 }}>
               <View
                 style={{
                   width: 40,

@@ -92,7 +92,7 @@ export default function EditAnniversary() {
             <Text style={{ color: T.text, fontWeight: '700' }}>毎年くり返す</Text>
             <Text style={s.sub}>誕生日・記念日はオン、ライブなど1回きりの予定はオフ</Text>
           </View>
-          <Switch value={repeat} onValueChange={setRepeat} trackColor={{ true: T.accent }} />
+          <Switch accessibilityLabel="毎年くり返す" value={repeat} onValueChange={setRepeat} trackColor={{ true: T.accent }} />
         </Card>
         <Button title="保存する" onPress={save} />
         {existing ? <Button title="削除" kind="danger" onPress={remove} /> : null}
