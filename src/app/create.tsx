@@ -1,11 +1,11 @@
 import * as MediaLibrary from 'expo-media-library';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
 import { Alert, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { TEMPLATES, TemplateView, type TemplateHandle, type TemplateKind } from '@/components/templates';
+import { FONTS, TEMPLATES, TemplateView, type TemplateHandle, type TemplateKind } from '@/components/templates';
 import { Button, Chip, Label, s } from '@/components/ui';
 import { upcoming } from '@/lib/dates';
 import { useOshi, useStore } from '@/lib/store';
@@ -25,6 +25,7 @@ export default function Create() {
   ];
   const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
   const [kind, setKind] = useState<TemplateKind>('celebrate');
+  const [font, setFont] = useState('default');
   const [busy, setBusy] = useState(false);
   const ref = useRef<TemplateHandle>(null);
   const { width } = useWindowDimensions();
@@ -73,11 +74,17 @@ export default function Create() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
       <Label>テンプレート</Label>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {TEMPLATES.map((t) => (
           <Chip key={t.kind} label={t.label} selected={kind === t.kind} onPress={() => setKind(t.kind)} />
         ))}
-      </View>
+      </ScrollView>
+      <Label>フォント</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {FONTS.map((f) => (
+          <Chip key={f.id} label={f.label} selected={font === f.id} onPress={() => setFont(f.id)} />
+        ))}
+      </ScrollView>
       {mine.length > 0 ? (
         <>
           <Label>記念日</Label>
@@ -94,13 +101,14 @@ export default function Create() {
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: size.w * scale, height: size.h * scale, borderRadius: 16, overflow: 'hidden' }}>
           <View style={{ width: size.w, height: size.h, transform: [{ scale }], transformOrigin: 'top left' }}>
-            <TemplateView ref={ref} kind={kind} oshi={oshi} anniversary={anniversary} today={new Date()} />
+            <TemplateView ref={ref} kind={kind} oshi={oshi} anniversary={anniversary} today={new Date()} font={font} />
           </View>
         </View>
       </View>
 
       <Button title="写真に保存" onPress={save} disabled={busy} />
       <Button title="Xなどに共有" kind="secondary" onPress={share} disabled={busy} />
+      <Button title="🎀 推しを飾り付けする" kind="secondary" onPress={() => router.push({ pathname: '/oshi/decorate', params: { id: oshi.id } })} />
     </ScrollView>
   );
 }

@@ -10,6 +10,55 @@ export type Oshi = {
   /** ウィジェット用に縮小し App Group に置いた写真 */
   widgetPhotoUri?: string;
   createdAt: string;
+  /** グループ（箱推し）なら所属メンバーの推しID */
+  memberIds?: string[];
+  /** 飾り付け（装着中のアイテム） */
+  decor?: Decor;
+};
+
+export type Decor = {
+  frame?: string;
+  background?: string;
+  effect?: string;
+  stickers?: string[];
+};
+
+export type LogKind = 'live' | 'event' | 'watch' | 'goods' | 'cafe' | 'other';
+
+/** 推し活ログ。金額を入れると出費記録にもなる */
+export type LogEntry = {
+  id: string;
+  oshiIds: string[];
+  kind: LogKind;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  memo?: string;
+  photoUri?: string;
+  /** 円。未入力なら出費に数えない */
+  amount?: number;
+};
+
+export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark';
+
+export type LoginState = {
+  /** ログインした日数の合計 */
+  total: number;
+  /** 連続ログイン日数 */
+  streak: number;
+  /** 最後にログインした日 YYYY-MM-DD */
+  last?: string;
+  /** 持っているアイテムID */
+  owned: string[];
+};
+
+export type HomeState = {
+  /** マイホームの部屋（壁紙）アイテム */
+  room?: string;
+  /** マイホームに飾る推し（最大3人） */
+  oshiIds: string[];
+  /** 部屋に置く小物アイテム */
+  props: string[];
 };
 
 export type Anniversary = {
@@ -33,6 +82,21 @@ export type AppData = {
   anniversaries: Anniversary[];
   /** ウィジェットに表示する推し。未設定なら次の記念日が近い推し */
   widgetOshiId?: string;
+  logs?: LogEntry[];
+  widgetStyle?: WidgetStyle;
+  login?: LoginState;
+  home?: HomeState;
+  /** 月の推し活予算（円） */
+  budget?: number;
+};
+
+export const LOG_KINDS: Record<LogKind, { label: string; icon: string }> = {
+  live: { label: 'ライブ', icon: '🎤' },
+  event: { label: 'イベント', icon: '🎪' },
+  watch: { label: '視聴', icon: '📺' },
+  goods: { label: 'グッズ', icon: '🛍️' },
+  cafe: { label: 'コラボ・聖地', icon: '☕' },
+  other: { label: 'その他', icon: '✨' },
 };
 
 export const KIND_LABELS: Record<AnniversaryKind, string> = {

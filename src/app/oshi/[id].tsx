@@ -1,9 +1,11 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
+import { DecorBackdrop, DecoratedPhoto } from '@/components/decor';
 import { Button, Card, OshiAvatar, s } from '@/components/ui';
-import { gradientColors, readableTextColor } from '@/lib/colors';
+import { readableTextColor } from '@/lib/colors';
+import { itemById } from '@/lib/items';
+import { yen } from '@/lib/logs';
 import { countdownLabel, dayCountSince, daysUntil, formatJP, nextOccurrence, parseYMD, upcoming } from '@/lib/dates';
 import { useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -25,7 +27,11 @@ export default function OshiDetail() {
   });
   const start = mine.find((a) => a.kind === 'oshi-start');
   const nextMilestones = upcoming(all.filter((a) => a.milestone && a.oshiId === oshi.id), today).slice(0, 3);
-  const fg = readableTextColor(oshi.colors[0] ?? '#FF6FA5');
+  const fg = readableTextColor(itemById(oshi.decor?.background)?.colors?.[0] ?? oshi.colors[0] ?? '#FF6FA5');
+  const members = (oshi.memberIds ?? []).map((m) => data.oshis.find((o) => o.id === m)).filter((o) => !!o);
+  const groups = data.oshis.filter((g) => g.memberIds?.includes(oshi.id));
+  const myLogs = (data.logs ?? []).filter((l) => l.oshiIds.includes(oshi.id));
+  const spent = myLogs.reduce((sum, l) => sum + (l.amount ?? 0) / Math.max(1, l.oshiIds.length), 0);
   const isWidget = data.widgetOshiId === oshi.id;
 
   return (
@@ -40,13 +46,37 @@ export default function OshiDetail() {
           ),
         }}
       />
-      <LinearGradient colors={gradientColors(oshi.colors)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 20, alignItems: 'center', gap: 8 }}>
-        <OshiAvatar oshi={oshi} size={104} />
+      <DecorBackdrop colors={oshi.colors} decor={oshi.decor} style={{ borderRadius: 24, padding: 24, alignItems: 'center', gap: 10 }}>
+        <DecoratedPhoto oshi={oshi} size={120} decor={oshi.decor} />
         <Text style={{ color: fg, fontSize: 24, fontWeight: '900' }}>{oshi.name}</Text>
         {start ? (
           <Text style={{ color: fg, fontWeight: '700' }}>推して {dayCountSince(start.date, today).toLocaleString()} 日目</Text>
         ) : null}
-      </LinearGradient>
+        {groups.length ? (
+          <Text style={{ color: fg, fontSize: 12, opacity: 0.9 }}>{groups.map((g) => g.name).join('・')} のメンバー</Text>
+        ) : null}
+      </DecorBackdrop>
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="🎀 飾り付け" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/oshi/decorate', params: { id: oshi.id } })} />
+        <Button title="📝 推し活を記録" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/log/edit', params: { oshiId: oshi.id } })} />
+      </View>
+
+      {members.length ? (
+        <>
+          <Text style={s.h2}>メンバー</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+            {members.map((m) => (
+              <Pressable key={m.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: m.id } })} style={{ alignItems: 'center', gap: 4, width: 72 }}>
+                <OshiAvatar oshi={m} size={60} />
+                <Text style={{ fontSize: 12, color: T.text }} numberOfLines={1}>
+                  {m.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
 
       <Button title="🎉 お祝い画像・壁紙を作る" onPress={() => router.push({ pathname: '/create', params: { oshiId: oshi.id, anniversaryId: order[0] ?? '' } })} />
 
@@ -107,6 +137,19 @@ export default function OshiDetail() {
       ) : start ? null : (
         <Text style={s.sub}>「推し始めた日」かデビュー日を登録すると、100日・1000日などのキリ番も自動でお祝いします。</Text>
       )}
+
+      {myLogs.length ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/log')}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text style={{ fontSize: 22 }}>📝</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: T.text, fontWeight: '700' }}>推し活 {myLogs.length} 回</Text>
+              <Text style={s.sub}>これまでの推し活費 {yen(spent)}</Text>
+            </View>
+            <Text style={{ color: T.sub, fontSize: 20 }}>›</Text>
+          </Card>
+        </Pressable>
+      ) : null}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>

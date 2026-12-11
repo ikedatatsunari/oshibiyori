@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { GiftModal } from '@/components/gift-modal';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -51,12 +52,19 @@ function Root() {
           }}
         />
         <Stack.Screen name="calendar" options={{ title: 'カレンダー' }} />
+        <Stack.Screen name="myhome" options={{ title: 'マイホーム' }} />
+        <Stack.Screen name="items" options={{ title: 'アイテム' }} />
+        <Stack.Screen name="settings" options={{ title: '着せ替え' }} />
+        <Stack.Screen name="log/index" options={{ title: '推し活ログ' }} />
+        <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
+        <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
         <Stack.Screen name="oshi/edit" options={{ title: '推しを登録', presentation: 'modal' }} />
         <Stack.Screen name="oshi/[id]" options={{ title: '' }} />
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />
         <Stack.Screen name="create" options={{ title: '画像を作る' }} />
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
       </Stack>
+      <GiftModal />
     </>
   );
 }

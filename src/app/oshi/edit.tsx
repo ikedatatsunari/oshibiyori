@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { ColorPicker } from '@/components/color-picker';
-import { Button, Field, Label, OshiAvatar, s } from '@/components/ui';
+import { Button, Card, Chip, Field, Label, OshiAvatar, s } from '@/components/ui';
 import { ensurePermission } from '@/lib/notifications';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 export default function EditOshi() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, group } = useLocalSearchParams<{ id?: string; group?: string }>();
   const existing = useOshi(id);
   const { saveOshi, deleteOshi, data } = useStore();
   const [name, setName] = useState(existing?.name ?? '');
@@ -20,6 +20,9 @@ export default function EditOshi() {
     widgetPhotoUri: existing?.widgetPhotoUri,
   });
   const [busy, setBusy] = useState(false);
+  const [isGroup, setIsGroup] = useState(!!existing?.memberIds || group === '1');
+  const [memberIds, setMemberIds] = useState<string[]>(existing?.memberIds ?? []);
+  const candidates = data.oshis.filter((o) => !o.memberIds && o.id !== existing?.id);
   const oshiId = existing?.id ?? id ?? newId();
 
   const choosePhoto = async () => {
@@ -48,6 +51,8 @@ export default function EditOshi() {
       photoUri: photo.photoUri,
       widgetPhotoUri: photo.widgetPhotoUri,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
+      memberIds: isGroup ? memberIds.filter((m) => candidates.some((c) => c.id === m)) : undefined,
+      decor: existing?.decor,
     });
     if (!existing) {
       // 初回登録の直後に通知の許可を求める（記念日の当日通知に必要）
@@ -85,7 +90,31 @@ export default function EditOshi() {
           </Pressable>
           <Text style={[s.sub, { fontSize: 11 }]}>写真は端末の中だけに保存され、外部に送信されません</Text>
         </View>
-        <Field label="推しの名前" value={name} onChangeText={setName} placeholder="例：ひかり" maxLength={30} />
+        <Field label={isGroup ? 'グループ名' : '推しの名前'} value={name} onChangeText={setName} placeholder={isGroup ? '例：ほしぞらステージ' : '例：ひかり'} maxLength={30} />
+        <Card style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: T.text, fontWeight: '700' }}>グループ（箱推し）として登録</Text>
+              <Text style={s.sub}>結成日やデビュー日をグループで管理し、メンバーをまとめて表示します</Text>
+            </View>
+            <Switch accessibilityLabel="グループとして登録" value={isGroup} onValueChange={setIsGroup} trackColor={{ true: T.accent }} />
+          </View>
+          {isGroup ? (
+            candidates.length ? (
+              <>
+                <Label>メンバー（登録済みの推しから選ぶ）</Label>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {candidates.map((o) => {
+                    const on = memberIds.includes(o.id);
+                    return <Chip key={o.id} label={o.name} selected={on} onPress={() => setMemberIds(on ? memberIds.filter((x) => x !== o.id) : [...memberIds, o.id])} />;
+                  })}
+                </View>
+              </>
+            ) : (
+              <Text style={s.sub}>メンバーを個別に登録すると、ここで選べるようになります（あとからでもOK）</Text>
+            )
+          ) : null}
+        </Card>
         <ColorPicker value={colors} onChange={setColors} />
         <Label>プレビュー</Label>
         <View style={{ flexDirection: 'row', height: 40, borderRadius: 12, overflow: 'hidden' }}>

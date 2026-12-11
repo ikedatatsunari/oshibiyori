@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { withMilestones } from './dates';
+import { recordLogin, type Item } from './items';
 import { rescheduleNotifications } from './notifications';
 import { deleteFileQuietly } from './photos';
-import type { Anniversary, AppData, Oshi } from './types';
+import type { Anniversary, AppData, LogEntry, Oshi } from './types';
 import { syncWidget } from './widget-sync';
 
 const KEY = 'oshi-app/data/v1';
@@ -24,6 +26,13 @@ type Store = {
   saveAnniversary: (a: Anniversary) => void;
   deleteAnniversary: (id: string) => void;
   setWidgetOshi: (id: string | undefined) => void;
+  saveLog: (l: LogEntry) => void;
+  deleteLog: (id: string) => void;
+  /** その他の設定（ウィジェット着せ替え・マイホーム・予算など）をまとめて更新 */
+  update: (fn: (d: AppData) => AppData) => void;
+  /** 今日のログインでもらえたアイテム（受け取り画面用） */
+  gift: Item[];
+  clearGift: () => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -32,6 +41,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY);
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
+  const [gift, setGift] = useState<Item[]>([]);
+
+  const dataRef = useRef(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+
+  // 起動時・アプリに戻ってきたときにログイン日数を数える（1日1回）
+  useEffect(() => {
+    if (!ready) return;
+    const check = () => {
+      const r = recordLogin(dataRef.current.login, new Date());
+      if (!r.counted) return;
+      dataRef.current = { ...dataRef.current, login: r.state };
+      setData((d) => ({ ...d, login: r.state }));
+      if (r.gained.length) setGift((g) => [...g, ...r.gained]);
+    };
+    check();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    return () => sub.remove();
+  }, [ready]);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -71,7 +101,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteFileQuietly(target?.widgetPhotoUri);
       return {
         ...d,
-        oshis: d.oshis.filter((x) => x.id !== id),
+        oshis: d.oshis.filter((x) => x.id !== id).map((x) => (x.memberIds?.includes(id) ? { ...x, memberIds: x.memberIds.filter((m) => m !== id) } : x)),
+        logs: d.logs?.map((l) => ({ ...l, oshiIds: l.oshiIds.filter((o) => o !== id) })),
+        home: d.home ? { ...d.home, oshiIds: d.home.oshiIds.filter((o) => o !== id) } : d.home,
         anniversaries: d.anniversaries.filter((a) => a.oshiId !== id),
         widgetOshiId: d.widgetOshiId === id ? undefined : d.widgetOshiId,
       };
@@ -96,10 +128,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, widgetOshiId: id }));
   }, []);
 
+  const saveLog = useCallback((l: LogEntry) => {
+    setData((d) => {
+      const logs = d.logs ?? [];
+      const exists = logs.some((x) => x.id === l.id);
+      return { ...d, logs: exists ? logs.map((x) => (x.id === l.id ? l : x)) : [l, ...logs] };
+    });
+  }, []);
+
+  const deleteLog = useCallback((id: string) => {
+    setData((d) => {
+      const target = d.logs?.find((x) => x.id === id);
+      deleteFileQuietly(target?.photoUri);
+      return { ...d, logs: (d.logs ?? []).filter((x) => x.id !== id) };
+    });
+  }, []);
+
+  const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
+  const clearGift = useCallback(() => setGift([]), []);
+
   const all = useMemo(() => withMilestones(data.anniversaries), [data.anniversaries]);
   const value = useMemo(
-    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi }),
-    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi],
+    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift }),
+    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

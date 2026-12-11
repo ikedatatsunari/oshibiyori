@@ -8,11 +8,11 @@ import { APP_GROUP } from './config';
  * 写真はシステムのピッカーで選ぶ（写真ライブラリ全体へのアクセス許可は求めない）。
  * 戻り値はピッカーの一時ファイル URI。キャンセル時は null。
  */
-export async function pickPhoto(): Promise<string | null> {
+export async function pickPhoto(square = true): Promise<string | null> {
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect: [1, 1],
+    allowsEditing: square,
+    aspect: square ? [1, 1] : undefined,
     quality: 0.9,
   });
   if (res.canceled || !res.assets?.[0]) return null;
@@ -69,4 +69,12 @@ export function deleteFileQuietly(uri?: string) {
   } catch {
     // 失敗しても致命的ではない
   }
+}
+
+/** 推し活ログの写真（アプリ内のみ、1200px） */
+export async function storeLogPhoto(logId: string, pickedUri: string): Promise<string> {
+  const tmp = await resizeTo(pickedUri, 1200, 0.85);
+  const file = new File(photosDir(), `log-${logId}-${Date.now()}.jpg`);
+  await new File(tmp).copy(file);
+  return file.uri;
 }

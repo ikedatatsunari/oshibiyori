@@ -85,3 +85,46 @@ test('occurrencesInMonth: yearly and one-off, not before base year', () => {
   assert.deepEqual([...m.keys()].sort((a, b) => a - b), [5, 24]);
   assert.equal(occurrencesInMonth(list, 1999, 12).size, 0);
 });
+
+import { recordLogin, nextReward, ITEMS } from '../src/lib/items.ts';
+
+test('login: first day grants starter items, same day twice does nothing', () => {
+  const r1 = recordLogin(undefined, d(2026, 12, 1));
+  assert.equal(r1.state.total, 1);
+  assert.ok(r1.gained.some((i) => i.id === 'st-ribbon'));
+  const r2 = recordLogin(r1.state, d(2026, 12, 1));
+  assert.equal(r2.counted, false);
+  assert.equal(r2.gained.length, 0);
+});
+
+test('login: streak continues next day and resets after a gap', () => {
+  let st = recordLogin(undefined, d(2026, 12, 1)).state;
+  st = recordLogin(st, d(2026, 12, 2)).state;
+  const r3 = recordLogin(st, d(2026, 12, 3));
+  assert.equal(r3.state.streak, 3);
+  assert.ok(r3.gained.some((i) => i.id === 'st-clover'));
+  const r5 = recordLogin(r3.state, d(2026, 12, 5));
+  assert.equal(r5.state.streak, 1);
+  assert.equal(r5.state.total, 4);
+  assert.equal(nextReward(r5.state)!.item.total, 5);
+});
+
+test('items: ids are unique', () => {
+  assert.equal(new Set(ITEMS.map((i) => i.id)).size, ITEMS.length);
+});
+
+import { monthSummary } from '../src/lib/logs.ts';
+
+test('logs: month summary splits shared spending between oshis', () => {
+  const logs = [
+    { id: '1', oshiIds: ['a', 'b'], kind: 'live' as const, title: 'ライブ', date: '2026-12-05', amount: 10000 },
+    { id: '2', oshiIds: ['a'], kind: 'goods' as const, title: 'アクスタ', date: '2026-12-20', amount: 1500 },
+    { id: '3', oshiIds: ['a'], kind: 'watch' as const, title: '配信', date: '2026-12-21' },
+    { id: '4', oshiIds: ['a'], kind: 'goods' as const, title: '前月', date: '2026-11-30', amount: 999 },
+  ];
+  const s = monthSummary(logs, 2026, 12);
+  assert.equal(s.total, 11500);
+  assert.equal(s.count, 3);
+  assert.equal(s.byOshi.get('a'), 6500);
+  assert.equal(s.byOshi.get('b'), 5000);
+});

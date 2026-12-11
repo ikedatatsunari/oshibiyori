@@ -8,8 +8,37 @@ import { Button, Card, ColorDots, OshiAvatar, s } from '@/components/ui';
 import { gradientColors, readableTextColor } from '@/lib/colors';
 import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
+import { nextReward } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+
+const MENU = [
+  { icon: '🏠', label: 'マイホーム', href: '/myhome' },
+  { icon: '📝', label: '推し活ログ', href: '/log' },
+  { icon: '📅', label: 'カレンダー', href: '/calendar' },
+  { icon: '🎁', label: 'アイテム', href: '/items' },
+  { icon: '🎨', label: '着せ替え', href: '/settings' },
+] as const;
+
+function QuickMenu({ giftDays }: { giftDays?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {MENU.map((m) => (
+        <Pressable key={m.href} accessibilityRole="button" accessibilityLabel={m.label} onPress={() => router.push(m.href)} style={{ alignItems: 'center', gap: 4, width: 64 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: T.card, alignItems: 'center', justifyContent: 'center', shadowColor: '#C9608F', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
+            <Text style={{ fontSize: 24 }}>{m.icon}</Text>
+            {m.href === '/items' && giftDays === 1 ? (
+              <View style={{ position: 'absolute', top: -4, right: -4, backgroundColor: T.accent, borderRadius: 8, paddingHorizontal: 5 }}>
+                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>明日</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={{ fontSize: 11, color: T.text, fontWeight: '600' }}>{m.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 
 function FooterLinks() {
   return (
@@ -85,6 +114,8 @@ export default function Home() {
         </Pressable>
       ) : null}
 
+      <QuickMenu giftDays={nextReward(data.login)?.inDays} />
+
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={s.h2}>推し</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="推しを追加" hitSlop={12} onPress={() => router.push('/oshi/edit')}>
@@ -107,6 +138,7 @@ export default function Home() {
                 </Text>
                 <ColorDots colors={o.colors} />
                 <Text style={s.sub} numberOfLines={1}>
+                  {o.memberIds ? `👥 ${o.memberIds.length}人 · ` : ''}
                   {next ? `${next.anniversary.title} ${countdownLabel(next.days)}` : '記念日を追加しよう'}
                 </Text>
               </View>

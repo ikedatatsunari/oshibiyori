@@ -1,7 +1,31 @@
 import OshiWidget, { type OshiWidgetProps } from '../widgets/OshiWidget';
-import { readableTextColor } from './colors';
+import { lighten, readableTextColor } from './colors';
 import { countdownLabel, formatJP, upcoming, withMilestones } from './dates';
-import type { AppData } from './types';
+import type { AppData, WidgetStyle } from './types';
+
+export const WIDGET_STYLES: { id: WidgetStyle; label: string }[] = [
+  { id: 'gradient', label: '推しカラー' },
+  { id: 'pastel', label: 'パステル' },
+  { id: 'light', label: 'ホワイト' },
+  { id: 'dark', label: 'ダーク' },
+];
+
+/** 着せ替えに応じた背景色と文字色 */
+export function widgetPalette(style: WidgetStyle | undefined, oshiColors: string[]): { colors: string[]; textColor: string } {
+  const base = oshiColors.length ? oshiColors : ['#FF6FA5'];
+  switch (style) {
+    case 'pastel': {
+      const c = base.map((x) => lighten(x, 0.6));
+      return { colors: c.length >= 2 ? c : [c[0], lighten(base[0], 0.85)], textColor: '#2B2233' };
+    }
+    case 'light':
+      return { colors: ['#FFFFFF', lighten(base[0], 0.88)], textColor: '#2B2233' };
+    case 'dark':
+      return { colors: ['#1F1B24', '#2E2838'], textColor: '#FFFFFF' };
+    default:
+      return { colors: base, textColor: readableTextColor(base[0]) };
+  }
+}
 
 const DAYS_AHEAD = 30;
 
@@ -17,12 +41,12 @@ export function widgetPropsFor(data: AppData, on: Date): OshiWidgetProps {
     .filter((x) => x.anniversary.oshiId === oshi.id)
     .slice(0, 2)
     .map((x) => ({ title: x.anniversary.title, countdown: countdownLabel(x.days), dateLabel: formatJP(x.date), days: x.days }));
-  const colors = oshi.colors.length ? oshi.colors : ['#FF6FA5'];
+  const pal = widgetPalette(data.widgetStyle, oshi.colors);
   return {
     empty: false,
     name: oshi.name,
-    colors,
-    textColor: readableTextColor(colors[0]),
+    colors: pal.colors,
+    textColor: pal.textColor,
     photoUri: oshi.widgetPhotoUri ?? '',
     events,
   };
