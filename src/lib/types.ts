@@ -19,6 +19,20 @@ export type Oshi = {
   /** 飾り付け（装着中のアイテム） */
   decor?: Decor;
   links?: OshiLinks;
+  song?: ThemeSong;
+};
+
+/** 推しのテーマソング。曲そのものは持たず、公式の試聴URLか自分のファイルを使う */
+export type ThemeSong = {
+  title: string;
+  artist?: string;
+  artwork?: string;
+  /** Apple の試聴音源（30秒） */
+  previewUrl?: string;
+  /** Apple Music の曲ページ */
+  storeUrl?: string;
+  /** 自分で選んだ音声ファイル */
+  fileUri?: string;
 };
 
 export type Decor = {
@@ -137,6 +151,18 @@ export type HomeState = {
   props: string[];
   /** 自由配置 */
   layers?: Layer[];
+  /** 3Dの部屋で表示する */
+  view3d?: boolean;
+  room3d?: Room3D;
+};
+
+export type SlotItem = { kind: 'goods' | 'item' | 'oshi' | 'cutout'; ref: string };
+
+export type Room3D = {
+  wall: string;
+  floor: 'wood' | 'white' | 'pink' | 'night';
+  /** 置き場所ID → 飾るもの */
+  slots: Record<string, SlotItem | undefined>;
 };
 
 export type Anniversary = {
@@ -170,6 +196,8 @@ export type AppData = {
   budget?: number;
   /** 初回チュートリアルを見たか */
   tutorialDone?: boolean;
+  /** ホームでテーマソングを自動で流す（初期値オン） */
+  songAutoplay?: boolean;
   goods?: GoodsItem[];
   stories?: StoryChapter[];
   goodsBoard?: Layer[];

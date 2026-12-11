@@ -84,6 +84,7 @@ export default function OshiDetail() {
         <Button title="✂︎ 切り抜き" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })} />
         <Button title="📖 ストーリー" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/story/[oshiId]', params: { oshiId: oshi.id } })} />
       </View>
+      <Button title={oshi.song ? `🎵 ${oshi.song.title}` : '🎵 テーマソングを設定'} kind="secondary" onPress={() => router.push({ pathname: '/oshi/song', params: { id: oshi.id } })} />
 
       {members.length ? (
         <>

@@ -6,12 +6,17 @@ import { captureRef } from 'react-native-view-shot';
 
 import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
+import { Room3DView, type Room3DHandle } from '@/components/room3d';
+import { Room3DEditor } from '@/components/room3d-editor';
+import { useHomeSong } from '@/components/song-chip';
 import { ItemPicker } from '@/components/item-picker';
 import { TabHeader } from '@/components/tab-header';
 import { RoomBackground } from '@/components/room';
 import type { TemplateHandle } from '@/components/templates';
 import { Button, Label, s } from '@/components/ui';
 import { nextReward } from '@/lib/items';
+import { defaultRoom, pruneRoom } from '@/lib/room3d';
+import { useSongPlaying } from '@/lib/song-player';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { HomeState, Layer } from '@/lib/types';
@@ -37,6 +42,15 @@ export default function MyHome() {
   const layers = home.layers ?? defaultLayers(data.home, data.oshis.map((o) => o.id));
   const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...home, layers, ...patch } }));
   const next = nextReward(data.login);
+  const is3d = home.view3d !== false;
+  const [slot, setSlot] = useState<string | undefined>('floor-c');
+  const handle3d = useRef<Room3DHandle | null>(null);
+  const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
+  const accent = mainOshi?.colors[0] ?? T.accent;
+  const playing = useSongPlaying(mainOshi?.song);
+  useHomeSong(mainOshi, data.songAutoplay !== false && !!data.tutorialDone);
+  const room3d = pruneRoom(home.room3d ?? defaultRoom(data.oshis, data.goods ?? [], owned, ['prop-plant', 'prop-bear', 'prop-cake', 'prop-headphone', 'prop-guitar']), data.oshis, data.goods ?? []);
+  const setRoom3d = (r: typeof room3d) => set({ room3d: r });
   const w = width - 32;
   const h = w / ASPECT;
 
@@ -47,7 +61,8 @@ export default function MyHome() {
         Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');
         return;
       }
-      const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+      const uri = is3d ? await handle3d.current?.snapshot() : await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+      if (!uri) throw new Error('no image');
       await MediaLibrary.Asset.create(uri);
       Alert.alert('保存しました', '写真アプリから壁紙に設定できます。');
     } catch {
@@ -59,12 +74,54 @@ export default function MyHome() {
     <TabHeader
       title="マイホーム"
       right={
-        <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
-          <Text style={{ color: editing ? '#fff' : T.accent, fontWeight: '800' }}>{editing ? '完了' : '模様替え'}</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {!editing ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={is3d ? '2D表示にする' : '3D表示にする'} hitSlop={8} onPress={() => set({ view3d: !is3d })} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Text style={{ color: T.accent, fontWeight: '800' }}>{is3d ? '2D' : '3D'}</Text>
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
+            <Text style={{ color: editing ? '#fff' : T.accent, fontWeight: '800' }}>{editing ? '完了' : '模様替え'}</Text>
+          </Pressable>
+        </View>
       }
     />
   );
+
+  if (is3d) {
+    return (
+      <View style={s.screen}>
+        {header}
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
+          <Room3DView
+            room={room3d}
+            oshis={data.oshis}
+            goods={data.goods ?? []}
+            accent={accent}
+            playing={playing}
+            height={editing ? w * 0.95 : w * 1.2}
+            selected={editing ? slot : undefined}
+            onFail={() => set({ view3d: false })}
+            handle={handle3d}
+          />
+          {editing ? (
+            <Room3DEditor room={room3d} onChange={setRoom3d} oshis={data.oshis} goods={data.goods ?? []} owned={owned} selected={slot} onSelect={setSlot} />
+          ) : (
+            <>
+              <Text style={[s.sub, { textAlign: 'center' }]}>指で左右になぞると部屋が回ります・2本指で拡大{mainOshi?.song ? ' · テーマソング中はライトが光ります' : ''}</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Button title="画像で保存" style={{ flex: 1 }} onPress={saveImage} />
+                <Button title="グッズを追加" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/goods/edit')} />
+              </View>
+              <Text style={[s.sub, { textAlign: 'center' }]}>
+                ログイン {data.login?.total ?? 0} 日目{next ? ` · あと${next.inDays}日で「${next.item.name}」` : ''}
+              </Text>
+            </>
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
 
   if (editing) {
     return (

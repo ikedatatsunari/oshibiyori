@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FramedPhoto, ItemImg } from '@/components/decor';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
+import { SongChip, useHomeSong } from '@/components/song-chip';
 import { FONTS } from '@/components/templates';
 import { Button, Card, OshiAvatar, s } from '@/components/ui';
 import { SITE_URL } from '@/lib/config';
@@ -52,6 +53,7 @@ export default function Home() {
   const [fontReady] = useFonts(fontKey ? { [fontKey]: EXTRA_FONTS[fontKey] } : {});
   const F = fam && (!fontKey || fontReady) ? { fontFamily: fam, fontWeight: 'normal' as const } : null;
   const todos = openTodos(data.todos);
+  useHomeSong(oshi, data.songAutoplay !== false && !!data.tutorialDone);
   const now = new Date();
 
   if (!oshi) {
@@ -98,6 +100,7 @@ export default function Home() {
         <Pressable accessibilityRole="button" accessibilityLabel={`${oshi.name}の画面を開く`} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })}>
           <OshiHero oshi={oshi} font={F} onPressCutout={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })} />
         </Pressable>
+        <SongChip oshi={oshi} color={tc.text} card={tc.card} />
 
         {/* 今日やること */}
         <Pressable

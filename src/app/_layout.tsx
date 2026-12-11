@@ -57,6 +57,7 @@ function Root() {
         <Stack.Screen name="todo/edit" options={{ title: 'やること', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />
         <Stack.Screen name="story/[oshiId]" options={{ title: 'ストーリー' }} />
+        <Stack.Screen name="oshi/song" options={{ title: "テーマソング", presentation: "modal" }} />
         <Stack.Screen name="oshi/links" options={{ title: 'SNS・公式サイト', presentation: 'modal' }} />
       </Stack>
       <FirstRunTutorial />
