@@ -1,12 +1,12 @@
 import * as MediaLibrary from 'expo-media-library';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
-import { Room3DView, type Room3DHandle } from '@/components/room3d';
+import type { Room3DHandle } from '@/components/room3d';
 import { Room3DEditor } from '@/components/room3d-editor';
 import { useHomeSong } from '@/components/song-chip';
 import { ItemPicker } from '@/components/item-picker';
@@ -17,11 +17,15 @@ import { Button, Label, s } from '@/components/ui';
 import { nextReward } from '@/lib/items';
 import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
+import { markBroken, markOk, markProbing, readGlState } from '@/lib/gl-guard';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { HomeState, Layer } from '@/lib/types';
 
 const ASPECT = 0.8;
+
+// 3D（three.js / expo-gl）は使うときだけ読み込む
+const Room3DView = lazy(() => import('@/components/room3d').then((m) => ({ default: m.Room3DView })));
 
 /** 旧形式（壁に推し・床に小物）から自由配置へ移す */
 function defaultLayers(home: HomeState | undefined, oshiIds: string[]): Layer[] {
@@ -42,7 +46,24 @@ export default function MyHome() {
   const layers = home.layers ?? defaultLayers(data.home, data.oshis.map((o) => o.id));
   const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...home, layers, ...patch } }));
   const next = nextReward(data.login);
-  const is3d = home.view3d !== false;
+  // 3Dは自分でオンにしたときだけ。前回3Dで落ちた端末では2Dに戻す
+  const [gl, setGl] = useState<'checking' | 'ready' | 'broken'>('checking');
+  useEffect(() => {
+    if (home.view3d !== true || gl !== 'checking') return;
+    let live = true;
+    readGlState().then(async (st) => {
+      if (st === 'broken') {
+        if (live) setGl('broken');
+        return;
+      }
+      await markProbing();
+      if (live) setGl('ready');
+    });
+    return () => {
+      live = false;
+    };
+  }, [home.view3d, gl]);
+  const is3d = home.view3d === true && gl === 'ready';
   const [slot, setSlot] = useState<string | undefined>('floor-c');
   const handle3d = useRef<Room3DHandle | null>(null);
   const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
@@ -76,8 +97,14 @@ export default function MyHome() {
       right={
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!editing ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={is3d ? '2D表示にする' : '3D表示にする'} hitSlop={8} onPress={() => set({ view3d: !is3d })} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-              <Text style={{ color: T.accent, fontWeight: '800' }}>{is3d ? '2D' : '3D'}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={home.view3d ? '2D表示にする' : '3D表示にする'} hitSlop={8} onPress={() => {
+              if (!is3d && gl === 'broken') {
+                markOk();
+                setGl('checking');
+              }
+              set({ view3d: !(home.view3d === true) });
+            }} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Text style={{ color: T.accent, fontWeight: '800' }}>{home.view3d ? '2D' : '3D'}</Text>
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
@@ -93,6 +120,7 @@ export default function MyHome() {
       <View style={s.screen}>
         {header}
         <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
+          <Suspense fallback={<View style={{ height: w, alignItems: 'center', justifyContent: 'center' }}><Text style={s.sub}>3Dの部屋を準備しています…</Text></View>}>
           <Room3DView
             room={room3d}
             oshis={data.oshis}
@@ -101,9 +129,14 @@ export default function MyHome() {
             playing={playing}
             height={editing ? w * 0.95 : w * 1.2}
             selected={editing ? slot : undefined}
-            onFail={() => set({ view3d: false })}
+            onFail={() => {
+              markBroken();
+              setGl('broken');
+            }}
+            onReady={() => markOk()}
             handle={handle3d}
           />
+          </Suspense>
           {editing ? (
             <Room3DEditor room={room3d} onChange={setRoom3d} oshis={data.oshis} goods={data.goods ?? []} owned={owned} selected={slot} onSelect={setSlot} />
           ) : (
@@ -151,6 +184,7 @@ export default function MyHome() {
     <View style={s.screen}>
       {header}
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
+      {home.view3d && gl === 'broken' ? <Text style={[s.sub, { textAlign: 'center' }]}>この端末では3Dの部屋がうまく動かなかったため、2Dで表示しています。右上の「3D」でもう一度試せます。</Text> : null}
       <View ref={ref} collapsable={false} style={{ borderRadius: 24, overflow: 'hidden', width: w, height: h }}>
         <DecoCanvas width={w} height={h} layers={layers} oshis={data.oshis} background={<RoomBackground roomId={home.room} width={w} height={h} />} />
       </View>
