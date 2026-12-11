@@ -476,6 +476,7 @@ export function Room3DView({
   height,
   selected,
   onFail,
+  onReady,
   handle,
 }: {
   room: Room3D;
@@ -486,6 +487,8 @@ export function Room3DView({
   height: number;
   selected?: string;
   onFail?: () => void;
+  /** 3秒ほど問題なく描けたら呼ばれる */
+  onReady?: () => void;
   handle?: Ref<Room3DHandle | null>;
 }) {
   const cam = useRef<Cam>({ theta: 0.78, r: 7.4 });
@@ -550,6 +553,7 @@ export function Room3DView({
             gl={{ antialias: true }}
             onCreated={({ gl }) => {
               glRef.current = gl.getContext() as WebGL2RenderingContext;
+              setTimeout(() => onReady?.(), 3000);
               gl.toneMapping = THREE.ACESFilmicToneMapping;
             }}
           >
