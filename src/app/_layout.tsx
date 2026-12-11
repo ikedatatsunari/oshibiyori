@@ -53,6 +53,8 @@ function Root() {
         <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
         <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
+        <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />
+        <Stack.Screen name="goods/trade" options={{ title: "求・譲画像" }} />
         <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
         <Stack.Screen name="todo/edit" options={{ title: 'やること', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />

@@ -1,0 +1,197 @@
+import * as MediaLibrary from 'expo-media-library';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+
+import { Button, Chip, Label, s } from '@/components/ui';
+import { autoFill, filledCount, slotPoints, usage } from '@/lib/itabag';
+import { useStore } from '@/lib/store';
+import { T } from '@/lib/theme';
+import type { GoodsItem, Itabag } from '@/lib/types';
+
+const COLORS = ['#FFFFFF', '#FFD1E3', '#1F1F2E', '#BFE3FF', '#D9C9FF', '#FFF1B8', '#10306B', '#FF5C9A'];
+const SHAPES: { id: Itabag['shape']; label: string }[] = [
+  { id: 'square', label: '四角' },
+  { id: 'heart', label: 'ハート' },
+  { id: 'round', label: 'まる' },
+];
+const SIZES: { id: Itabag['size']; label: string }[] = [
+  { id: 3, label: '小' },
+  { id: 4, label: '中' },
+  { id: 5, label: '大' },
+  { id: 6, label: '特大' },
+];
+
+function Badge({ g, d, selected }: { g?: GoodsItem; d: number; selected: boolean }) {
+  if (!g) {
+    return <View style={{ width: d, height: d, borderRadius: d / 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: selected ? T.accent : '#9993', backgroundColor: selected ? '#FF5C9A22' : 'transparent' }} />;
+  }
+  return (
+    <View style={{ width: d, height: d, borderRadius: d / 2, padding: d * 0.045, backgroundColor: '#D9D9DE', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 2, shadowOffset: { width: 0, height: 1.5 }, borderWidth: selected ? 2.5 : 0, borderColor: T.accent }}>
+      <View style={{ flex: 1, borderRadius: d, overflow: 'hidden', backgroundColor: '#fff' }}>
+        <Image source={{ uri: g.imageUri }} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+        <LinearGradient colors={['#ffffff88', '#ffffff00', '#ffffff00']} start={{ x: 0.2, y: 0 }} end={{ x: 0.7, y: 0.8 }} style={{ position: 'absolute', inset: 0 }} />
+      </View>
+    </View>
+  );
+}
+
+/** 窓の形（ハートは円2つと回した四角で作る） */
+function Window({ shape, w, children }: { shape: Itabag['shape']; w: number; children: React.ReactNode }) {
+  const glass = '#FFFFFFCC';
+  const edge = { borderWidth: 3, borderColor: '#FFFFFF' };
+  let bg: React.ReactNode;
+  if (shape === 'square') bg = <View style={[{ position: 'absolute', inset: 0, borderRadius: w * 0.06, backgroundColor: glass }, edge]} />;
+  else if (shape === 'round') bg = <View style={[{ position: 'absolute', inset: 0, borderRadius: w / 2, backgroundColor: glass }, edge]} />;
+  else {
+    const c = w * 0.56;
+    bg = (
+      <View style={{ position: 'absolute', inset: 0 }}>
+        <View style={{ position: 'absolute', width: c, height: c, borderRadius: c / 2, left: w * 0.02, top: w * 0.04, backgroundColor: glass }} />
+        <View style={{ position: 'absolute', width: c, height: c, borderRadius: c / 2, right: w * 0.02, top: w * 0.04, backgroundColor: glass }} />
+        <View style={{ position: 'absolute', width: w * 0.62, height: w * 0.62, left: w * 0.19, top: w * 0.2, backgroundColor: glass, transform: [{ rotate: '45deg' }], borderRadius: w * 0.04 }} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ width: w, height: w }}>
+      {bg}
+      {children}
+    </View>
+  );
+}
+
+export default function ItabagScreen() {
+  const { data, update } = useStore();
+  const { width } = useWindowDimensions();
+  const goods = data.goods ?? [];
+  const bag: Itabag = data.itabag ?? { color: '#FFFFFF', shape: 'heart', size: 4, slots: [] };
+  const pts = slotPoints(bag.shape, bag.size);
+  const slots = pts.map((_, i) => bag.slots[i] ?? null);
+  const [sel, setSel] = useState<number | null>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const set = (p: Partial<Itabag>) => update((d) => ({ ...d, itabag: { ...bag, slots, ...p } }));
+  const used = usage(slots);
+  const filled = filledCount(slots);
+  const W = width - 32;
+  const win = W * 0.72;
+  const d = (win / (bag.shape === 'square' ? bag.size : bag.size + 2)) * (bag.shape === 'square' ? 0.9 : 1.02);
+  const dark = ['#1F1F2E', '#10306B'].includes(bag.color);
+
+  const relayout = (p: Partial<Itabag>) => {
+    const next = { ...bag, ...p };
+    const n = slotPoints(next.shape, next.size).length;
+    set({ ...p, slots: autoFill(goods, n) });
+    setSel(null);
+  };
+
+  const save = async () => {
+    try {
+      const perm = await MediaLibrary.requestPermissionsAsync(true);
+      if (!perm.granted) {
+        Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');
+        return;
+      }
+      setSel(null);
+      const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+      await MediaLibrary.Asset.create(uri);
+      Alert.alert('保存しました', '痛バのイメージ画像を写真に保存しました。');
+    } catch {
+      Alert.alert('保存に失敗しました', 'もう一度お試しください。');
+    }
+  };
+
+  if (!goods.length) {
+    return (
+      <View style={[s.screen, { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 }]}>
+        <Text style={{ fontSize: 56 }}>👜</Text>
+        <Text style={[s.sub, { textAlign: 'center' }]}>缶バッジを撮ってグッズに登録すると、{'\n'}痛バの配置を試せます。</Text>
+        <Button title="📷 缶バッジを撮る" onPress={() => router.push({ pathname: '/goods/edit', params: { preset: '缶バッジ' } })} />
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
+      <View ref={ref} collapsable={false} style={{ width: W, alignItems: 'center', paddingTop: W * 0.16, paddingBottom: 18, backgroundColor: T.bg }}>
+        {/* 持ち手 */}
+        <View style={{ position: 'absolute', top: 8, width: W * 0.46, height: W * 0.36, borderWidth: W * 0.035, borderColor: bag.color, borderRadius: W * 0.2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3 }} />
+        <View style={{ width: W * 0.92, paddingVertical: W * 0.07, borderRadius: W * 0.07, backgroundColor: bag.color, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, borderWidth: 1, borderColor: '#0001' }}>
+          <Window shape={bag.shape} w={win}>
+            {pts.map((p, i) => {
+              const g = goods.find((x) => x.id === slots[i]);
+              return (
+                <Pressable key={i} accessibilityRole="button" accessibilityLabel={g ? `${g.name}の位置` : '空いている位置'} onPress={() => setSel(sel === i ? null : i)} style={{ position: 'absolute', left: p.x * win - d / 2, top: p.y * win - d / 2 }}>
+                  <Badge g={g} d={d} selected={sel === i} />
+                </Pressable>
+              );
+            })}
+          </Window>
+          <Text style={{ marginTop: 10, color: dark ? '#fff8' : '#0005', fontSize: 11, fontWeight: '700' }}>推し日和</Text>
+        </View>
+      </View>
+
+      <Text style={{ textAlign: 'center', color: T.text, fontWeight: '800' }}>
+        {pts.length}個中 {filled}個{filled < pts.length ? ` · あと${pts.length - filled}個で埋まります` : ' · 完成！'}
+      </Text>
+
+      {sel !== null ? (
+        <View style={{ gap: 8 }}>
+          <Label>この位置に置く缶バッジ</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            <Pressable accessibilityRole="button" onPress={() => set({ slots: slots.map((x, i) => (i === sel ? null : x)) })} style={{ alignItems: 'center', width: 64, gap: 4 }}>
+              <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', borderColor: T.sub, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: T.sub }}>✕</Text>
+              </View>
+              <Text style={{ fontSize: 10, color: T.text }}>外す</Text>
+            </Pressable>
+            {goods.map((g) => {
+              const n = used.get(g.id) ?? 0;
+              return (
+                <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く`} onPress={() => set({ slots: slots.map((x, i) => (i === sel ? g.id : x)) })} style={{ alignItems: 'center', width: 64, gap: 4 }}>
+                  <Badge g={g} d={52} selected={slots[sel] === g.id} />
+                  <Text numberOfLines={1} style={{ fontSize: 10, color: n > g.count ? T.danger : T.text }}>
+                    {n}/{g.count}個
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {[...used].some(([id, n]) => n > (goods.find((g) => g.id === id)?.count ?? 0)) ? <Text style={{ color: T.danger, fontSize: 12 }}>持っている数より多く置いているグッズがあります（赤字）。買い足す数の目安にどうぞ。</Text> : null}
+        </View>
+      ) : (
+        <Text style={[s.sub, { textAlign: 'center' }]}>缶バッジをタップすると入れ替えられます</Text>
+      )}
+
+      <Label>窓の形</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {SHAPES.map((x) => (
+          <Chip key={x.id} label={x.label} selected={bag.shape === x.id} onPress={() => relayout({ shape: x.id })} />
+        ))}
+      </View>
+      <Label>大きさ</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {SIZES.map((x) => (
+          <Chip key={x.id} label={x.label} selected={bag.size === x.id} onPress={() => relayout({ size: x.id })} />
+        ))}
+      </View>
+      <Label>バッグの色</Label>
+      <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+        {COLORS.map((c) => (
+          <Pressable key={c} accessibilityRole="button" accessibilityLabel={`色 ${c}`} onPress={() => set({ color: c })} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c, borderWidth: bag.color === c ? 3 : 1, borderColor: bag.color === c ? T.accent : '#0002' }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Button title="自動で並べる" kind="secondary" onPress={() => relayout({})} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button title="画像で保存" onPress={save} />
+        </View>
+      </View>
+    </ScrollView>
+  );
+}

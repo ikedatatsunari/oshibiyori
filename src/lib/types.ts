@@ -201,6 +201,10 @@ export type AppData = {
   goods?: GoodsItem[];
   stories?: StoryChapter[];
   goodsBoard?: Layer[];
+  /** 痛バの配置 */
+  itabag?: Itabag;
+  /** 求・譲の募集 */
+  trade?: TradeList;
   todos?: Todo[];
   homeTheme?: HomeTheme;
   /** ホームの主役の推し */
@@ -221,4 +225,21 @@ export const KIND_LABELS: Record<AnniversaryKind, string> = {
   debut: 'デビュー記念日',
   'oshi-start': '推し始めた日',
   event: 'イベント',
+};
+
+export type Itabag = {
+  color: string;
+  shape: 'square' | 'heart' | 'round';
+  size: 3 | 4 | 5 | 6;
+  /** 置き場所ごとのグッズID（空はnull） */
+  slots: (string | null)[];
+};
+
+export type TradeList = {
+  /** 譲：グッズIDと出す数 */
+  give: { id: string; n: number }[];
+  /** 求：まだ持っていない物（名前と写真） */
+  want: { key: string; name: string; imageUri?: string }[];
+  note: string;
+  title: string;
 };
