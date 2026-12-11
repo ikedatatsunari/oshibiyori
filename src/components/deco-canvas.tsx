@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Image } from 'expo-image';
+import { Text, View } from 'react-native';
 import {
   GestureDetector,
   useCompetingGestures,
@@ -12,9 +13,10 @@ import {
 } from 'react-native-gesture-handler';
 
 import { itemById } from '@/lib/items';
+import { useStore } from '@/lib/store';
 import type { Layer, Oshi } from '@/lib/types';
 
-import { FramedPhoto, ItemImg } from './decor';
+import { CutoutSticker, FramedPhoto, ItemImg } from './decor';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -48,7 +50,7 @@ export function DecoCanvas({ width, height, layers, oshis, editable = false, sel
           width={width}
           height={height}
           base={base}
-          oshi={l.kind === 'oshi' ? oshis.find((o) => o.id === l.ref) : undefined}
+          oshi={l.kind === 'oshi' || l.kind === 'cutout' ? oshis.find((o) => o.id === l.ref) : undefined}
           editable={editable}
           selected={selected === l.key}
           onSelect={() => onSelect?.(l.key)}
@@ -64,7 +66,33 @@ export function LayerContent({ layer, oshi, size }: { layer: Layer; oshi?: Oshi;
     if (!oshi) return null;
     return <FramedPhoto oshi={oshi} size={size} frameId={layer.frame} round={false} />;
   }
+  if (layer.kind === 'cutout') {
+    if (!oshi?.cutoutUri) return null;
+    return <CutoutSticker uri={oshi.cutoutUri} size={size} outline={Math.max(2, size / 40)} />;
+  }
+  if (layer.kind === 'goods') return <GoodsSticker id={layer.ref} size={size} />;
   return <ItemImg name={itemById(layer.ref)?.img ?? itemById(layer.ref)?.orn?.[0]} size={size} />;
+}
+
+/** グッズの切り抜き＋「名前×個数」のラベル */
+function GoodsSticker({ id, size }: { id: string; size: number }) {
+  const { data } = useStore();
+  const g = data.goods?.find((x) => x.id === id);
+  if (!g) return null;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center' }}>
+      {g.cutout ? (
+        <CutoutSticker uri={g.imageUri} size={size} outline={Math.max(2, size / 40)} />
+      ) : (
+        <Image source={{ uri: g.imageUri }} contentFit="cover" style={{ width: size, height: size, borderRadius: size * 0.12, borderWidth: Math.max(2, size / 30), borderColor: '#fff' }} />
+      )}
+      <View style={{ position: 'absolute', bottom: -size * 0.04, alignSelf: 'center', backgroundColor: '#FF5C9A', borderRadius: 999, paddingHorizontal: size * 0.06, paddingVertical: size * 0.015, borderWidth: 1.5, borderColor: '#fff' }}>
+        <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '800', fontSize: Math.max(8, size * 0.085) }}>
+          {g.name}×{g.count}
+        </Text>
+      </View>
+    </View>
+  );
 }
 
 function LayerView({
@@ -158,7 +186,7 @@ function LayerView({
     <GestureDetector gesture={gesture}>
       <View
         accessible
-        accessibilityLabel={layer.kind === 'oshi' ? `${oshi?.name ?? '推し'}の写真` : (itemById(layer.ref)?.name ?? '飾り')}
+        accessibilityLabel={layer.kind === 'oshi' || layer.kind === 'cutout' ? `${oshi?.name ?? '推し'}の写真` : layer.kind === 'goods' ? 'グッズ' : (itemById(layer.ref)?.name ?? '飾り')}
         accessibilityHint={editable ? 'ドラッグで移動、長押ししてからドラッグで回転' : undefined}
         style={{
           position: 'absolute',

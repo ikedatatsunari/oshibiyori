@@ -9,11 +9,16 @@ export type Oshi = {
   photoUri?: string;
   /** ウィジェット用に縮小し App Group に置いた写真 */
   widgetPhotoUri?: string;
+  /** 背景を切り抜いた透過PNG（ホームで窓から飛び出す） */
+  cutoutUri?: string;
+  /** ウィジェット用の切り抜き（App Group） */
+  widgetCutoutUri?: string;
   createdAt: string;
   /** グループ（箱推し）なら所属メンバーの推しID */
   memberIds?: string[];
   /** 飾り付け（装着中のアイテム） */
   decor?: Decor;
+  links?: OshiLinks;
 };
 
 export type Decor = {
@@ -29,8 +34,8 @@ export type Decor = {
 /** 自由配置の1枚。位置はキャンバスに対する割合（中心座標）、s は基準サイズに対する倍率、r は角度 */
 export type Layer = {
   key: string;
-  kind: 'item' | 'oshi';
-  /** item ならアイテムID、oshi なら推しID */
+  kind: 'item' | 'oshi' | 'cutout' | 'goods';
+  /** item ならアイテムID、oshi・cutout なら推しID、goods ならグッズID */
   ref: string;
   x: number;
   y: number;
@@ -54,6 +59,60 @@ export type LogEntry = {
   photoUri?: string;
   /** 円。未入力なら出費に数えない */
   amount?: number;
+};
+
+/** 撮って切り抜いたグッズ */
+export type GoodsItem = {
+  id: string;
+  name: string;
+  count: number;
+  imageUri: string;
+  /** 背景を切り抜いた画像か */
+  cutout: boolean;
+  oshiIds: string[];
+  createdAt: string;
+};
+
+/** 推しとのストーリーの1話 */
+export type StoryChapter = {
+  id: string;
+  oshiId: string;
+  title: string;
+  body: string;
+  /** YYYY-MM-DD */
+  date: string;
+  photoUri?: string;
+};
+
+/** 推しのSNS・公式サイト */
+export type OshiLinks = {
+  x?: string;
+  youtube?: string;
+  instagram?: string;
+  tiktok?: string;
+  site?: string;
+  /** 公式サイト・ブログのRSS（自動で見つけたもの） */
+  feed?: string;
+  /** YouTube のチャンネルID（自動で見つけたもの） */
+  youtubeChannelId?: string;
+};
+
+/** 締切つきのやること（チケット申込・FC先行など） */
+export type Todo = {
+  id: string;
+  title: string;
+  /** ISO 日時 */
+  due: string;
+  oshiId?: string;
+  done: boolean;
+};
+
+export type HomeTheme = {
+  /** 背景: 推しカラー / パステル / 夜 / 龍青 */
+  bg: 'oshi' | 'pastel' | 'night' | 'ryusei';
+  /** templates の FONTS の id */
+  font?: string;
+  effect: 'none' | 'hearts' | 'sparkle' | 'snow';
 };
 
 export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
@@ -111,6 +170,13 @@ export type AppData = {
   budget?: number;
   /** 初回チュートリアルを見たか */
   tutorialDone?: boolean;
+  goods?: GoodsItem[];
+  stories?: StoryChapter[];
+  goodsBoard?: Layer[];
+  todos?: Todo[];
+  homeTheme?: HomeTheme;
+  /** ホームの主役の推し */
+  homeOshiId?: string;
 };
 
 export const LOG_KINDS: Record<LogKind, { label: string; icon: string }> = {

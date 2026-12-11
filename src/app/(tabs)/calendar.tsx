@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { TabHeader } from '@/components/tab-header';
 import { Card, OshiAvatar, s } from '@/components/ui';
 import { diffDays, formatJP, occurrencesInMonth, startOfDay, yearsAt } from '@/lib/dates';
 import { useStore } from '@/lib/store';
@@ -42,7 +43,17 @@ export default function Calendar() {
   const monthList = [...byDay.entries()].sort((a, b) => a[0] - b[0]);
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
+      <View style={{ marginHorizontal: -16 }}>
+        <TabHeader
+          title="カレンダー"
+          right={
+            <Pressable accessibilityRole="button" accessibilityLabel="やることを追加" onPress={() => router.push('/todo/edit')}>
+              <Text style={{ color: T.accent, fontWeight: '800' }}>＋ 締切</Text>
+            </Pressable>
+          }
+        />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="前の月" hitSlop={12} onPress={() => move(-1)}>
           <Text style={{ color: T.accent, fontSize: 22, fontWeight: '800' }}>‹</Text>

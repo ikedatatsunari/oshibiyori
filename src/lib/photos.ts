@@ -19,6 +19,15 @@ export async function pickPhoto(square = true): Promise<string | null> {
   return res.assets[0].uri;
 }
 
+/** カメラで撮る。許可がなければ null */
+export async function takePhoto(): Promise<string | null> {
+  const perm = await ImagePicker.requestCameraPermissionsAsync();
+  if (!perm.granted) return null;
+  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
+  if (res.canceled || !res.assets?.[0]) return null;
+  return res.assets[0].uri;
+}
+
 function photosDir(): Directory {
   const dir = new Directory(Paths.document, 'photos');
   if (!dir.exists) dir.create({ intermediates: true });
@@ -75,6 +84,37 @@ export function deleteFileQuietly(uri?: string) {
 export async function storeLogPhoto(logId: string, pickedUri: string): Promise<string> {
   const tmp = await resizeTo(pickedUri, 1200, 0.85);
   const file = new File(photosDir(), `log-${logId}-${Date.now()}.jpg`);
+  await new File(tmp).copy(file);
+  return file.uri;
+}
+
+async function resizePng(uri: string, width: number): Promise<string> {
+  const ref = await ImageManipulator.manipulate(uri).resize({ width }).renderAsync();
+  const out = await ref.saveAsync({ format: SaveFormat.PNG });
+  return out.uri;
+}
+
+/** 切り抜き（透過PNG）をアプリ用（最大1000px）とウィジェット用（300px）で保存 */
+export async function storeCutout(oshiId: string, cutTmpUri: string, width: number) {
+  const stamp = Date.now();
+  const appTmp = width > 1000 ? await resizePng(cutTmpUri, 1000) : cutTmpUri;
+  const appFile = new File(photosDir(), `cut-${oshiId}-${stamp}.png`);
+  await new File(appTmp).copy(appFile);
+  let widgetCutoutUri: string | undefined;
+  const wdir = widgetDir();
+  if (wdir) {
+    const wTmp = await resizePng(cutTmpUri, Math.min(300, width));
+    const wFile = new File(wdir, `cut-${oshiId}-${stamp}.png`);
+    await new File(wTmp).copy(wFile);
+    widgetCutoutUri = wFile.uri;
+  }
+  return { cutoutUri: appFile.uri, widgetCutoutUri };
+}
+
+/** グッズ写真（切り抜きならPNG、そうでなければJPEG）を保存 */
+export async function storeGoodsImage(id: string, uri: string, isPng: boolean, width: number): Promise<string> {
+  const tmp = width > 800 ? (isPng ? await resizePng(uri, 800) : await resizeTo(uri, 800, 0.85)) : uri;
+  const file = new File(photosDir(), `goods-${id}-${Date.now()}.${isPng ? 'png' : 'jpg'}`);
   await new File(tmp).copy(file);
   return file.uri;
 }

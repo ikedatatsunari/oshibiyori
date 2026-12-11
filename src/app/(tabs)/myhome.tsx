@@ -1,5 +1,5 @@
 import * as MediaLibrary from 'expo-media-library';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -7,6 +7,7 @@ import { captureRef } from 'react-native-view-shot';
 import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
 import { ItemPicker } from '@/components/item-picker';
+import { TabHeader } from '@/components/tab-header';
 import { RoomBackground } from '@/components/room';
 import type { TemplateHandle } from '@/components/templates';
 import { Button, Label, s } from '@/components/ui';
@@ -55,14 +56,13 @@ export default function MyHome() {
   };
 
   const header = (
-    <Stack.Screen
-      options={{
-        headerRight: () => (
-          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)}>
-            <Text style={{ color: T.accent, fontWeight: '700' }}>{editing ? '完了' : '模様替え'}</Text>
-          </Pressable>
-        ),
-      }}
+    <TabHeader
+      title="マイホーム"
+      right={
+        <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
+          <Text style={{ color: editing ? '#fff' : T.accent, fontWeight: '800' }}>{editing ? '完了' : '模様替え'}</Text>
+        </Pressable>
+      }
     />
   );
 
@@ -75,6 +75,8 @@ export default function MyHome() {
           onChange={(l) => set({ layers: l })}
           oshis={data.oshis}
           owned={owned}
+          goods={data.goods}
+          tabs={['oshi', 'sticker', 'prop', 'goods', 'frame']}
           aspect={ASPECT}
           background={(cw: number, ch: number) => <RoomBackground roomId={home.room} width={cw} height={ch} />}
           extra={
@@ -89,8 +91,9 @@ export default function MyHome() {
   }
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+    <View style={s.screen}>
       {header}
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
       <View ref={ref} collapsable={false} style={{ borderRadius: 24, overflow: 'hidden', width: w, height: h }}>
         <DecoCanvas width={w} height={h} layers={layers} oshis={data.oshis} background={<RoomBackground roomId={home.room} width={w} height={h} />} />
       </View>
@@ -102,6 +105,7 @@ export default function MyHome() {
       <Text style={[s.sub, { textAlign: 'center' }]}>
         ログイン {data.login?.total ?? 0} 日目{next ? ` · あと${next.inDays}日で「${next.item.name}」` : ''}
       </Text>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }

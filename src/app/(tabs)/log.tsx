@@ -1,16 +1,18 @@
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Button, Card, ColorDots, s } from '@/components/ui';
+import { StoryList } from '@/components/story-list';
+import { TabHeader } from '@/components/tab-header';
+import { Button, Card, Chip, ColorDots, s } from '@/components/ui';
 import { formatJP, parseYMD, toLocalDate } from '@/lib/dates';
 import { inMonth, monthSummary, sortLogs, yen } from '@/lib/logs';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { LOG_KINDS } from '@/lib/types';
 
-export default function Logs() {
+function Logs() {
   const { data, update } = useStore();
   const now = new Date();
   const [cur, setCur] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
@@ -41,16 +43,7 @@ export default function Logs() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="記録を追加" hitSlop={12} onPress={() => router.push('/log/edit')}>
-              <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 記録</Text>
-            </Pressable>
-          ),
-        }}
-      />
+    <View style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="前の月" hitSlop={12} onPress={() => move(-1)}>
           <Text style={{ color: T.accent, fontSize: 22, fontWeight: '800' }}>‹</Text>
@@ -135,6 +128,30 @@ export default function Logs() {
           </Pressable>
         ))
       )}
+    </View>
+  );
+}
+
+export default function RecordTab() {
+  const [tab, setTab] = useState<'log' | 'story'>('log');
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
+      <View style={{ marginHorizontal: -16 }}>
+        <TabHeader
+          title="記録"
+          right={
+            <Pressable accessibilityRole="button" accessibilityLabel={tab === 'log' ? '記録を追加' : 'ストーリーを書く'} onPress={() => router.push(tab === 'log' ? '/log/edit' : '/story/edit')} style={{ backgroundColor: T.accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
+              <Text style={{ color: '#fff', fontWeight: '800' }}>{tab === 'log' ? '＋ 記録' : '＋ 書く'}</Text>
+            </Pressable>
+          }
+        />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip label="📝 推し活ログ" selected={tab === 'log'} onPress={() => setTab('log')} />
+        <Chip label="📖 ストーリー" selected={tab === 'story'} onPress={() => setTab('story')} />
+        <Chip label="🛍️ グッズ" selected={false} onPress={() => router.push('/goods')} />
+      </View>
+      {tab === 'log' ? <Logs /> : <StoryList />}
     </ScrollView>
   );
 }

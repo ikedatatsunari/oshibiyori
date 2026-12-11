@@ -17,7 +17,7 @@ function useNotificationRouting() {
   const last = Notifications.useLastNotificationResponse();
   useEffect(() => {
     const d = last?.notification.request.content.data as { anniversaryId?: string; oshiId?: string } | undefined;
-    if (d?.oshiId) {
+    if (d?.oshiId && d.anniversaryId) {
       router.push({ pathname: '/create', params: { oshiId: d.oshiId, anniversaryId: d.anniversaryId ?? '' } });
     }
   }, [last]);
@@ -42,29 +42,22 @@ function Root() {
           contentStyle: { backgroundColor: T.bg },
           headerBackButtonDisplayMode: 'minimal',
         }}>
-        <Stack.Screen
-          name="index"
-          options={{
-            title: '推し日和',
-            headerRight: () => (
-              <Pressable accessibilityRole="button" accessibilityLabel="カレンダー" hitSlop={12} onPress={() => router.push('/calendar')}>
-                <Text style={{ fontSize: 22 }}>📅</Text>
-              </Pressable>
-            ),
-          }}
-        />
-        <Stack.Screen name="calendar" options={{ title: 'カレンダー' }} />
-        <Stack.Screen name="myhome" options={{ title: 'マイホーム' }} />
-        <Stack.Screen name="items" options={{ title: 'アイテム' }} />
-        <Stack.Screen name="settings" options={{ title: '着せ替え' }} />
-        <Stack.Screen name="log/index" options={{ title: '推し活ログ' }} />
-        <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
-        <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '推し日和' }} />
         <Stack.Screen name="oshi/edit" options={{ title: '推しを登録', presentation: 'modal' }} />
         <Stack.Screen name="oshi/[id]" options={{ title: '' }} />
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />
         <Stack.Screen name="create" options={{ title: '画像を作る' }} />
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
+        <Stack.Screen name="items" options={{ title: 'アイテム' }} />
+        <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
+        <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
+        <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
+        <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
+        <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
+        <Stack.Screen name="todo/edit" options={{ title: 'やること', presentation: 'modal' }} />
+        <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />
+        <Stack.Screen name="story/[oshiId]" options={{ title: 'ストーリー' }} />
+        <Stack.Screen name="oshi/links" options={{ title: 'SNS・公式サイト', presentation: 'modal' }} />
       </Stack>
       <FirstRunTutorial />
       <GiftModal />

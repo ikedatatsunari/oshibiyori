@@ -4,13 +4,13 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { newId } from '@/lib/store';
 import { ITEMS, RARITY, type ItemType } from '@/lib/items';
 import { T } from '@/lib/theme';
-import type { Layer, Oshi } from '@/lib/types';
+import type { GoodsItem, Layer, Oshi } from '@/lib/types';
 
 import { DecoCanvas } from './deco-canvas';
-import { FramedPhoto, ItemIcon } from './decor';
+import { CutoutSticker, FramedPhoto, ItemIcon } from './decor';
 import { Chip } from './ui';
 
-type Tab = 'oshi' | 'sticker' | 'prop' | 'frame';
+type Tab = 'goods' | 'oshi' | 'sticker' | 'prop' | 'frame';
 
 /** キャンバス＋選択中の操作＋アイテムトレイ */
 export function DecoEditor({
@@ -23,6 +23,7 @@ export function DecoEditor({
   tabs = ['oshi', 'sticker', 'prop', 'frame'],
   canvasRef,
   extra,
+  goods = [],
 }: {
   layers: Layer[];
   onChange: (l: Layer[]) => void;
@@ -35,6 +36,7 @@ export function DecoEditor({
   canvasRef?: Ref<ComponentRef<typeof View>>;
   /** トレイの下に出す追加の設定 */
   extra?: ReactNode;
+  goods?: GoodsItem[];
 }) {
   const { width, height: winH } = useWindowDimensions();
   // キャンバスは画面の上半分ほどに収める（下の道具はスクロール）
@@ -50,7 +52,7 @@ export function DecoEditor({
     const key = newId();
     // 少しずつずらして重ならないように置く
     const n = layers.length % 5;
-    onChange([...layers, { key, x: 0.5 + (n - 2) * 0.06, y: 0.45 + (n % 3) * 0.05, s: l.kind === 'oshi' ? 1.3 : 0.8, r: (n - 2) * 6, ...l }]);
+    onChange([...layers, { key, x: 0.5 + (n - 2) * 0.06, y: 0.45 + (n % 3) * 0.05, s: l.kind === 'oshi' || l.kind === 'cutout' ? 1.3 : l.kind === 'goods' ? 1 : 0.8, r: (n - 2) * 6, ...l }]);
     setSelected(key);
   };
   const patchSel = (p: Partial<Layer>) => sel && onChange(layers.map((l) => (l.key === sel.key ? { ...l, ...p } : l)));
@@ -107,7 +109,7 @@ export function DecoEditor({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingBottom: 40 }}>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {tabs.map((t) => (
-          <Chip key={t} label={{ oshi: '推しの写真', sticker: 'スタンプ', prop: 'インテリア', frame: 'フレーム' }[t]} selected={tab === t} onPress={() => setTab(t)} />
+          <Chip key={t} label={{ goods: 'グッズ', oshi: '推しの写真', sticker: 'スタンプ', prop: 'インテリア', frame: 'フレーム' }[t]} selected={tab === t} onPress={() => setTab(t)} />
         ))}
       </View>
       {tab === 'oshi' ? (
@@ -120,7 +122,37 @@ export function DecoEditor({
               </Text>
             </Pressable>
           ))}
+          {oshis
+            .filter((o) => o.cutoutUri)
+            .map((o) => (
+              <Pressable key={`c-${o.id}`} accessibilityRole="button" accessibilityLabel={`${o.name}の切り抜きを置く`} onPress={() => add({ kind: 'cutout', ref: o.id })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+                <View style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
+                  <CutoutSticker uri={o.cutoutUri!} size={58} outline={2} />
+                </View>
+                <Text style={{ fontSize: 11, color: T.text }} numberOfLines={1}>
+                  ✂︎{o.name}
+                </Text>
+              </Pressable>
+            ))}
         </ScrollView>
+      ) : null}
+      {tab === 'goods' ? (
+        goods.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
+            {goods.map((g) => (
+              <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く`} onPress={() => add({ kind: 'goods', ref: g.id })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+                <View style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
+                  <CutoutSticker uri={g.imageUri} size={58} outline={g.cutout ? 2 : 0} />
+                </View>
+                <Text style={{ fontSize: 11, color: T.text }} numberOfLines={1}>
+                  {g.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <Text style={{ color: T.sub, fontSize: 12 }}>まだグッズがありません。右上の「＋ 追加」から撮影してください</Text>
+        )
       ) : null}
       {tab === 'sticker' ? itemTab('sticker') : null}
       {tab === 'prop' ? itemTab('prop') : null}

@@ -89,7 +89,7 @@
         "expo-image-picker",
         {
           "photosPermission": false,
-          "cameraPermission": false,
+          "cameraPermission": "グッズや推しの写真を撮って、切り抜きステッカーにするためにカメラを使います。",
           "microphonePermission": false
         }
       ],

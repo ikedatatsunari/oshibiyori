@@ -2,7 +2,7 @@ import { Asset } from 'expo-asset';
 
 import { CHARA, CHARA_IMAGES } from './chara';
 import { formatYMD } from './dates';
-import { storeOshiPhoto } from './photos';
+import { storeCutout, storeOshiPhoto } from './photos';
 import type { Anniversary, AppData, Oshi } from './types';
 
 /** 公式キャラ龍青を「最初の推し」として入れたデータ（写真はあとから attachCharaPhoto で付ける） */
@@ -36,8 +36,11 @@ export function charaSeed(today: Date): Pick<AppData, 'oshis' | 'anniversaries' 
 }
 
 /** 同梱のアイコン画像を推しの写真として保存する */
-export async function attachCharaPhoto(): Promise<Pick<Oshi, 'photoUri' | 'widgetPhotoUri'>> {
-  const asset = Asset.fromModule(CHARA_IMAGES.ryusei_icon);
-  await asset.downloadAsync();
-  return storeOshiPhoto(CHARA.id, asset.localUri ?? asset.uri);
+export async function attachCharaPhoto(): Promise<Pick<Oshi, 'photoUri' | 'widgetPhotoUri' | 'cutoutUri' | 'widgetCutoutUri'>> {
+  const icon = Asset.fromModule(CHARA_IMAGES.ryusei_icon);
+  const chibi = Asset.fromModule(CHARA_IMAGES.ryusei_chibi);
+  await Promise.all([icon.downloadAsync(), chibi.downloadAsync()]);
+  const photo = await storeOshiPhoto(CHARA.id, icon.localUri ?? icon.uri);
+  const cut = await storeCutout(CHARA.id, chibi.localUri ?? chibi.uri, chibi.width ?? 600).catch(() => ({}));
+  return { ...photo, ...cut };
 }

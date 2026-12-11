@@ -14,6 +14,18 @@ import { syncWidget } from './widget-sync';
 const KEY = 'oshi-app/data/v1';
 const EMPTY: AppData = { version: 1, oshis: [], anniversaries: [] };
 
+/** 龍青の写真・切り抜きのうち、まだ無いものだけ埋める */
+function fillChara(o: Oshi, p: Partial<Oshi>): Oshi {
+  if (o.id !== CHARA.id) return o;
+  return {
+    ...o,
+    photoUri: o.photoUri ?? p.photoUri,
+    widgetPhotoUri: o.photoUri ? o.widgetPhotoUri : p.widgetPhotoUri,
+    cutoutUri: o.cutoutUri ?? p.cutoutUri,
+    widgetCutoutUri: o.cutoutUri ? o.widgetCutoutUri : p.widgetCutoutUri,
+  };
+}
+
 export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -70,12 +82,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         if (raw) {
-          setData({ ...EMPTY, ...JSON.parse(raw) });
+          const parsed: AppData = { ...EMPTY, ...JSON.parse(raw) };
+          setData(parsed);
+          // 以前の版で入れた龍青に、切り抜き画像を足す
+          const chara = parsed.oshis.find((o) => o.id === CHARA.id);
+          if (chara && !chara.cutoutUri) {
+            attachCharaPhoto()
+              .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
+              .catch(() => {});
+          }
         } else {
           // 初回起動：公式キャラの龍青を最初の推しとして入れておく（あとから編集・削除できる）
           setData({ ...EMPTY, ...charaSeed(new Date()) });
           attachCharaPhoto()
-            .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => (o.id === CHARA.id && !o.photoUri ? { ...o, ...p } : o)) })))
+            .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
             .catch(() => {});
         }
       })
@@ -163,7 +183,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const seed = charaSeed(new Date());
     setData((d) => (d.oshis.some((o) => o.id === CHARA.id) ? d : { ...d, oshis: [...d.oshis, ...seed.oshis], anniversaries: [...d.anniversaries, ...seed.anniversaries] }));
     attachCharaPhoto()
-      .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => (o.id === CHARA.id && !o.photoUri ? { ...o, ...p } : o)) })))
+      .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
       .catch(() => {});
   }, []);
 

@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 
 import { NOTIFY_HOUR } from './config';
 import { upcoming, withMilestones, yearsAt } from './dates';
+import { todoAlerts } from './todos';
 import type { Anniversary, AppData } from './types';
 
 // iOS は予約できる通知が最大64件。余裕を持って60件までにする
@@ -49,6 +50,19 @@ export function buildMessages(data: AppData, today: Date) {
     }
     if (dayAt > new Date()) {
       out.push({ at: dayAt, title: `${lead[1]}${what} 🎉`, body: 'タップしてお祝い画像を作ろう', anniversaryId: a.id, oshiId: a.oshiId });
+    }
+  }
+  // 締切つきのやること：前日と3時間前
+  for (const t of data.todos ?? []) {
+    for (const al of todoAlerts(t, new Date())) {
+      const name = t.oshiId ? names.get(t.oshiId) : undefined;
+      out.push({
+        at: al.at,
+        title: al.kind === 'day' ? `明日締切：${t.title}` : `あと3時間で締切：${t.title}`,
+        body: name ? `${name}の推し活、忘れずに！` : '忘れずに！',
+        anniversaryId: '',
+        oshiId: t.oshiId ?? '',
+      });
     }
   }
   return out.sort((x, y) => x.at.getTime() - y.at.getTime()).slice(0, MAX_PENDING);

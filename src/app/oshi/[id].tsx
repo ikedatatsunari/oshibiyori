@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 
+import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { DecoCanvas } from '@/components/deco-canvas';
 import { DecorBackdrop, DecoratedPhoto } from '@/components/decor';
 import { Button, Card, OshiAvatar, s } from '@/components/ui';
@@ -73,6 +74,15 @@ export default function OshiDetail() {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="🎀 飾り付け" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/oshi/decorate', params: { id: oshi.id } })} />
         <Button title="📝 推し活を記録" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/log/edit', params: { oshiId: oshi.id } })} />
+      </View>
+
+      <Text style={s.h2}>SNS・新着</Text>
+      <SnsButtons oshi={oshi} />
+      <OshiFeed oshi={oshi} />
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="✂︎ 切り抜き" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })} />
+        <Button title="📖 ストーリー" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/story/[oshiId]', params: { oshiId: oshi.id } })} />
       </View>
 
       {members.length ? (

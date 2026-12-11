@@ -1,10 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Tutorial } from '@/components/tutorial';
-import { Button, Card, OshiAvatar, s } from '@/components/ui';
-import { CHARA } from '@/lib/chara';
 import { useState } from 'react';
+
+import { themeColors } from '@/components/home-parts';
+import { TabHeader } from '@/components/tab-header';
+import { FONTS } from '@/components/templates';
+import { Tutorial } from '@/components/tutorial';
+import { Button, Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
+import { CHARA } from '@/lib/chara';
+import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -19,9 +24,55 @@ export default function Settings() {
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
   const next = oshi ? items.find((x) => x.anniversary.oshiId === oshi.id) : undefined;
 
+  const homeOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
+  const ht: HomeTheme = data.homeTheme ?? { bg: homeOshi?.id === CHARA.id ? 'ryusei' : 'oshi', effect: 'hearts' };
+  const setHt = (p: Partial<HomeTheme>) => update((d) => ({ ...d, homeTheme: { ...ht, ...p } }));
+  const BGS: { id: HomeTheme['bg']; label: string }[] = [
+    { id: 'oshi', label: '推しカラー' },
+    { id: 'pastel', label: 'パステル' },
+    { id: 'night', label: 'ナイト' },
+    { id: 'ryusei', label: '龍青コラボ' },
+  ];
+  const EFFECTS: { id: HomeTheme['effect']; label: string }[] = [
+    { id: 'hearts', label: '推しハートが降る' },
+    { id: 'sparkle', label: 'キラキラ' },
+    { id: 'snow', label: '雪' },
+    { id: 'none', label: 'なし' },
+  ];
+
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      <Text style={s.h2}>ウィジェットの着せ替え</Text>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
+      <View style={{ marginHorizontal: -16 }}>
+        <TabHeader title="きせかえ" />
+      </View>
+      <Text style={s.h2}>ホームの着せ替え</Text>
+      <Label>背景</Label>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {BGS.map((b) => {
+          const c = themeColors({ ...ht, bg: b.id }, homeOshi).bg;
+          const sel = ht.bg === b.id;
+          return (
+            <Pressable key={b.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={b.label} onPress={() => setHt({ bg: b.id })} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+              <LinearGradient colors={c} style={{ width: '100%', aspectRatio: 0.7, borderRadius: 14, borderWidth: 3, borderColor: sel ? T.accent : 'transparent' }} />
+              <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{b.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Label>背景エフェクト</Label>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {EFFECTS.map((e) => (
+          <Chip key={e.id} label={e.label} selected={ht.effect === e.id} onPress={() => setHt({ effect: e.id })} />
+        ))}
+      </View>
+      <Label>フォント</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {FONTS.map((f) => (
+          <Chip key={f.id} label={f.label} selected={(ht.font ?? 'default') === f.id} onPress={() => setHt({ font: f.id === 'default' ? undefined : f.id })} />
+        ))}
+      </ScrollView>
+
+      <Text style={[s.h2, { marginTop: 8 }]}>ウィジェットの着せ替え</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
         {WIDGET_STYLES.map((st) => {
           const pal = widgetPalette(st.id, oshi?.colors ?? []);

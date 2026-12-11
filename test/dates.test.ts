@@ -128,3 +128,16 @@ test('logs: month summary splits shared spending between oshis', () => {
   assert.equal(s.byOshi.get('a'), 6500);
   assert.equal(s.byOshi.get('b'), 5000);
 });
+
+import { dueLabel, todoAlerts, openTodos } from '../src/lib/todos.ts';
+
+test('todos: labels and alerts', () => {
+  const now = new Date(2026, 11, 11, 10, 0);
+  assert.equal(dueLabel(new Date(2026, 11, 11, 23, 59).toISOString(), now), '今日 23:59');
+  assert.equal(dueLabel(new Date(2026, 11, 12, 9, 5).toISOString(), now), '明日 9:05');
+  assert.equal(dueLabel(new Date(2026, 11, 10, 9, 5).toISOString(), now), '期限切れ');
+  const t = { id: 'a', title: 'FC先行', due: new Date(2026, 11, 13, 12, 0).toISOString(), done: false };
+  assert.deepEqual(todoAlerts(t, now).map((x) => x.kind), ['day', 'hours']);
+  assert.deepEqual(todoAlerts({ ...t, due: new Date(2026, 11, 11, 20, 0).toISOString() }, now).map((x) => x.kind), ['hours']);
+  assert.equal(openTodos([t, { ...t, id: 'b', done: true }]).length, 1);
+});

@@ -199,3 +199,34 @@ export function RarityCard({ item, size, owned = true }: { item: Item; size: num
     </View>
   );
 }
+
+const OUTLINE_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0.7, 0.7],
+  [-0.7, 0.7],
+  [0.7, -0.7],
+  [-0.7, -0.7],
+];
+
+/** 切り抜き画像を白フチ＋影のステッカーとして描く */
+export function CutoutSticker({ uri, size, outline = 4, shadow = true }: { uri: string; size: number; outline?: number; shadow?: boolean }) {
+  return (
+    <View style={{ width: size, height: size, shadowColor: '#000', shadowOpacity: shadow ? 0.25 : 0, shadowRadius: 6, shadowOffset: { width: 0, height: 4 } }}>
+      {outline > 0
+        ? OUTLINE_DIRS.map(([dx, dy], i) => (
+            <Image
+              key={i}
+              source={{ uri }}
+              tintColor="#FFFFFF"
+              contentFit="contain"
+              style={{ position: 'absolute', width: size, height: size, left: dx * outline, top: dy * outline }}
+            />
+          ))
+        : null}
+      <Image source={{ uri }} contentFit="contain" style={{ position: 'absolute', width: size, height: size }} />
+    </View>
+  );
+}
