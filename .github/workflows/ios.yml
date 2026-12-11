@@ -1,17 +1,18 @@
-# iOS をGitHubのMacでビルドし、TestFlightへ送る（EASのクラウドビルド枠を使わない）
-# 必要なSecrets: EXPO_TOKEN, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8（.p8の中身。ヘッダや改行はなくてもよい）
+# iOS をGitHubのMacでビルドする（EASのクラウドビルド枠を使わない）
+# ios-build ブランチに push すると動く。できた .ipa は下書きリリースに置き、TestFlightへの送信はClaude側で行う
+# 必要なSecrets: EXPO_TOKEN（Expoのアクセストークン）
 name: iOS build
 
 on:
+  push:
+    branches: [ios-build]
   workflow_dispatch:
-    inputs:
-      submit:
-        description: TestFlightへ送る
-        type: boolean
-        default: true
+
+permissions:
+  contents: write
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-build
   cancel-in-progress: false
 
 jobs:
@@ -20,9 +21,6 @@ jobs:
     timeout-minutes: 75
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       EAS_NO_VCS: '1'
     steps:
       - uses: actions/checkout@v4
@@ -44,26 +42,16 @@ jobs:
       - name: Build (local on this Mac)
         run: eas build -p ios --profile production --local --non-interactive --output "$RUNNER_TEMP/app.ipa"
 
-      - name: App Store Connect key
-        if: ${{ inputs.submit }}
+      - name: Put the ipa in a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/asc
-          python3 - <<'PY'
-          import os, re, textwrap
-          raw = os.environ['ASC_KEY_P8']
-          body = re.sub(r'-----[^-]+-----|\s', '', raw)
-          pem = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
-          open('/tmp/asc/key.p8', 'w').write(pem)
-          PY
-          sed -i '' "s/\${ASC_ISSUER_ID}/$ASC_ISSUER_ID/; s/\${ASC_KEY_ID}/$ASC_KEY_ID/" eas.json
+          VER=$(node -p "require('./app.json').expo.version")
+          gh release create "ios-${VER}-run${GITHUB_RUN_NUMBER}" "$RUNNER_TEMP/app.ipa" --draft --target "$GITHUB_SHA" --title "iOS ${VER} (run ${GITHUB_RUN_NUMBER})" --notes "commit ${GITHUB_SHA}"
 
-      - name: Submit to TestFlight
-        if: ${{ inputs.submit }}
-        run: eas submit -p ios --profile production --path "$RUNNER_TEMP/app.ipa" --non-interactive
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.submit }}
-        with:
-          name: ipa
-          path: ${{ runner.temp }}/app.ipa
-          retention-days: 3
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ios-failed-run${GITHUB_RUN_NUMBER}" --draft --target "$GITHUB_SHA" --title "FAILED run ${GITHUB_RUN_NUMBER}" --notes "https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" || true
