@@ -1,38 +1,43 @@
 import * as MediaLibrary from 'expo-media-library';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { DecoratedPhoto, Scatter } from '@/components/decor';
-import type { TemplateHandle } from '@/components/templates';
+import { DecoCanvas } from '@/components/deco-canvas';
+import { DecoEditor } from '@/components/deco-editor';
 import { ItemPicker } from '@/components/item-picker';
-import { Button, Chip, Label, s } from '@/components/ui';
-import { gradientColors, readableTextColor } from '@/lib/colors';
-import { itemById, nextReward } from '@/lib/items';
-import { useStore } from '@/lib/store';
+import { RoomBackground } from '@/components/room';
+import type { TemplateHandle } from '@/components/templates';
+import { Button, Label, s } from '@/components/ui';
+import { nextReward } from '@/lib/items';
+import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
-import type { HomeState } from '@/lib/types';
+import type { HomeState, Layer } from '@/lib/types';
 
-const MAX_OSHI = 3;
-const MAX_PROPS = 6;
+const ASPECT = 0.8;
+
+/** 旧形式（壁に推し・床に小物）から自由配置へ移す */
+function defaultLayers(home: HomeState | undefined, oshiIds: string[]): Layer[] {
+  const ids = home?.oshiIds?.length ? home.oshiIds : oshiIds.slice(0, 3);
+  const props = home?.props?.length ? home.props : ['prop-plant'];
+  const out: Layer[] = ids.map((id, i) => ({ key: newId() + i, kind: 'oshi', ref: id, x: (i + 1) / (ids.length + 1), y: 0.4, s: ids.length > 2 ? 1 : 1.25, r: (i - 1) * 5 }));
+  props.slice(0, 6).forEach((p, i) => out.push({ key: newId() + 'p' + i, kind: 'item', ref: p, x: (i + 1) / (Math.min(6, props.length) + 1), y: 0.84, s: 0.8, r: 0 }));
+  return out;
+}
 
 export default function MyHome() {
   const { data, update } = useStore();
+  const { width } = useWindowDimensions();
   const [editing, setEditing] = useState(false);
   const ref = useRef<TemplateHandle>(null);
   const owned = data.login?.owned ?? [];
-  const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: data.oshis.slice(0, MAX_OSHI).map((o) => o.id), props: ['prop-plant'] };
-  const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...home, ...patch } }));
-
-  const room = itemById(home.room) ?? itemById('room-pink')!;
-  const wall = gradientColors(room.colors ?? ['#FFE3EF', '#FFF7FB']);
-  const dark = readableTextColor(wall[0]) === '#FFFFFF';
-  const oshis = home.oshiIds.map((id) => data.oshis.find((o) => o.id === id)).filter((o) => !!o);
-  const props = home.props.map((id) => itemById(id)).filter((i) => !!i);
-  const size = oshis.length <= 1 ? 150 : oshis.length === 2 ? 120 : 96;
+  const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: [], props: [] };
+  const layers = home.layers ?? defaultLayers(data.home, data.oshis.map((o) => o.id));
+  const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...home, layers, ...patch } }));
   const next = nextReward(data.login);
+  const w = width - 32;
+  const h = w / ASPECT;
 
   const saveImage = async () => {
     try {
@@ -49,81 +54,54 @@ export default function MyHome() {
     }
   };
 
+  const header = (
+    <Stack.Screen
+      options={{
+        headerRight: () => (
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)}>
+            <Text style={{ color: T.accent, fontWeight: '700' }}>{editing ? '完了' : '模様替え'}</Text>
+          </Pressable>
+        ),
+      }}
+    />
+  );
+
+  if (editing) {
+    return (
+      <View style={s.screen}>
+        {header}
+        <DecoEditor
+          layers={layers}
+          onChange={(l) => set({ layers: l })}
+          oshis={data.oshis}
+          owned={owned}
+          aspect={ASPECT}
+          background={(cw: number, ch: number) => <RoomBackground roomId={home.room} width={cw} height={ch} />}
+          extra={
+            <>
+              <Label>お部屋</Label>
+              <ItemPicker type="room" owned={owned} value={home.room ? [home.room] : []} onChange={(ids) => set({ room: ids[0] ?? 'room-pink' })} allowNone={false} />
+            </>
+          }
+        />
+      </View>
+    );
+  }
+
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)}>
-              <Text style={{ color: T.accent, fontWeight: '700' }}>{editing ? '完了' : '模様替え'}</Text>
-            </Pressable>
-          ),
-        }}
-      />
-      <View ref={ref} collapsable={false} style={{ borderRadius: 24, overflow: 'hidden', aspectRatio: 0.8 }}>
-        <LinearGradient colors={wall} style={{ flex: 1 }}>
-          <Scatter icons={room.id === 'room-night' ? ['⭐', '✦'] : room.id === 'room-sakura' ? ['🌸'] : room.id === 'room-stage' ? ['✨', '🎶'] : []} />
-          {/* 壁に飾る推し */}
-          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 24 }}>
-            {oshis.length === 0 ? (
-              <Text style={{ color: dark ? '#fff' : T.sub }}>「模様替え」から推しを飾ろう</Text>
-            ) : (
-              oshis.map((o) => (
-                <Pressable key={o.id} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: o.id } })} style={{ alignItems: 'center', gap: 6 }}>
-                  <DecoratedPhoto oshi={o} size={size} decor={o.decor} round={false} />
-                  <View style={{ backgroundColor: '#FFFFFFCC', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: T.text }} numberOfLines={1}>
-                      {o.name}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))
-            )}
-          </View>
-          {/* 床とインテリア */}
-          <View style={{ height: '26%', backgroundColor: dark ? '#00000033' : '#FFFFFF88', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingBottom: 14 }}>
-            {props.map((p, i) => (
-              <Text key={`${p.id}-${i}`} style={{ fontSize: i % 2 ? 34 : 42 }}>
-                {p.icon}
-              </Text>
-            ))}
-          </View>
-        </LinearGradient>
+      {header}
+      <View ref={ref} collapsable={false} style={{ borderRadius: 24, overflow: 'hidden', width: w, height: h }}>
+        <DecoCanvas width={w} height={h} layers={layers} oshis={data.oshis} background={<RoomBackground roomId={home.room} width={w} height={h} />} />
       </View>
-
-      {editing ? (
-        <>
-          <Label>お部屋</Label>
-          <ItemPicker type="room" owned={owned} value={home.room ? [home.room] : []} onChange={(ids) => set({ room: ids[0] ?? 'room-pink' })} allowNone={false} />
-          <Label>飾る推し（{MAX_OSHI}人まで）</Label>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {data.oshis.map((o) => {
-              const on = home.oshiIds.includes(o.id);
-              return (
-                <Chip
-                  key={o.id}
-                  label={o.name}
-                  selected={on}
-                  onPress={() => set({ oshiIds: on ? home.oshiIds.filter((x) => x !== o.id) : [...home.oshiIds, o.id].slice(-MAX_OSHI) })}
-                />
-              );
-            })}
-          </View>
-          <Label>インテリア（{MAX_PROPS}つまで）</Label>
-          <ItemPicker type="prop" owned={owned} value={home.props} onChange={(ids) => set({ props: ids })} multi={MAX_PROPS} />
-          <Text style={s.sub}>推しのフレームやスタンプは、推しの画面の「飾り付け」で変えられます。</Text>
-        </>
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="壁紙として保存" style={{ flex: 1 }} onPress={saveImage} />
-            <Button title="アイテム" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/items')} />
-          </View>
-          <Text style={[s.sub, { textAlign: 'center' }]}>
-            ログイン {data.login?.total ?? 0} 日目{next ? ` · あと${next.inDays}日で「${next.item.name}」` : ''}
-          </Text>
-        </>
-      )}
+      {layers.length === 0 ? <Text style={[s.sub, { textAlign: 'center' }]}>右上の「模様替え」から推しやアイテムを自由に飾ろう</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="壁紙として保存" style={{ flex: 1 }} onPress={saveImage} />
+        <Button title="アイテム" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/items')} />
+      </View>
+      <Text style={[s.sub, { textAlign: 'center' }]}>
+        ログイン {data.login?.total ?? 0} 日目{next ? ` · あと${next.inDays}日で「${next.item.name}」` : ''}
+      </Text>
     </ScrollView>
   );
 }

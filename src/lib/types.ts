@@ -20,7 +20,24 @@ export type Decor = {
   frame?: string;
   background?: string;
   effect?: string;
+  /** 旧形式（自由配置の前）。テンプレートの飾りにも使う */
   stickers?: string[];
+  /** 自由配置した飾り */
+  layers?: Layer[];
+};
+
+/** 自由配置の1枚。位置はキャンバスに対する割合（中心座標）、s は基準サイズに対する倍率、r は角度 */
+export type Layer = {
+  key: string;
+  kind: 'item' | 'oshi';
+  /** item ならアイテムID、oshi なら推しID */
+  ref: string;
+  x: number;
+  y: number;
+  s: number;
+  r: number;
+  /** 推し写真のフレーム */
+  frame?: string;
 };
 
 export type LogKind = 'live' | 'event' | 'watch' | 'goods' | 'cafe' | 'other';
@@ -57,8 +74,10 @@ export type HomeState = {
   room?: string;
   /** マイホームに飾る推し（最大3人） */
   oshiIds: string[];
-  /** 部屋に置く小物アイテム */
+  /** 部屋に置く小物アイテム（旧形式） */
   props: string[];
+  /** 自由配置 */
+  layers?: Layer[];
 };
 
 export type Anniversary = {

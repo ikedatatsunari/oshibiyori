@@ -1,7 +1,8 @@
 import { ScrollView, Text, View } from 'react-native';
 
+import { ItemIcon, RarityCard } from '@/components/decor';
 import { Card, s } from '@/components/ui';
-import { ITEM_TYPE_LABELS, ITEMS, nextReward, type ItemType } from '@/lib/items';
+import { ITEM_TYPE_LABELS, ITEMS, nextReward, RARITY, type ItemType } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -26,9 +27,12 @@ export default function Items() {
         </View>
         {next ? (
           <View style={{ gap: 6 }}>
-            <Text style={{ color: T.text, fontWeight: '700' }}>
-              次のプレゼント：{next.item.icon} {next.item.name}（あと{next.inDays}日）
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ItemIcon item={next.item} size={36} />
+              <Text style={{ color: T.text, fontWeight: '700', flex: 1 }}>
+                次のプレゼント：{RARITY[next.item.rarity].label}「{next.item.name}」あと{next.inDays}日
+              </Text>
+            </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: T.accentSoft, overflow: 'hidden' }}>
               <View style={{ width: `${Math.max(6, Math.min(100, progress * 100))}%`, height: 8, backgroundColor: T.accent }} />
             </View>
@@ -49,9 +53,9 @@ export default function Items() {
                 <View
                   key={i.id}
                   accessible
-                  accessibilityLabel={has ? `${i.name}、入手済み` : `${i.name}、未入手。${i.total ? `ログイン${i.total}日目` : `連続${i.streak}日`}でもらえます`}
-                  style={{ width: 76, alignItems: 'center', gap: 4, padding: 8, borderRadius: 14, backgroundColor: has ? T.card : '#F4EEF2' }}>
-                  <Text style={{ fontSize: 28, opacity: has ? 1 : 0.35 }}>{has ? i.icon : '❔'}</Text>
+                  accessibilityLabel={has ? `${RARITY[i.rarity].label} ${i.name}、入手済み` : `${RARITY[i.rarity].label}、未入手。${i.total ? `ログイン${i.total}日目` : `連続${i.streak}日`}でもらえます`}
+                  style={{ width: 78, alignItems: 'center', gap: 3 }}>
+                  <RarityCard item={i} size={74} owned={has} />
                   <Text style={{ fontSize: 11, fontWeight: '700', color: has ? T.text : T.sub }} numberOfLines={1}>
                     {has ? i.name : '？？？'}
                   </Text>

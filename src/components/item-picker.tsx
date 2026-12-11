@@ -1,6 +1,8 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ITEMS, type ItemType } from '@/lib/items';
+import { ITEMS, RARITY, type Item, type ItemType } from '@/lib/items';
+
+import { ItemIcon } from './decor';
 import { T } from '@/lib/theme';
 
 function lockLabel(i: (typeof ITEMS)[number]): string {
@@ -38,20 +40,20 @@ export function ItemPicker({
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
       {allowNone && !multi ? (
-        <Tile icon="∅" name="なし" selected={value.length === 0} onPress={() => onChange([])} />
+        <Tile name="なし" selected={value.length === 0} onPress={() => onChange([])} />
       ) : null}
       {list.map((i) =>
         has.has(i.id) ? (
-          <Tile key={i.id} icon={i.icon} name={i.name} selected={value.includes(i.id)} onPress={() => toggle(i.id)} />
+          <Tile key={i.id} item={i} name={i.name} selected={value.includes(i.id)} onPress={() => toggle(i.id)} />
         ) : (
-          <Tile key={i.id} icon="🔒" name={lockLabel(i)} locked />
+          <Tile key={i.id} name={lockLabel(i)} locked />
         ),
       )}
     </ScrollView>
   );
 }
 
-function Tile({ icon, name, selected, locked, onPress }: { icon: string; name: string; selected?: boolean; locked?: boolean; onPress?: () => void }) {
+function Tile({ item, name, selected, locked, onPress }: { item?: Item; name: string; selected?: boolean; locked?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,10 +70,10 @@ function Tile({ icon, name, selected, locked, onPress }: { icon: string; name: s
         gap: 4,
         backgroundColor: locked ? '#F4EEF2' : T.card,
         borderWidth: 2,
-        borderColor: selected ? T.accent : T.line,
+        borderColor: selected ? T.accent : item ? RARITY[item.rarity].colors[1] + '55' : T.line,
         opacity: locked ? 0.6 : 1,
       }}>
-      <Text style={{ fontSize: 26 }}>{icon}</Text>
+      {item ? <ItemIcon item={item} size={44} /> : <Text style={{ fontSize: 24 }}>{locked ? '🔒' : '∅'}</Text>}
       <Text style={{ fontSize: 11, color: locked ? T.sub : T.text, fontWeight: '600' }} numberOfLines={1}>
         {name}
       </Text>

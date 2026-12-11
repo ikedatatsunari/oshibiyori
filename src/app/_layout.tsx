@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { GiftModal } from '@/components/gift-modal';
 import { StoreProvider, useStore } from '@/lib/store';
@@ -71,9 +72,11 @@ function Root() {
 
 export default function Layout() {
   return (
-    <StoreProvider>
-      <Root />
-    </StoreProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <StoreProvider>
+        <Root />
+      </StoreProvider>
+    </GestureHandlerRootView>
   );
 }
 

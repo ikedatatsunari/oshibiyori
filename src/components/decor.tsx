@@ -4,54 +4,108 @@ import type { ReactNode } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { gradientColors, readableTextColor } from '@/lib/colors';
-import { itemById } from '@/lib/items';
+import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
+import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import type { Decor, Oshi } from '@/lib/types';
 
-/** フレーム付きの推し写真。ステッカーとフレームの飾りを周りに置く */
-export function DecoratedPhoto({ oshi, size, decor, round = true }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean }) {
-  const frame = itemById(decor?.frame);
-  const ring = frame?.colors ?? ['#FFFFFF'];
-  const ringColors = (ring.length >= 2 ? ring : [ring[0], ring[0]]) as [string, string, ...string[]];
-  const pad = Math.max(4, size * 0.05);
-  const radius = round ? size / 2 : size * 0.14;
+type G = [string, string, ...string[]];
+const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[0] ?? '#FFFFFF']);
+
+/** 3Dアイテム画像 */
+export function ItemImg({ name, size, style }: { name?: string; size: number; style?: StyleProp<ViewStyle> }) {
+  const src = name ? ITEM_IMAGES[name as ItemImageName] : undefined;
+  if (!src) return null;
+  return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" />;
+}
+
+/** メタリックな色の並びを作る（明→暗→明で立体感） */
+function metal(colors: string[]): G {
+  if (colors.length >= 3) return [...colors, colors[0]] as unknown as G;
+  const a = colors[0] ?? '#FFFFFF';
+  const b = colors[1] ?? '#D9D2DE';
+  return ['#FFFFFF', a, b, a, '#FFFFFF'];
+}
+
+/** 推し写真＋立体フレーム（メタリック枠・内側の溝・ツヤ・影・3D飾り） */
+export function FramedPhoto({
+  oshi,
+  size,
+  frameId,
+  round = true,
+}: {
+  oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>;
+  size: number;
+  frameId?: string;
+  round?: boolean;
+}) {
+  const frame = itemById(frameId) ?? itemById('frame-simple')!;
+  const pad = Math.max(5, size * 0.07);
+  const radius = round ? size / 2 : size * 0.12;
   const inner = size - pad * 2;
-  const stickers = (decor?.stickers ?? []).map((id) => itemById(id)?.icon).filter(Boolean) as string[];
-  const orn = frame?.ornaments ?? [];
-  const ornPos: StyleProp<ViewStyle>[] = [
-    { top: -size * 0.06, left: size * 0.42 },
-    { top: size * 0.42, right: -size * 0.08 },
-    { bottom: -size * 0.06, left: size * 0.42 },
-    { top: size * 0.42, left: -size * 0.08 },
-  ];
-  const stPos: StyleProp<ViewStyle>[] = [
-    { top: -size * 0.08, right: -size * 0.04 },
-    { bottom: -size * 0.04, left: -size * 0.06 },
-    { top: -size * 0.06, left: -size * 0.04 },
-  ];
   const fc = gradientColors(oshi.colors);
+  const orn = frame.orn ?? [];
+  const ornSize = size * 0.24;
+  const spots: ViewStyle[] = [
+    { top: -ornSize * 0.35, right: size * 0.02 },
+    { bottom: -ornSize * 0.3, left: size * 0.0 },
+    { top: size * 0.4, left: -ornSize * 0.45 },
+    { top: -ornSize * 0.4, left: size * 0.12 },
+  ];
   return (
-    <View style={{ width: size, height: size }} accessible accessibilityRole="image" accessibilityLabel={`${oshi.name}の写真`}>
-      <LinearGradient colors={ringColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: radius, padding: pad }}>
-        {oshi.photoUri ? (
-          <Image source={{ uri: oshi.photoUri }} style={{ width: inner, height: inner, borderRadius: radius - pad }} contentFit="cover" />
-        ) : (
-          <LinearGradient colors={fc} style={{ width: inner, height: inner, borderRadius: radius - pad, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: readableTextColor(fc[0]), fontSize: inner * 0.4, fontWeight: '800' }}>{oshi.name.slice(0, 1) || '♡'}</Text>
-          </LinearGradient>
-        )}
+    <View
+      style={{ width: size, height: size, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`${oshi.name}の写真`}>
+      <LinearGradient colors={metal(frame.colors ?? ['#FFFFFF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: radius, padding: pad }}>
+        {/* 内側の溝 */}
+        <View style={{ flex: 1, borderRadius: radius - pad, padding: Math.max(1.5, size * 0.012), backgroundColor: '#0000002E' }}>
+          {oshi.photoUri ? (
+            <Image source={{ uri: oshi.photoUri }} style={{ flex: 1, borderRadius: radius - pad }} contentFit="cover" />
+          ) : (
+            <LinearGradient colors={fc} style={{ flex: 1, borderRadius: radius - pad, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: readableTextColor(fc[0]), fontSize: inner * 0.4, fontWeight: '800' }}>{oshi.name.slice(0, 1) || '♡'}</Text>
+            </LinearGradient>
+          )}
+        </View>
+        {/* ツヤ */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={['#FFFFFFAA', '#FFFFFF00']}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.5, y: 0.55 }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius }}
+        />
       </LinearGradient>
       {orn.map((o, i) => (
-        <Text key={`o${i}`} style={[{ position: 'absolute', fontSize: size * 0.14 }, ornPos[i % ornPos.length]]}>
-          {o}
-        </Text>
-      ))}
-      {stickers.slice(0, 3).map((st, i) => (
-        <Text key={`s${i}`} style={[{ position: 'absolute', fontSize: size * 0.22 }, stPos[i]]}>
-          {st}
-        </Text>
+        <ItemImg key={`${o}${i}`} name={o} size={ornSize} style={[{ position: 'absolute' }, spots[i % spots.length]]} />
       ))}
     </View>
   );
+}
+
+/** 旧API: フレーム＋スタンプ（テンプレート用） */
+export function DecoratedPhoto({ oshi, size, decor, round = true }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean }) {
+  const stickers = stickerImages(decor).slice(0, 3);
+  const pos: ViewStyle[] = [
+    { top: -size * 0.12, right: -size * 0.08 },
+    { bottom: -size * 0.08, left: -size * 0.1 },
+    { top: -size * 0.1, left: -size * 0.06 },
+  ];
+  return (
+    <View style={{ width: size, height: size }}>
+      <FramedPhoto oshi={oshi} size={size} frameId={decor?.frame} round={round} />
+      {stickers.map((n, i) => (
+        <ItemImg key={`${n}${i}`} name={n} size={size * 0.32} style={[{ position: 'absolute' }, pos[i]]} />
+      ))}
+    </View>
+  );
+}
+
+/** 飾りに使っているスタンプ・インテリアの画像名（自由配置があればそちらを優先） */
+export function stickerImages(decor?: Decor): string[] {
+  const ids = decor?.layers?.length ? decor.layers.filter((l) => l.kind === 'item').map((l) => l.ref) : (decor?.stickers ?? []);
+  return ids.map((id) => itemById(id)?.img).filter((x): x is string => !!x);
 }
 
 /** 背景アイテム（なければ推しカラー）＋エフェクトを敷く */
@@ -61,33 +115,86 @@ export function DecorBackdrop({ colors, decor, style, children }: { colors: stri
   const c = bg?.colors ? gradientColors(bg.colors) : gradientColors(colors);
   return (
     <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ overflow: 'hidden' }, style]}>
-      <Scatter icons={[...(bg?.ornaments ?? []), ...(fx?.ornaments ?? [])]} />
+      <Scatter icons={[...(bg?.orn ?? []), ...(fx?.orn ?? [])]} />
       {children}
     </LinearGradient>
   );
 }
 
 const SPOTS = [
-  { top: '6%', left: '8%' },
-  { top: '12%', right: '10%' },
-  { top: '38%', left: '4%' },
-  { top: '30%', right: '6%' },
-  { bottom: '22%', left: '12%' },
-  { bottom: '10%', right: '14%' },
-  { bottom: '36%', right: '30%' },
-  { top: '20%', left: '40%' },
-  { bottom: '4%', left: '46%' },
+  { top: '5%', left: '6%' },
+  { top: '10%', right: '8%' },
+  { top: '40%', left: '3%' },
+  { top: '30%', right: '4%' },
+  { bottom: '20%', left: '10%' },
+  { bottom: '8%', right: '12%' },
+  { bottom: '34%', right: '26%' },
+  { top: '18%', left: '38%' },
+  { bottom: '3%', left: '44%' },
 ] as const;
 
-export function Scatter({ icons, size = 18 }: { icons: string[]; size?: number }) {
+/** 3D画像を散らす */
+export function Scatter({ icons, size = 22 }: { icons: string[]; size?: number }) {
   if (!icons.length) return null;
   return (
     <>
       {SPOTS.map((p, i) => (
-        <Text key={i} style={{ position: 'absolute', ...p, fontSize: size * (i % 3 === 0 ? 1.2 : 0.85), opacity: 0.9 }} pointerEvents="none">
-          {icons[i % icons.length]}
-        </Text>
+        <View key={i} pointerEvents="none" style={{ position: 'absolute', ...p, opacity: 0.95, transform: [{ rotate: `${(i * 37) % 50 - 25}deg` }] }}>
+          <ItemImg name={icons[i % icons.length]} size={size * (i % 3 === 0 ? 1.4 : 0.9)} />
+        </View>
       ))}
     </>
+  );
+}
+
+/** どの種類のアイテムでも見た目を出す */
+export function ItemIcon({ item, size }: { item: Item; size: number }) {
+  if (item.type === 'frame') {
+    return <FramedPhoto oshi={{ name: '', colors: ['#FFE3EF', '#FFFFFF'] }} size={size * 0.9} frameId={item.id} />;
+  }
+  if (item.type === 'background' || item.type === 'room') {
+    return (
+      <LinearGradient colors={g(item.colors ?? ['#FFE3EF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#0000000F' }}>
+        <ItemImg name={item.orn?.[0]} size={size * 0.5} />
+      </LinearGradient>
+    );
+  }
+  return <ItemImg name={itemImage(item)} size={size} />;
+}
+
+/** レア度つきのカード（コレクション・受け取り演出用） */
+export function RarityCard({ item, size, owned = true }: { item: Item; size: number; owned?: boolean }) {
+  const r = RARITY[item.rarity];
+  return (
+    <View style={{ width: size, alignItems: 'center', gap: 4 }}>
+      <LinearGradient
+        colors={owned ? g(r.colors) : ['#E5E7EB', '#D1D5DB']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{
+          width: size,
+          height: size * 1.15,
+          borderRadius: size * 0.16,
+          padding: 3,
+          shadowColor: owned ? r.glow : '#000',
+          shadowOpacity: owned ? 0.45 : 0.1,
+          shadowRadius: owned && item.rarity !== 'N' ? 10 : 4,
+          shadowOffset: { width: 0, height: 3 },
+        }}>
+        <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: owned ? '#FFFFFFE6' : '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+          {owned ? <ItemIcon item={item} size={size * 0.72} /> : <Text style={{ fontSize: size * 0.34, opacity: 0.35 }}>？</Text>}
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#FFFFFF99', '#FFFFFF00']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.6, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: size * 0.14 }}
+          />
+        </View>
+        <View style={{ position: 'absolute', top: 4, left: 6, backgroundColor: owned ? r.glow : '#9CA3AF', borderRadius: 6, paddingHorizontal: 5 }}>
+          <Text style={{ color: '#fff', fontSize: Math.max(9, size * 0.12), fontWeight: '900' }}>{r.label}</Text>
+        </View>
+      </LinearGradient>
+    </View>
   );
 }

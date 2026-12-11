@@ -13,9 +13,9 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 const MENU = [
-  { icon: '🏠', label: 'マイホーム', href: '/myhome' },
-  { icon: '📝', label: '推し活ログ', href: '/log' },
   { icon: '📅', label: 'カレンダー', href: '/calendar' },
+  { icon: '📝', label: '推し活ログ', href: '/log' },
+  { icon: '🏠', label: 'マイホーム', href: '/myhome' },
   { icon: '🎁', label: 'アイテム', href: '/items' },
   { icon: '🎨', label: '着せ替え', href: '/settings' },
 ] as const;

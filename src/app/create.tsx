@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
@@ -8,6 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 import { FONTS, TEMPLATES, TemplateView, type TemplateHandle, type TemplateKind } from '@/components/templates';
 import { Button, Chip, Label, s } from '@/components/ui';
 import { upcoming } from '@/lib/dates';
+import { EXTRA_FONTS } from '@/lib/fonts';
 import { useOshi, useStore } from '@/lib/store';
 
 export default function Create() {
@@ -26,6 +28,8 @@ export default function Create() {
   const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
   const [kind, setKind] = useState<TemplateKind>('celebrate');
   const [font, setFont] = useState('default');
+  // 追加フォントはこの画面を開いたときに読み込む（読み込み前は標準フォントで表示）
+  const [fontsReady] = useFonts(EXTRA_FONTS);
   const [busy, setBusy] = useState(false);
   const ref = useRef<TemplateHandle>(null);
   const { width } = useWindowDimensions();
@@ -101,7 +105,7 @@ export default function Create() {
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: size.w * scale, height: size.h * scale, borderRadius: 16, overflow: 'hidden' }}>
           <View style={{ width: size.w, height: size.h, transform: [{ scale }], transformOrigin: 'top left' }}>
-            <TemplateView ref={ref} kind={kind} oshi={oshi} anniversary={anniversary} today={new Date()} font={font} />
+            <TemplateView ref={ref} kind={kind} oshi={oshi} anniversary={anniversary} today={new Date()} font={fontsReady ? font : 'default'} />
           </View>
         </View>
       </View>
