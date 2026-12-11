@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
 import { NOTIFY_HOUR } from './config';
-import { upcoming, yearsAt } from './dates';
+import { upcoming, withMilestones, yearsAt } from './dates';
 import type { Anniversary, AppData } from './types';
 
 // iOS は予約できる通知が最大64件。余裕を持って60件までにする
@@ -34,18 +34,21 @@ function milestone(a: Anniversary, on: Date): string {
 export function buildMessages(data: AppData, today: Date) {
   const names = new Map(data.oshis.map((o) => [o.id, o.name]));
   const out: { at: Date; title: string; body: string; anniversaryId: string; oshiId: string }[] = [];
-  for (const item of upcoming(data.anniversaries, today)) {
+  for (const item of upcoming(withMilestones(data.anniversaries), today)) {
     if (item.days > 365) continue;
     const a = item.anniversary;
     const name = names.get(a.oshiId) ?? '推し';
     const dayAt = new Date(item.date.getFullYear(), item.date.getMonth(), item.date.getDate(), NOTIFY_HOUR);
     const eveAt = new Date(dayAt.getTime() - 86_400_000);
     const m = milestone(a, item.date);
+    // キリ番は「〇〇を推して100日目」と読めるようにする
+    const what = a.milestone && a.kind === 'oshi-start' ? `${name}を${a.title}` : `${name}の${a.title}${m}`;
+    const lead = a.milestone && a.kind === 'oshi-start' ? ['明日で', '今日で'] : ['明日は', '今日は'];
     if (eveAt > new Date()) {
-      out.push({ at: eveAt, title: `明日は${name}の${a.title}${m}`, body: '前日のうちに画像を準備しておこう', anniversaryId: a.id, oshiId: a.oshiId });
+      out.push({ at: eveAt, title: `${lead[0]}${what}`, body: '前日のうちに画像を準備しておこう', anniversaryId: a.id, oshiId: a.oshiId });
     }
     if (dayAt > new Date()) {
-      out.push({ at: dayAt, title: `今日は${name}の${a.title}${m} 🎉`, body: 'タップしてお祝い画像を作ろう', anniversaryId: a.id, oshiId: a.oshiId });
+      out.push({ at: dayAt, title: `${lead[1]}${what} 🎉`, body: 'タップしてお祝い画像を作ろう', anniversaryId: a.id, oshiId: a.oshiId });
     }
   }
   return out.sort((x, y) => x.at.getTime() - y.at.getTime()).slice(0, MAX_PENDING);

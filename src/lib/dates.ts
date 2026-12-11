@@ -94,3 +94,53 @@ const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 export function formatJP(date: Date): string {
   return `${date.getMonth() + 1}月${date.getDate()}日(${WEEK[date.getDay()]})`;
 }
+
+export function addDays(date: Date, n: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+}
+
+/** 自動でお祝いするキリ番（基準日を1日目として数える） */
+export const MILESTONE_DAYS = [100, 200, 300, 365, 500, 777, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7777, 10000];
+
+function milestoneTitle(kind: Anniversary['kind'], n: number): string {
+  return kind === 'debut' ? `デビュー${n.toLocaleString('ja-JP')}日目` : `推して${n.toLocaleString('ja-JP')}日目`;
+}
+
+/** 推し始めた日・デビュー日から、キリ番の仮記念日を作る */
+export function milestonesOf(a: Anniversary): Anniversary[] {
+  if (a.kind !== 'oshi-start' && a.kind !== 'debut') return [];
+  if (a.milestone) return [];
+  const base = toLocalDate(parseYMD(a.date));
+  return MILESTONE_DAYS.map((n) => ({
+    id: `${a.id}~${n}`,
+    oshiId: a.oshiId,
+    kind: a.kind,
+    title: milestoneTitle(a.kind, n),
+    date: formatYMD(addDays(base, n - 1)),
+    repeatYearly: false,
+    milestone: n,
+    sourceId: a.id,
+  }));
+}
+
+/** 登録された記念日にキリ番を足したもの */
+export function withMilestones(list: Anniversary[]): Anniversary[] {
+  return [...list, ...list.flatMap(milestonesOf)];
+}
+
+/** 指定月（month は 1〜12）に当たる記念日を日付ごとにまとめる */
+export function occurrencesInMonth(list: Anniversary[], year: number, month: number): Map<number, Anniversary[]> {
+  const out = new Map<number, Anniversary[]>();
+  const push = (day: number, a: Anniversary) => out.set(day, [...(out.get(day) ?? []), a]);
+  for (const a of list) {
+    const base = parseYMD(a.date);
+    if (a.repeatYearly) {
+      if (year < base.y) continue;
+      const d = occurrenceInYear(base, year);
+      if (d.getMonth() + 1 === month) push(d.getDate(), a);
+    } else if (base.y === year && base.m === month) {
+      push(base.d, a);
+    }
+  }
+  return out;
+}

@@ -21,6 +21,10 @@ export type Anniversary = {
   date: string;
   /** true なら毎年くり返す（誕生日・記念日）。false は単発イベント */
   repeatYearly: boolean;
+  /** キリ番（推し始めて100日など）として自動生成された仮の記念日なら、その日数。保存はしない */
+  milestone?: number;
+  /** 自動生成元の記念日 ID */
+  sourceId?: string;
 };
 
 export type AppData = {

@@ -39,7 +39,18 @@ function Root() {
           contentStyle: { backgroundColor: T.bg },
           headerBackButtonDisplayMode: 'minimal',
         }}>
-        <Stack.Screen name="index" options={{ title: '推し日和' }} />
+        <Stack.Screen
+          name="index"
+          options={{
+            title: '推し日和',
+            headerRight: () => (
+              <Pressable accessibilityRole="button" accessibilityLabel="カレンダー" hitSlop={12} onPress={() => router.push('/calendar')}>
+                <Text style={{ fontSize: 22 }}>📅</Text>
+              </Pressable>
+            ),
+          }}
+        />
+        <Stack.Screen name="calendar" options={{ title: 'カレンダー' }} />
         <Stack.Screen name="oshi/edit" options={{ title: '推しを登録', presentation: 'modal' }} />
         <Stack.Screen name="oshi/[id]" options={{ title: '' }} />
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />

@@ -55,3 +55,33 @@ test('countdown labels', () => {
   assert.equal(countdownLabel(1), '明日');
   assert.equal(countdownLabel(5), 'あと5日');
 });
+
+import { milestonesOf, withMilestones, occurrencesInMonth } from '../src/lib/dates.ts';
+
+const start = { id: 's', oshiId: 'o', kind: 'oshi-start' as const, title: '推し始めた日', date: '2026-01-01', repeatYearly: true };
+
+test('milestones: day 1 is the start date, so day 100 is +99', () => {
+  const ms = milestonesOf(start);
+  const m100 = ms.find((x) => x.milestone === 100)!;
+  assert.equal(m100.date, '2026-04-10');
+  assert.equal(m100.title, '推して100日目');
+  assert.equal(m100.repeatYearly, false);
+  assert.equal(milestonesOf({ ...start, kind: 'birthday' }).length, 0);
+});
+
+test('milestones show up in upcoming and past ones drop out', () => {
+  const list = upcoming(withMilestones([start]), d(2026, 4, 1));
+  assert.equal(list[0].anniversary.title, '推して100日目');
+  assert.equal(list[0].days, 9);
+  assert.ok(!list.some((x) => x.anniversary.milestone === 100 && x.days < 0));
+});
+
+test('occurrencesInMonth: yearly and one-off, not before base year', () => {
+  const list = [
+    { ...start, id: 'b', kind: 'birthday' as const, date: '2000-12-24' },
+    { ...start, id: 'e', kind: 'event' as const, date: '2026-12-05', repeatYearly: false },
+  ];
+  const m = occurrencesInMonth(list, 2026, 12);
+  assert.deepEqual([...m.keys()].sort((a, b) => a - b), [5, 24]);
+  assert.equal(occurrencesInMonth(list, 1999, 12).size, 0);
+});

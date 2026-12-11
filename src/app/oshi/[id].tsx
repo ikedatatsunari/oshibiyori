@@ -12,7 +12,7 @@ import { KIND_LABELS } from '@/lib/types';
 export default function OshiDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const oshi = useOshi(id);
-  const { data, setWidgetOshi } = useStore();
+  const { data, all, setWidgetOshi } = useStore();
   if (!oshi) return null;
 
   const today = new Date();
@@ -24,6 +24,7 @@ export default function OshiDetail() {
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
   });
   const start = mine.find((a) => a.kind === 'oshi-start');
+  const nextMilestones = upcoming(all.filter((a) => a.milestone && a.oshiId === oshi.id), today).slice(0, 3);
   const fg = readableTextColor(oshi.colors[0] ?? '#FF6FA5');
   const isWidget = data.widgetOshiId === oshi.id;
 
@@ -80,6 +81,31 @@ export default function OshiDetail() {
             );
           })}
         </Card>
+      )}
+
+      {nextMilestones.length > 0 ? (
+        <>
+          <Text style={s.h2}>次のキリ番</Text>
+          <Card style={{ gap: 12 }}>
+            {nextMilestones.map((x) => (
+              <Pressable
+                key={x.anniversary.id}
+                accessibilityRole="button"
+                accessibilityHint="お祝い画像を作る"
+                onPress={() => router.push({ pathname: '/create', params: { oshiId: oshi.id, anniversaryId: x.anniversary.id } })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontSize: 18 }}>🎖️</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: T.text, fontWeight: '700' }}>{x.anniversary.title}</Text>
+                  <Text style={s.sub}>{formatJP(x.date)} · 自動でお知らせします</Text>
+                </View>
+                <Text style={{ color: T.accent, fontWeight: '800' }}>{countdownLabel(x.days)}</Text>
+              </Pressable>
+            ))}
+          </Card>
+        </>
+      ) : start ? null : (
+        <Text style={s.sub}>「推し始めた日」かデビュー日を登録すると、100日・1000日などのキリ番も自動でお祝いします。</Text>
       )}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

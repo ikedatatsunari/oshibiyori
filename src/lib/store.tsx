@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { withMilestones } from './dates';
 import { rescheduleNotifications } from './notifications';
 import { deleteFileQuietly } from './photos';
 import type { Anniversary, AppData, Oshi } from './types';
@@ -16,6 +17,8 @@ export function newId(): string {
 type Store = {
   ready: boolean;
   data: AppData;
+  /** 登録した記念日＋自動のキリ番 */
+  all: Anniversary[];
   saveOshi: (o: Oshi) => void;
   deleteOshi: (id: string) => void;
   saveAnniversary: (a: Anniversary) => void;
@@ -93,9 +96,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, widgetOshiId: id }));
   }, []);
 
+  const all = useMemo(() => withMilestones(data.anniversaries), [data.anniversaries]);
   const value = useMemo(
-    () => ({ ready, data, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi }),
-    [ready, data, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi],
+    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi }),
+    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

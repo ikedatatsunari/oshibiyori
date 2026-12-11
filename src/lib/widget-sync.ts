@@ -1,13 +1,13 @@
 import OshiWidget, { type OshiWidgetProps } from '../widgets/OshiWidget';
 import { readableTextColor } from './colors';
-import { countdownLabel, formatJP, upcoming } from './dates';
+import { countdownLabel, formatJP, upcoming, withMilestones } from './dates';
 import type { AppData } from './types';
 
 const DAYS_AHEAD = 30;
 
 /** 指定日時点でウィジェットに出す内容を作る（純粋関数。テスト対象） */
 export function widgetPropsFor(data: AppData, on: Date): OshiWidgetProps {
-  const items = upcoming(data.anniversaries, on);
+  const items = upcoming(withMilestones(data.anniversaries), on);
   const oshiId = data.widgetOshiId ?? items[0]?.anniversary.oshiId ?? data.oshis[0]?.id;
   const oshi = data.oshis.find((o) => o.id === oshiId);
   if (!oshi) {
@@ -16,7 +16,7 @@ export function widgetPropsFor(data: AppData, on: Date): OshiWidgetProps {
   const events = items
     .filter((x) => x.anniversary.oshiId === oshi.id)
     .slice(0, 2)
-    .map((x) => ({ title: x.anniversary.title, countdown: countdownLabel(x.days), dateLabel: formatJP(x.date) }));
+    .map((x) => ({ title: x.anniversary.title, countdown: countdownLabel(x.days), dateLabel: formatJP(x.date), days: x.days }));
   const colors = oshi.colors.length ? oshi.colors : ['#FF6FA5'];
   return {
     empty: false,

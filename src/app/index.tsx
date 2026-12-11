@@ -25,9 +25,9 @@ function FooterLinks() {
 }
 
 export default function Home() {
-  const { data } = useStore();
+  const { data, all } = useStore();
   const today = new Date();
-  const list = useMemo(() => upcoming(data.anniversaries, new Date()), [data.anniversaries]);
+  const list = useMemo(() => upcoming(all, new Date()), [all]);
   const oshiById = new Map(data.oshis.map((o) => [o.id, o]));
 
   if (data.oshis.length === 0) {

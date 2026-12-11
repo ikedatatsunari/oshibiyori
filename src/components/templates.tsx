@@ -20,6 +20,7 @@ export type TemplateHandle = ComponentRef<typeof View>;
 type Props = { kind: TemplateKind; oshi: Oshi; anniversary?: Anniversary; today: Date; ref?: Ref<TemplateHandle> };
 
 function headline(a: Anniversary | undefined): string {
+  if (a?.milestone) return `${a.milestone.toLocaleString('en-US')} DAYS`;
   switch (a?.kind) {
     case 'birthday':
       return 'HAPPY BIRTHDAY';
@@ -34,6 +35,7 @@ function headline(a: Anniversary | undefined): string {
 
 function subline(a: Anniversary | undefined, on: Date): string {
   if (!a) return '';
+  if (a.milestone) return a.kind === 'oshi-start' ? `${a.title}、ありがとう` : `${a.title}おめでとう`;
   if (!a.repeatYearly) return a.title;
   const n = yearsAt(a.date, on);
   if (n <= 0) return a.title;

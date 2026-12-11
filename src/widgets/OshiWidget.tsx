@@ -1,4 +1,4 @@
-import { HStack, Image, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { AccessoryWidgetBackground, HStack, Image, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   aspectRatio,
   clipShape,
@@ -15,7 +15,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
-export type OshiWidgetEvent = { title: string; countdown: string; dateLabel: string };
+export type OshiWidgetEvent = { title: string; countdown: string; dateLabel: string; days: number };
 
 export type OshiWidgetProps = {
   empty: boolean;
@@ -46,6 +46,53 @@ const OshiWidget = (props: OshiWidgetProps, env: WidgetEnvironment) => {
   }
 
   const first = props.events[0];
+  const family = env.widgetFamily;
+
+  // ── ロック画面（iOS 16+）。色は OS が単色に変換するので文字の濃淡だけで組む ──
+  if (family === 'accessoryInline') {
+    return (
+      <Text modifiers={[containerBackground('#00000000', 'widget')]}>
+        {props.empty || !first ? '推し日和' : first.days === 0 ? `🎉 今日は${props.name}の${first.title}` : `♡ ${props.name} ${first.title}まで${first.days}日`}
+      </Text>
+    );
+  }
+  if (family === 'accessoryCircular') {
+    return (
+      <ZStack modifiers={[containerBackground('#00000000', 'widget')]}>
+        <AccessoryWidgetBackground />
+        {props.empty || !first ? (
+          <Image systemName="heart.fill" size={22} />
+        ) : first.days === 0 ? (
+          <VStack spacing={0}>
+            <Image systemName="party.popper.fill" size={16} />
+            <Text modifiers={[font({ size: 11, weight: 'bold' })]}>今日</Text>
+          </VStack>
+        ) : (
+          <VStack spacing={-2}>
+            <Text modifiers={[font({ size: 9, weight: 'semibold' })]}>あと</Text>
+            <Text modifiers={[font({ size: 20, weight: 'heavy', design: 'rounded' }), minimumScaleFactor(0.5), lineLimit(1)]}>{`${first.days}`}</Text>
+            <Text modifiers={[font({ size: 9, weight: 'semibold' })]}>日</Text>
+          </VStack>
+        )}
+      </ZStack>
+    );
+  }
+  if (family === 'accessoryRectangular') {
+    return (
+      <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget')]}>
+        <Text modifiers={[font({ size: 13, weight: 'bold' }), lineLimit(1)]}>{props.empty ? '推し日和' : `♡ ${props.name}`}</Text>
+        {first ? (
+          <VStack alignment="leading" spacing={0}>
+            <Text modifiers={[font({ size: 20, weight: 'heavy', design: 'rounded' }), lineLimit(1), minimumScaleFactor(0.6)]}>{first.countdown}</Text>
+            <Text modifiers={[font({ size: 12 }), lineLimit(1), opacity(0.85)]}>{`${first.title} · ${first.dateLabel}`}</Text>
+          </VStack>
+        ) : (
+          <Text modifiers={[font({ size: 12 }), opacity(0.85)]}>記念日を追加しよう</Text>
+        )}
+      </VStack>
+    );
+  }
+
   const photo = props.photoUri ? (
     <Image
       uiImage={props.photoUri}
@@ -55,7 +102,7 @@ const OshiWidget = (props: OshiWidgetProps, env: WidgetEnvironment) => {
     <Image systemName="heart.fill" size={28} color={props.textColor} />
   );
 
-  if (env.widgetFamily === 'systemMedium') {
+  if (family === 'systemMedium') {
     const bigPhoto = props.photoUri ? (
       <Image
         uiImage={props.photoUri}

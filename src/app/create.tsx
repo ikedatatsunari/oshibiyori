@@ -7,13 +7,22 @@ import { captureRef } from 'react-native-view-shot';
 
 import { TEMPLATES, TemplateView, type TemplateHandle, type TemplateKind } from '@/components/templates';
 import { Button, Chip, Label, s } from '@/components/ui';
+import { upcoming } from '@/lib/dates';
 import { useOshi, useStore } from '@/lib/store';
 
 export default function Create() {
   const params = useLocalSearchParams<{ oshiId: string; anniversaryId?: string }>();
   const oshi = useOshi(params.oshiId);
-  const { data } = useStore();
-  const mine = data.anniversaries.filter((a) => a.oshiId === params.oshiId);
+  const { data, all } = useStore();
+  // 登録した記念日＋直近のキリ番（通知から来たキリ番も含める）
+  const today0 = new Date();
+  const nextMs = upcoming(all.filter((a) => a.milestone && a.oshiId === params.oshiId), today0).slice(0, 2).map((x) => x.anniversary);
+  const fromParam = all.find((a) => a.id === params.anniversaryId && a.milestone);
+  const mine = [
+    ...data.anniversaries.filter((a) => a.oshiId === params.oshiId),
+    ...nextMs,
+    ...(fromParam && !nextMs.includes(fromParam) ? [fromParam] : []),
+  ];
   const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
   const [kind, setKind] = useState<TemplateKind>('celebrate');
   const [busy, setBusy] = useState(false);
