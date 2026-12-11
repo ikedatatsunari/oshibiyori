@@ -4,6 +4,7 @@ import type { ComponentRef, Ref } from 'react';
 import { Text, View } from 'react-native';
 
 import { gradientColors, lighten, readableTextColor } from '@/lib/colors';
+import { CHARA, CHARA_IMAGES } from '@/lib/chara';
 import { APP_NAME } from '@/lib/config';
 import { itemById } from '@/lib/items';
 import { DecoratedPhoto, ItemImg, Scatter, stickerImages } from './decor';
@@ -26,10 +27,14 @@ export type TemplateKind =
   | 'story'
   | 'icon'
   | 'bday'
-  | 'stage';
+  | 'stage'
+  | 'ryusei'
+  | 'ryusei-wall';
 
 export const TEMPLATES: { kind: TemplateKind; label: string; size: { w: number; h: number } }[] = [
   { kind: 'celebrate', label: 'お祝い', size: { w: 320, h: 320 } },
+  { kind: 'ryusei', label: '💙龍青コラボ', size: { w: 320, h: 400 } },
+  { kind: 'ryusei-wall', label: '💙龍青コラボ壁紙', size: { w: 300, h: 650 } },
   { kind: 'countdown', label: 'カウントダウン', size: { w: 320, h: 400 } },
   { kind: 'wallpaper', label: '壁紙', size: { w: 300, h: 650 } },
   { kind: 'polaroid', label: 'チェキ風', size: { w: 300, h: 370 } },
@@ -88,7 +93,7 @@ function headline(a: Anniversary | undefined): string {
 function subline(a: Anniversary | undefined, on: Date): string {
   if (!a) return '';
   if (a.milestone) return a.kind === 'oshi-start' ? `${a.title}、ありがとう` : `${a.title}おめでとう`;
-  if (!a.repeatYearly) return a.title;
+  if (!a.repeatYearly || a.noYear) return a.title;
   const n = yearsAt(a.date, on);
   if (n <= 0) return a.title;
   if (a.kind === 'birthday') return `${n}歳のお誕生日おめでとう`;
@@ -431,6 +436,50 @@ export function TemplateView({ kind, oshi, anniversary, today, font, ref }: Prop
           <ItemImg name="microphone" size={64} style={{ position: 'absolute', bottom: 18, left: 18, transform: [{ rotate: '-20deg' }] }} />
           <ItemImg name="sparkles" size={52} style={{ position: 'absolute', top: 18, right: 18 }} />
           <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 26, backgroundColor: '#2A2347' }} />
+        </View>
+      ) : null}
+
+      {kind === 'ryusei' || kind === 'ryusei-wall' ? (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <LinearGradient colors={CHARA.theme.bg as [string, string, ...string[]]} start={{ x: 0.6, y: 0 }} end={{ x: 0.4, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+          {/* グリッド */}
+          {Array.from({ length: 12 }, (_, i) => (
+            <View key={`v${i}`} style={{ position: 'absolute', top: 0, bottom: 0, left: i * 30, width: 1, backgroundColor: '#1E9BFF14' }} />
+          ))}
+          {Array.from({ length: 24 }, (_, i) => (
+            <View key={`h${i}`} style={{ position: 'absolute', left: 0, right: 0, top: i * 30, height: 1, backgroundColor: '#1E9BFF14' }} />
+          ))}
+          {/* 発光リング */}
+          <View
+            style={{
+              position: 'absolute',
+              left: kind === 'ryusei' ? 70 : 40,
+              top: kind === 'ryusei' ? 40 : 150,
+              width: kind === 'ryusei' ? 230 : 220,
+              height: kind === 'ryusei' ? 230 : 220,
+              borderRadius: 120,
+              borderWidth: 4,
+              borderColor: CHARA.theme.glow,
+              shadowColor: CHARA.color,
+              shadowOpacity: 1,
+              shadowRadius: 18,
+            }}
+          />
+          {/* あなたの推し */}
+          <View style={{ position: 'absolute', left: kind === 'ryusei' ? 120 : 75, top: kind === 'ryusei' ? 80 : 185 }}>
+            <Photo oshi={oshi} size={kind === 'ryusei' ? 150 : 150} radius={75} ring={CHARA.theme.glow} />
+          </View>
+          {/* 龍青 */}
+          <Image source={CHARA_IMAGES.ryusei_chibi} style={{ position: 'absolute', left: kind === 'ryusei' ? 6 : 150, top: kind === 'ryusei' ? 150 : 330, width: 120, height: 182 }} contentFit="contain" />
+          <View style={{ position: 'absolute', left: 16, right: 16, bottom: kind === 'ryusei' ? 18 : 70, alignItems: kind === 'ryusei' ? 'flex-end' : 'center', gap: 4 }}>
+            <Text style={[{ color: '#FFFFFF', fontSize: 24, fontWeight: '900', textShadowColor: CHARA.color, textShadowRadius: 12 }, F]} numberOfLines={1} adjustsFontSizeToFit>
+              {oshi.name}
+            </Text>
+            <Text style={[{ color: CHARA.theme.text, fontSize: 13, fontWeight: '800', textShadowColor: CHARA.color, textShadowRadius: 8 }, F]} numberOfLines={1}>
+              {anniversary && days !== null ? `${anniversary.title} ${countdownLabel(days)}` : CHARA.catch}
+            </Text>
+            <Text style={[{ color: '#7FCAFF', fontSize: 9, letterSpacing: 3 }, F]}>with {CHARA.shortName}</Text>
+          </View>
         </View>
       ) : null}
 

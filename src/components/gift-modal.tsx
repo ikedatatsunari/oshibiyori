@@ -13,7 +13,8 @@ import { RarityCard } from './decor';
 /** ログインでもらえたアイテムの受け取り画面（推しを1人以上登録してから表示） */
 export function GiftModal() {
   const { gift, clearGift, data } = useStore();
-  const visible = gift.length > 0 && data.oshis.length > 0;
+  // チュートリアルが終わってから出す
+  const visible = gift.length > 0 && data.oshis.length > 0 && !!data.tutorialDone;
   const [pop] = useState(() => new Animated.Value(0));
   const [spin] = useState(() => new Animated.Value(0));
   const best = gift.some((i) => i.rarity === 'SSR') ? 'SSR' : gift.some((i) => i.rarity === 'SR') ? 'SR' : undefined;

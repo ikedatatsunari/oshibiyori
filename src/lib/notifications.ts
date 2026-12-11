@@ -25,7 +25,7 @@ export async function ensurePermission(): Promise<boolean> {
 }
 
 function milestone(a: Anniversary, on: Date): string {
-  if (!a.repeatYearly) return '';
+  if (!a.repeatYearly || a.noYear) return '';
   const n = yearsAt(a.date, on);
   if (n <= 0) return '';
   return a.kind === 'birthday' ? `（${n}歳）` : `（${n}周年）`;

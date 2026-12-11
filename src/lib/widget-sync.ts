@@ -1,4 +1,5 @@
 import OshiWidget, { type OshiWidgetProps } from '../widgets/OshiWidget';
+import { CHARA } from './chara';
 import { lighten, readableTextColor } from './colors';
 import { countdownLabel, formatJP, upcoming, withMilestones } from './dates';
 import type { AppData, WidgetStyle } from './types';
@@ -8,6 +9,7 @@ export const WIDGET_STYLES: { id: WidgetStyle; label: string }[] = [
   { id: 'pastel', label: 'パステル' },
   { id: 'light', label: 'ホワイト' },
   { id: 'dark', label: 'ダーク' },
+  { id: 'ryusei', label: '龍青コラボ' },
 ];
 
 /** 着せ替えに応じた背景色と文字色 */
@@ -22,6 +24,8 @@ export function widgetPalette(style: WidgetStyle | undefined, oshiColors: string
       return { colors: ['#FFFFFF', lighten(base[0], 0.88)], textColor: '#2B2233' };
     case 'dark':
       return { colors: ['#1F1B24', '#2E2838'], textColor: '#FFFFFF' };
+    case 'ryusei':
+      return { colors: CHARA.theme.bg, textColor: CHARA.theme.text };
     default:
       return { colors: base, textColor: readableTextColor(base[0]) };
   }

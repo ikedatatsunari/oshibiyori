@@ -11,7 +11,7 @@ import type { Anniversary } from '@/lib/types';
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
 function detail(a: Anniversary, on: Date): string {
-  if (a.milestone || !a.repeatYearly) return '';
+  if (a.milestone || !a.repeatYearly || a.noYear) return '';
   const n = yearsAt(a.date, on);
   if (n <= 0) return '';
   return a.kind === 'birthday' ? `（${n}歳）` : `（${n}周年）`;

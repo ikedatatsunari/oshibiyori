@@ -56,7 +56,7 @@ export type LogEntry = {
   amount?: number;
 };
 
-export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark';
+export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
 
 export type LoginState = {
   /** ログインした日数の合計 */
@@ -93,6 +93,8 @@ export type Anniversary = {
   milestone?: number;
   /** 自動生成元の記念日 ID */
   sourceId?: string;
+  /** 生まれ年が不明（年齢・周年を出さない） */
+  noYear?: boolean;
 };
 
 export type AppData = {
@@ -107,6 +109,8 @@ export type AppData = {
   home?: HomeState;
   /** 月の推し活予算（円） */
   budget?: number;
+  /** 初回チュートリアルを見たか */
+  tutorialDone?: boolean;
 };
 
 export const LOG_KINDS: Record<LogKind, { label: string; icon: string }> = {

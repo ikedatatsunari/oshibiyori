@@ -1,14 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Card, OshiAvatar, s } from '@/components/ui';
+import { Tutorial } from '@/components/tutorial';
+import { Button, Card, OshiAvatar, s } from '@/components/ui';
+import { CHARA } from '@/lib/chara';
+import { useState } from 'react';
 import { countdownLabel, upcoming } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
 
 export default function Settings() {
-  const { data, all, update } = useStore();
+  const { data, all, update, addChara } = useStore();
+  const [guide, setGuide] = useState(false);
+  const hasChara = data.oshis.some((o) => o.id === CHARA.id);
   const current = data.widgetStyle ?? 'gradient';
   const items = upcoming(all, new Date());
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
@@ -61,6 +66,14 @@ export default function Settings() {
         <Text style={s.sub}>ロック画面：ロック画面を長押し →「カスタマイズ」→ ロック画面 → 時計の下の枠 →「推し日和」</Text>
         <Text style={s.sub}>表示する推しは、推しの画面の「ウィジェットに表示」で選べます。</Text>
       </Card>
+
+      <Card style={{ gap: 10 }}>
+        <Text style={s.h2}>公式キャラクター {CHARA.name}</Text>
+        <Text style={s.sub}>「{CHARA.catch}」</Text>
+        <Button title={`${CHARA.shortName}に使い方を聞く`} kind="secondary" onPress={() => setGuide(true)} />
+        {hasChara ? null : <Button title={`${CHARA.shortName}を推しに追加する`} kind="secondary" onPress={addChara} />}
+      </Card>
+      <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );
 }

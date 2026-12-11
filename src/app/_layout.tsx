@@ -7,6 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { GiftModal } from '@/components/gift-modal';
+import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -65,6 +66,7 @@ function Root() {
         <Stack.Screen name="create" options={{ title: '画像を作る' }} />
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
       </Stack>
+      <FirstRunTutorial />
       <GiftModal />
     </>
   );

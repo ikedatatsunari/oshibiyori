@@ -45,6 +45,10 @@ export function itemImage(i: Item): string | undefined {
 }
 
 export const ITEMS: Item[] = [
+  // 公式キャラクター（画像は src/lib/chara.ts で差し替え）
+  { id: 'st-ryusei', type: 'sticker', name: '龍青', rarity: 'SSR', img: 'ryusei_sticker', total: 1 },
+  { id: 'room-ryusei', type: 'room', name: '蒼夜の部屋', rarity: 'SSR', total: 1, colors: ['#050913', '#0A1633', '#10306B'], orn: ['crescent_moon', 'sparkles'] },
+  { id: 'frame-ryusei', type: 'frame', name: '蒼のリング', rarity: 'SSR', total: 1, colors: ['#BFE3FF', '#3FB4FF', '#1E9BFF', '#0A1633'], orn: ['sparkles'] },
   { id: 'frame-simple', type: 'frame', name: 'ホワイト', rarity: 'N', total: 1, colors: ['#FFFFFF', '#E9E4EC'] },
   { id: 'bg-pastel', type: 'background', name: 'パステル', rarity: 'N', total: 1, colors: ['#FFD6E8', '#E3D9FF'] },
   { id: 'st-ribbon', type: 'sticker', name: 'リボン', rarity: 'N', img: 'ribbon', total: 1 },

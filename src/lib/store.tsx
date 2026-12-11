@@ -3,7 +3,9 @@ import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { withMilestones } from './dates';
+import { CHARA } from './chara';
 import { recordLogin, type Item } from './items';
+import { attachCharaPhoto, charaSeed } from './seed';
 import { rescheduleNotifications } from './notifications';
 import { deleteFileQuietly } from './photos';
 import type { Anniversary, AppData, LogEntry, Oshi } from './types';
@@ -33,6 +35,7 @@ type Store = {
   /** 今日のログインでもらえたアイテム（受け取り画面用） */
   gift: Item[];
   clearGift: () => void;
+  addChara: () => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -66,7 +69,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
-        if (raw) setData({ ...EMPTY, ...JSON.parse(raw) });
+        if (raw) {
+          setData({ ...EMPTY, ...JSON.parse(raw) });
+        } else {
+          // 初回起動：公式キャラの龍青を最初の推しとして入れておく（あとから編集・削除できる）
+          setData({ ...EMPTY, ...charaSeed(new Date()) });
+          attachCharaPhoto()
+            .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => (o.id === CHARA.id && !o.photoUri ? { ...o, ...p } : o)) })))
+            .catch(() => {});
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -147,10 +158,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
   const clearGift = useCallback(() => setGift([]), []);
 
+  /** 龍青をあとから推しに追加する（すでにいれば何もしない） */
+  const addChara = useCallback(() => {
+    const seed = charaSeed(new Date());
+    setData((d) => (d.oshis.some((o) => o.id === CHARA.id) ? d : { ...d, oshis: [...d.oshis, ...seed.oshis], anniversaries: [...d.anniversaries, ...seed.anniversaries] }));
+    attachCharaPhoto()
+      .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => (o.id === CHARA.id && !o.photoUri ? { ...o, ...p } : o)) })))
+      .catch(() => {});
+  }, []);
+
   const all = useMemo(() => withMilestones(data.anniversaries), [data.anniversaries]);
   const value = useMemo(
-    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift }),
-    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift],
+    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift, addChara }),
+    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift, addChara],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

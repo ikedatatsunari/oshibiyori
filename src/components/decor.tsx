@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { gradientColors, readableTextColor } from '@/lib/colors';
+import { CHARA_IMAGES, type CharaImageName } from '@/lib/chara';
 import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import type { Decor, Oshi } from '@/lib/types';
@@ -13,7 +14,7 @@ const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[
 
 /** 3Dアイテム画像 */
 export function ItemImg({ name, size, style }: { name?: string; size: number; style?: StyleProp<ViewStyle> }) {
-  const src = name ? ITEM_IMAGES[name as ItemImageName] : undefined;
+  const src = name ? (ITEM_IMAGES[name as ItemImageName] ?? CHARA_IMAGES[name as CharaImageName]) : undefined;
   if (!src) return null;
   return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" />;
 }
