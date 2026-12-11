@@ -23,9 +23,9 @@ import { dueLabel, openTodos } from '@/lib/todos';
 const ACTIONS = [
   { img: 'party_popper', label: '画像を作る', go: (id: string) => router.push({ pathname: '/create', params: { oshiId: id } }) },
   { img: 'shopping_bags', label: 'グッズ', go: () => router.push('/goods') },
+  { img: 'admission_tickets', label: 'ライブ', go: () => router.push('/live') },
   { img: 'love_letter', label: '記録する', go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
   { img: 'ribbon', label: '飾り付け', go: (id: string) => router.push({ pathname: '/oshi/decorate', params: { id } }) },
-  { img: 'wrapped_gift', label: 'アイテム', go: () => router.push('/items') },
 ] as const;
 
 function FooterLinks({ color }: { color: string }) {

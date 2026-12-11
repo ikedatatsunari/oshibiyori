@@ -55,6 +55,9 @@ function Root() {
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
         <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />
         <Stack.Screen name="goods/trade" options={{ title: "求・譲画像" }} />
+        <Stack.Screen name="live/index" options={{ title: "ライブ・遠征" }} />
+        <Stack.Screen name="live/[id]" options={{ title: "公演" }} />
+        <Stack.Screen name="live/edit" options={{ title: "公演", presentation: "modal" }} />
         <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
         <Stack.Screen name="todo/edit" options={{ title: 'やること', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />

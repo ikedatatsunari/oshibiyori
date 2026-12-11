@@ -83,3 +83,20 @@ test('itabag', () => {
   assert.equal(s[8], null);
   assert.equal(usage(s).get('b'), 5);
 });
+
+import { balances, settle } from '../src/lib/lives.ts';
+
+test('warikan', () => {
+  const m = ['わたし', 'A', 'B'];
+  const ex = [
+    { key: '1', label: 'ホテル', amount: 30000, payer: 'わたし', among: [] },
+    { key: '2', label: '新幹線', amount: 9000, payer: 'A', among: ['A', 'B'] },
+  ];
+  const b = balances(ex, m);
+  assert.equal(Math.round(b.get('わたし')!), 20000);
+  const s = settle(ex, m);
+  const sum = (n: string) => s.filter((x) => x.to === n).reduce((a, x) => a + x.amount, 0);
+  assert.equal(sum('わたし'), 20000);
+  assert.equal(s.reduce((a, x) => a + x.amount, 0), 20000);
+  assert.ok(s.length <= 2);
+});

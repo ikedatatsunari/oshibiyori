@@ -65,6 +65,15 @@ export function buildMessages(data: AppData, today: Date) {
       });
     }
   }
+  // ライブ・遠征：前日の夜（持ち物の確認）
+  for (const l of data.lives ?? []) {
+    const d = new Date(l.date);
+    const eve = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20);
+    if (eve > new Date()) {
+      const left = l.items.filter((i) => !i.done).length;
+      out.push({ at: eve, title: `明日は${l.title}！`, body: left ? `持ち物チェックがあと${left}個あります` : '準備は完璧！楽しんでね', anniversaryId: '', oshiId: l.oshiIds[0] ?? '' });
+    }
+  }
   return out.sort((x, y) => x.at.getTime() - y.at.getTime()).slice(0, MAX_PENDING);
 }
 

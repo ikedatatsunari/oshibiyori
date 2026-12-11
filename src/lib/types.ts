@@ -205,6 +205,8 @@ export type AppData = {
   itabag?: Itabag;
   /** 求・譲の募集 */
   trade?: TradeList;
+  /** ライブ・イベントの参戦記録と遠征 */
+  lives?: Live[];
   todos?: Todo[];
   homeTheme?: HomeTheme;
   /** ホームの主役の推し */
@@ -242,4 +244,26 @@ export type TradeList = {
   want: { key: string; name: string; imageUri?: string }[];
   note: string;
   title: string;
+};
+
+export type Expense = { key: string; label: string; amount: number; payer: string; /** 割る人（空なら全員） */ among: string[] };
+
+export type Live = {
+  id: string;
+  title: string;
+  /** 開演日時 ISO */
+  date: string;
+  venue: string;
+  oshiIds: string[];
+  seat?: string;
+  /** 自分以外の同行者 */
+  companions: string[];
+  setlist: string[];
+  photoUri?: string;
+  memo?: string;
+  /** 遠征の予定（時刻と内容） */
+  plan: { key: string; time: string; text: string }[];
+  /** 持ち物 */
+  items: { key: string; text: string; done: boolean }[];
+  expenses: Expense[];
 };
