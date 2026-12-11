@@ -80,7 +80,16 @@ export default function LiveDetail() {
         <Chip label="📝 参戦記録" selected={tab === 'log'} onPress={() => setTab('log')} />
       </View>
 
-      {tab === 'trip' ? (
+      {(tab === 'trip' || tab === 'money') && !data.plus ? (
+        <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
+          <Text style={{ fontSize: 40 }}>{tab === 'trip' ? '🧳' : '💴'}</Text>
+          <Text style={{ fontWeight: '800', color: T.text }}>{tab === 'trip' ? '遠征モードは Plus の機能です' : '割り勘精算は Plus の機能です'}</Text>
+          <Text style={[s.sub, { textAlign: 'center' }]}>予定表・持ち物チェック・前日のお知らせ・{'\n'}立て替えの精算がまとめて使えます。</Text>
+          <Button title="7日間無料で試す" onPress={() => router.push('/plus')} />
+        </Card>
+      ) : null}
+
+      {tab === 'trip' && data.plus ? (
         <>
           <Label>予定</Label>
           <Card style={{ gap: 10 }}>
@@ -122,7 +131,7 @@ export default function LiveDetail() {
         </>
       ) : null}
 
-      {tab === 'money' ? (
+      {tab === 'money' && data.plus ? (
         <>
           <Card style={{ gap: 8 }}>
             {live.expenses.length ? (

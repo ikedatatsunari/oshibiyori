@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -45,6 +46,16 @@ export default function Settings() {
       <View style={{ marginHorizontal: -16 }}>
         <TabHeader title="きせかえ" />
       </View>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/plus')}>
+        <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ fontSize: 30 }}>👑</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : '推し日和 Plus'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : '痛バ・求譲・ライブ記録・遠征・割り勘　7日間無料'}</Text>
+          </View>
+          <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
+        </LinearGradient>
+      </Pressable>
       <Text style={s.h2}>ホームの着せ替え</Text>
       <Label>背景</Label>
       <View style={{ flexDirection: 'row', gap: 10 }}>

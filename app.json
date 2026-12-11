@@ -103,7 +103,8 @@
       "expo-sharing",
       "@react-native-community/datetimepicker",
       "expo-asset",
-      "expo-audio"
+      "expo-audio",
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": true,

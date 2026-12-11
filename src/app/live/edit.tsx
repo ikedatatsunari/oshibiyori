@@ -5,6 +5,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { Button, Chip, Field, Label, s } from '@/components/ui';
 import { DEFAULT_ITEMS } from '@/lib/lives';
+import { FREE_LIVES } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import type { Live } from '@/lib/types';
 
@@ -28,6 +29,13 @@ export default function LiveEdit() {
 
   const save = () => {
     if (!title.trim()) return;
+    if (!prev && !data.plus && (data.lives?.length ?? 0) >= FREE_LIVES) {
+      Alert.alert(`無料版で登録できるのは${FREE_LIVES}公演までです`, 'Plus なら何公演でも記録できます。', [
+        { text: 'あとで', style: 'cancel' },
+        { text: 'Plus を見る', onPress: () => router.push('/plus') },
+      ]);
+      return;
+    }
     const companions = comp.split(/[、,，\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, 8);
     const live: Live = prev
       ? { ...prev, title: title.trim(), venue: venue.trim(), date: date.toISOString(), seat: seat.trim() || undefined, companions, oshiIds }

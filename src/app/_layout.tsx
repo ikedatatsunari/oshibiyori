@@ -7,6 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { GiftModal } from '@/components/gift-modal';
+import { PlusSync } from '@/lib/iap';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -55,6 +56,7 @@ function Root() {
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
         <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />
         <Stack.Screen name="goods/trade" options={{ title: "求・譲画像" }} />
+        <Stack.Screen name="plus" options={{ title: "推し日和 Plus", presentation: "modal" }} />
         <Stack.Screen name="live/index" options={{ title: "ライブ・遠征" }} />
         <Stack.Screen name="live/[id]" options={{ title: "公演" }} />
         <Stack.Screen name="live/edit" options={{ title: "公演", presentation: "modal" }} />
@@ -67,6 +69,7 @@ function Root() {
       </Stack>
       <FirstRunTutorial />
       <GiftModal />
+      <PlusSync />
     </>
   );
 }

@@ -207,6 +207,10 @@ export type AppData = {
   trade?: TradeList;
   /** ライブ・イベントの参戦記録と遠征 */
   lives?: Live[];
+  /** Plus 加入中か（購入履歴から更新） */
+  plus?: boolean;
+  /** 無料お試しの使用回数 */
+  plusTries?: Partial<Record<'itabag' | 'trade', number>>;
   todos?: Todo[];
   homeTheme?: HomeTheme;
   /** ホームの主役の推し */
