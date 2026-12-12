@@ -8,6 +8,21 @@ public class SubjectCutoutModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SubjectCutout")
 
+    // 落ちた原因（ネイティブ例外）をファイルに残し、次回起動時に画面で見られるようにする
+    OnCreate {
+      NSSetUncaughtExceptionHandler { e in
+        let text = "\(e.name.rawValue)\n\(e.reason ?? "")\n\(e.callStackSymbols.prefix(25).joined(separator: "\n"))"
+        try? text.write(to: SubjectCutoutModule.crashFile, atomically: true, encoding: .utf8)
+      }
+    }
+
+    Function("takeLastCrash") { () -> String? in
+      let url = SubjectCutoutModule.crashFile
+      guard let s = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+      try? FileManager.default.removeItem(at: url)
+      return s
+    }
+
     Function("isAvailable") { () -> Bool in
       if #available(iOS 17.0, *) {
         #if targetEnvironment(simulator)
@@ -35,6 +50,10 @@ public class SubjectCutoutModule: Module {
         }
       }
     }
+  }
+
+  static var crashFile: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("last-native-crash.txt")
   }
 
   struct CutoutError: Error {

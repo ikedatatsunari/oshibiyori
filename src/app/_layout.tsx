@@ -1,15 +1,18 @@
+import * as Clipboard from 'expo-clipboard';
 import * as Notifications from 'expo-notifications';
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { GiftModal } from '@/components/gift-modal';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+
+import { takeLastCrash } from '../../modules/subject-cutout';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,9 +26,23 @@ function useNotificationRouting() {
   }, [last]);
 }
 
+// 前回ネイティブで落ちていたら、その記録を見せてコピーできるようにする（原因調査用）
+function useLastCrashReport() {
+  useEffect(() => {
+    const log = takeLastCrash();
+    if (!log) return;
+    const head = log.split('\n').slice(0, 2).join('\n');
+    Alert.alert('前回アプリが終了した原因の記録', `${head}\n\nコピーしてサポートに送ると、早く直せます。`, [
+      { text: '閉じる', style: 'cancel' },
+      { text: 'コピー', onPress: () => Clipboard.setStringAsync(log) },
+    ]);
+  }, []);
+}
+
 function Root() {
   const { ready } = useStore();
   useNotificationRouting();
+  useLastCrashReport();
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
