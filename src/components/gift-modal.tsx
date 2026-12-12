@@ -38,7 +38,6 @@ export function GiftModal() {
   const [a] = useState(() => ({
     shake: new Animated.Value(0),
     glow: new Animated.Value(0),
-    box: new Animated.Value(1),
     flash: new Animated.Value(0),
     burst: new Animated.Value(0),
     panel: new Animated.Value(0),
@@ -52,7 +51,6 @@ export function GiftModal() {
   useEffect(() => {
     if (!visible) return;
     a.shake.setValue(0);
-    a.box.setValue(1);
     a.flash.setValue(0);
     a.burst.setValue(0);
     a.panel.setValue(0);
@@ -85,27 +83,39 @@ export function GiftModal() {
   const open = () => {
     if (phase !== 'box') return;
     setPhase('open');
+    Haptics.impactAsync(best === 'SSR' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+  };
+
+  // 開ける演出は「開けた画面が描かれてから」動かす。
+  // 描かれる前の部品や、消える部品に動きをつけると、iOSでは動きが終わらず止まって見える
+  useEffect(() => {
+    if (phase !== 'open') return;
     a.shake.stopAnimation();
     a.shake.setValue(0);
-    Haptics.impactAsync(best === 'SSR' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(a.box, { toValue: 0, duration: 260, easing: Easing.in(Easing.back(2)), useNativeDriver: true }),
-        Animated.sequence([
-          Animated.timing(a.flash, { toValue: 1, duration: 160, useNativeDriver: true }),
-          Animated.timing(a.flash, { toValue: 0, duration: 420, useNativeDriver: true }),
-        ]),
-        Animated.timing(a.burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.sequence([Animated.delay(180), Animated.spring(a.panel, { toValue: 1, friction: 6, tension: 70, useNativeDriver: true })]),
+    const n = Math.min(gift.length, a.cards.length);
+    const anim = Animated.parallel([
+      Animated.sequence([
+        Animated.timing(a.flash, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(a.flash, { toValue: 0, duration: 420, useNativeDriver: true }),
       ]),
-      Animated.stagger(
-        220,
-        gift.slice(0, a.cards.length).map((_item, k) =>
-          Animated.spring(a.cards[k], { toValue: 1, friction: 6, tension: 60, useNativeDriver: true }),
-        ),
+      Animated.timing(a.burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.sequence([Animated.delay(120), Animated.spring(a.panel, { toValue: 1, friction: 6, tension: 70, useNativeDriver: true })]),
+      ...a.cards.slice(0, n).map((c, k) =>
+        Animated.sequence([Animated.delay(450 + k * 220), Animated.spring(c, { toValue: 1, friction: 6, tension: 60, useNativeDriver: true })]),
       ),
-    ]).start(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}));
-  };
+    ]);
+    anim.start(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}));
+    // 念のため: 動きが途中で止まっても、少したてば必ず全部見える状態にする
+    const safety = setTimeout(() => {
+      a.flash.setValue(0);
+      a.panel.setValue(1);
+      a.cards.forEach((c) => c.setValue(1));
+    }, 450 + n * 220 + 1500);
+    return () => {
+      clearTimeout(safety);
+      anim.stop();
+    };
+  }, [phase, a, gift.length]);
 
   const done = (go?: boolean) => {
     setShown(false);
@@ -146,7 +156,7 @@ export function GiftModal() {
         </Animated.View>
 
         {/* 光の粒が弾ける */}
-        {phase === 'open' && Array.from({ length: BURST }, (_, k) => {
+        {Array.from({ length: BURST }, (_, k) => {
           const ang = (k / BURST) * Math.PI * 2;
           const dist = 150 + (k % 3) * 40;
           return (
@@ -176,7 +186,7 @@ export function GiftModal() {
                 height: 220,
                 alignItems: 'center',
                 justifyContent: 'center',
-                transform: [{ rotate: a.shake.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) }, { scale: a.box }],
+                transform: [{ rotate: a.shake.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) }],
               }}>
               <Animated.View
                 style={{
