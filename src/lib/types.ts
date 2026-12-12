@@ -17,6 +17,8 @@ export type Oshi = {
   heroUri?: string;
   /** 推した日数の表示文（「〇〇を推して」「日目」）。未設定なら既定の文 */
   countText?: { before?: string; after?: string };
+  /** 推しの好きなもの（プロフィール） */
+  likes?: string[];
   createdAt: string;
   /** グループ（箱推し）なら所属メンバーの推しID */
   memberIds?: string[];
@@ -130,7 +132,7 @@ export type HomeTheme = {
   bg: 'oshi' | 'pastel' | 'night' | 'ryusei';
   /** templates の FONTS の id */
   font?: string;
-  effect: 'none' | 'hearts' | 'sparkle' | 'snow';
+  effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
 };
 
 export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
@@ -196,6 +198,8 @@ export type NotifySettings = {
 
 export type AppData = {
   version: 1;
+  /** 開くときに Face ID / パスコードを求める */
+  lock?: boolean;
   /** 推し始めた日を 0 日目として数える（オフなら 1 日目） */
   countFromZero?: boolean;
   notify?: NotifySettings;

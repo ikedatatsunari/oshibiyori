@@ -7,6 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
+import { confirmLockOn } from '@/components/app-lock';
 import { Card, Chip, Label, s } from '@/components/ui';
 import { createBackup, readBackup } from '@/lib/backup';
 import { SITE_URL } from '@/lib/config';
@@ -104,6 +105,25 @@ export default function Settings() {
         <Pressable accessibilityRole="button" onPress={() => ensurePermission().then((ok) => (ok ? rescheduleNotifications(data).then(() => Alert.alert('通知を設定し直しました')) : Alert.alert('通知がオフです', '設定アプリ →「通知」→「推し日和」で許可してください。', [{ text: '閉じる', style: 'cancel' }, { text: '設定を開く', onPress: () => Linking.openSettings() }])))}>
           <Text style={{ color: T.accent, fontWeight: '700' }}>通知が届かないときは：設定し直す</Text>
         </Pressable>
+      </Card>
+
+      <Text style={s.h2}>ロック</Text>
+      <Card style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ flex: 1, color: T.text, fontWeight: '700' }}>Face ID / パスコードでロック</Text>
+          <Switch
+            accessibilityLabel="Face ID / パスコードでロック"
+            value={!!data.lock}
+            trackColor={{ true: T.accent }}
+            onValueChange={async (v) => {
+              if (!v) return update((d) => ({ ...d, lock: false }));
+              const ok = await confirmLockOn().catch(() => false);
+              if (ok === 'unavailable') return Alert.alert('ロックを使えません', 'iPhoneの設定でパスコードまたはFace IDを設定してください。');
+              if (ok) update((d) => ({ ...d, lock: true }));
+            }}
+          />
+        </View>
+        <Text style={s.sub}>オンにすると、アプリを開くたびにFace ID（使えないときはiPhoneのパスコード）で解除します。</Text>
       </Card>
 
       <Text style={s.h2}>日数の数え方</Text>

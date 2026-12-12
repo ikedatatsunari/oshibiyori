@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AppLock } from '@/components/app-lock';
 import { GiftModal } from '@/components/gift-modal';
 import { PlusSync } from '@/lib/iap';
 import { PLUS_ON_SALE } from '@/lib/plus';
@@ -90,6 +91,7 @@ function Root() {
       </Stack>
       <FirstRunTutorial />
       <GiftModal />
+      <AppLock />
       {PLUS_ON_SALE ? <PlusSync /> : null}
     </>
   );

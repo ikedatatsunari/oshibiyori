@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useState } from 'react';
 
-import { themeColors } from '@/components/home-parts';
+import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
 import { TabHeader } from '@/components/tab-header';
 import { FONTS } from '@/components/templates';
 import { Tutorial } from '@/components/tutorial';
@@ -35,12 +35,7 @@ export default function Settings() {
     { id: 'night', label: 'ナイト' },
     { id: 'ryusei', label: '龍青コラボ' },
   ];
-  const EFFECTS: { id: HomeTheme['effect']; label: string }[] = [
-    { id: 'hearts', label: '推しハートが降る' },
-    { id: 'sparkle', label: 'キラキラ' },
-    { id: 'snow', label: '雪' },
-    { id: 'none', label: 'なし' },
-  ];
+  const loginDays = data.login?.total ?? 0;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
@@ -80,9 +75,13 @@ export default function Settings() {
       </View>
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {EFFECTS.map((e) => (
-          <Chip key={e.id} label={e.label} selected={ht.effect === e.id} onPress={() => setHt({ effect: e.id })} />
-        ))}
+        {HOME_EFFECTS.map((e) =>
+          loginDays >= e.unlock ? (
+            <Chip key={e.id} label={e.label} selected={ht.effect === e.id} onPress={() => setHt({ effect: e.id })} />
+          ) : (
+            <Chip key={e.id} label={`🔒 ${e.label}（ログイン${e.unlock}日で解放）`} selected={false} onPress={() => Alert.alert(`${e.label}はログイン${e.unlock}日目で使えるようになります`, `あと${e.unlock - loginDays}日。毎日開いて集めてね`)} />
+          ),
+        )}
       </View>
       <Label>フォント</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

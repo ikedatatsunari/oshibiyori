@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
 import { ColorPicker } from '@/components/color-picker';
 import { Button, Card, Chip, Field, Label, OshiAvatar, s } from '@/components/ui';
@@ -22,6 +22,7 @@ export default function EditOshi() {
   const [busy, setBusy] = useState(false);
   const [countBefore, setCountBefore] = useState(existing?.countText?.before ?? '');
   const [countAfter, setCountAfter] = useState(existing?.countText?.after ?? '');
+  const [likes, setLikes] = useState<string[]>(existing?.likes?.length ? existing.likes : ['']);
   const [isGroup, setIsGroup] = useState(!!existing?.memberIds || group === '1');
   const [memberIds, setMemberIds] = useState<string[]>(existing?.memberIds ?? []);
   const candidates = data.oshis.filter((o) => !o.memberIds && o.id !== existing?.id);
@@ -52,6 +53,7 @@ export default function EditOshi() {
       ...existing,
       // 写真を変えたら、ホームにも新しい写真を出す（作った画像の設定は外す）
       heroUri: photoChanged ? undefined : existing?.heroUri,
+      likes: likes.map((x) => x.trim()).filter(Boolean).length ? likes.map((x) => x.trim()).filter(Boolean) : undefined,
       countText: countBefore.trim() || countAfter.trim() ? { before: countBefore.trim() || undefined, after: countAfter.trim() || undefined } : undefined,
       id: oshiId,
       name: name.trim(),
@@ -124,6 +126,32 @@ export default function EditOshi() {
           ) : null}
         </Card>
         <ColorPicker value={colors} onChange={setColors} />
+        <Label>推しの好きなもの</Label>
+        <Card style={{ gap: 8 }}>
+          {likes.map((v, i) => (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput
+                value={v}
+                onChangeText={(x) => setLikes(likes.map((y, j) => (j === i ? x : y)))}
+                placeholder={['例：いちごミルク', '例：猫', '例：夜の散歩'][i % 3]}
+                placeholderTextColor={T.sub}
+                maxLength={24}
+                accessibilityLabel={`好きなもの${i + 1}`}
+                style={{ flex: 1, backgroundColor: T.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: T.text, fontSize: 15 }}
+              />
+              {likes.length > 1 ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="この行を消す" hitSlop={8} onPress={() => setLikes(likes.filter((_, j) => j !== i))}>
+                  <Text style={{ color: T.sub, fontSize: 18 }}>×</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+          {likes.length < 10 ? (
+            <Pressable accessibilityRole="button" onPress={() => setLikes([...likes, ''])}>
+              <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 好きなものを追加</Text>
+            </Pressable>
+          ) : null}
+        </Card>
         <Label>推した日数の表示</Label>
         <Card style={{ gap: 10 }}>
           <View style={{ alignItems: 'center', paddingVertical: 8, borderRadius: 14, backgroundColor: T.accentSoft }}>

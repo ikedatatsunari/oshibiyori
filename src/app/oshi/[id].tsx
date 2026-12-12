@@ -61,6 +61,19 @@ export default function OshiDetail() {
         ) : null}
       </DecorBackdrop>
 
+      {oshi.likes?.length ? (
+        <View style={{ gap: 8 }}>
+          <Text style={s.h2}>好きなもの</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {oshi.likes.map((l) => (
+              <View key={l} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1.5, borderColor: oshi.colors[0] ?? T.accent }}>
+                <Text style={{ color: T.text, fontWeight: '700' }}>♡ {l}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="🎨 画像を作る" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/create', params: { oshiId: oshi.id } })} />
         <Button title="📝 推し活を記録" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/log/edit', params: { oshiId: oshi.id } })} />

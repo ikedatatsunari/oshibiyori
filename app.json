@@ -104,7 +104,13 @@
       "@react-native-community/datetimepicker",
       "expo-asset",
       "expo-audio",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "推し日和のロックを解除するためにFace IDを使います。"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
