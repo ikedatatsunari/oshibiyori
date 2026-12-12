@@ -153,7 +153,7 @@ export default function Home() {
           </View>
         ) : null}
 
-        <OshiCard oshi={oshi} index={data.oshis.indexOf(oshi)} next={next} birthday={birthday} start={start} font={F} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })} />
+        <OshiCard oshi={oshi} fromZero={!!data.countFromZero} index={data.oshis.indexOf(oshi)} next={next} birthday={birthday} start={start} font={F} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })} />
 
         {/* 推しのSNSと新着 */}
         <View style={{ gap: 10 }}>

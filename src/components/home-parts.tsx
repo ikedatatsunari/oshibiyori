@@ -81,7 +81,7 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Osh
 }
 
 /** 推しの会員証「推し証」 */
-export function OshiCard({ oshi, index, next, birthday, start, font, onPress }: { oshi: Oshi; index: number; next?: UpcomingItem; birthday?: UpcomingItem; start?: string; font?: TextStyle | null; onPress: () => void }) {
+export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fromZero }: { oshi: Oshi; index: number; next?: UpcomingItem; birthday?: UpcomingItem; start?: string; font?: TextStyle | null; onPress: () => void; fromZero?: boolean }) {
   const c = gradientColors(oshi.colors);
   const main = readableTextColor(c[0]) === '#FFFFFF' ? c[0] : '#2B2233';
   const tile = (label: string, value: string, sub?: string, hot?: boolean) => (
@@ -126,7 +126,7 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress }: 
           {next ? tile(`✦ ${next.anniversary.title}`, next.days === 0 ? '今日！' : countdownLabel(next.days), formatJP(next.date), next.days === 0) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {birthday ? tile('誕生日まで', birthday.days === 0 ? '今日！' : `あと${birthday.days}日`, formatJP(birthday.date), birthday.days === 0) : null}
-            {start ? tile('推し始めて', `${dayCountSince(start, new Date()).toLocaleString()}日`) : null}
+            {start ? tile(oshi.countText?.before || '推し始めて', `${dayCountSince(start, new Date(), fromZero).toLocaleString()}${oshi.countText?.after || '日'}`) : null}
           </View>
         </View>
       </View>

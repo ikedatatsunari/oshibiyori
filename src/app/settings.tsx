@@ -1,0 +1,148 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
+import Constants from 'expo-constants';
+import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
+import * as Sharing from 'expo-sharing';
+import * as WebBrowser from 'expo-web-browser';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+
+import { Card, Chip, Label, s } from '@/components/ui';
+import { createBackup, readBackup } from '@/lib/backup';
+import { SITE_URL } from '@/lib/config';
+import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotifications } from '@/lib/notifications';
+import { useStore } from '@/lib/store';
+import { T } from '@/lib/theme';
+
+const APP_STORE_ID = '6845780869';
+const DAY_LABEL = (d: number) => (d === 0 ? '当日' : d === 1 ? '前日' : `${d}日前`);
+
+export default function Settings() {
+  const { data, update } = useStore();
+  const ns = notifySettings(data);
+  const [busy, setBusy] = useState<string | null>(null);
+  const time = new Date(2000, 0, 1, ns.hour, ns.minute);
+
+  const setNotify = (patch: Partial<typeof ns>) => update((d) => ({ ...d, notify: { ...notifySettings(d), ...patch } }));
+
+  const backup = async () => {
+    setBusy('backup');
+    try {
+      const r = await createBackup(data);
+      await Sharing.shareAsync(r.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: 'バックアップを保存' });
+    } catch {
+      Alert.alert('バックアップを作れませんでした', 'もう一度お試しください。');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const restore = async () => {
+    const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'public.zip-archive', '*/*'], copyToCacheDirectory: true });
+    if (res.canceled || !res.assets?.[0]) return;
+    setBusy('restore');
+    try {
+      const info = await readBackup(res.assets[0].uri);
+      const when = new Date(info.createdAt);
+      setBusy(null);
+      Alert.alert(
+        'このバックアップで置き換えますか？',
+        `${when.getFullYear()}/${when.getMonth() + 1}/${when.getDate()} 作成・推し${info.data.oshis.length}人・写真${info.photos}枚\n今のデータは上書きされます。`,
+        [
+          { text: 'キャンセル', style: 'cancel' },
+          {
+            text: '復元する',
+            style: 'destructive',
+            onPress: async () => {
+              setBusy('restore');
+              try {
+                const restored = await info.apply();
+                update(() => restored);
+                Alert.alert('復元しました');
+              } catch {
+                Alert.alert('復元できませんでした', 'もう一度お試しください。');
+              } finally {
+                setBusy(null);
+              }
+            },
+          },
+        ],
+      );
+    } catch (e) {
+      setBusy(null);
+      Alert.alert('ファイルを読めませんでした', e instanceof Error ? e.message : '推し日和で作ったバックアップ（zip）を選んでください。');
+    }
+  };
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
+      <Text style={s.h2}>通知</Text>
+      <Card style={{ gap: 12 }}>
+        <Label>記念日の何日前に知らせる？（複数選べます）</Label>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {NOTIFY_DAY_CHOICES.map((d) => {
+            const on = ns.days.includes(d);
+            return (
+              <Chip
+                key={d}
+                label={DAY_LABEL(d)}
+                selected={on}
+                onPress={() => {
+                  const days = on ? ns.days.filter((x) => x !== d) : [...ns.days, d].sort((a, b) => b - a);
+                  setNotify({ days });
+                  if (!on) ensurePermission().catch(() => false);
+                }}
+              />
+            );
+          })}
+        </View>
+        {ns.days.length === 0 ? <Text style={s.sub}>記念日の通知はオフになっています（締切・ライブの通知は届きます）</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ color: T.text, fontWeight: '700' }}>通知の時刻</Text>
+          <DateTimePicker value={time} mode="time" minuteInterval={5} locale="ja-JP" onValueChange={(_e, d) => d && setNotify({ hour: d.getHours(), minute: d.getMinutes() })} />
+        </View>
+        <Pressable accessibilityRole="button" onPress={() => ensurePermission().then((ok) => (ok ? rescheduleNotifications(data).then(() => Alert.alert('通知を設定し直しました')) : Alert.alert('通知がオフです', '設定アプリ →「通知」→「推し日和」で許可してください。', [{ text: '閉じる', style: 'cancel' }, { text: '設定を開く', onPress: () => Linking.openSettings() }])))}>
+          <Text style={{ color: T.accent, fontWeight: '700' }}>通知が届かないときは：設定し直す</Text>
+        </Pressable>
+      </Card>
+
+      <Text style={s.h2}>日数の数え方</Text>
+      <Card style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ flex: 1, color: T.text, fontWeight: '700' }}>推し始めた日を0日目にする</Text>
+          <Switch accessibilityLabel="推し始めた日を0日目にする" value={!!data.countFromZero} onValueChange={(v) => update((d) => ({ ...d, countFromZero: v }))} trackColor={{ true: T.accent }} />
+        </View>
+        <Text style={s.sub}>オンにすると推し始めた日が0日目（翌日が1日目）、オフなら推し始めた日が1日目です。100日などのキリ番の日もこれに合わせて変わります。表示する言葉は、推しの編集画面の「推した日数の表示」で変えられます。</Text>
+      </Card>
+
+      <Text style={s.h2}>データ</Text>
+      <Card style={{ gap: 4, paddingVertical: 6 }}>
+        <Row label="バックアップを作る" sub="写真ごと1つのファイルにまとめ、ファイルアプリやiCloud Driveに保存できます" onPress={backup} busy={busy === 'backup'} />
+        <Row label="バックアップから復元" sub="機種変更のときなど、保存したファイルから元に戻します" onPress={restore} busy={busy === 'restore'} />
+        <Row label="Oshibana から引っ越す" onPress={() => router.push('/import')} />
+      </Card>
+
+      <Text style={s.h2}>このアプリについて</Text>
+      <Card style={{ gap: 4, paddingVertical: 6 }}>
+        <Row label="レビューで応援する" sub="星やひとことがとても励みになります" onPress={() => Linking.openURL(`https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`)} />
+        <Row label="お問い合わせ・よくある質問" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/support.html`)} />
+        <Row label="利用規約" onPress={() => router.push({ pathname: '/about', params: { doc: 'terms' } })} />
+        <Row label="プライバシーポリシー" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy.html`)} />
+        <Row label="ライセンス" onPress={() => router.push({ pathname: '/about', params: { doc: 'licenses' } })} />
+      </Card>
+      <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {Constants.expoConfig?.version ?? ''}</Text>
+    </ScrollView>
+  );
+}
+
+function Row({ label, sub, onPress, busy }: { label: string; sub?: string; onPress: () => void; busy?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={busy} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 10 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: T.text, fontWeight: '700' }}>{label}</Text>
+        {sub ? <Text style={[s.sub, { fontSize: 12 }]}>{sub}</Text> : null}
+      </View>
+      {busy ? <ActivityIndicator /> : <Text style={{ color: T.sub, fontSize: 18 }}>›</Text>}
+    </Pressable>
+  );
+}

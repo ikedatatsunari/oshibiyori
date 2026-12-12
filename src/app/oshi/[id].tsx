@@ -52,7 +52,9 @@ export default function OshiDetail() {
         <DecoratedPhoto oshi={oshi} size={120} decor={oshi.decor} />
         <Text style={{ color: fg, fontSize: 24, fontWeight: '900' }}>{oshi.name}</Text>
         {start ? (
-          <Text style={{ color: fg, fontWeight: '700' }}>推して {dayCountSince(start.date, today).toLocaleString()} 日目</Text>
+          <Text style={{ color: fg, fontWeight: '700' }}>
+            {oshi.countText?.before || '推して'} {dayCountSince(start.date, today, !!data.countFromZero).toLocaleString()} {oshi.countText?.after || '日目'}
+          </Text>
         ) : null}
         {groups.length ? (
           <Text style={{ color: fg, fontSize: 12, opacity: 0.9 }}>{groups.map((g) => g.name).join('・')} のメンバー</Text>

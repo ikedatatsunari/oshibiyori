@@ -45,7 +45,14 @@ export default function Settings() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
       <View style={{ marginHorizontal: -16 }}>
-        <TabHeader title="きせかえ" />
+        <TabHeader
+          title="きせかえ"
+          right={
+            <Pressable accessibilityRole="button" accessibilityLabel="設定・その他" hitSlop={10} onPress={() => router.push('/settings')} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Text style={{ color: T.accent, fontWeight: '800' }}>⚙︎ 設定</Text>
+            </Pressable>
+          }
+        />
       </View>
       <Pressable accessibilityRole="button" onPress={() => router.push('/plus')}>
         <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

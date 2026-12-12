@@ -15,6 +15,8 @@ export type Oshi = {
   widgetCutoutUri?: string;
   /** 「画像を作る」で作った画像をホームの写真にしたもの（窓いっぱいに表示） */
   heroUri?: string;
+  /** 推した日数の表示文（「〇〇を推して」「日目」）。未設定なら既定の文 */
+  countText?: { before?: string; after?: string };
   createdAt: string;
   /** グループ（箱推し）なら所属メンバーの推しID */
   memberIds?: string[];
@@ -184,8 +186,19 @@ export type Anniversary = {
   noYear?: boolean;
 };
 
+/** 通知の設定（全体） */
+export type NotifySettings = {
+  /** 何日前に知らせるか（0 = 当日） */
+  days: number[];
+  hour: number;
+  minute: number;
+};
+
 export type AppData = {
   version: 1;
+  /** 推し始めた日を 0 日目として数える（オフなら 1 日目） */
+  countFromZero?: boolean;
+  notify?: NotifySettings;
   oshis: Oshi[];
   anniversaries: Anniversary[];
   /** ウィジェットに表示する推し。未設定なら次の記念日が近い推し */
