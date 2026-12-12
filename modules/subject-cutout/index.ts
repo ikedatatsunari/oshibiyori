@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 type Native = {
   isAvailable(): boolean;
+  takeLastCrash(): string | null;
   cutout(uri: string): Promise<{ uri: string; width: number; height: number }>;
 };
 
@@ -20,4 +21,13 @@ export function canCutout(): boolean {
 export async function cutoutSubject(uri: string) {
   if (!native) throw new Error('この端末では自動切り抜きを使えません');
   return native.cutout(uri);
+}
+
+/** 前回ネイティブで落ちたときの記録（一度読むと消える） */
+export function takeLastCrash(): string | null {
+  try {
+    return native?.takeLastCrash() ?? null;
+  } catch {
+    return null;
+  }
 }
