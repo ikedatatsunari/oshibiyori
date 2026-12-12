@@ -1,4 +1,5 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
+import "@/lib/polyfills";
 import { Canvas, useFrame, useLoader } from "@react-three/fiber/native";
 import { GLView } from "expo-gl";
 import {

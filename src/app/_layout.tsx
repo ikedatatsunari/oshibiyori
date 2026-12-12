@@ -1,3 +1,5 @@
+import '@/lib/polyfills';
+
 import * as Clipboard from 'expo-clipboard';
 import * as Notifications from 'expo-notifications';
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
@@ -78,7 +80,7 @@ function Root() {
         <Stack.Screen name="live/[id]" options={{ title: "公演" }} />
         <Stack.Screen name="live/edit" options={{ title: "公演", presentation: "modal" }} />
         <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
-        <Stack.Screen name="todo/edit" options={{ title: 'やること', presentation: 'modal' }} />
+        <Stack.Screen name="todo/edit" options={{ title: 'イベント追加', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />
         <Stack.Screen name="story/[oshiId]" options={{ title: 'ストーリー' }} />
         <Stack.Screen name="oshi/song" options={{ title: "テーマソング", presentation: "modal" }} />
