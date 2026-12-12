@@ -32,7 +32,7 @@ export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G;
 }
 
 /** 窓から推しが飛び出すヒーロー */
-export function OshiHero({ oshi, onPressCutout, font }: { oshi: Oshi; onPressCutout: () => void; font?: TextStyle | null }) {
+export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Oshi; onPressCutout: () => void; onPressEdit: () => void; font?: TextStyle | null }) {
   const { width } = useWindowDimensions();
   const w = width - 32;
   const winH = w * 0.78;
@@ -57,10 +57,19 @@ export function OshiHero({ oshi, onPressCutout, font }: { oshi: Oshi; onPressCut
           <CutoutSticker uri={oshi.cutoutUri} size={winH + pop - 14} outline={5} />
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', right: 12, bottom: 14, backgroundColor: '#FFFFFFEE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+        <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', left: 12, bottom: 14, backgroundColor: '#FFFFFFEE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
           <Text style={[{ color: T.accent, fontWeight: '800', fontSize: 12 }, font]}>✂︎ 切り抜いて飛び出させる</Text>
         </Pressable>
       )}
+      {/* 写真の右下に「編集」 */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="推しの写真を編集"
+        hitSlop={8}
+        onPress={onPressEdit}
+        style={{ position: 'absolute', right: 12, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2B2233CC', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: '#FFFFFF88' }}>
+        <Text style={[{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }, font]}>✎ 編集</Text>
+      </Pressable>
     </View>
   );
 }

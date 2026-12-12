@@ -13,11 +13,14 @@ type G = [string, string, ...string[]];
 const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[0] ?? '#FFFFFF']);
 
 /** 3Dアイテム画像 */
-export function ItemImg({ name, size, style }: { name?: string; size: number; style?: StyleProp<ViewStyle> }) {
+export function ItemImg({ name, size, style, tint }: { name?: string; size: number; style?: StyleProp<ViewStyle>; tint?: string }) {
   const src = name ? (ITEM_IMAGES[name as ItemImageName] ?? CHARA_IMAGES[name as CharaImageName]) : undefined;
   if (!src) return null;
-  return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" />;
+  return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" tintColor={tint} />;
 }
+
+/** 未獲得アイテムのシルエット色 */
+export const SILHOUETTE = '#1B1530';
 
 /** メタリックな色の並びを作る（明→暗→明で立体感） */
 function metal(colors: string[]): G {
@@ -149,7 +152,27 @@ export function Scatter({ icons, size = 22 }: { icons: string[]; size?: number }
 }
 
 /** どの種類のアイテムでも見た目を出す */
-export function ItemIcon({ item, size }: { item: Item; size: number }) {
+export function ItemIcon({ item, size, silhouette }: { item: Item; size: number; silhouette?: boolean }) {
+  if (silhouette) {
+    // 形だけ見せる（何がもらえるか気になるように）
+    if (item.type === 'frame') {
+      return (
+        <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size, borderWidth: size * 0.09, borderColor: SILHOUETTE }}>
+          {(item.orn ?? []).slice(0, 2).map((o, i) => (
+            <ItemImg key={i} name={o} size={size * 0.26} tint={SILHOUETTE} style={{ position: 'absolute', ...(i ? { bottom: -size * 0.06, left: -size * 0.06 } : { top: -size * 0.08, right: -size * 0.04 }) }} />
+          ))}
+        </View>
+      );
+    }
+    if (item.type === 'background' || item.type === 'room') {
+      return (
+        <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, backgroundColor: SILHOUETTE, alignItems: 'center', justifyContent: 'center' }}>
+          <ItemImg name={item.orn?.[0]} size={size * 0.5} tint="#3A3155" />
+        </View>
+      );
+    }
+    return <ItemImg name={itemImage(item)} size={size} tint={SILHOUETTE} />;
+  }
   if (item.type === 'frame') {
     return <FramedPhoto oshi={{ name: '', colors: ['#FFE3EF', '#FFFFFF'] }} size={size * 0.9} frameId={item.id} />;
   }
@@ -164,8 +187,33 @@ export function ItemIcon({ item, size }: { item: Item; size: number }) {
 }
 
 /** レア度つきのカード（コレクション・受け取り演出用） */
-export function RarityCard({ item, size, owned = true }: { item: Item; size: number; owned?: boolean }) {
+export function RarityCard({ item, size, owned = true, locked }: { item: Item; size: number; owned?: boolean; locked?: string }) {
   const r = RARITY[item.rarity];
+  if (!owned) {
+    // 未獲得: 暗いカードにシルエット＋レア度だけ光らせる
+    return (
+      <View style={{ width: size, alignItems: 'center' }}>
+        <LinearGradient
+          colors={['#4A3F6B', '#241D3B', '#120E22']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, padding: 3, borderWidth: 1.5, borderColor: item.rarity === 'N' ? '#5B5378' : r.glow, shadowColor: r.glow, shadowOpacity: item.rarity === 'N' ? 0 : 0.5, shadowRadius: 8 }}>
+          <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: '#8B80B533', alignItems: 'center', justifyContent: 'center' }}>
+            <ItemIcon item={item} size={size * 0.66} silhouette />
+            <Text style={{ position: 'absolute', fontSize: size * 0.3, fontWeight: '900', color: '#FFFFFF2E' }}>？</Text>
+          </View>
+          <View style={{ position: 'absolute', top: 4, left: 6, backgroundColor: r.glow, borderRadius: 6, paddingHorizontal: 5 }}>
+            <Text style={{ color: '#fff', fontSize: Math.max(9, size * 0.12), fontWeight: '900' }}>{r.label}</Text>
+          </View>
+          {locked ? (
+            <View style={{ position: 'absolute', bottom: 5, alignSelf: 'center', backgroundColor: '#000000AA', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: Math.max(9, size * 0.11), fontWeight: '800' }}>{locked}</Text>
+            </View>
+          ) : null}
+        </LinearGradient>
+      </View>
+    );
+  }
   return (
     <View style={{ width: size, alignItems: 'center', gap: 4 }}>
       <LinearGradient

@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { GiftModal } from '@/components/gift-modal';
 import { PlusSync } from '@/lib/iap';
+import { PLUS_ON_SALE } from '@/lib/plus';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -88,7 +89,7 @@ function Root() {
       </Stack>
       <FirstRunTutorial />
       <GiftModal />
-      <PlusSync />
+      {PLUS_ON_SALE ? <PlusSync /> : null}
     </>
   );
 }

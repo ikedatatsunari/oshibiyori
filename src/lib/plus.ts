@@ -1,4 +1,8 @@
 /** 推し日和Plus（定期購読） */
+
+/** 販売中か。false の間は購入画面を「制作中」にし、App Store への問い合わせもしない（2026-12 ユーザー決定: 初回公開は無料、Plusは次のバージョンから） */
+export const PLUS_ON_SALE = false;
+
 export const PLUS_MONTHLY = 'jp.oshikinenbi.app.plus.monthly';
 export const PLUS_YEARLY = 'jp.oshikinenbi.app.plus.yearly';
 export const PLUS_SKUS = [PLUS_MONTHLY, PLUS_YEARLY];

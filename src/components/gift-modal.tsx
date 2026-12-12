@@ -1,38 +1,105 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
-import { RARITY } from '@/lib/items';
+import { RARITY, type Item } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
-import { RarityCard } from './decor';
+import { ItemImg, RarityCard } from './decor';
 
-/** ログインでもらえたアイテムの受け取り画面（推しを1人以上登録してから表示） */
+const BURST = 14;
+
+/**
+ * ログインでもらえたアイテムの受け取り演出。
+ * 箱が揺れる → タップで光って弾ける → カードが1枚ずつめくれる。
+ * 中身はログイン日数で決まっている（ランダム排出はしない）。演出だけガチャ風にしてワクワクさせる
+ */
 export function GiftModal() {
   const { gift, clearGift, data } = useStore();
   // チュートリアルが終わってから出す
   const visible = gift.length > 0 && data.oshis.length > 0 && !!data.tutorialDone;
-  const [pop] = useState(() => new Animated.Value(0));
-  const [spin] = useState(() => new Animated.Value(0));
-  const best = gift.some((i) => i.rarity === 'SSR') ? 'SSR' : gift.some((i) => i.rarity === 'SR') ? 'SR' : undefined;
+  const [phase, setPhase] = useState<'box' | 'open'>('box');
+  const [a] = useState(() => ({
+    shake: new Animated.Value(0),
+    glow: new Animated.Value(0),
+    box: new Animated.Value(1),
+    flash: new Animated.Value(0),
+    burst: new Animated.Value(0),
+    panel: new Animated.Value(0),
+    spin: new Animated.Value(0),
+    cards: Array.from({ length: 8 }, () => new Animated.Value(0)),
+  }));
+  const best = gift.some((i) => i.rarity === 'SSR') ? 'SSR' : gift.some((i) => i.rarity === 'SR') ? 'SR' : gift.some((i) => i.rarity === 'R') ? 'R' : 'N';
+  const glowColor = RARITY[best].glow;
 
+  // 箱の待機: ぷるぷる揺れて、レア度の色で光る
   useEffect(() => {
     if (!visible) return;
-    pop.setValue(0);
-    spin.setValue(0);
-    Animated.parallel([
-      Animated.spring(pop, { toValue: 1, friction: 5, tension: 80, useNativeDriver: true }),
-      Animated.loop(Animated.timing(spin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true })),
-    ]).start();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  }, [visible, pop, spin]);
+    a.box.setValue(1);
+    a.flash.setValue(0);
+    a.burst.setValue(0);
+    a.panel.setValue(0);
+    a.cards.forEach((c) => c.setValue(0));
+    const shake = Animated.loop(
+      Animated.sequence([
+        Animated.timing(a.shake, { toValue: 1, duration: 70, useNativeDriver: true }),
+        Animated.timing(a.shake, { toValue: -1, duration: 140, useNativeDriver: true }),
+        Animated.timing(a.shake, { toValue: 0, duration: 70, useNativeDriver: true }),
+        Animated.delay(best === 'SSR' ? 350 : 900),
+      ]),
+    );
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(a.glow, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(a.glow, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    const spin = Animated.loop(Animated.timing(a.spin, { toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true }));
+    shake.start();
+    glow.start();
+    spin.start();
+    return () => {
+      shake.stop();
+      glow.stop();
+      spin.stop();
+    };
+  }, [visible, a, best]);
+
+  const open = () => {
+    if (phase !== 'box') return;
+    setPhase('open');
+    Haptics.impactAsync(best === 'SSR' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(a.box, { toValue: 0, duration: 260, easing: Easing.in(Easing.back(2)), useNativeDriver: true }),
+        Animated.sequence([
+          Animated.timing(a.flash, { toValue: 1, duration: 160, useNativeDriver: true }),
+          Animated.timing(a.flash, { toValue: 0, duration: 420, useNativeDriver: true }),
+        ]),
+        Animated.timing(a.burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.sequence([Animated.delay(180), Animated.spring(a.panel, { toValue: 1, friction: 6, tension: 70, useNativeDriver: true })]),
+      ]),
+      Animated.stagger(
+        220,
+        gift.slice(0, a.cards.length).map((_item, k) =>
+          Animated.spring(a.cards[k], { toValue: 1, friction: 6, tension: 60, useNativeDriver: true }),
+        ),
+      ),
+    ]).start(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}));
+  };
+
+  const done = (go?: boolean) => {
+    setPhase('box');
+    clearGift();
+    if (go) router.push('/myhome');
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={clearGift}>
-      <View style={{ flex: 1, backgroundColor: '#000A', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => done()}>
+      <View style={{ flex: 1, backgroundColor: '#0B0718E6', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         {/* 後光 */}
         <Animated.View
           pointerEvents="none"
@@ -41,38 +108,99 @@ export function GiftModal() {
             width: 520,
             height: 520,
             borderRadius: 260,
-            opacity: 0.35,
             borderWidth: 60,
-            borderColor: best ? RARITY[best].glow : '#FFFFFF',
+            borderColor: glowColor,
             borderStyle: 'dotted',
-            transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
+            opacity: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.45] }),
+            transform: [{ rotate: a.spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
           }}
         />
-        <Animated.View style={{ backgroundColor: T.card, borderRadius: 28, padding: 22, gap: 14, width: '100%', alignItems: 'center', transform: [{ scale: pop }] }}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: T.accent, letterSpacing: 2 }}>{best ? `${best} GET!!` : 'PRESENT'}</Text>
-          <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>ログイン{data.login?.total ?? 1}日目のプレゼント</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
-            {gift.map((i) => (
-              <View key={i.id} style={{ alignItems: 'center', gap: 4 }}>
-                <RarityCard item={i} size={gift.length > 3 ? 78 : 104} />
-                <Text style={{ fontSize: 12, fontWeight: '800', color: T.text }} numberOfLines={1}>
-                  {i.name}
-                </Text>
-              </View>
-            ))}
-          </View>
-          {(data.login?.streak ?? 0) >= 2 ? <Text style={{ color: T.sub }}>連続 {data.login?.streak} 日ログイン中！</Text> : null}
-          <Button
-            title="さっそく飾る"
-            style={{ alignSelf: 'stretch' }}
-            onPress={() => {
-              clearGift();
-              router.push('/myhome');
-            }}
-          />
-          <Button title="受け取る" kind="secondary" style={{ alignSelf: 'stretch' }} onPress={clearGift} />
-        </Animated.View>
+
+        {/* 光の粒が弾ける */}
+        {Array.from({ length: BURST }, (_, k) => {
+          const ang = (k / BURST) * Math.PI * 2;
+          const dist = 150 + (k % 3) * 40;
+          return (
+            <Animated.View
+              key={k}
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                opacity: a.burst.interpolate({ inputRange: [0, 0.1, 0.8, 1], outputRange: [0, 1, 1, 0] }),
+                transform: [
+                  { translateX: a.burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(ang) * dist] }) },
+                  { translateY: a.burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(ang) * dist] }) },
+                  { scale: a.burst.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.2, 1.2, 0.6] }) },
+                ],
+              }}>
+              <ItemImg name={k % 2 ? 'sparkles' : 'glowing_star'} size={k % 3 ? 26 : 36} />
+            </Animated.View>
+          );
+        })}
+
+        {phase === 'box' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="プレゼントを開ける" onPress={open} style={{ alignItems: 'center', gap: 18 }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800', letterSpacing: 3 }}>ログイン{data.login?.total ?? 1}日目</Text>
+            <Animated.View
+              style={{
+                width: 220,
+                height: 220,
+                alignItems: 'center',
+                justifyContent: 'center',
+                transform: [{ rotate: a.shake.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) }, { scale: a.box }],
+              }}>
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  width: 190,
+                  height: 190,
+                  borderRadius: 95,
+                  backgroundColor: glowColor,
+                  opacity: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.5] }),
+                  transform: [{ scale: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.1] }) }],
+                }}
+              />
+              <ItemImg name="wrapped_gift" size={170} />
+            </Animated.View>
+            <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>{best === 'SSR' ? '……なにか、すごく光ってる！？' : best === 'SR' ? 'いつもより光ってる…！' : 'プレゼントが届いたよ'}</Text>
+            <Text style={{ color: '#FFFFFFAA', fontSize: 13 }}>タップして開ける</Text>
+          </Pressable>
+        ) : (
+          <Animated.View style={{ backgroundColor: T.card, borderRadius: 28, padding: 22, gap: 14, width: '100%', alignItems: 'center', opacity: a.panel, transform: [{ scale: a.panel.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: glowColor === RARITY.N.glow ? T.accent : glowColor, letterSpacing: 2 }}>{best === 'SSR' || best === 'SR' ? `${best} GET!!` : 'PRESENT'}</Text>
+            <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>ログイン{data.login?.total ?? 1}日目のプレゼント</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+              {gift.map((i, k) => (
+                <GiftCard key={i.id} item={i} size={gift.length > 3 ? 78 : 104} v={a.cards[Math.min(k, a.cards.length - 1)]} />
+              ))}
+            </View>
+            {(data.login?.streak ?? 0) >= 2 ? <Text style={{ color: T.sub }}>連続 {data.login?.streak} 日ログイン中！</Text> : null}
+            <Button title="さっそく飾る" style={{ alignSelf: 'stretch' }} onPress={() => done(true)} />
+            <Button title="受け取る" kind="secondary" style={{ alignSelf: 'stretch' }} onPress={() => done()} />
+          </Animated.View>
+        )}
+
+        {/* 開けた瞬間の白い光 */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', opacity: a.flash }} />
       </View>
     </Modal>
+  );
+}
+
+/** 裏返しから表にめくれるカード */
+function GiftCard({ item, size, v }: { item: Item; size: number; v: Animated.Value }) {
+  return (
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      <Animated.View
+        style={{
+          opacity: v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+          transform: [{ perspective: 600 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
+        }}>
+        <RarityCard item={item} size={size} />
+      </Animated.View>
+      <Animated.Text style={{ fontSize: 12, fontWeight: '800', color: T.text, opacity: v }} numberOfLines={1}>
+        {item.name}
+      </Animated.Text>
+    </View>
   );
 }

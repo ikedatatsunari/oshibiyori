@@ -12,6 +12,7 @@ import { Button, Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
+import { PLUS_ON_SALE } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
@@ -50,8 +51,8 @@ export default function Settings() {
         <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Text style={{ fontSize: 30 }}>👑</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : '推し日和 Plus'}</Text>
-            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : '痛バ・求譲・ライブ記録・遠征・割り勘　7日間無料'}</Text>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : PLUS_ON_SALE ? '痛バ・求譲・ライブ記録・遠征・割り勘　7日間無料' : '痛バ・求譲・遠征・割り勘など　次のバージョンで登場'}</Text>
           </View>
           <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
         </LinearGradient>

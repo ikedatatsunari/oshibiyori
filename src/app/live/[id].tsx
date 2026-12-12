@@ -8,6 +8,7 @@ import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { yen } from '@/lib/logs';
 import { ME, settle, totalOf } from '@/lib/lives';
 import { pickPhoto, storeLogPhoto } from '@/lib/photos';
+import { PLUS_ON_SALE } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { Live } from '@/lib/types';
@@ -36,7 +37,7 @@ export default function LiveDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, update } = useStore();
   const live = data.lives?.find((l) => l.id === id);
-  const [tab, setTab] = useState<Tab>(() => (live && new Date(live.date).getTime() < Date.now() ? 'log' : 'trip'));
+  const [tab, setTab] = useState<Tab>(() => (!PLUS_ON_SALE || (live && new Date(live.date).getTime() < Date.now()) ? 'log' : 'trip'));
   const [time, setTime] = useState('');
   const [amount, setAmount] = useState('');
   const [payer, setPayer] = useState(ME);
@@ -75,9 +76,13 @@ export default function LiveDetail() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="🧳 遠征" selected={tab === 'trip'} onPress={() => setTab('trip')} />
-        <Chip label="💴 精算" selected={tab === 'money'} onPress={() => setTab('money')} />
-        <Chip label="📝 参戦記録" selected={tab === 'log'} onPress={() => setTab('log')} />
+        {PLUS_ON_SALE || data.plus ? (
+          <>
+            <Chip label="🧳 遠征" selected={tab === 'trip'} onPress={() => setTab('trip')} />
+            <Chip label="💴 精算" selected={tab === 'money'} onPress={() => setTab('money')} />
+            <Chip label="📝 参戦記録" selected={tab === 'log'} onPress={() => setTab('log')} />
+          </>
+        ) : null}
       </View>
 
       {(tab === 'trip' || tab === 'money') && !data.plus ? (

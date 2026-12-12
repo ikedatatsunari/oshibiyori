@@ -8,13 +8,47 @@ import { ItemImg } from '@/components/decor';
 import { Button, s } from '@/components/ui';
 import { SITE_URL } from '@/lib/config';
 import { usePlusShop } from '@/lib/iap';
-import { PLUS_FEATURES, PLUS_YEARLY } from '@/lib/plus';
+import { PLUS_FEATURES, PLUS_ON_SALE, PLUS_YEARLY } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 export default function PlusScreen() {
+  return PLUS_ON_SALE ? <PlusShop /> : <PlusComingSoon />;
+}
+
+/** 販売開始前: 機能の予告だけ（購入ボタンなし） */
+function PlusComingSoon() {
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
+      <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 22, alignItems: 'center', gap: 6 }}>
+        <ItemImg name="crown" size={64} />
+        <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900' }}>推し日和 Plus</Text>
+        <View style={{ backgroundColor: '#FFFFFF33', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>ただいま制作中</Text>
+        </View>
+        <Text style={{ color: '#fff', textAlign: 'center' }}>次のバージョンで登場予定です。{'\n'}7日間の無料体験もご用意します。</Text>
+      </LinearGradient>
+      <Text style={s.h2}>予定している機能</Text>
+      <View style={{ gap: 12 }}>
+        {PLUS_FEATURES.map((f) => (
+          <View key={f.title} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <Text style={{ fontSize: 28 }}>{f.icon}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '800', color: T.text }}>{f.title}</Text>
+              <Text style={{ color: T.sub, fontSize: 12 }}>{f.body}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text style={[s.sub, { textAlign: 'center' }]}>今あるほかの機能は、これからもずっと無料で使えます。</Text>
+      <Button title="もどる" kind="secondary" onPress={() => router.back()} />
+    </ScrollView>
+  );
+}
+
+function PlusShop() {
   const { data } = useStore();
   const shop = usePlusShop();
   const [pick, setPick] = useState(PLUS_YEARLY);
