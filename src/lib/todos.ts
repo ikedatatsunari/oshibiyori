@@ -30,3 +30,21 @@ export function todoAlerts(t: Todo, now: Date): { at: Date; kind: 'day' | 'hours
   if (due - 3 * HOUR > now.getTime()) out.push({ at: new Date(due - 3 * HOUR), kind: 'hours' });
   return out;
 }
+
+/** カレンダー用: その月の予定・締切を日ごとに（完了済みも含め、時刻順） */
+export function todosInMonth(todos: Todo[] | undefined, y: number, m: number): Map<number, Todo[]> {
+  const out = new Map<number, Todo[]>();
+  for (const t of [...(todos ?? [])].sort((a, b) => a.due.localeCompare(b.due))) {
+    const d = new Date(t.due);
+    if (d.getFullYear() !== y || d.getMonth() + 1 !== m) continue;
+    const list = out.get(d.getDate()) ?? [];
+    list.push(t);
+    out.set(d.getDate(), list);
+  }
+  return out;
+}
+
+/** カレンダーの日付から作る予定の既定時刻（その日の23:59） */
+export function dueOnDay(y: number, m: number, day: number): Date {
+  return new Date(y, m - 1, day, 23, 59, 0, 0);
+}

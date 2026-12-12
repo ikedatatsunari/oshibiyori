@@ -73,7 +73,7 @@ function Root() {
         <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
         <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
-        <Stack.Screen name="todo/edit" options={{ title: 'やること', presentation: 'modal' }} />
+        <Stack.Screen name="todo/edit" options={{ title: 'イベント追加', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />
         <Stack.Screen name="story/[oshiId]" options={{ title: 'ストーリー' }} />
         <Stack.Screen name="oshi/song" options={{ title: "テーマソング", presentation: "modal" }} />

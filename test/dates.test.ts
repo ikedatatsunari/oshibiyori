@@ -141,3 +141,14 @@ test('todos: labels and alerts', () => {
   assert.deepEqual(todoAlerts({ ...t, due: new Date(2026, 11, 11, 20, 0).toISOString() }, now).map((x) => x.kind), ['hours']);
   assert.equal(openTodos([t, { ...t, id: 'b', done: true }]).length, 1);
 });
+
+test('todosInMonth: カレンダーに締切・予定を日ごとに並べる', async () => {
+  const { todosInMonth, dueOnDay } = await import('../src/lib/todos.ts');
+  const a = { id: 'a', title: 'A', due: new Date(2026, 11, 24, 23, 59).toISOString(), done: false };
+  const b = { id: 'b', title: 'B', due: new Date(2026, 11, 24, 10, 0).toISOString(), done: true };
+  const c = { id: 'c', title: 'C', due: new Date(2027, 0, 1, 10, 0).toISOString(), done: false };
+  const m = todosInMonth([a, b, c], 2026, 12);
+  assert.deepEqual(m.get(24)?.map((t) => t.id), ['b', 'a']);
+  assert.equal(m.size, 1);
+  assert.equal(dueOnDay(2026, 12, 5).getDate(), 5);
+});
