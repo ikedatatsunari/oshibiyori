@@ -7,11 +7,17 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
+import { LinearGradient } from 'expo-linear-gradient';
+
 import { confirmLockOn } from '@/components/app-lock';
-import { Card, Chip, Label, s } from '@/components/ui';
+import { TabHeader } from '@/components/tab-header';
+import { Tutorial } from '@/components/tutorial';
+import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { createBackup, readBackup } from '@/lib/backup';
+import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
 import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotifications } from '@/lib/notifications';
+import { PLUS_ON_SALE } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -19,7 +25,9 @@ const APP_STORE_ID = '6845780869';
 const DAY_LABEL = (d: number) => (d === 0 ? '当日' : d === 1 ? '前日' : `${d}日前`);
 
 export default function Settings() {
-  const { data, update } = useStore();
+  const { data, update, addChara } = useStore();
+  const [guide, setGuide] = useState(false);
+  const hasChara = data.oshis.some((o) => o.id === CHARA.id);
   const ns = notifySettings(data);
   const [busy, setBusy] = useState<string | null>(null);
   const time = new Date(2000, 0, 1, ns.hour, ns.minute);
@@ -76,7 +84,36 @@ export default function Settings() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
+      <View style={{ marginHorizontal: -16 }}>
+        <TabHeader title="設定" />
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/plus')}>
+        <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ fontSize: 30 }}>👑</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : PLUS_ON_SALE ? '痛バ・求譲・ライブ記録・遠征・割り勘　7日間無料' : '痛バ・求譲・遠征・割り勘など　次のバージョンで登場'}</Text>
+          </View>
+          <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
+        </LinearGradient>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/kisekae')}>
+        <LinearGradient colors={['#FFE3EF', '#E8E0FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ fontSize: 30 }}>🎨</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: T.text, fontWeight: '900', fontSize: 16 }}>きせかえ</Text>
+            <Text style={{ color: T.sub, fontSize: 12 }}>ホームの背景・エフェクト・フォント、ウィジェットのデザイン</Text>
+          </View>
+          <Text style={{ color: T.sub, fontSize: 20 }}>›</Text>
+        </LinearGradient>
+      </Pressable>
+      <Card style={{ gap: 10 }}>
+        <Text style={s.h2}>公式キャラクター {CHARA.name}</Text>
+        <Text style={s.sub}>「{CHARA.catch}」</Text>
+        <Button title={`${CHARA.shortName}に使い方を聞く`} kind="secondary" onPress={() => setGuide(true)} />
+        {hasChara ? null : <Button title={`${CHARA.shortName}を推しに追加する`} kind="secondary" onPress={addChara} />}
+      </Card>
       <Text style={s.h2}>通知</Text>
       <Card style={{ gap: 12 }}>
         <Label>記念日の何日前に知らせる？（複数選べます）</Label>
@@ -151,6 +188,7 @@ export default function Settings() {
         <Row label="ライセンス" onPress={() => router.push({ pathname: '/about', params: { doc: 'licenses' } })} />
       </Card>
       <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {Constants.expoConfig?.version ?? ''}</Text>
+      <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );
 }

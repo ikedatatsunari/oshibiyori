@@ -1,26 +1,18 @@
-import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { useState } from 'react';
-
 import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
-import { TabHeader } from '@/components/tab-header';
 import { FONTS } from '@/components/templates';
-import { Tutorial } from '@/components/tutorial';
-import { Button, Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
+import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
-import { PLUS_ON_SALE } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
 
-export default function Settings() {
-  const { data, all, update, addChara } = useStore();
-  const [guide, setGuide] = useState(false);
-  const hasChara = data.oshis.some((o) => o.id === CHARA.id);
+export default function Kisekae() {
+  const { data, all, update } = useStore();
   const current = data.widgetStyle ?? 'gradient';
   const items = upcoming(all, new Date());
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
@@ -38,27 +30,7 @@ export default function Settings() {
   const loginDays = data.login?.total ?? 0;
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
-      <View style={{ marginHorizontal: -16 }}>
-        <TabHeader
-          title="きせかえ"
-          right={
-            <Pressable accessibilityRole="button" accessibilityLabel="設定・その他" hitSlop={10} onPress={() => router.push('/settings')} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-              <Text style={{ color: T.accent, fontWeight: '800' }}>⚙︎ 設定</Text>
-            </Pressable>
-          }
-        />
-      </View>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/plus')}>
-        <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Text style={{ fontSize: 30 }}>👑</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
-            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : PLUS_ON_SALE ? '痛バ・求譲・ライブ記録・遠征・割り勘　7日間無料' : '痛バ・求譲・遠征・割り勘など　次のバージョンで登場'}</Text>
-          </View>
-          <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
-        </LinearGradient>
-      </Pressable>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]}>
       <Text style={s.h2}>ホームの着せ替え</Text>
       <Label>背景</Label>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -136,13 +108,6 @@ export default function Settings() {
         <Text style={s.sub}>表示する推しは、推しの画面の「ウィジェットに表示」で選べます。</Text>
       </Card>
 
-      <Card style={{ gap: 10 }}>
-        <Text style={s.h2}>公式キャラクター {CHARA.name}</Text>
-        <Text style={s.sub}>「{CHARA.catch}」</Text>
-        <Button title={`${CHARA.shortName}に使い方を聞く`} kind="secondary" onPress={() => setGuide(true)} />
-        {hasChara ? null : <Button title={`${CHARA.shortName}を推しに追加する`} kind="secondary" onPress={addChara} />}
-      </Card>
-      <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );
 }

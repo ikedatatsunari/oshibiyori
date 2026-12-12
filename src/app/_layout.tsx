@@ -76,7 +76,7 @@ function Root() {
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
         <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />
         <Stack.Screen name="goods/trade" options={{ title: "求・譲画像" }} />
-        <Stack.Screen name="settings" options={{ title: '設定・その他' }} />
+        <Stack.Screen name="kisekae" options={{ title: 'きせかえ' }} />
         <Stack.Screen name="about" options={{ title: '' }} />
         <Stack.Screen name="plus" options={{ title: "推し日和 Plus", presentation: "modal" }} />
         <Stack.Screen name="live/index" options={{ title: "ライブ・遠征" }} />
