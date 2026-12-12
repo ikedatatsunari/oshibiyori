@@ -6,11 +6,12 @@ import { ColorPicker } from '@/components/color-picker';
 import { Button, Card, Chip, Field, Label, OshiAvatar, s } from '@/components/ui';
 import { ensurePermission } from '@/lib/notifications';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
+import { CHARA } from '@/lib/chara';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 export default function EditOshi() {
-  const { id, group } = useLocalSearchParams<{ id?: string; group?: string }>();
+  const { id, group, first } = useLocalSearchParams<{ id?: string; group?: string; first?: string }>();
   const existing = useOshi(id);
   const { saveOshi, deleteOshi, data } = useStore();
   const [name, setName] = useState(existing?.name ?? '');
@@ -65,9 +66,14 @@ export default function EditOshi() {
       decor: existing?.decor,
     });
     if (!existing) {
-      // 初回登録の直後に通知の許可を求める（記念日の当日通知に必要）
-      if (data.oshis.length === 0) await ensurePermission().catch(() => false);
-      router.replace({ pathname: '/oshi/[id]', params: { id: oshiId } });
+      // 自分の推しを初めて登録したら: 通知の許可 → そのまま記念日の登録へ（最初の数分で「あと何日」まで届ける）
+      const firstOwn = first === '1' || !data.oshis.some((o) => o.id !== CHARA.id);
+      if (firstOwn) {
+        await ensurePermission().catch(() => false);
+        router.replace({ pathname: '/anniversary/edit', params: { oshiId, first: '1' } });
+      } else {
+        router.replace({ pathname: '/oshi/[id]', params: { id: oshiId } });
+      }
     } else {
       router.back();
     }

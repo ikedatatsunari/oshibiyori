@@ -5,6 +5,7 @@ import { Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
 import { RARITY, type Item } from '@/lib/items';
+import { askReviewAtGoodMoment } from '@/lib/review';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -120,6 +121,8 @@ export function GiftModal() {
   const done = (go?: boolean) => {
     setShown(false);
     clearGift();
+    // 1週間通ってくれた人にだけ、評価をお願いする
+    if ((data.login?.total ?? 0) >= 7) askReviewAtGoodMoment(data.login?.total ?? 0);
     // 画面が閉じきってから移動する（閉じる途中で移動すると固まることがある）
     if (go) setTimeout(() => router.navigate('/myhome'), 450);
   };

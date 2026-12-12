@@ -3,6 +3,8 @@ import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
+
+import { askReviewAtGoodMoment } from '@/lib/review';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
@@ -39,6 +41,8 @@ export default function Create() {
   ];
   const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
   const [kind, setKind] = useState<TemplateKind>('celebrate');
+  // 作った画像の右下に小さくアプリ名を入れる（投稿を見た人がアプリを知る入口。オフにもできる）
+  const [credit, setCredit] = useState(true);
   const [font, setFont] = useState('default');
   // 追加フォントはこの画面を開いたときに読み込む（読み込み前は標準フォントで表示）
   const [fontsReady] = useFonts(EXTRA_FONTS);
@@ -110,6 +114,7 @@ export default function Create() {
       const uri = await capture();
       await MediaLibrary.Asset.create(uri);
       Alert.alert('保存しました', kind === 'wallpaper' ? '写真アプリから壁紙に設定できます。' : '写真アプリに保存しました。');
+      askReviewAtGoodMoment(data.login?.total ?? 0);
     } catch {
       Alert.alert('保存に失敗しました', 'もう一度お試しください。');
     } finally {
@@ -122,6 +127,7 @@ export default function Create() {
     try {
       const uri = await capture();
       await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
+      askReviewAtGoodMoment(data.login?.total ?? 0);
     } catch {
       // キャンセル時も含め何もしない
     } finally {
@@ -156,6 +162,10 @@ export default function Create() {
         <Text style={s.sub}>記念日を登録すると、日付やカウントダウンが自動で入ります。</Text>
       )}
 
+      <Label>アプリ名</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip label="右下に「推し日和」を入れる" selected={credit} onPress={() => setCredit((c) => !c)} />
+      </View>
       <Label>フレーム</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip label="なし" selected={!frameId} onPress={() => setFrame('')} />
@@ -190,6 +200,11 @@ export default function Create() {
                 onSelect={setSel}
                 onEdit={setEditing}
               />
+              {credit ? (
+                <Text pointerEvents="none" style={{ position: 'absolute', right: size.w * 0.03, bottom: size.h * 0.018, fontSize: Math.max(14, size.w * 0.022), fontWeight: '800', color: '#FFFFFF', opacity: 0.85, textShadowColor: '#00000066', textShadowRadius: 4 }}>
+                  推し日和
+                </Text>
+              ) : null}
             </TemplateView>
           </View>
         </View>
