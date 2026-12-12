@@ -1,6 +1,6 @@
 import * as MediaLibrary from 'expo-media-library';
 import { router } from 'expo-router';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, Component, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
@@ -17,12 +17,26 @@ import { Button, Label, s } from '@/components/ui';
 import { nextReward } from '@/lib/items';
 import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
-import { markBroken, markOk, markProbing, readGlState } from '@/lib/gl-guard';
+import { markBroken, markOk, markProbing, readGlError, readGlState, saveGlError } from '@/lib/gl-guard';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { HomeState, Layer } from '@/lib/types';
 
 const ASPECT = 0.8;
+
+/** 3Dの部品の読み込み自体が失敗したときも、アプリを落とさず2Dに戻す */
+class LoadBoundary extends Component<{ onFail: (msg: string) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onFail(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 // 3D（three.js / expo-gl）は使うときだけ読み込む
 const Room3DView = lazy(() => import('@/components/room3d').then((m) => ({ default: m.Room3DView })));
@@ -64,6 +78,16 @@ export default function MyHome() {
     };
   }, [home.view3d, gl]);
   const is3d = home.view3d === true && gl === 'ready';
+  const [glError, setGlError] = useState<string | null>(null);
+  const fail3d = (msg: string) => {
+    markBroken();
+    saveGlError(msg);
+    setGlError(msg);
+    setGl('broken');
+  };
+  useEffect(() => {
+    if (gl === 'broken') readGlError().then((m) => m && setGlError(m));
+  }, [gl]);
   const [slot, setSlot] = useState<string | undefined>('floor-c');
   const handle3d = useRef<Room3DHandle | null>(null);
   const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
@@ -97,14 +121,17 @@ export default function MyHome() {
       right={
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!editing ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={home.view3d ? '2D表示にする' : '3D表示にする'} hitSlop={8} onPress={() => {
+            <Pressable accessibilityRole="button" accessibilityLabel={is3d ? '2D表示にする' : '3D表示にする'} hitSlop={8} onPress={() => {
+              // 3Dがうまく出なかったときは、押せばもう一度3Dを試す（2Dに切り替えるだけにしない）
               if (!is3d && gl === 'broken') {
                 markOk();
                 setGl('checking');
+                set({ view3d: true });
+                return;
               }
               set({ view3d: !(home.view3d === true) });
             }} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-              <Text style={{ color: T.accent, fontWeight: '800' }}>{home.view3d ? '2D' : '3D'}</Text>
+              <Text style={{ color: T.accent, fontWeight: '800' }}>{is3d ? '2D' : '3D'}</Text>
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
@@ -120,6 +147,7 @@ export default function MyHome() {
       <View style={s.screen}>
         {header}
         <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
+          <LoadBoundary onFail={fail3d}>
           <Suspense fallback={<View style={{ height: w, alignItems: 'center', justifyContent: 'center' }}><Text style={s.sub}>3Dの部屋を準備しています…</Text></View>}>
           <Room3DView
             room={room3d}
@@ -129,14 +157,12 @@ export default function MyHome() {
             playing={playing}
             height={editing ? w * 0.95 : w * 1.2}
             selected={editing ? slot : undefined}
-            onFail={() => {
-              markBroken();
-              setGl('broken');
-            }}
+            onFail={fail3d}
             onReady={() => markOk()}
             handle={handle3d}
           />
           </Suspense>
+          </LoadBoundary>
           {editing ? (
             <Room3DEditor room={room3d} onChange={setRoom3d} oshis={data.oshis} goods={data.goods ?? []} owned={owned} selected={slot} onSelect={setSlot} />
           ) : (
@@ -184,7 +210,7 @@ export default function MyHome() {
     <View style={s.screen}>
       {header}
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
-      {home.view3d && gl === 'broken' ? <Text style={[s.sub, { textAlign: 'center' }]}>この端末では3Dの部屋がうまく動かなかったため、2Dで表示しています。右上の「3D」でもう一度試せます。</Text> : null}
+      {home.view3d && gl === 'broken' ? <Text style={[s.sub, { textAlign: 'center' }]}>この端末では3Dの部屋がうまく動かなかったため、2Dで表示しています。右上の「3D」でもう一度試せます。{glError ? `\n（原因: ${glError}）` : ''}</Text> : null}
       <View ref={ref} collapsable={false} style={{ borderRadius: 24, overflow: 'hidden', width: w, height: h }}>
         <DecoCanvas width={w} height={h} layers={layers} oshis={data.oshis} background={<RoomBackground roomId={home.room} width={w} height={h} />} />
       </View>

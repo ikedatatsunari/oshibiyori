@@ -118,3 +118,11 @@ export async function storeGoodsImage(id: string, uri: string, isPng: boolean, w
   await new File(tmp).copy(file);
   return file.uri;
 }
+
+/** 「画像を作る」で作った画像をホームの写真として保存（最大1200px） */
+export async function storeHeroImage(oshiId: string, uri: string): Promise<string> {
+  const tmp = await resizePng(uri, 1200);
+  const file = new File(photosDir(), `hero-${oshiId}-${Date.now()}.png`);
+  await new File(tmp).copy(file);
+  return file.uri;
+}

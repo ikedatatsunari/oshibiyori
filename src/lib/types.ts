@@ -13,6 +13,8 @@ export type Oshi = {
   cutoutUri?: string;
   /** ウィジェット用の切り抜き（App Group） */
   widgetCutoutUri?: string;
+  /** 「画像を作る」で作った画像をホームの写真にしたもの（窓いっぱいに表示） */
+  heroUri?: string;
   createdAt: string;
   /** グループ（箱推し）なら所属メンバーの推しID */
   memberIds?: string[];

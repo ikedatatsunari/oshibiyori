@@ -1,8 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
-import { DecoCanvas } from '@/components/deco-canvas';
 import { DecorBackdrop, DecoratedPhoto } from '@/components/decor';
 import { Button, Card, OshiAvatar, s } from '@/components/ui';
 import { readableTextColor } from '@/lib/colors';
@@ -17,7 +16,7 @@ export default function OshiDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const oshi = useOshi(id);
   const { data, all, setWidgetOshi } = useStore();
-  const { width } = useWindowDimensions();
+
   if (!oshi) return null;
 
   const today = new Date();
@@ -49,19 +48,8 @@ export default function OshiDetail() {
           ),
         }}
       />
-      {oshi.decor?.layers?.length ? (
-        <Pressable accessibilityRole="button" accessibilityHint="飾り付けを編集" onPress={() => router.push({ pathname: '/oshi/decorate', params: { id: oshi.id } })} style={{ borderRadius: 24, overflow: 'hidden' }}>
-          <DecoCanvas
-            width={width - 32}
-            height={width - 32}
-            layers={oshi.decor.layers}
-            oshis={data.oshis}
-            background={<DecorBackdrop colors={oshi.colors} decor={oshi.decor} style={{ position: 'absolute', width: width - 32, height: width - 32 }} />}
-          />
-        </Pressable>
-      ) : null}
       <DecorBackdrop colors={oshi.colors} decor={oshi.decor} style={{ borderRadius: 24, padding: 24, alignItems: 'center', gap: 10 }}>
-        {oshi.decor?.layers?.length ? null : <DecoratedPhoto oshi={oshi} size={120} decor={oshi.decor} />}
+        <DecoratedPhoto oshi={oshi} size={120} decor={oshi.decor} />
         <Text style={{ color: fg, fontSize: 24, fontWeight: '900' }}>{oshi.name}</Text>
         {start ? (
           <Text style={{ color: fg, fontWeight: '700' }}>推して {dayCountSince(start.date, today).toLocaleString()} 日目</Text>
@@ -72,7 +60,7 @@ export default function OshiDetail() {
       </DecorBackdrop>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="🎀 飾り付け" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/oshi/decorate', params: { id: oshi.id } })} />
+        <Button title="🎨 画像を作る" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/create', params: { oshiId: oshi.id } })} />
         <Button title="📝 推し活を記録" kind="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/log/edit', params: { oshiId: oshi.id } })} />
       </View>
 

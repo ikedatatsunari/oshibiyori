@@ -37,7 +37,9 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Osh
   const w = width - 32;
   const winH = w * 0.78;
   const c = gradientColors(oshi.colors);
-  const pop = oshi.cutoutUri ? w * 0.34 : 0; // 窓の上に飛び出す高さ
+  const hero = oshi.heroUri; // 「画像を作る」で作ってホームに設定した画像
+  const cut = hero ? undefined : oshi.cutoutUri;
+  const pop = cut ? w * 0.34 : 0; // 窓の上に飛び出す高さ
   return (
     <View style={{ width: w, height: winH + pop, alignSelf: 'center' }}>
       {/* 窓（アーチ） */}
@@ -48,13 +50,17 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Osh
           {/* 窓枠の十字 */}
           <View style={{ position: 'absolute', top: 0, bottom: 0, width: 5, backgroundColor: '#FFFFFF55' }} />
           <View style={{ position: 'absolute', left: 0, right: 0, top: '48%', height: 5, backgroundColor: '#FFFFFF55' }} />
-          {!oshi.cutoutUri ? <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} /> : null}
+          {hero ? (
+            <Image source={{ uri: hero }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" accessibilityLabel={`${oshi.name}のホーム画像`} />
+          ) : !cut ? (
+            <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} />
+          ) : null}
         </LinearGradient>
       </View>
       {/* 飛び出す推し */}
-      {oshi.cutoutUri ? (
+      {hero ? null : cut ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, height: winH + pop - 14, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <CutoutSticker uri={oshi.cutoutUri} size={winH + pop - 14} outline={5} />
+          <CutoutSticker uri={cut} size={winH + pop - 14} outline={5} />
         </View>
       ) : (
         <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', left: 12, bottom: 14, backgroundColor: '#FFFFFFEE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>

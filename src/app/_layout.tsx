@@ -71,7 +71,6 @@ function Root() {
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
         <Stack.Screen name="items" options={{ title: 'アイテム' }} />
         <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
-        <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
         <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
         <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />

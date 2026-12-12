@@ -33,15 +33,15 @@ const clamp = (v: number, lo: number, hi: number) =>
 
 /** 3D描画が失敗したら2Dに戻すための囲い */
 class GLBoundary extends Component<
-  { onFail?: () => void; children: ReactNode },
+  { onFail?: (message: string) => void; children: ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  componentDidCatch() {
-    this.props.onFail?.();
+  componentDidCatch(error: unknown) {
+    this.props.onFail?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
   }
   render() {
     return this.state.failed ? null : this.props.children;
@@ -487,7 +487,7 @@ export function Room3DView({
   playing: boolean;
   height: number;
   selected?: string;
-  onFail?: () => void;
+  onFail?: (message: string) => void;
   /** 3秒ほど問題なく描けたら呼ばれる */
   onReady?: () => void;
   handle?: Ref<Room3DHandle | null>;

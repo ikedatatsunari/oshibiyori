@@ -26,7 +26,6 @@ const ACTIONS = [
   { img: 'shopping_bags', label: 'グッズ', tile: ['#FFD36E', '#FFA63D', '#E07A12'], go: () => router.push('/goods') },
   { img: 'microphone', label: 'ライブ', tile: ['#B9A4FF', '#8B5CF6', '#5B32C9'], go: () => router.push('/live') },
   { img: 'love_letter', label: '記録する', tile: ['#8FE3D0', '#2EC4A6', '#178F78'], go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
-  { img: 'ribbon', label: '飾り付け', tile: ['#9FD3FF', '#3FB4FF', '#1E7FD6'], go: (id: string) => router.push({ pathname: '/oshi/decorate', params: { id } }) },
 ] as const;
 
 /** ツヤのある立体タイル＋少しはみ出す3Dアイコン */
@@ -117,8 +116,11 @@ export default function Home() {
             onPressEdit={() =>
               Alert.alert('推しの写真を変える', undefined, [
                 { text: '写真を変える', onPress: () => router.push({ pathname: '/oshi/edit', params: { id: oshi.id } }) },
-                { text: oshi.cutoutUri ? '飛び出す画像を作り直す' : '切り抜いて飛び出させる', onPress: () => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } }) },
-                { text: 'キャンセル', style: 'cancel' },
+                { text: '画像を作ってホームに飾る', onPress: () => router.push({ pathname: '/create', params: { oshiId: oshi.id } }) },
+                ...(oshi.heroUri
+                  ? [{ text: '作った画像をやめて元の写真に戻す', onPress: () => update((d) => ({ ...d, oshis: d.oshis.map((o) => (o.id === oshi.id ? { ...o, heroUri: undefined } : o)) })) }]
+                  : [{ text: oshi.cutoutUri ? '飛び出す画像を作り直す' : '切り抜いて飛び出させる', onPress: () => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } }) }]),
+                { text: 'キャンセル', style: 'cancel' as const },
               ])
             }
           />

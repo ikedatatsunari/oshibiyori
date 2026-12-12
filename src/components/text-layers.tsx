@@ -2,7 +2,10 @@ import { useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 
-export type TextLayer = { id: string; text: string; x: number; y: number; size: number; color: string; stroke: boolean };
+import { ItemImg } from './decor';
+
+/** テンプレに重ねる文字・スタンプ。img があればスタンプ（3D画像） */
+export type TextLayer = { id: string; text: string; x: number; y: number; size: number; color: string; stroke: boolean; img?: string; r?: number };
 
 export const TEXT_COLORS = ['#FFFFFF', '#2B2233', '#FF5C9A', '#FFD54A', '#3FB4FF', '#8B5CF6'];
 
@@ -43,7 +46,7 @@ export function TextLayers({
   const add = (x: number, y: number) => {
     if (editing || selected) {
       // まず今の選択を外す（空の文字は消す）
-      onChange(layers.filter((l) => l.text.trim()));
+      onChange(layers.filter((l) => l.img || l.text.trim()));
       onEdit(null);
       onSelect(null);
       return;
@@ -66,7 +69,7 @@ export function TextLayers({
           selected={selected === l.id}
           editing={editing === l.id}
           onTap={() => {
-            if (selected === l.id) onEdit(l.id);
+            if (selected === l.id && !l.img) onEdit(l.id);
             else {
               onSelect(l.id);
               onEdit(null);
@@ -135,12 +138,14 @@ function Layer({
         style={{
           position: 'absolute',
           left: pos.x * width - width * 0.45,
-          top: pos.y * height - l.size * 0.75,
+          top: pos.y * height - (l.img ? l.size : l.size * 0.75),
           width: width * 0.9,
           alignItems: 'center',
         }}>
-        <View style={{ borderWidth: selected ? 1.5 : 0, borderColor: '#FF5C9A', borderStyle: 'dashed', borderRadius: 6, paddingHorizontal: 4 }}>
-          {editing ? (
+        <View style={{ borderWidth: selected ? 1.5 : 0, borderColor: '#FF5C9A', borderStyle: 'dashed', borderRadius: 6, paddingHorizontal: 4, transform: [{ rotate: `${l.r ?? 0}deg` }] }}>
+          {l.img ? (
+            <ItemImg name={l.img} size={l.size * 2} />
+          ) : editing ? (
             <TextInput autoFocus multiline value={l.text} onChangeText={onText} onBlur={onDone} placeholder="文字を入力" placeholderTextColor="#FFFFFFAA" style={[style, { minWidth: 120, padding: 0 }]} maxLength={60} />
           ) : (
             <Text style={style}>{l.text}</Text>

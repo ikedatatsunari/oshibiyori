@@ -11,12 +11,23 @@ import { TEXT_COLORS, TextLayers, type TextLayer } from '@/components/text-layer
 import { Button, Chip, Label, s } from '@/components/ui';
 import { upcoming } from '@/lib/dates';
 import { EXTRA_FONTS } from '@/lib/fonts';
+import { ITEMS, itemImage } from '@/lib/items';
+import { deleteFileQuietly, storeHeroImage } from '@/lib/photos';
+import { ItemIcon, ItemImg } from '@/components/decor';
 import { useOshi, useStore } from '@/lib/store';
+
+let stampSeq = 0;
+/** スタンプを置く位置と傾きを少しずつずらす */
+function nextStamp(img: string, w: number): TextLayer {
+  const n = stampSeq++;
+  const jitter = ((n * 37) % 100) / 100;
+  return { id: `st-${Date.now()}-${n}`, text: '', img, x: 0.3 + jitter * 0.4, y: 0.3 + (((n * 61) % 100) / 100) * 0.4, size: Math.round(w / 9), color: '#FFFFFF', stroke: false, r: Math.round(jitter * 30 - 15) };
+}
 
 export default function Create() {
   const params = useLocalSearchParams<{ oshiId: string; anniversaryId?: string }>();
   const oshi = useOshi(params.oshiId);
-  const { data, all } = useStore();
+  const { data, all, update } = useStore();
   // 登録した記念日＋直近のキリ番（通知から来たキリ番も含める）
   const today0 = new Date();
   const nextMs = upcoming(all.filter((a) => a.milestone && a.oshiId === params.oshiId), today0).slice(0, 2).map((x) => x.anniversary);
@@ -37,10 +48,42 @@ export default function Create() {
   const [texts, setTexts] = useState<TextLayer[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // 飾り付け: フレームとスタンプ（持っているアイテムから）
+  const [frame, setFrame] = useState<string | undefined>(undefined);
+  const owned = new Set(data.login?.owned ?? []);
+  const frames = ITEMS.filter((i) => i.type === 'frame' && owned.has(i.id));
+  const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
   const { width } = useWindowDimensions();
 
   if (!oshi) return null;
+  const frameId = frame ?? oshi.decor?.frame;
+  const shown = frameId === oshi.decor?.frame ? oshi : { ...oshi, decor: { ...oshi.decor, frame: frameId } };
   const cur = texts.find((x) => x.id === sel);
+  const addStamp = (img: string) => {
+    const l = nextStamp(img, size.w);
+    setTexts((list) => [...list, l]);
+    setSel(l.id);
+    setEditing(null);
+  };
+
+  const setAsHome = async () => {
+    setBusy(true);
+    try {
+      const uri = await capture();
+      const saved = await storeHeroImage(oshi.id, uri);
+      const prev = oshi.heroUri;
+      update((d) => ({ ...d, homeOshiId: oshi.id, oshis: d.oshis.map((o) => (o.id === oshi.id ? { ...o, heroUri: saved } : o)) }));
+      deleteFileQuietly(prev);
+      Alert.alert('ホームの写真にしました', '元に戻すときは、ホームの写真の「✎ 編集」から選べます。', [
+        { text: 'ホームを見る', onPress: () => router.navigate('/') },
+        { text: 'OK', style: 'cancel' },
+      ]);
+    } catch {
+      Alert.alert('設定できませんでした', 'もう一度お試しください。');
+    } finally {
+      setBusy(false);
+    }
+  };
   const patch = (p: Partial<TextLayer>) => setTexts((l) => l.map((x) => (x.id === sel ? { ...x, ...p } : x)));
   const anniversary = mine.find((a) => a.id === annId);
   const size = TEMPLATES.find((t) => t.kind === kind)!.size;
@@ -113,10 +156,29 @@ export default function Create() {
         <Text style={s.sub}>記念日を登録すると、日付やカウントダウンが自動で入ります。</Text>
       )}
 
+      <Label>フレーム</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <Chip label="なし" selected={!frameId} onPress={() => setFrame('')} />
+        {frames.map((f) => (
+          <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`フレーム ${f.name}`} accessibilityState={{ selected: frameId === f.id }} onPress={() => setFrame(f.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: frameId === f.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
+            <ItemIcon item={f} size={40} />
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Label>スタンプ（タップで追加・ドラッグで移動）</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {stamps.map((st) => (
+          <Pressable key={st.id} accessibilityRole="button" accessibilityLabel={`スタンプ ${st.name}を追加`} onPress={() => addStamp(itemImage(st)!)}>
+            <ItemImg name={itemImage(st)} size={40} />
+          </Pressable>
+        ))}
+        {stamps.length === 0 ? <Text style={s.sub}>ログインボーナスでスタンプが増えます</Text> : null}
+      </ScrollView>
+
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: size.w * scale, height: size.h * scale, borderRadius: 16, overflow: 'hidden' }}>
           <View style={{ width: size.w, height: size.h, transform: [{ scale }], transformOrigin: 'top left' }}>
-            <TemplateView ref={ref} kind={kind} oshi={oshi} anniversary={anniversary} today={new Date()} font={fontsReady ? font : 'default'}>
+            <TemplateView ref={ref} kind={kind} oshi={shown} anniversary={anniversary} today={new Date()} font={fontsReady ? font : 'default'}>
               <TextLayers
                 width={size.w}
                 height={size.h}
@@ -134,16 +196,22 @@ export default function Create() {
       </View>
       {cur ? (
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {!cur.img ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {TEXT_COLORS.map((c) => (
               <Pressable key={c} accessibilityRole="button" accessibilityLabel="文字の色" onPress={() => patch({ color: c })} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: cur.color === c ? 3 : 1, borderColor: cur.color === c ? '#FF5C9A' : '#0002' }} />
             ))}
-          </View>
+          </View> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Chip label="A−" selected={false} onPress={() => patch({ size: Math.max(10, cur.size - 4) })} />
             <Chip label="A＋" selected={false} onPress={() => patch({ size: Math.min(90, cur.size + 4) })} />
-            <Chip label="フチ" selected={cur.stroke} onPress={() => patch({ stroke: !cur.stroke })} />
-            <Chip label="✎ 文字を直す" selected={false} onPress={() => setEditing(cur.id)} />
+            {cur.img ? (
+              <Chip label="↻ 回す" selected={false} onPress={() => patch({ r: ((cur.r ?? 0) + 15) % 360 })} />
+            ) : (
+              <>
+                <Chip label="フチ" selected={cur.stroke} onPress={() => patch({ stroke: !cur.stroke })} />
+                <Chip label="✎ 文字を直す" selected={false} onPress={() => setEditing(cur.id)} />
+              </>
+            )}
             <Chip label="🗑 消す" selected={false} onPress={() => { setTexts((l) => l.filter((x) => x.id !== cur.id)); setSel(null); setEditing(null); }} />
             <Chip label="完了" selected onPress={() => { setSel(null); setEditing(null); }} />
           </View>
@@ -154,7 +222,7 @@ export default function Create() {
 
       <Button title="写真に保存" onPress={save} disabled={busy} />
       <Button title="Xなどに共有" kind="secondary" onPress={share} disabled={busy} />
-      <Button title="🎀 推しを飾り付けする" kind="secondary" onPress={() => router.push({ pathname: '/oshi/decorate', params: { id: oshi.id } })} />
+      <Button title="🏠 この画像をホームの写真にする" kind="secondary" onPress={setAsHome} disabled={busy} />
     </ScrollView>
   );
 }
