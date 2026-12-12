@@ -1,3 +1,5 @@
+import '@/lib/polyfills';
+
 import * as Clipboard from 'expo-clipboard';
 import * as Notifications from 'expo-notifications';
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
