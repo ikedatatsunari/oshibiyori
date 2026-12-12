@@ -18,10 +18,23 @@ const BURST = 14;
  * 中身はログイン日数で決まっている（ランダム排出はしない）。演出だけガチャ風にしてワクワクさせる
  */
 export function GiftModal() {
-  const { gift, clearGift, data } = useStore();
+  const { gift: rawGift, clearGift, data } = useStore();
+  const gift = rawGift.filter((g, i) => rawGift.findIndex((x) => x.id === g.id) === i);
   // チュートリアルが終わってから出す
-  const visible = gift.length > 0 && data.oshis.length > 0 && !!data.tutorialDone;
+  const want = gift.length > 0 && data.oshis.length > 0 && !!data.tutorialDone;
   const [phase, setPhase] = useState<'box' | 'open'>('box');
+  // iOS は画面を2つ同時に重ねて出せない。チュートリアルや通知の確認が閉じきる前に出すと、
+  // 見えない画面が残って操作できなくなる（止まる）ため、少し待ってから出す
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!want) return;
+    const timer = setTimeout(() => {
+      setPhase('box');
+      setShown(true);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [want]);
+  const visible = want && shown;
   const [a] = useState(() => ({
     shake: new Animated.Value(0),
     glow: new Animated.Value(0),
@@ -38,6 +51,7 @@ export function GiftModal() {
   // 箱の待機: ぷるぷる揺れて、レア度の色で光る
   useEffect(() => {
     if (!visible) return;
+    a.shake.setValue(0);
     a.box.setValue(1);
     a.flash.setValue(0);
     a.burst.setValue(0);
@@ -71,6 +85,8 @@ export function GiftModal() {
   const open = () => {
     if (phase !== 'box') return;
     setPhase('open');
+    a.shake.stopAnimation();
+    a.shake.setValue(0);
     Haptics.impactAsync(best === 'SSR' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     Animated.sequence([
       Animated.parallel([
@@ -92,32 +108,45 @@ export function GiftModal() {
   };
 
   const done = (go?: boolean) => {
-    setPhase('box');
+    setShown(false);
     clearGift();
-    if (go) router.push('/myhome');
+    // 画面が閉じきってから移動する（閉じる途中で移動すると固まることがある）
+    if (go) setTimeout(() => router.navigate('/myhome'), 450);
   };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => done()}>
       <View style={{ flex: 1, backgroundColor: '#0B0718E6', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        {/* 後光 */}
+        {/* 後光: 回る光の筋 */}
         <Animated.View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            width: 520,
-            height: 520,
-            borderRadius: 260,
-            borderWidth: 60,
-            borderColor: glowColor,
-            borderStyle: 'dotted',
-            opacity: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.45] }),
+            width: 560,
+            height: 560,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.55] }),
             transform: [{ rotate: a.spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
-          }}
-        />
+          }}>
+          {Array.from({ length: 12 }, (_, k) => (
+            <View
+              key={k}
+              style={{
+                position: 'absolute',
+                width: 26,
+                height: 560,
+                borderRadius: 13,
+                backgroundColor: glowColor,
+                opacity: k % 2 ? 0.35 : 0.6,
+                transform: [{ rotate: `${k * 15}deg` }],
+              }}
+            />
+          ))}
+        </Animated.View>
 
         {/* 光の粒が弾ける */}
-        {Array.from({ length: BURST }, (_, k) => {
+        {phase === 'open' && Array.from({ length: BURST }, (_, k) => {
           const ang = (k / BURST) * Math.PI * 2;
           const dist = 150 + (k % 3) * 40;
           return (
