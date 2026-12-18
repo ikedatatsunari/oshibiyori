@@ -7,6 +7,7 @@ import { T } from '@/lib/theme';
 import type { GoodsItem, Oshi, Room3D, SlotItem } from '@/lib/types';
 
 import { CutoutSticker, FramedPhoto, ItemIcon } from './decor';
+import { GachaRoomTiles } from './gacha/room-tiles';
 import { Chip, Label } from './ui';
 
 const GROUPS: { kind: SlotKind; label: string }[] = [
@@ -36,7 +37,9 @@ export function Room3DEditor({
 }) {
   const [group, setGroup] = useState<SlotKind>('floor');
   const slots = SLOTS.filter((s) => s.kind === group);
-  const put = (it: SlotItem | undefined) => selected && onChange({ ...room, slots: { ...room.slots, [selected]: it } });
+  const put = (it: SlotItem | undefined) => {
+    if (selected) onChange({ ...room, slots: { ...room.slots, [selected]: it } });
+  };
   const items = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.includes(i.id) && i.img);
   const isSel = (it: SlotItem) => {
     const cur = selected ? room.slots[selected] : undefined;
@@ -92,6 +95,7 @@ export function Room3DEditor({
           {oshis.filter((o) => o.photoUri).map((o) => tile(`o-${o.id}`, { kind: 'oshi', ref: o.id }, o.name, <FramedPhoto oshi={o} size={50} frameId={o.decor?.frame} round={false} />))}
           {goods.map((g) => tile(`g-${g.id}`, { kind: 'goods', ref: g.id }, g.name, <CutoutSticker uri={g.imageUri} size={54} outline={g.cutout ? 2 : 0} shadow={false} />))}
           {items.map((i) => tile(`i-${i.id}`, { kind: 'item', ref: i.id }, i.name, <ItemIcon item={i} size={46} />))}
+          <GachaRoomTiles put={put} isSel={isSel} />
         </ScrollView>
       ) : (
         <Text style={{ color: T.sub, fontSize: 12 }}>置き場所を選んでください</Text>

@@ -1,8 +1,8 @@
-// 推しカードガチャ（無料チケットのみ。有償のランダム排出はしない）
+// 推しカードガチャ（毎日1回無料・チケット・ダイヤ）
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,16 +10,25 @@ import { HoloCard } from '@/components/gacha/holo';
 import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from '@/components/gacha/items';
 import { holoFor, OpenSequence, Zoom } from '@/components/gacha/open-sequence';
+import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { OshiAvatar } from '@/components/ui';
+import { ADS_ON, showRewardedAd } from '@/lib/ads';
 import { formatYMD, upcoming } from '@/lib/dates';
 import { GACHA_BANNER, GACHA_ITEMS, GACHA_RARITIES, GACHA_TYPE_LABELS, gachaItemById, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
 import {
+  AD_REWARD,
+  adsLeft,
   annivBonusAvailable,
-  canFree,
   claimAnnivTickets,
+  claimPass,
   collectionProgress,
+  DIA_ONE,
+  DIA_TEN,
+  diamonds,
+  grantAd,
   newGachaState,
   oddsTable,
+  payFor,
   PITY_MAX,
   pull,
   TEN_COST,
@@ -43,9 +52,34 @@ export default function GachaScreen() {
   const isAnniv = !!anniv;
   const [results, setResults] = useState<PullResult[] | null>(null);
   const [run, setRun] = useState(0);
-  const [sheet, setSheet] = useState<'odds' | 'book' | null>(null);
+  const [sheet, setSheet] = useState<'odds' | 'book' | 'shop' | null>(null);
 
-  const free = canFree(g, today);
+  const pay1 = payFor(g, 1, today);
+  const pay10 = payFor(g, 10, today);
+  const free = pay1 === 'free';
+  const adLeft = adsLeft(g, today);
+
+  // 推し活パスの毎日分を受け取る
+  useEffect(() => {
+    update((d) => {
+      const c = claimPass(d.gacha ?? newGachaState(), formatYMD(new Date()));
+      return c ? { ...d, gacha: c } : d;
+    });
+  }, [update]);
+
+  const watchAd = async () => {
+    if (!ADS_ON) {
+      Alert.alert('準備中です', '動画を見てダイヤをもらう機能は、次のアップデートで始まります。');
+      return;
+    }
+    if (adLeft <= 0) return;
+    const ok = await showRewardedAd();
+    if (!ok) return;
+    update((d) => {
+      const n = grantAd(d.gacha ?? newGachaState(), formatYMD(new Date()));
+      return n ? { ...d, gacha: n } : d;
+    });
+  };
   const urBonus = annivBonusAvailable(g, today, isAnniv);
   const annivTickets = isAnniv && g.annivTicketDate !== today;
   const { have, all: total } = collectionProgress(g);
@@ -54,7 +88,10 @@ export default function GachaScreen() {
     const base = claimAnnivTickets(g, today, isAnniv) ?? g;
     const r = pull(base, count, { today, anniversary: isAnniv });
     if (r === 'no-tickets') {
-      Alert.alert('チケットが足りません', '毎日1回は無料で開けます。推しの記念日にはチケットを10枚プレゼントします。');
+      Alert.alert('ダイヤが足りません', `1回は💎${DIA_ONE}、10回は💎${DIA_TEN}です。ログインボーナスや動画でもダイヤがもらえます。`, [
+        { text: 'とじる', style: 'cancel' },
+        { text: 'ショップへ', onPress: () => setSheet('shop') },
+      ]);
       return;
     }
     update((d) => ({ ...d, gacha: r.state }));
@@ -77,12 +114,19 @@ export default function GachaScreen() {
         </Pressable>
         {oshi ? <OshiAvatar oshi={oshi} size={34} /> : null}
         <Text style={{ flex: 1, color: '#FFF', fontWeight: '900', fontSize: 16 }} numberOfLines={1}>
-          推しカードガチャ
+          ガチャ
         </Text>
-        <View style={[pill, { flexDirection: 'row', gap: 6, paddingHorizontal: 12, width: undefined }]} accessibilityLabel={`チケット${g.tickets}枚`}>
-          <Text style={{ fontSize: 14 }}>🎫</Text>
-          <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 15 }}>{g.tickets}</Text>
+        <View style={[pill, { flexDirection: 'row', gap: 4, paddingHorizontal: 10 }]} accessibilityLabel={`チケット${g.tickets}枚`}>
+          <Text style={{ fontSize: 12 }}>🎫</Text>
+          <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 14 }}>{g.tickets}</Text>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`ダイヤ${diamonds(g)}個、ショップを開く`} onPress={() => setSheet('shop')} style={[pill, { flexDirection: 'row', gap: 4, paddingLeft: 10, paddingRight: 4 }]}>
+          <Text style={{ fontSize: 12 }}>💎</Text>
+          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 14 }}>{diamonds(g).toLocaleString('ja-JP')}</Text>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FF5C9A', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#FFF', fontWeight: '900', marginTop: -1 }}>＋</Text>
+          </View>
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 200, gap: 12 }}>
@@ -122,8 +166,21 @@ export default function GachaScreen() {
             <LinearGradient colors={['#FFE9A3', '#F2C75C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${(g.pity / PITY_MAX) * 100}%`, height: 6 }} />
           </View>
         </View>
+        <Pressable accessibilityRole="button" onPress={watchAd} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 10, opacity: adLeft > 0 ? 1 : 0.5 }}>
+          <Text style={{ fontSize: 20 }}>🎬</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>動画を見て 💎{AD_REWARD}</Text>
+            <Text style={{ color: '#BFE3FF', fontSize: 11 }}>{ADS_ON ? `今日はあと${adLeft}回` : '準備中'}</Text>
+          </View>
+          <Text style={{ color: '#FFE9A3', fontWeight: '900' }}>›</Text>
+        </Pressable>
+        {g.loginNotice?.date === today ? (
+          <Text style={{ color: '#8EF0C4', fontSize: 12, fontWeight: '700' }}>
+            今日のログインボーナス 💎{g.loginNotice.dia}{g.loginNotice.note ? `（${g.loginNotice.note}）` : ''} を受け取りました
+          </Text>
+        ) : null}
         <Text style={{ color: '#FFFFFF88', fontSize: 11, lineHeight: 16 }}>
-          チケットは無料でもらえます（毎日1回無料・推しの記念日に10枚）。お金でガチャを引くことはできません。
+          毎日1回は無料。チケット → ダイヤの順に使います。ダイヤはログインボーナス・動画・推しの記念日でももらえます。
         </Text>
       </ScrollView>
 
@@ -132,18 +189,19 @@ export default function GachaScreen() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <PullBtn
             title="1回開封"
-            sub={urBonus ? 'UR確定' : free ? '今日は無料' : '🎫 1'}
+            sub={urBonus ? 'UR確定' : free ? '今日は無料' : pay1 === 'ticket' ? '🎫 1' : `💎 ${DIA_ONE}`}
             colors={['#BFE3FF', '#3FB4FF', '#1E6FD9']}
             ink="#05264F"
             badge={free ? 'FREE' : undefined}
             onPress={() => doPull(1)}
           />
-          <PullBtn title="10回開封" sub={`🎫 ${TEN_COST}・SSR以上1枚確定`} colors={['#FFF6C9', '#F2C75C', '#C98E1F']} ink="#4A2E00" onPress={() => doPull(10)} />
+          <PullBtn title="10回開封" sub={`${pay10 === 'ticket' ? `🎫 ${TEN_COST}` : `💎 ${DIA_TEN.toLocaleString('ja-JP')}`}・SSR以上1枚確定`} colors={['#FFF6C9', '#F2C75C', '#C98E1F']} ink="#4A2E00" onPress={() => doPull(10)} />
         </View>
       </LinearGradient>
 
       {results ? <OpenSequence key={run} results={results} oshi={oshi} onClose={() => setResults(null)} /> : null}
       <OddsSheet visible={sheet === 'odds'} onClose={() => setSheet(null)} />
+      <ShopSheet visible={sheet === 'shop'} onClose={() => setSheet(null)} />
       <BookSheet visible={sheet === 'book'} owned={g.owned} oshi={oshi} onClose={() => setSheet(null)} />
     </View>
   );
@@ -197,7 +255,7 @@ function OddsSheet({ visible, onClose }: { visible: boolean; onClose: () => void
     <Sheet visible={visible} title="提供割合" onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
         <Text style={{ color: '#BFE3FF', fontSize: 12, lineHeight: 18 }}>
-          10回開封は最後の1枚がSSR以上確定（それまでにSSR以上が出ていれば通常の割合）。SSR以上が9回続けて出なかった次の1回はSSR以上確定。推しの記念日は、その日の最初の1回がUR確定です。チケットはすべて無料でもらえるもので、購入はできません。
+          10回開封は最後の1枚がSSR以上確定（それまでにSSR以上が出ていれば通常の割合）。SSR以上が9回続けて出なかった次の1回はSSR以上確定。推しの記念日は、その日の最初の1回がUR確定です。1回は💎100またはチケット1枚、10回は💎1,000またはチケット10枚。ダイヤは無償分から先に使います。
         </Text>
         {table.map((r, i) => (
           <View key={r.label} style={{ gap: 6 }}>

@@ -237,6 +237,7 @@ function srcFor(
 ): { src?: Src; photo?: boolean } {
   if (it.kind === "goods")
     return { src: goods.find((g) => g.id === it.ref)?.imageUri };
+  if (it.kind === "gacha") return { src: it.ref };
   const o = oshis.find((x) => x.id === it.ref);
   if (it.kind === "cutout") return { src: o?.cutoutUri };
   if (it.kind === "oshi") return { src: o?.photoUri, photo: true };

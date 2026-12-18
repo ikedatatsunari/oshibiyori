@@ -164,7 +164,8 @@ export type HomeState = {
   room3d?: Room3D;
 };
 
-export type SlotItem = { kind: 'goods' | 'item' | 'oshi' | 'cutout'; ref: string };
+/** gacha のときの ref は、ガチャ景品を画像にしたファイルのURI */
+export type SlotItem = { kind: 'goods' | 'item' | 'oshi' | 'cutout' | 'gacha'; ref: string };
 
 export type Room3D = {
   wall: string;

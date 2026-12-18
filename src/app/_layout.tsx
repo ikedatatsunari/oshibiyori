@@ -13,6 +13,7 @@ import { AppLock } from '@/components/app-lock';
 import { GiftModal } from '@/components/gift-modal';
 import { PlusSync } from '@/lib/iap';
 import { PLUS_ON_SALE } from '@/lib/plus';
+import { DIA_SHOP_ON_SALE, DiaSync } from '@/lib/gacha/shop';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -95,6 +96,7 @@ function Root() {
       <GiftModal />
       <AppLock />
       {PLUS_ON_SALE ? <PlusSync /> : null}
+      {DIA_SHOP_ON_SALE ? <DiaSync /> : null}
     </>
   );
 }

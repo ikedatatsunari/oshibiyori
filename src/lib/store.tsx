@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { withMilestones } from './dates';
+import { formatYMD, withMilestones } from './dates';
+import { grantLogin, newGachaState } from './gacha/engine';
 import { CHARA } from './chara';
 import { recordLogin, type Item } from './items';
 import { attachCharaPhoto, charaSeed } from './seed';
@@ -69,8 +70,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const check = () => {
       const r = recordLogin(dataRef.current.login, new Date());
       if (!r.counted) return;
-      dataRef.current = { ...dataRef.current, login: r.state };
-      setData((d) => ({ ...d, login: r.state }));
+      // ガチャのダイヤ（毎日・7日連続・合計日数のごほうび）
+      const gacha = grantLogin(dataRef.current.gacha ?? newGachaState(), formatYMD(new Date()), r.state.total, r.state.streak);
+      dataRef.current = { ...dataRef.current, login: r.state, gacha };
+      setData((d) => ({ ...d, login: r.state, gacha }));
       if (r.gained.length) setGift((g) => [...g, ...r.gained]);
     };
     check();
