@@ -52,7 +52,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     sfx('burst');
     if (best === 3) sfx('ur', 0.9);
     Haptics.notificationAsync(best >= 2 ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    flash.setValue(1);
+    flash.setValue(0.6);
     Animated.parallel([
       Animated.timing(flash, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.timing(wave, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
@@ -110,7 +110,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
         {phase !== 'charge' && phase !== 'list' ? (
           <Animated.View
             pointerEvents="none"
-            style={{ position: 'absolute', left: width / 2 - height, top: height / 2 - height, width: height * 2, height: height * 2, opacity: 0.55, transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+            style={{ position: 'absolute', left: width / 2 - height, top: height / 2 - height, width: height * 2, height: height * 2, opacity: 0.38, transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
             {Array.from({ length: 12 }, (_, i) => (
               <View key={i} style={{ position: 'absolute', left: height - 18, top: 0, width: 36, height: height, transformOrigin: 'bottom', transform: [{ rotate: `${i * 30}deg` }] }}>
                 <LinearGradient colors={[`${best === 3 ? RAINBOW[i % 5] : glow}00`, `${best === 3 ? RAINBOW[i % 5] : glow}88`]} style={{ flex: 1 }} />
@@ -121,8 +121,8 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
         {/* 光の柱 */}
         {phase === 'burst' || phase === 'reveal' ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - cw * 0.45, width: cw * 0.9, top: 0, bottom: 0, opacity: burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.9, 0.35] }) }}>
-            <LinearGradient colors={[`${glow}00`, `${glow}CC`, '#FFFFFFEE', `${glow}CC`, `${glow}00`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - cw * 0.45, width: cw * 0.9, top: 0, bottom: 0, opacity: burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.6, 0.22] }) }}>
+            <LinearGradient colors={[`${glow}00`, `${glow}99`, '#FFFFFFBB', `${glow}99`, `${glow}00`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
           </Animated.View>
         ) : null}
 
@@ -203,7 +203,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
               style={{
                 shadowColor: glow,
                 shadowOpacity: 1,
-                shadowRadius: 30,
+                shadowRadius: 20,
                 transform: [{ scale: charge.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 0.9, 1.05] }) }, { rotate: charge.interpolate({ inputRange: [0, 0.8, 0.85, 0.9, 0.95, 1], outputRange: ['0deg', '0deg', '-2deg', '2deg', '-2deg', '0deg'] }) }],
                 opacity: phase === 'burst' ? 0 : 1,
               }}>

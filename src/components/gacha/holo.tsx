@@ -29,7 +29,7 @@ export function sfx(name: SfxName, volume = 0.8) {
   }
 }
 
-const HOLO = [0, 0.18, 0.3, 0.45];
+const HOLO = [0, 0.13, 0.22, 0.33];
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** 傾き・ホロ・光の帯をまとめたカード */
@@ -141,7 +141,7 @@ export function HoloCard({
             </Animated.View>
           ) : null}
           {/* 光の帯 */}
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: 0.55, mixBlendMode: 'screen' }}>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: 0.38, mixBlendMode: 'screen' }}>
             <LinearGradient colors={['#FFFFFF00', '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
           </Animated.View>
           {/* ラメ（SSR以上） */}
