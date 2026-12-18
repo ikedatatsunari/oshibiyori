@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GACHA_ITEMS, GACHA_RARITIES } from '../src/lib/gacha/catalog.ts';
 import {
+  DIA_PRODUCTS,
   adsLeft,
   autoAltar,
   bagBadges,
@@ -162,4 +163,18 @@ test('purchase: age, monthly limit, first bonus, pass', () => {
   assert.equal(c.free! - s.free!, 50);
   assert.equal(claimPass(c, '2026-12-18'), null);
   assert.equal(claimPass(c, '2027-01-17'), null);
+});
+
+test('ダイヤのパック: 価格と個数（2026-12-18 ¥980まで20個ずつ増量）', () => {
+  const amounts = DIA_PRODUCTS.map((p) => [p.sku, p.yen, p.paid]);
+  assert.deepEqual(amounts, [
+    ['jp.oshikinenbi.app.dia.1', 160, 100],
+    ['jp.oshikinenbi.app.dia.2', 480, 270],
+    ['jp.oshikinenbi.app.dia.3', 980, 550],
+    ['jp.oshikinenbi.app.dia.4', 1980, 1100],
+    ['jp.oshikinenbi.app.dia.5', 4900, 2900],
+    ['jp.oshikinenbi.app.dia.6', 9800, 6000],
+    ['jp.oshikinenbi.app.pass30', 600, 300],
+  ]);
+  for (const p of DIA_PRODUCTS.filter((x) => !x.pass)) assert.ok(p.label.includes(p.paid.toLocaleString('en-US')));
 });

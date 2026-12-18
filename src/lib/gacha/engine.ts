@@ -113,9 +113,9 @@ export type DiaProduct = { sku: string; yen: number; paid: number; free: number;
 
 /** 価格は App Store の価格帯に合わせて調整する（目安） */
 export const DIA_PRODUCTS: DiaProduct[] = [
-  { sku: 'jp.oshikinenbi.app.dia.1', yen: 160, paid: 80, free: 0, label: 'ダイヤ 80' },
-  { sku: 'jp.oshikinenbi.app.dia.2', yen: 480, paid: 250, free: 0, label: 'ダイヤ 250' },
-  { sku: 'jp.oshikinenbi.app.dia.3', yen: 980, paid: 530, free: 0, label: 'ダイヤ 530' },
+  { sku: 'jp.oshikinenbi.app.dia.1', yen: 160, paid: 100, free: 0, label: 'ダイヤ 100' },
+  { sku: 'jp.oshikinenbi.app.dia.2', yen: 480, paid: 270, free: 0, label: 'ダイヤ 270' },
+  { sku: 'jp.oshikinenbi.app.dia.3', yen: 980, paid: 550, free: 0, label: 'ダイヤ 550' },
   { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1100, free: 0, label: 'ダイヤ 1,100' },
   { sku: 'jp.oshikinenbi.app.dia.5', yen: 4900, paid: 2900, free: 0, label: 'ダイヤ 2,900' },
   { sku: 'jp.oshikinenbi.app.dia.6', yen: 9800, paid: 6000, free: 0, label: 'ダイヤ 6,000' },
