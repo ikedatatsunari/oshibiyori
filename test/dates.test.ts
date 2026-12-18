@@ -152,3 +152,9 @@ test('todosInMonth: カレンダーに締切・予定を日ごとに並べる', 
   assert.equal(m.size, 1);
   assert.equal(dueOnDay(2026, 12, 5).getDate(), 5);
 });
+
+test('backup: データ内の写真パスを拾う', async () => {
+  const { fileUris } = await import('../src/lib/backup-uris.ts');
+  const json = JSON.stringify({ a: 'file:///x/photos/a.jpg', b: ['file:///y/w/b.png', 'file:///x/photos/a.jpg'], c: 'https://e.com' });
+  assert.deepEqual(fileUris(json), ['file:///x/photos/a.jpg', 'file:///y/w/b.png']);
+});

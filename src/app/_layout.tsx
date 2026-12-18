@@ -9,7 +9,10 @@ import { useEffect } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AppLock } from '@/components/app-lock';
 import { GiftModal } from '@/components/gift-modal';
+import { PlusSync } from '@/lib/iap';
+import { PLUS_ON_SALE } from '@/lib/plus';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -69,9 +72,16 @@ function Root() {
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
         <Stack.Screen name="items" options={{ title: 'アイテム' }} />
         <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
-        <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
         <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
+        <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />
+        <Stack.Screen name="goods/trade" options={{ title: "求・譲画像" }} />
+        <Stack.Screen name="kisekae" options={{ title: 'きせかえ' }} />
+        <Stack.Screen name="about" options={{ title: '' }} />
+        <Stack.Screen name="plus" options={{ title: "推し日和 Plus", presentation: "modal" }} />
+        <Stack.Screen name="live/index" options={{ title: "ライブ・遠征" }} />
+        <Stack.Screen name="live/[id]" options={{ title: "公演" }} />
+        <Stack.Screen name="live/edit" options={{ title: "公演", presentation: "modal" }} />
         <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
         <Stack.Screen name="todo/edit" options={{ title: 'イベント追加', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />
@@ -83,6 +93,8 @@ function Root() {
       </Stack>
       <FirstRunTutorial />
       <GiftModal />
+      <AppLock />
+      {PLUS_ON_SALE ? <PlusSync /> : null}
     </>
   );
 }

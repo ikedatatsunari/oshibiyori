@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
 import { ColorPicker } from '@/components/color-picker';
 import { Button, Card, Chip, Field, Label, OshiAvatar, s } from '@/components/ui';
 import { ensurePermission } from '@/lib/notifications';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
+import { CHARA } from '@/lib/chara';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 export default function EditOshi() {
-  const { id, group } = useLocalSearchParams<{ id?: string; group?: string }>();
+  const { id, group, first } = useLocalSearchParams<{ id?: string; group?: string; first?: string }>();
   const existing = useOshi(id);
   const { saveOshi, deleteOshi, data } = useStore();
   const [name, setName] = useState(existing?.name ?? '');
@@ -20,6 +21,9 @@ export default function EditOshi() {
     widgetPhotoUri: existing?.widgetPhotoUri,
   });
   const [busy, setBusy] = useState(false);
+  const [countBefore, setCountBefore] = useState(existing?.countText?.before ?? '');
+  const [countAfter, setCountAfter] = useState(existing?.countText?.after ?? '');
+  const [likes, setLikes] = useState<string[]>(existing?.likes?.length ? existing.likes : ['']);
   const [isGroup, setIsGroup] = useState(!!existing?.memberIds || group === '1');
   const [memberIds, setMemberIds] = useState<string[]>(existing?.memberIds ?? []);
   const candidates = data.oshis.filter((o) => !o.memberIds && o.id !== existing?.id);
@@ -44,7 +48,14 @@ export default function EditOshi() {
       deleteFileQuietly(existing.photoUri);
       deleteFileQuietly(existing.widgetPhotoUri);
     }
+    const photoChanged = !!existing && existing.photoUri !== photo.photoUri;
     saveOshi({
+      // 切り抜き・テーマソング・SNSなど、この画面で扱わない項目は残す
+      ...existing,
+      // 写真を変えたら、ホームにも新しい写真を出す（作った画像の設定は外す）
+      heroUri: photoChanged ? undefined : existing?.heroUri,
+      likes: likes.map((x) => x.trim()).filter(Boolean).length ? likes.map((x) => x.trim()).filter(Boolean) : undefined,
+      countText: countBefore.trim() || countAfter.trim() ? { before: countBefore.trim() || undefined, after: countAfter.trim() || undefined } : undefined,
       id: oshiId,
       name: name.trim(),
       colors: colors.length ? colors : ['#FF6FA5'],
@@ -55,9 +66,14 @@ export default function EditOshi() {
       decor: existing?.decor,
     });
     if (!existing) {
-      // 初回登録の直後に通知の許可を求める（記念日の当日通知に必要）
-      if (data.oshis.length === 0) await ensurePermission().catch(() => false);
-      router.replace({ pathname: '/oshi/[id]', params: { id: oshiId } });
+      // 自分の推しを初めて登録したら: 通知の許可 → そのまま記念日の登録へ（最初の数分で「あと何日」まで届ける）
+      const firstOwn = first === '1' || !data.oshis.some((o) => o.id !== CHARA.id);
+      if (firstOwn) {
+        await ensurePermission().catch(() => false);
+        router.replace({ pathname: '/anniversary/edit', params: { oshiId, first: '1' } });
+      } else {
+        router.replace({ pathname: '/oshi/[id]', params: { id: oshiId } });
+      }
     } else {
       router.back();
     }
@@ -116,6 +132,45 @@ export default function EditOshi() {
           ) : null}
         </Card>
         <ColorPicker value={colors} onChange={setColors} />
+        <Label>推しの好きなもの</Label>
+        <Card style={{ gap: 8 }}>
+          {likes.map((v, i) => (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput
+                value={v}
+                onChangeText={(x) => setLikes(likes.map((y, j) => (j === i ? x : y)))}
+                placeholder={['例：いちごミルク', '例：猫', '例：夜の散歩'][i % 3]}
+                placeholderTextColor={T.sub}
+                maxLength={24}
+                accessibilityLabel={`好きなもの${i + 1}`}
+                style={{ flex: 1, backgroundColor: T.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: T.text, fontSize: 15 }}
+              />
+              {likes.length > 1 ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="この行を消す" hitSlop={8} onPress={() => setLikes(likes.filter((_, j) => j !== i))}>
+                  <Text style={{ color: T.sub, fontSize: 18 }}>×</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+          {likes.length < 10 ? (
+            <Pressable accessibilityRole="button" onPress={() => setLikes([...likes, ''])}>
+              <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 好きなものを追加</Text>
+            </Pressable>
+          ) : null}
+        </Card>
+        <Label>推した日数の表示</Label>
+        <Card style={{ gap: 10 }}>
+          <View style={{ alignItems: 'center', paddingVertical: 8, borderRadius: 14, backgroundColor: T.accentSoft }}>
+            <Text style={{ color: T.text, fontWeight: '800' }}>{name.trim() || '推しの名前'}</Text>
+            <Text style={{ color: T.text }}>{countBefore.trim() || '推して'}</Text>
+            <Text style={{ color: T.accent, fontSize: 28, fontWeight: '900' }}>
+              123<Text style={{ fontSize: 16 }}>{countAfter.trim() || '日目'}</Text>
+            </Text>
+          </View>
+          <Field label="日数の前の言葉" value={countBefore} onChangeText={setCountBefore} placeholder="推して" maxLength={16} />
+          <Field label="日数の後ろの言葉" value={countAfter} onChangeText={setCountAfter} placeholder="日目" maxLength={16} />
+          <Text style={s.sub}>例：「と出会って」「日」、「を推して」「日になりました」</Text>
+        </Card>
         <Label>プレビュー</Label>
         <View style={{ flexDirection: 'row', height: 40, borderRadius: 12, overflow: 'hidden' }}>
           {(colors.length ? colors : ['#FF6FA5']).map((c, i) => (

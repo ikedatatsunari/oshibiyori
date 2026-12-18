@@ -68,3 +68,35 @@ test('room3d default + prune', () => {
   assert.equal(p.slots['shelf-0-0'], undefined);
   assert.equal(new Set(SLOTS.map((s) => s.id)).size, SLOTS.length);
 });
+
+import { autoFill, slotPoints, usage } from '../src/lib/itabag.ts';
+
+test('itabag', () => {
+  assert.equal(slotPoints('square', 4).length, 16);
+  const heart = slotPoints('heart', 5);
+  assert.ok(heart.length > 10 && heart.length < 49, String(heart.length));
+  const round = slotPoints('round', 5);
+  assert.ok(round.length > 15, String(round.length));
+  const g = (id: string, count: number) => ({ id, name: id, count, imageUri: '', cutout: true, oshiIds: [], createdAt: '' });
+  const s = autoFill([g('a', 2), g('b', 5)], 9);
+  assert.deepEqual(s.slice(0, 7), ['b', 'b', 'b', 'b', 'b', 'a', 'a']);
+  assert.equal(s[8], null);
+  assert.equal(usage(s).get('b'), 5);
+});
+
+import { balances, settle } from '../src/lib/lives.ts';
+
+test('warikan', () => {
+  const m = ['わたし', 'A', 'B'];
+  const ex = [
+    { key: '1', label: 'ホテル', amount: 30000, payer: 'わたし', among: [] },
+    { key: '2', label: '新幹線', amount: 9000, payer: 'A', among: ['A', 'B'] },
+  ];
+  const b = balances(ex, m);
+  assert.equal(Math.round(b.get('わたし')!), 20000);
+  const s = settle(ex, m);
+  const sum = (n: string) => s.filter((x) => x.to === n).reduce((a, x) => a + x.amount, 0);
+  assert.equal(sum('わたし'), 20000);
+  assert.equal(s.reduce((a, x) => a + x.amount, 0), 20000);
+  assert.ok(s.length <= 2);
+});

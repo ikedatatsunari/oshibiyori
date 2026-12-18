@@ -13,10 +13,10 @@ import { canCutout, cutoutSubject } from '../../../modules/subject-cutout';
 const PRESETS = ['アクスタ', '缶バッジ', 'ぬい', 'ブロマイド', 'チェキ', 'アクキー', 'タオル', 'うちわ', 'CD', 'ペンライト'];
 
 export default function GoodsEdit() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, preset } = useLocalSearchParams<{ id?: string; preset?: string }>();
   const { data, update } = useStore();
   const prev = data.goods?.find((g) => g.id === id);
-  const [name, setName] = useState(prev?.name ?? '');
+  const [name, setName] = useState(prev?.name ?? preset ?? '');
   const [count, setCount] = useState(prev?.count ?? 1);
   const [oshiIds, setOshiIds] = useState<string[]>(prev?.oshiIds ?? (data.homeOshiId ? [data.homeOshiId] : []));
   const [img, setImg] = useState<{ uri: string; cutout: boolean; width: number } | null>(null);

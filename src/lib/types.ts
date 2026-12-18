@@ -15,6 +15,12 @@ export type Oshi = {
   cutoutUri?: string;
   /** ウィジェット用の切り抜き（App Group） */
   widgetCutoutUri?: string;
+  /** 「画像を作る」で作った画像をホームの写真にしたもの（窓いっぱいに表示） */
+  heroUri?: string;
+  /** 推した日数の表示文（「〇〇を推して」「日目」）。未設定なら既定の文 */
+  countText?: { before?: string; after?: string };
+  /** 推しの好きなもの（プロフィール） */
+  likes?: string[];
   createdAt: string;
   /** グループ（箱推し）なら所属メンバーの推しID */
   memberIds?: string[];
@@ -128,7 +134,7 @@ export type HomeTheme = {
   bg: 'oshi' | 'pastel' | 'night' | 'ryusei';
   /** templates の FONTS の id */
   font?: string;
-  effect: 'none' | 'hearts' | 'sparkle' | 'snow';
+  effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
 };
 
 export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
@@ -184,8 +190,21 @@ export type Anniversary = {
   noYear?: boolean;
 };
 
+/** 通知の設定（全体） */
+export type NotifySettings = {
+  /** 何日前に知らせるか（0 = 当日） */
+  days: number[];
+  hour: number;
+  minute: number;
+};
+
 export type AppData = {
   version: 1;
+  /** 開くときに Face ID / パスコードを求める */
+  lock?: boolean;
+  /** 推し始めた日を 0 日目として数える（オフなら 1 日目） */
+  countFromZero?: boolean;
+  notify?: NotifySettings;
   oshis: Oshi[];
   anniversaries: Anniversary[];
   /** ウィジェットに表示する推し。未設定なら次の記念日が近い推し */
@@ -203,6 +222,16 @@ export type AppData = {
   goods?: GoodsItem[];
   stories?: StoryChapter[];
   goodsBoard?: Layer[];
+  /** 痛バの配置 */
+  itabag?: Itabag;
+  /** 求・譲の募集 */
+  trade?: TradeList;
+  /** ライブ・イベントの参戦記録と遠征 */
+  lives?: Live[];
+  /** Plus 加入中か（購入履歴から更新） */
+  plus?: boolean;
+  /** 無料お試しの使用回数 */
+  plusTries?: Partial<Record<'itabag' | 'trade', number>>;
   todos?: Todo[];
   homeTheme?: HomeTheme;
   /** ホームの主役の推し */
@@ -225,4 +254,43 @@ export const KIND_LABELS: Record<AnniversaryKind, string> = {
   debut: 'デビュー記念日',
   'oshi-start': '推し始めた日',
   event: 'イベント',
+};
+
+export type Itabag = {
+  color: string;
+  shape: 'square' | 'heart' | 'round';
+  size: 3 | 4 | 5 | 6;
+  /** 置き場所ごとのグッズID（空はnull） */
+  slots: (string | null)[];
+};
+
+export type TradeList = {
+  /** 譲：グッズIDと出す数 */
+  give: { id: string; n: number }[];
+  /** 求：まだ持っていない物（名前と写真） */
+  want: { key: string; name: string; imageUri?: string }[];
+  note: string;
+  title: string;
+};
+
+export type Expense = { key: string; label: string; amount: number; payer: string; /** 割る人（空なら全員） */ among: string[] };
+
+export type Live = {
+  id: string;
+  title: string;
+  /** 開演日時 ISO */
+  date: string;
+  venue: string;
+  oshiIds: string[];
+  seat?: string;
+  /** 自分以外の同行者 */
+  companions: string[];
+  setlist: string[];
+  photoUri?: string;
+  memo?: string;
+  /** 遠征の予定（時刻と内容） */
+  plan: { key: string; time: string; text: string }[];
+  /** 持ち物 */
+  items: { key: string; text: string; done: boolean }[];
+  expenses: Expense[];
 };
