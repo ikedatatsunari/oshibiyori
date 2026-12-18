@@ -2,7 +2,7 @@
   "expo": {
     "name": "推し日和",
     "slug": "oshi-kinenbi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "oshikinenbi",
@@ -103,7 +103,14 @@
       "expo-sharing",
       "@react-native-community/datetimepicker",
       "expo-asset",
-      "expo-audio"
+      "expo-audio",
+      "expo-iap",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "推し日和のロックを解除するためにFace IDを使います。"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

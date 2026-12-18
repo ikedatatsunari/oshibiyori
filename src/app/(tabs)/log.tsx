@@ -146,9 +146,10 @@ export default function RecordTab() {
           }
         />
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Chip label="📝 推し活ログ" selected={tab === 'log'} onPress={() => setTab('log')} />
         <Chip label="📖 ストーリー" selected={tab === 'story'} onPress={() => setTab('story')} />
+        <Chip label="🎤 ライブ" selected={false} onPress={() => router.push('/live')} />
         <Chip label="🛍️ グッズ" selected={false} onPress={() => router.push('/goods')} />
       </View>
       {tab === 'log' ? <Logs /> : <StoryList />}

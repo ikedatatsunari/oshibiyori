@@ -1,0 +1,69 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { ScrollView, Text, View } from 'react-native';
+
+import { Card, s } from '@/components/ui';
+import { T } from '@/lib/theme';
+
+const TERMS: { h: string; p: string }[] = [
+  { h: '1. このアプリについて', p: '推し日和（以下「本アプリ」）は、推しの記念日や推し活の記録を管理し、画像を作るためのアプリです。本規約に同意のうえご利用ください。' },
+  { h: '2. データの保存', p: '登録した推し・記念日・写真などのデータは、お使いの端末の中にだけ保存されます。端末の故障やアプリの削除に備えて、設定の「バックアップを作る」で定期的に保存してください。データの消失について、開発者は責任を負いかねます。' },
+  { h: '3. 写真・画像の取り扱い', p: '本アプリに取り込む写真や、作った画像を投稿するときは、肖像権・著作権などの権利を侵害しないようご注意ください。公式の規約で二次利用が禁止されている画像は使わないでください。' },
+  { h: '4. 禁止事項', p: '法令や公序良俗に反する利用、他人の権利を侵害する利用、本アプリの解析・改変・再配布を禁止します。' },
+  { h: '5. 内容の変更・提供の終了', p: '本アプリの内容は予告なく変更・終了することがあります。' },
+  { h: '6. 免責', p: '本アプリの利用によって生じた損害について、開発者の故意または重大な過失による場合を除き、責任を負いません。通知は端末の設定や状態によって届かないことがあります。' },
+  { h: '7. お問い合わせ', p: '設定の「お問い合わせ・よくある質問」からご連絡ください。' },
+];
+
+const LICENSES: { name: string; license: string; by: string }[] = [
+  { name: 'Fluent Emoji（3Dアイテムの画像）', license: 'MIT License', by: 'Microsoft Corporation' },
+  { name: 'Zen Maru Gothic / M PLUS Rounded 1c / Dela Gothic One / Reggae One / RocknRoll One / Yusei Magic / Hachi Maru Pop / DotGothic16 / Mochiy Pop One / Rampart One', license: 'SIL Open Font License 1.1', by: '各フォントの作者（Google Fonts）' },
+  { name: 'React / React Native', license: 'MIT License', by: 'Meta Platforms, Inc.' },
+  { name: 'Expo', license: 'MIT License', by: '650 Industries, Inc.' },
+  { name: 'three.js', license: 'MIT License', by: 'three.js authors' },
+  { name: 'react-three-fiber', license: 'MIT License', by: 'Poimandres' },
+  { name: 'react-native-gesture-handler / react-native-reanimated / react-native-screens', license: 'MIT License', by: 'Software Mansion' },
+  { name: '@react-native-async-storage/async-storage', license: 'MIT License', by: 'React Native Community' },
+  { name: '@react-native-community/datetimepicker', license: 'MIT License', by: 'React Native Community' },
+  { name: 'react-native-view-shot', license: 'MIT License', by: 'Gaëtan Renaudeau' },
+  { name: 'fflate', license: 'MIT License', by: 'Arjun Barrett' },
+];
+
+const MIT =
+  'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.';
+
+export default function About() {
+  const { doc } = useLocalSearchParams<{ doc?: string }>();
+  const terms = doc !== 'licenses';
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
+      <Stack.Screen options={{ title: terms ? '利用規約' : 'ライセンス' }} />
+      {terms ? (
+        <>
+          {TERMS.map((t) => (
+            <View key={t.h} style={{ gap: 4 }}>
+              <Text style={{ color: T.text, fontWeight: '800' }}>{t.h}</Text>
+              <Text style={{ color: T.text, lineHeight: 22 }}>{t.p}</Text>
+            </View>
+          ))}
+          <Text style={s.sub}>2026年12月 制定</Text>
+        </>
+      ) : (
+        <>
+          <Text style={s.sub}>本アプリは、次のオープンソースソフトウェア・素材を利用しています。</Text>
+          {LICENSES.map((l) => (
+            <Card key={l.name} style={{ gap: 2 }}>
+              <Text style={{ color: T.text, fontWeight: '700' }}>{l.name}</Text>
+              <Text style={s.sub}>
+                {l.license}・{l.by}
+              </Text>
+            </Card>
+          ))}
+          <Text style={{ color: T.text, fontWeight: '800' }}>MIT License</Text>
+          <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>{MIT}</Text>
+          <Text style={{ color: T.text, fontWeight: '800' }}>SIL Open Font License 1.1</Text>
+          <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>フォントは SIL Open Font License 1.1 に基づいて同梱しています。フォント単体での販売はできません。全文: https://openfontlicense.org</Text>
+        </>
+      )}
+    </ScrollView>
+  );
+}

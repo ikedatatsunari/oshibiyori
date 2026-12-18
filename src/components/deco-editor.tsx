@@ -56,12 +56,6 @@ export function DecoEditor({
     setSelected(key);
   };
   const patchSel = (p: Partial<Layer>) => sel && onChange(layers.map((l) => (l.key === sel.key ? { ...l, ...p } : l)));
-  const order = (dir: 1 | -1) => {
-    if (!sel) return;
-    const rest = layers.filter((l) => l.key !== sel.key);
-    onChange(dir === 1 ? [...rest, sel] : [sel, ...rest]);
-  };
-
   const itemTab = (type: ItemType) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
       {ITEMS.filter((i) => i.type === type).map((i) => {
@@ -96,8 +90,6 @@ export function DecoEditor({
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 36, paddingHorizontal: 16 }}>
         {sel ? (
           <>
-            <Tool label="前へ" onPress={() => order(1)} />
-            <Tool label="後ろへ" onPress={() => order(-1)} />
             <Tool label="まっすぐ" onPress={() => patchSel({ r: 0 })} />
             <Tool label="削除" danger onPress={() => { onChange(layers.filter((l) => l.key !== sel.key)); setSelected(undefined); }} />
           </>

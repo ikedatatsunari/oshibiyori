@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ComponentRef, Ref } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Text, View } from 'react-native';
 
 import { gradientColors, lighten, readableTextColor } from '@/lib/colors';
@@ -74,7 +74,13 @@ export const FONTS: { id: string; label: string; family?: string }[] = [
 ];
 
 export type TemplateHandle = ComponentRef<typeof View>;
-type Props = { kind: TemplateKind; oshi: Oshi; anniversary?: Anniversary; today: Date; font?: string; ref?: Ref<TemplateHandle> };
+type Props = { kind: TemplateKind; oshi: Oshi; anniversary?: Anniversary; today: Date; font?: string; ref?: Ref<TemplateHandle>; children?: ReactNode };
+
+/** テンプレートで選んだフォントの style（自由入力の文字にも使う） */
+export function fontStyle(font?: string) {
+  const fam = FONTS.find((f) => f.id === font)?.family;
+  return fam ? { fontFamily: fam, fontWeight: 'normal' as const } : null;
+}
 
 function headline(a: Anniversary | undefined): string {
   if (a?.milestone) return `${a.milestone.toLocaleString('en-US')} DAYS`;
@@ -138,7 +144,7 @@ function Photo({ oshi, size, radius, ring }: { oshi: Oshi; size: number; radius:
   );
 }
 
-export function TemplateView({ kind, oshi, anniversary, today, font, ref }: Props) {
+export function TemplateView({ kind, oshi, anniversary, today, font, ref, children }: Props) {
   const fam = FONTS.find((f) => f.id === font)?.family;
   // 独自フォントは太さ指定があると標準フォントに戻ることがあるので、太さを打ち消す
   const F = fam ? { fontFamily: fam, fontWeight: 'normal' as const } : null;
@@ -484,6 +490,7 @@ export function TemplateView({ kind, oshi, anniversary, today, font, ref }: Prop
       ) : null}
 
       <Text style={{ position: 'absolute', bottom: 8, right: 10, fontSize: 9, color: fg, opacity: 0.7 }}>{APP_NAME}</Text>
+      {children}
     </View>
   );
 }

@@ -32,12 +32,14 @@ export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G;
 }
 
 /** 窓から推しが飛び出すヒーロー */
-export function OshiHero({ oshi, onPressCutout, font }: { oshi: Oshi; onPressCutout: () => void; font?: TextStyle | null }) {
+export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Oshi; onPressCutout: () => void; onPressEdit: () => void; font?: TextStyle | null }) {
   const { width } = useWindowDimensions();
   const w = width - 32;
   const winH = w * 0.78;
   const c = gradientColors(oshi.colors);
-  const pop = oshi.cutoutUri ? w * 0.34 : 0; // 窓の上に飛び出す高さ
+  const hero = oshi.heroUri; // 「画像を作る」で作ってホームに設定した画像
+  const cut = hero ? undefined : oshi.cutoutUri;
+  const pop = cut ? w * 0.34 : 0; // 窓の上に飛び出す高さ
   return (
     <View style={{ width: w, height: winH + pop, alignSelf: 'center' }}>
       {/* 窓（アーチ） */}
@@ -48,25 +50,38 @@ export function OshiHero({ oshi, onPressCutout, font }: { oshi: Oshi; onPressCut
           {/* 窓枠の十字 */}
           <View style={{ position: 'absolute', top: 0, bottom: 0, width: 5, backgroundColor: '#FFFFFF55' }} />
           <View style={{ position: 'absolute', left: 0, right: 0, top: '48%', height: 5, backgroundColor: '#FFFFFF55' }} />
-          {!oshi.cutoutUri ? <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} /> : null}
+          {hero ? (
+            <Image source={{ uri: hero }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" accessibilityLabel={`${oshi.name}のホーム画像`} />
+          ) : !cut ? (
+            <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} />
+          ) : null}
         </LinearGradient>
       </View>
       {/* 飛び出す推し */}
-      {oshi.cutoutUri ? (
+      {hero ? null : cut ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, height: winH + pop - 14, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <CutoutSticker uri={oshi.cutoutUri} size={winH + pop - 14} outline={5} />
+          <CutoutSticker uri={cut} size={winH + pop - 14} outline={5} />
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', right: 12, bottom: 14, backgroundColor: '#FFFFFFEE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+        <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', left: 12, bottom: 14, backgroundColor: '#FFFFFFEE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
           <Text style={[{ color: T.accent, fontWeight: '800', fontSize: 12 }, font]}>✂︎ 切り抜いて飛び出させる</Text>
         </Pressable>
       )}
+      {/* 写真の右下に「編集」 */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="推しの写真を編集"
+        hitSlop={8}
+        onPress={onPressEdit}
+        style={{ position: 'absolute', right: 12, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2B2233CC', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: '#FFFFFF88' }}>
+        <Text style={[{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }, font]}>✎ 編集</Text>
+      </Pressable>
     </View>
   );
 }
 
 /** 推しの会員証「推し証」 */
-export function OshiCard({ oshi, index, next, birthday, start, font, onPress }: { oshi: Oshi; index: number; next?: UpcomingItem; birthday?: UpcomingItem; start?: string; font?: TextStyle | null; onPress: () => void }) {
+export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fromZero }: { oshi: Oshi; index: number; next?: UpcomingItem; birthday?: UpcomingItem; start?: string; font?: TextStyle | null; onPress: () => void; fromZero?: boolean }) {
   const c = gradientColors(oshi.colors);
   const main = readableTextColor(c[0]) === '#FFFFFF' ? c[0] : '#2B2233';
   const tile = (label: string, value: string, sub?: string, hot?: boolean) => (
@@ -111,7 +126,7 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress }: 
           {next ? tile(`✦ ${next.anniversary.title}`, next.days === 0 ? '今日！' : countdownLabel(next.days), formatJP(next.date), next.days === 0) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {birthday ? tile('誕生日まで', birthday.days === 0 ? '今日！' : `あと${birthday.days}日`, formatJP(birthday.date), birthday.days === 0) : null}
-            {start ? tile('推し始めて', `${dayCountSince(start, new Date()).toLocaleString()}日`) : null}
+            {start ? tile(oshi.countText?.before || '推し始めて', `${dayCountSince(start, new Date(), fromZero).toLocaleString()}${oshi.countText?.after || '日'}`) : null}
           </View>
         </View>
       </View>
@@ -120,29 +135,78 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress }: 
 }
 
 /** 背景で降るエフェクト（推しの顔ハート・キラキラ・雪） */
+/** 動く背景エフェクトと、解放に必要なログイン日数（0 = はじめから） */
+export const HOME_EFFECTS: { id: HomeTheme['effect']; label: string; unlock: number }[] = [
+  { id: 'hearts', label: '推しハートが降る', unlock: 0 },
+  { id: 'sparkle', label: 'キラキラ', unlock: 0 },
+  { id: 'snow', label: '雪', unlock: 0 },
+  { id: 'rain', label: '雨', unlock: 2 },
+  { id: 'petals', label: '桜吹雪', unlock: 4 },
+  { id: 'notes', label: '音符', unlock: 6 },
+  { id: 'bubble', label: '吹き出し', unlock: 10 },
+  { id: 'uchiwa', label: 'ネオンうちわ', unlock: 14 },
+  { id: 'none', label: 'なし', unlock: 0 },
+];
+
+const BUBBLE_WORDS = ['好き', '尊い', 'かわいい', '天才', '優勝', '最高', 'すき♡', '神'];
+const UCHIWA_WORDS = ['推', 'LOVE', '最高', 'こっち見て', '尊い', '指さして', 'ビジュ良', '♡'];
+const NEON = ['#FF5CA8', '#3FD0FF', '#FFE14D', '#B86BFF', '#5CFFB0'];
+
+/** ネオンうちわ（縁が光るうちわに文字） */
+function NeonUchiwa({ size, color, word }: { size: number; color: string; word: string }) {
+  return (
+    <View style={{ width: size, height: size * 1.45, alignItems: 'center' }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: color, backgroundColor: '#14102466', alignItems: 'center', justifyContent: 'center', shadowColor: color, shadowOpacity: 1, shadowRadius: 8 }}>
+        <Text style={{ color: '#FFFFFF', fontSize: word.length > 3 ? size * 0.17 : size * 0.3, fontWeight: '900', textAlign: 'center', textShadowColor: color, textShadowRadius: 6 }} numberOfLines={2}>
+          {word}
+        </Text>
+      </View>
+      <View style={{ width: 4, height: size * 0.45, backgroundColor: color, borderRadius: 2, shadowColor: color, shadowOpacity: 1, shadowRadius: 6 }} />
+    </View>
+  );
+}
+
+function Bubble({ size, word, color }: { size: number; word: string; color: string }) {
+  return (
+    <View style={{ alignItems: 'flex-start' }}>
+      <View style={{ backgroundColor: '#FFFFFFEE', borderRadius: size, paddingHorizontal: size * 0.35, paddingVertical: size * 0.18, borderWidth: 2, borderColor: color }}>
+        <Text style={{ color, fontWeight: '900', fontSize: size * 0.42 }}>{word}</Text>
+      </View>
+      <View style={{ marginLeft: size * 0.4, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 9, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: color }} />
+    </View>
+  );
+}
+
 export function FallingEffect({ kind, oshi }: { kind: HomeTheme['effect']; oshi?: Oshi }) {
   const { width, height } = useWindowDimensions();
-  const N = 10;
-  const [anims] = useState(() => Array.from({ length: N }, () => new Animated.Value(0)));
+  const rain = kind === 'rain';
+  const N = rain ? 22 : kind === 'uchiwa' || kind === 'bubble' ? 7 : 10;
+  const rising = kind === 'uchiwa' || kind === 'bubble' || kind === 'notes';
+  const [anims] = useState(() => Array.from({ length: 22 }, () => new Animated.Value(0)));
   useEffect(() => {
     if (kind === 'none') return;
-    const loops = anims.map((a, i) => {
+    const loops = anims.slice(0, N).map((a, i) => {
       a.setValue((i / N) * 1);
-      return Animated.loop(Animated.timing(a, { toValue: 1 + i / N, duration: 9000 + (i % 4) * 2200, easing: Easing.linear, useNativeDriver: true }));
+      const dur = rain ? 1400 + (i % 5) * 260 : 9000 + (i % 4) * 2200;
+      return Animated.loop(Animated.timing(a, { toValue: 1 + i / N, duration: dur, easing: Easing.linear, useNativeDriver: true }));
     });
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [kind, anims]);
+  }, [kind, anims, N, rain]);
   if (kind === 'none') return null;
+  const accent = oshi?.colors[0] ?? '#FF5C9A';
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height, overflow: 'hidden' }}>
-      {anims.map((a, i) => {
-        const size = 26 + ((i * 7) % 4) * 10;
-        const x = ((i * 37) % 100) / 100 * (width - size);
-        const y = a.interpolate({ inputRange: [0, 2], outputRange: [-size - 20, height * 2 + size] });
-        const rot = a.interpolate({ inputRange: [0, 2], outputRange: ['-20deg', '40deg'] });
+      {anims.slice(0, N).map((a, i) => {
+        const size = kind === 'uchiwa' ? 64 + (i % 3) * 12 : kind === 'bubble' ? 30 + (i % 3) * 6 : 26 + ((i * 7) % 4) * 10;
+        const x = (((i * 37) % 100) / 100) * (width - size);
+        const y = rising
+          ? a.interpolate({ inputRange: [0, 2], outputRange: [height + size * 1.5, -height - size * 2] })
+          : a.interpolate({ inputRange: [0, 2], outputRange: [-size - 20, height * 2 + size] });
+        const rot = rain ? '12deg' : a.interpolate({ inputRange: [0, 0.5, 1, 1.5, 2], outputRange: kind === 'uchiwa' || kind === 'bubble' ? ['-8deg', '8deg', '-8deg', '8deg', '-8deg'] : ['-20deg', '0deg', '20deg', '30deg', '40deg'] });
+        const sway = kind === 'petals' || kind === 'bubble' || kind === 'notes' ? a.interpolate({ inputRange: [0, 0.5, 1, 1.5, 2], outputRange: [0, 18, 0, -18, 0] }) : 0;
         return (
-          <Animated.View key={i} style={{ position: 'absolute', left: x, opacity: 0.85, transform: [{ translateY: y }, { rotate: rot }] }}>
+          <Animated.View key={i} style={{ position: 'absolute', left: x, opacity: rain ? 0.55 : kind === 'uchiwa' ? 0.92 : 0.85, transform: [{ translateY: y }, { translateX: sway }, { rotate: rot }] }}>
             {kind === 'hearts' ? (
               <View style={{ width: size, height: size }}>
                 <ItemImg name="pink_heart" size={size} />
@@ -150,8 +214,14 @@ export function FallingEffect({ kind, oshi }: { kind: HomeTheme['effect']; oshi?
                   <Image source={{ uri: oshi.photoUri }} style={{ position: 'absolute', left: size * 0.22, top: size * 0.2, width: size * 0.56, height: size * 0.56, borderRadius: size }} contentFit="cover" />
                 ) : null}
               </View>
+            ) : rain ? (
+              <View style={{ width: 2, height: 22 + (i % 3) * 8, borderRadius: 1, backgroundColor: '#BFE3FF' }} />
+            ) : kind === 'uchiwa' ? (
+              <NeonUchiwa size={size} color={i % 2 ? accent : NEON[i % NEON.length]} word={UCHIWA_WORDS[i % UCHIWA_WORDS.length]} />
+            ) : kind === 'bubble' ? (
+              <Bubble size={size} word={BUBBLE_WORDS[i % BUBBLE_WORDS.length]} color={i % 2 ? accent : NEON[(i + 1) % NEON.length]} />
             ) : (
-              <ItemImg name={kind === 'snow' ? 'snowflake' : i % 2 ? 'sparkles' : 'glowing_star'} size={size * 0.8} />
+              <ItemImg name={kind === 'snow' ? 'snowflake' : kind === 'petals' ? 'cherry_blossom' : kind === 'notes' ? (i % 2 ? 'musical_note' : 'musical_notes') : i % 2 ? 'sparkles' : 'glowing_star'} size={size * 0.8} />
             )}
           </Animated.View>
         );

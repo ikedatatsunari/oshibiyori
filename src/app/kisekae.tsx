@@ -1,13 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { useState } from 'react';
-
-import { themeColors } from '@/components/home-parts';
-import { TabHeader } from '@/components/tab-header';
+import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
 import { FONTS } from '@/components/templates';
-import { Tutorial } from '@/components/tutorial';
-import { Button, Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
+import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
@@ -15,10 +11,8 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
 
-export default function Settings() {
-  const { data, all, update, addChara } = useStore();
-  const [guide, setGuide] = useState(false);
-  const hasChara = data.oshis.some((o) => o.id === CHARA.id);
+export default function Kisekae() {
+  const { data, all, update } = useStore();
   const current = data.widgetStyle ?? 'gradient';
   const items = upcoming(all, new Date());
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
@@ -33,18 +27,10 @@ export default function Settings() {
     { id: 'night', label: 'ナイト' },
     { id: 'ryusei', label: '龍青コラボ' },
   ];
-  const EFFECTS: { id: HomeTheme['effect']; label: string }[] = [
-    { id: 'hearts', label: '推しハートが降る' },
-    { id: 'sparkle', label: 'キラキラ' },
-    { id: 'snow', label: '雪' },
-    { id: 'none', label: 'なし' },
-  ];
+  const loginDays = data.login?.total ?? 0;
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 0, paddingBottom: 120 }]}>
-      <View style={{ marginHorizontal: -16 }}>
-        <TabHeader title="きせかえ" />
-      </View>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]}>
       <Text style={s.h2}>ホームの着せ替え</Text>
       <Label>背景</Label>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -61,9 +47,13 @@ export default function Settings() {
       </View>
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {EFFECTS.map((e) => (
-          <Chip key={e.id} label={e.label} selected={ht.effect === e.id} onPress={() => setHt({ effect: e.id })} />
-        ))}
+        {HOME_EFFECTS.map((e) =>
+          loginDays >= e.unlock ? (
+            <Chip key={e.id} label={e.label} selected={ht.effect === e.id} onPress={() => setHt({ effect: e.id })} />
+          ) : (
+            <Chip key={e.id} label={`🔒 ${e.label}（ログイン${e.unlock}日で解放）`} selected={false} onPress={() => Alert.alert(`${e.label}はログイン${e.unlock}日目で使えるようになります`, `あと${e.unlock - loginDays}日。毎日開いて集めてね`)} />
+          ),
+        )}
       </View>
       <Label>フォント</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -118,13 +108,6 @@ export default function Settings() {
         <Text style={s.sub}>表示する推しは、推しの画面の「ウィジェットに表示」で選べます。</Text>
       </Card>
 
-      <Card style={{ gap: 10 }}>
-        <Text style={s.h2}>公式キャラクター {CHARA.name}</Text>
-        <Text style={s.sub}>「{CHARA.catch}」</Text>
-        <Button title={`${CHARA.shortName}に使い方を聞く`} kind="secondary" onPress={() => setGuide(true)} />
-        {hasChara ? null : <Button title={`${CHARA.shortName}を推しに追加する`} kind="secondary" onPress={addChara} />}
-      </Card>
-      <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );
 }

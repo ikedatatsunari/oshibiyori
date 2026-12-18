@@ -118,6 +118,18 @@ export default function GoodsScreen() {
               <Chip label="🧸 ボード" selected={mode === 'board'} onPress={() => setMode('board')} />
               <Chip label="📋 一覧" selected={mode === 'list'} onPress={() => setMode('list')} />
             </View>
+            {goods.length ? (
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Pressable accessibilityRole="button" onPress={() => router.push('/goods/itabag')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: T.card, borderRadius: 16, padding: 12 }}>
+                  <Text style={{ fontSize: 22 }}>👜</Text>
+                  <Text style={{ fontWeight: '800', color: T.text, fontSize: 13 }}>痛バ配置</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => router.push('/goods/trade')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: T.card, borderRadius: 16, padding: 12 }}>
+                  <Text style={{ fontSize: 22 }}>🔁</Text>
+                  <Text style={{ fontWeight: '800', color: T.text, fontSize: 13 }}>求・譲画像</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {goods.length === 0 ? (
               <View style={{ alignItems: 'center', gap: 12, paddingVertical: 40 }}>
                 <Text style={{ fontSize: 64 }}>🛍️</Text>

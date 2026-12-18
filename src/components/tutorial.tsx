@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
 
@@ -10,17 +11,13 @@ import { ItemImg } from './decor';
 
 /** 龍青が機能を説明する。セリフはキャラ設定（口数少なめ・推しの記念日は忘れない）に合わせる */
 const STEPS: { title: string; line: string; icon?: string }[] = [
-  { title: 'はじめまして', line: `……${CHARA.name}。\n今日から、お前の推し活を手伝う。` },
-  { title: '推しを登録', line: '名前と写真と推しカラーを入れて。\nとりあえず俺が入ってる。……消してもいいけど。', icon: 'pink_heart' },
-  { title: '記念日と通知', line: '誕生日やデビュー日を入れれば、前の日と当日に知らせる。\n100日、1000日のキリ番も勝手に数えておく。', icon: 'birthday_cake' },
-  { title: 'ウィジェット', line: 'ホーム画面とロック画面に「あと何日」を出せる。\n長押し →「編集」→ ウィジェットを追加。', icon: 'mobile_phone' },
-  { title: 'お祝い画像', line: '当日はお祝い画像を作って、そのまま投稿できる。\nテンプレもフォントもたくさんある。……俺とのコラボもな。', icon: 'camera_with_flash' },
-  { title: 'マイホームとアイテム', line: '毎日開くとアイテムが届く。\nマイホームで自由に飾れ。なぞると動く、長押しで回る。', icon: 'wrapped_gift' },
-  { title: '推し活ログ', line: 'ライブも配信もグッズも、記録しておけ。\nいくら使ったかも見える。……使いすぎるなよ。', icon: 'admission_tickets' },
-  { title: 'さあ、はじめよう', line: '……以上。\nわからなくなったら「着せ替え」の画面から呼んで。' },
+  { title: 'はじめまして', line: `……${CHARA.name}。\n推しの大事な日を、もう二度と逃させない。` },
+  { title: '記念日を登録', line: '推しの誕生日やデビュー日を入れて。\n前の日と当日に知らせる。100日、1000日のキリ番も数えておく。', icon: 'birthday_cake' },
+  { title: 'ウィジェットで毎日', line: 'ホーム画面とロック画面に「あと何日」を出せる。\n毎日、推しの顔が目に入る。', icon: 'mobile_phone' },
+  { title: 'さあ、はじめよう', line: 'まずはお前の推しを登録しろ。\nお祝い画像やマイホームは、そのあとでいい。' },
 ];
 
-export function Tutorial({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onClose: () => void; onStart?: () => void }) {
   // shown = 画面に出ている段。切り替え時は「今の段を流し出す → 次の段を流し入れる」でつなぐ
   const [shown, setShown] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -204,9 +201,13 @@ export function Tutorial({ visible, onClose }: { visible: boolean; onClose: () =
           ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => (last ? close() : go(shown + 1))}
+            onPress={() => {
+              if (!last) return go(shown + 1);
+              close();
+              onStart?.();
+            }}
             style={{ flex: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center', backgroundColor: CHARA.color, shadowColor: CHARA.color, shadowOpacity: 0.8, shadowRadius: 12 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>{last ? 'はじめる' : 'つぎへ'}</Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>{last ? (onStart ? '推しを登録する' : 'とじる') : 'つぎへ'}</Text>
           </Pressable>
         </View>
       </LinearGradient>
@@ -217,5 +218,12 @@ export function Tutorial({ visible, onClose }: { visible: boolean; onClose: () =
 /** 初回だけ自動で出す */
 export function FirstRunTutorial() {
   const { ready, data, update } = useStore();
-  return <Tutorial visible={ready && !data.tutorialDone} onClose={() => update((d) => ({ ...d, tutorialDone: true }))} />;
+  return (
+    <Tutorial
+      visible={ready && !data.tutorialDone}
+      onClose={() => update((d) => ({ ...d, tutorialDone: true }))}
+      // 説明が閉じきってから登録画面を開く（画面が重なると固まるため）
+      onStart={() => setTimeout(() => router.push({ pathname: '/oshi/edit', params: { first: '1' } }), 600)}
+    />
+  );
 }
