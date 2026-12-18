@@ -1,11 +1,42 @@
-// 広告を見てダイヤをもらう（リワード広告）。
-// 広告SDK（Google AdMob）はユーザーのAdMobアカウントとアプリIDが用意できてから入れる。
-// それまでは ADS_ON=false で「準備中」と表示し、広告もダイヤも出さない。
+// 動画を見てダイヤをもらう（Google AdMob のリワード広告）。
+// 個人に合わせない広告だけを出す（トラッキングの許可を求めない）。
+import { AdEventType, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 
-export const ADS_ON = false;
+export const ADS_ON = true;
 
-/** リワード広告を最後まで見たら true */
-export async function showRewardedAd(): Promise<boolean> {
-  if (!ADS_ON) return false;
-  return false;
+/** AdMob の広告ユニット（推し日和・ダイヤ動画）。開発中はGoogleのテスト用 */
+const UNIT = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-5327914661775344/4115658060';
+
+/** 動画を最後まで見たら true。読み込めない・途中で閉じたら false */
+export function showRewardedAd(): Promise<boolean> {
+  return new Promise((resolve) => {
+    let earned = false;
+    let done = false;
+    const finish = (v: boolean) => {
+      if (done) return;
+      done = true;
+      subs.forEach((u) => u());
+      clearTimeout(timer);
+      resolve(v);
+    };
+    const ad = RewardedAd.createForAdRequest(UNIT, { requestNonPersonalizedAdsOnly: true });
+    const subs = [
+      ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+        clearTimeout(timer);
+        ad.show().catch(() => finish(false));
+      }),
+      ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+        earned = true;
+      }),
+      ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned)),
+      ad.addAdEventListener(AdEventType.ERROR, () => finish(false)),
+    ];
+    // 15秒たっても読み込めなければあきらめる
+    const timer = setTimeout(() => finish(false), 15000);
+    try {
+      ad.load();
+    } catch {
+      finish(false);
+    }
+  });
 }

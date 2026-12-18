@@ -74,7 +74,10 @@ export default function GachaScreen() {
     }
     if (adLeft <= 0) return;
     const ok = await showRewardedAd();
-    if (!ok) return;
+    if (!ok) {
+      Alert.alert('ダイヤはもらえませんでした', '動画を最後まで見るともらえます。動画が出ないときは、少し時間をおいてお試しください。');
+      return;
+    }
     update((d) => {
       const n = grantAd(d.gacha ?? newGachaState(), formatYMD(new Date()));
       return n ? { ...d, gacha: n } : d;
