@@ -116,9 +116,9 @@ export const DIA_PRODUCTS: DiaProduct[] = [
   { sku: 'jp.oshikinenbi.app.dia.1', yen: 160, paid: 100, free: 0, label: 'ダイヤ 100' },
   { sku: 'jp.oshikinenbi.app.dia.2', yen: 480, paid: 270, free: 0, label: 'ダイヤ 270' },
   { sku: 'jp.oshikinenbi.app.dia.3', yen: 980, paid: 550, free: 0, label: 'ダイヤ 550' },
-  { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1100, free: 0, label: 'ダイヤ 1,100' },
-  { sku: 'jp.oshikinenbi.app.dia.5', yen: 4900, paid: 2900, free: 0, label: 'ダイヤ 2,900' },
-  { sku: 'jp.oshikinenbi.app.dia.6', yen: 9800, paid: 6000, free: 0, label: 'ダイヤ 6,000' },
+  { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1250, free: 0, label: 'ダイヤ 1,250' },
+  { sku: 'jp.oshikinenbi.app.dia.5', yen: 4900, paid: 3150, free: 0, label: 'ダイヤ 3,150' },
+  { sku: 'jp.oshikinenbi.app.dia.6', yen: 9800, paid: 6500, free: 0, label: 'ダイヤ 6,500' },
   { sku: 'jp.oshikinenbi.app.pass30', yen: 600, paid: 300, free: 0, label: '推し活パス（30日）', pass: true },
 ];
 export const PASS_DAILY = 50;

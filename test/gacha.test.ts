@@ -143,18 +143,18 @@ test('ads: 3 a day', () => {
 });
 
 test('purchase: age, monthly limit, first bonus, pass', () => {
-  const p = { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1100, free: 0, label: '' };
+  const p = { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1250, free: 0, label: '' };
   let s: GachaState = { ...newGachaState(), free: 0 };
   assert.equal(canBuy(s, p, '2026-12-18'), 'need-age');
   s = { ...s, age: 'u16' };
   assert.equal(canBuy(s, p, '2026-12-18'), 'ok');
   s = grantPurchase(s, p.sku, '2026-12-18', '2026-12-18T10:00');
-  assert.equal(s.paid, 1100);
-  assert.equal(s.free, 1100); // 初回ボーナス
+  assert.equal(s.paid, 1250);
+  assert.equal(s.free, 1250); // 初回ボーナス
   s = grantPurchase(s, p.sku, '2026-12-18', '2026-12-18T10:01', 'tx2');
-  assert.equal(s.free, 1100);
+  assert.equal(s.free, 1250);
   assert.equal(grantPurchase(s, p.sku, '2026-12-18', '2026-12-18T10:02', 'tx2'), s); // 同じ取引は1回だけ
-  assert.equal(diamonds(s), 3300);
+  assert.equal(diamonds(s), 3750);
   assert.equal(canBuy(s, p, '2026-12-18'), 'limit'); // 3,960円 + 1,980円 > 5,000円
   assert.equal(canBuy(s, p, '2027-01-01'), 'ok');
   s = grantPurchase(s, 'jp.oshikinenbi.app.pass30', '2026-12-18', 'x');
@@ -165,16 +165,20 @@ test('purchase: age, monthly limit, first bonus, pass', () => {
   assert.equal(claimPass(c, '2027-01-17'), null);
 });
 
-test('ダイヤのパック: 価格と個数（2026-12-18 ¥980まで20個ずつ増量）', () => {
+test('ダイヤのパック: 価格と個数（2026-12-18 改定）', () => {
   const amounts = DIA_PRODUCTS.map((p) => [p.sku, p.yen, p.paid]);
   assert.deepEqual(amounts, [
     ['jp.oshikinenbi.app.dia.1', 160, 100],
     ['jp.oshikinenbi.app.dia.2', 480, 270],
     ['jp.oshikinenbi.app.dia.3', 980, 550],
-    ['jp.oshikinenbi.app.dia.4', 1980, 1100],
-    ['jp.oshikinenbi.app.dia.5', 4900, 2900],
-    ['jp.oshikinenbi.app.dia.6', 9800, 6000],
+    ['jp.oshikinenbi.app.dia.4', 1980, 1250],
+    ['jp.oshikinenbi.app.dia.5', 4900, 3150],
+    ['jp.oshikinenbi.app.dia.6', 9800, 6500],
     ['jp.oshikinenbi.app.pass30', 600, 300],
   ]);
-  for (const p of DIA_PRODUCTS.filter((x) => !x.pass)) assert.ok(p.label.includes(p.paid.toLocaleString('en-US')));
+  const packs = DIA_PRODUCTS.filter((x) => !x.pass);
+  for (const p of packs) assert.ok(p.label.includes(p.paid.toLocaleString('en-US')));
+  // ¥1,980以上は、それより小さいどのパックより1ダイヤあたりが安い（¥480と¥980はほぼ同じ¥1.78）
+  const unit = (p: (typeof packs)[number]) => p.yen / p.paid;
+  for (let i = 3; i < packs.length; i++) for (let j = 0; j < i; j++) assert.ok(unit(packs[i]) < unit(packs[j]));
 });
