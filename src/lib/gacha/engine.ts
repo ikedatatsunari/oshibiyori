@@ -115,7 +115,7 @@ export type DiaProduct = { sku: string; yen: number; paid: number; free: number;
 export const DIA_PRODUCTS: DiaProduct[] = [
   { sku: 'jp.oshikinenbi.app.dia.1', yen: 160, paid: 100, free: 0, label: 'ダイヤ 100' },
   { sku: 'jp.oshikinenbi.app.dia.2', yen: 480, paid: 270, free: 0, label: 'ダイヤ 270' },
-  { sku: 'jp.oshikinenbi.app.dia.3', yen: 980, paid: 550, free: 0, label: 'ダイヤ 550' },
+  { sku: 'jp.oshikinenbi.app.dia.3', yen: 980, paid: 560, free: 0, label: 'ダイヤ 560' },
   { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1250, free: 0, label: 'ダイヤ 1,250' },
   { sku: 'jp.oshikinenbi.app.dia.5', yen: 4900, paid: 3150, free: 0, label: 'ダイヤ 3,150' },
   { sku: 'jp.oshikinenbi.app.dia.6', yen: 9800, paid: 6500, free: 0, label: 'ダイヤ 6,500' },

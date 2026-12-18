@@ -170,7 +170,7 @@ test('ダイヤのパック: 価格と個数（2026-12-18 改定）', () => {
   assert.deepEqual(amounts, [
     ['jp.oshikinenbi.app.dia.1', 160, 100],
     ['jp.oshikinenbi.app.dia.2', 480, 270],
-    ['jp.oshikinenbi.app.dia.3', 980, 550],
+    ['jp.oshikinenbi.app.dia.3', 980, 560],
     ['jp.oshikinenbi.app.dia.4', 1980, 1250],
     ['jp.oshikinenbi.app.dia.5', 4900, 3150],
     ['jp.oshikinenbi.app.dia.6', 9800, 6500],
@@ -178,7 +178,8 @@ test('ダイヤのパック: 価格と個数（2026-12-18 改定）', () => {
   ]);
   const packs = DIA_PRODUCTS.filter((x) => !x.pass);
   for (const p of packs) assert.ok(p.label.includes(p.paid.toLocaleString('en-US')));
-  // ¥1,980以上は、それより小さいどのパックより1ダイヤあたりが安い（¥480と¥980はほぼ同じ¥1.78）
+  // ¥480以上は大きいほど1ダイヤあたりが安い。¥1,980以上は、それより小さいどのパックより安い（¥160はお試し価格で例外）
   const unit = (p: (typeof packs)[number]) => p.yen / p.paid;
+  for (let i = 2; i < packs.length; i++) assert.ok(unit(packs[i]) < unit(packs[i - 1]));
   for (let i = 3; i < packs.length; i++) for (let j = 0; j < i; j++) assert.ok(unit(packs[i]) < unit(packs[j]));
 });
