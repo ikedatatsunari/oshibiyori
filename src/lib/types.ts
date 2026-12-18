@@ -1,3 +1,5 @@
+import type { GachaState } from './gacha/engine.ts';
+
 export type AnniversaryKind = 'birthday' | 'debut' | 'oshi-start' | 'event';
 
 export type Oshi = {
@@ -162,7 +164,8 @@ export type HomeState = {
   room3d?: Room3D;
 };
 
-export type SlotItem = { kind: 'goods' | 'item' | 'oshi' | 'cutout'; ref: string };
+/** gacha のときの ref は、ガチャ景品を画像にしたファイルのURI */
+export type SlotItem = { kind: 'goods' | 'item' | 'oshi' | 'cutout' | 'gacha'; ref: string };
 
 export type Room3D = {
   wall: string;
@@ -234,6 +237,8 @@ export type AppData = {
   homeTheme?: HomeTheme;
   /** ホームの主役の推し */
   homeOshiId?: string;
+  /** 推しカードガチャ（無料チケットのみ。有償のランダム排出はしない） */
+  gacha?: GachaState;
 };
 
 export const LOG_KINDS: Record<LogKind, { label: string; icon: string }> = {

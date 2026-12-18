@@ -13,6 +13,7 @@ import { AppLock } from '@/components/app-lock';
 import { GiftModal } from '@/components/gift-modal';
 import { PlusSync } from '@/lib/iap';
 import { PLUS_ON_SALE } from '@/lib/plus';
+import { DIA_SHOP_ON_SALE, DiaSync } from '@/lib/gacha/shop';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -88,11 +89,14 @@ function Root() {
         <Stack.Screen name="story/[oshiId]" options={{ title: 'ストーリー' }} />
         <Stack.Screen name="oshi/song" options={{ title: "テーマソング", presentation: "modal" }} />
         <Stack.Screen name="oshi/links" options={{ title: 'SNS・公式サイト', presentation: 'modal' }} />
+        <Stack.Screen name="gacha/index" options={{ headerShown: false, title: '推しカードガチャ' }} />
+        <Stack.Screen name="gacha/altar" options={{ title: 'マイ祭壇', headerTintColor: '#BFE3FF' }} />
       </Stack>
       <FirstRunTutorial />
       <GiftModal />
       <AppLock />
       {PLUS_ON_SALE ? <PlusSync /> : null}
+      {DIA_SHOP_ON_SALE ? <DiaSync /> : null}
     </>
   );
 }

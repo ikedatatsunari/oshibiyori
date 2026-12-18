@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
+import { GachaBanner } from '@/components/gacha/banner';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { OshiSwitcher } from '@/components/oshi-switcher';
@@ -154,6 +155,9 @@ export default function Home() {
         ) : null}
 
         <OshiCard oshi={oshi} fromZero={!!data.countFromZero} index={data.oshis.indexOf(oshi)} next={next} birthday={birthday} start={start} font={F} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })} />
+
+        {/* 推しカードガチャ（毎日1回無料） */}
+        <GachaBanner />
 
         {/* 推しのSNSと新着 */}
         <View style={{ gap: 10 }}>

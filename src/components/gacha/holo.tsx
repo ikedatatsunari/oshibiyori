@@ -1,0 +1,182 @@
+// なぞると傾いて光るカード（ホロ・光の帯・ラメ）。新しいネイティブ部品なしで、グラデーションの重ね合わせで作る
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+
+import type { GachaRarity } from '@/lib/gacha/catalog';
+
+const SFX = {
+  charge: require('../../../assets/gacha/charge.wav'),
+  burst: require('../../../assets/gacha/burst.wav'),
+  reveal: require('../../../assets/gacha/reveal.wav'),
+  ur: require('../../../assets/gacha/ur.wav'),
+  flip: require('../../../assets/gacha/flip.wav'),
+};
+export type SfxName = keyof typeof SFX;
+const players: Partial<Record<SfxName, AudioPlayer>> = {};
+
+/** 効果音（消音スイッチ中は鳴らない） */
+export function sfx(name: SfxName, volume = 0.8) {
+  try {
+    const p = (players[name] ??= createAudioPlayer(SFX[name]));
+    p.volume = volume;
+    p.seekTo(0).catch(() => {});
+    p.play();
+  } catch {
+    // 音が出せなくても演出は続ける
+  }
+}
+
+const HOLO = [0, 0.13, 0.22, 0.33];
+const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+
+/** 傾き・ホロ・光の帯をまとめたカード */
+export function HoloCard({
+  w,
+  h,
+  rarity,
+  children,
+  interactive = true,
+  idle = true,
+  radius,
+  holo = 1,
+}: {
+  w: number;
+  h: number;
+  rarity: GachaRarity;
+  children: ReactNode;
+  interactive?: boolean;
+  /** 触っていないときにゆっくり揺れる */
+  idle?: boolean;
+  radius?: number;
+  /** ホロの強さ（写真が白っぽくなるアイテムは弱める） */
+  holo?: number;
+}) {
+  const [tx] = useState(() => new Animated.Value(0));
+  const [ty] = useState(() => new Animated.Value(0));
+  const loop = useRef<Animated.CompositeAnimation | null>(null);
+
+  const startIdle = () => {
+    if (!idle) return;
+    loop.current?.stop();
+    loop.current = Animated.loop(
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(tx, { toValue: 0.45, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          Animated.timing(ty, { toValue: -0.25, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        ]),
+        Animated.parallel([
+          Animated.timing(tx, { toValue: -0.45, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          Animated.timing(ty, { toValue: 0.25, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        ]),
+      ]),
+    );
+    loop.current.start();
+  };
+
+  useEffect(() => {
+    startIdle();
+    return () => loop.current?.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idle]);
+
+  const pan = usePanGesture({
+    runOnJS: true,
+    enabled: interactive,
+    minDistance: 0,
+    onBegin: () => {
+      loop.current?.stop();
+    },
+    onUpdate: (e) => {
+      tx.setValue(clamp((e.x / w) * 2 - 1));
+      ty.setValue(clamp((e.y / h) * 2 - 1));
+    },
+    onFinalize: () => {
+      Animated.parallel([
+        Animated.spring(tx, { toValue: 0, friction: 5, useNativeDriver: true }),
+        Animated.spring(ty, { toValue: 0, friction: 5, useNativeDriver: true }),
+      ]).start(() => startIdle());
+    },
+  });
+
+  const rotateY = tx.interpolate({ inputRange: [-1, 1], outputRange: ['-16deg', '16deg'] });
+  const rotateX = ty.interpolate({ inputRange: [-1, 1], outputRange: ['12deg', '-12deg'] });
+  const holoX = tx.interpolate({ inputRange: [-1, 1], outputRange: [-w * 1.2, w * 0.2] });
+  const holoY = ty.interpolate({ inputRange: [-1, 1], outputRange: [-h * 0.3, h * 0.1] });
+  const shineX = tx.interpolate({ inputRange: [-1, 1], outputRange: [-w * 1.1, w * 1.1] });
+  const r = radius ?? w * 0.05;
+  const holoOpacity = HOLO[rarity] * holo;
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View style={{ width: w, height: h, transform: [{ perspective: 900 }, { rotateX }, { rotateY }] }}>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 6,
+            right: 6,
+            top: 10,
+            bottom: -4,
+            borderRadius: r,
+            backgroundColor: '#000',
+            opacity: 0.35,
+            transform: [{ translateX: Animated.multiply(tx, -10) }, { translateY: Animated.multiply(ty, -6) }],
+          }}
+        />
+        <View style={{ width: w, height: h, borderRadius: r, overflow: 'hidden' }}>
+          {children}
+          {/* ホロ（虹色を色覆い焼きで重ねる） */}
+          {holoOpacity > 0 ? (
+            <Animated.View
+              pointerEvents="none"
+              style={{ position: 'absolute', top: 0, left: 0, width: w * 2.4, height: h * 1.4, opacity: holoOpacity, mixBlendMode: 'color-dodge', transform: [{ translateX: holoX }, { translateY: holoY }] }}>
+              <LinearGradient
+                colors={['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF', '#FF7AB6', '#FFD36B', '#8EF0C4']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0.6 }}
+                style={{ flex: 1 }}
+              />
+            </Animated.View>
+          ) : null}
+          {/* 光の帯 */}
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: 0.38, mixBlendMode: 'screen' }}>
+            <LinearGradient colors={['#FFFFFF00', '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+          </Animated.View>
+          {/* ラメ（SSR以上） */}
+          {rarity >= 2
+            ? GLITTER.map((g, i) => (
+                <Animated.View
+                  key={i}
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    left: g.x * w,
+                    top: g.y * h,
+                    width: g.s,
+                    height: g.s,
+                    borderRadius: g.s,
+                    backgroundColor: '#FFFFFF',
+                    shadowColor: '#FFF',
+                    shadowOpacity: 1,
+                    shadowRadius: 3,
+                    opacity: tx.interpolate({ inputRange: [-1, g.p - 0.25, g.p, g.p + 0.25, 1], outputRange: [0, 0, 1, 0, 0], extrapolate: 'clamp' }),
+                  }}
+                />
+              ))
+            : null}
+        </View>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+// 決まった位置のラメ（傾きに合わせて順に光る）
+const GLITTER = Array.from({ length: 26 }, (_, i) => {
+  const a = Math.sin(i * 12.9898) * 43758.5453;
+  const b = Math.sin(i * 78.233) * 12345.678;
+  const fx = a - Math.floor(a);
+  const fy = b - Math.floor(b);
+  return { x: fx, y: fy, s: 2 + (i % 3), p: fx * 1.4 - 0.7 };
+});

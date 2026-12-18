@@ -110,6 +110,15 @@
         {
           "faceIDPermission": "推し日和のロックを解除するためにFace IDを使います。"
         }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "iosAppId": "ca-app-pub-5327914661775344~8856528052",
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork"
+          ]
+        }
       ]
     ],
     "experiments": {

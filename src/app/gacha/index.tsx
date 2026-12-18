@@ -1,0 +1,327 @@
+// 推しカードガチャ（毎日1回無料・チケット・ダイヤ）
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Alert, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { HoloCard } from '@/components/gacha/holo';
+import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
+import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from '@/components/gacha/items';
+import { holoFor, OpenSequence, Zoom } from '@/components/gacha/open-sequence';
+import { ShopSheet } from '@/components/gacha/shop-sheet';
+import { OshiAvatar } from '@/components/ui';
+import { ADS_ON, showRewardedAd } from '@/lib/ads';
+import { formatYMD, upcoming } from '@/lib/dates';
+import { GACHA_BANNER, GACHA_ITEMS, GACHA_RARITIES, GACHA_TYPE_LABELS, gachaItemById, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
+import {
+  AD_REWARD,
+  adsLeft,
+  annivBonusAvailable,
+  claimAnnivTickets,
+  claimPass,
+  collectionProgress,
+  DIA_ONE,
+  DIA_TEN,
+  diamonds,
+  grantAd,
+  newGachaState,
+  oddsTable,
+  payFor,
+  PITY_MAX,
+  pull,
+  TEN_COST,
+  type PullResult,
+} from '@/lib/gacha/engine';
+import { useStore } from '@/lib/store';
+
+const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+const FEATURED = 'frame-aurora';
+
+export default function GachaScreen() {
+  const { data, all, update } = useStore();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  useGachaFonts();
+  const oshi = useGachaOshi();
+  const g = data.gacha ?? newGachaState();
+  const today = formatYMD(new Date());
+  const anniv = useMemo(() => upcoming(all, new Date()).find((x) => x.days === 0), [all]);
+  const annivOshi = anniv ? data.oshis.find((o) => o.id === anniv.anniversary.oshiId) : undefined;
+  const isAnniv = !!anniv;
+  const [results, setResults] = useState<PullResult[] | null>(null);
+  const [run, setRun] = useState(0);
+  const [sheet, setSheet] = useState<'odds' | 'book' | 'shop' | null>(null);
+
+  const pay1 = payFor(g, 1, today);
+  const pay10 = payFor(g, 10, today);
+  const free = pay1 === 'free';
+  const adLeft = adsLeft(g, today);
+
+  // 推し活パスの毎日分を受け取る
+  useEffect(() => {
+    update((d) => {
+      const c = claimPass(d.gacha ?? newGachaState(), formatYMD(new Date()));
+      return c ? { ...d, gacha: c } : d;
+    });
+  }, [update]);
+
+  const watchAd = async () => {
+    if (!ADS_ON) {
+      Alert.alert('準備中です', '動画を見てダイヤをもらう機能は、次のアップデートで始まります。');
+      return;
+    }
+    if (adLeft <= 0) return;
+    const ok = await showRewardedAd();
+    if (!ok) {
+      Alert.alert('ダイヤはもらえませんでした', '動画を最後まで見るともらえます。動画が出ないときは、少し時間をおいてお試しください。');
+      return;
+    }
+    update((d) => {
+      const n = grantAd(d.gacha ?? newGachaState(), formatYMD(new Date()));
+      return n ? { ...d, gacha: n } : d;
+    });
+  };
+  const urBonus = annivBonusAvailable(g, today, isAnniv);
+  const annivTickets = isAnniv && g.annivTicketDate !== today;
+  const { have, all: total } = collectionProgress(g);
+
+  const doPull = (count: 1 | 10) => {
+    const base = claimAnnivTickets(g, today, isAnniv) ?? g;
+    const r = pull(base, count, { today, anniversary: isAnniv });
+    if (r === 'no-tickets') {
+      Alert.alert('ダイヤが足りません', `1回は💎${DIA_ONE}、10回は💎${DIA_TEN}です。ログインボーナスや動画でもダイヤがもらえます。`, [
+        { text: 'とじる', style: 'cancel' },
+        { text: 'ショップへ', onPress: () => setSheet('shop') },
+      ]);
+      return;
+    }
+    update((d) => ({ ...d, gacha: r.state }));
+    setResults(r.results);
+    setRun((n) => n + 1);
+  };
+
+  const cw = Math.min(width * 0.6, 260);
+  const featured = gachaItemById(FEATURED)!;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#020815' }}>
+      <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
+      <LinearGradient colors={['#02081599', '#02081522', '#020815EE']} locations={[0, 0.4, 1]} style={fill} />
+
+      {/* 上：もどる・推し・チケット */}
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={() => router.back()} hitSlop={10} style={pill}>
+          <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800', marginTop: -2 }}>‹</Text>
+        </Pressable>
+        {oshi ? <OshiAvatar oshi={oshi} size={34} /> : null}
+        <Text style={{ flex: 1, color: '#FFF', fontWeight: '900', fontSize: 16 }} numberOfLines={1}>
+          ガチャ
+        </Text>
+        <View style={[pill, { flexDirection: 'row', gap: 4, paddingHorizontal: 10 }]} accessibilityLabel={`チケット${g.tickets}枚`}>
+          <Text style={{ fontSize: 12 }}>🎫</Text>
+          <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 14 }}>{g.tickets}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`ダイヤ${diamonds(g)}個、ショップを開く`} onPress={() => setSheet('shop')} style={[pill, { flexDirection: 'row', gap: 4, paddingLeft: 10, paddingRight: 4 }]}>
+          <Text style={{ fontSize: 12 }}>💎</Text>
+          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 14 }}>{diamonds(g).toLocaleString('ja-JP')}</Text>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FF5C9A', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#FFF', fontWeight: '900', marginTop: -1 }}>＋</Text>
+          </View>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 200, gap: 12 }}>
+        {/* イベントバナー */}
+        <LinearGradient colors={isAnniv ? ['#FF7AB6', '#C49CFF', '#6CC4FF'] : ['#10306B', '#1E9BFF', '#10306B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
+          <View style={{ borderRadius: 15, backgroundColor: '#050913CC', padding: 12, gap: 2 }}>
+            <Text style={{ color: '#BFE3FF', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{isAnniv ? '記念日スペシャル' : '開催中'}</Text>
+            <Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>{isAnniv ? `今日は${annivOshi?.name ?? '推し'}の${anniv?.anniversary.title ?? '記念日'}` : GACHA_BANNER.title}</Text>
+            <Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>
+              {isAnniv ? `${urBonus ? '最初の1回はUR確定' : 'UR確定は使用済み'}${annivTickets ? '・チケット10枚プレゼント' : ''}` : GACHA_BANNER.sub}
+            </Text>
+          </View>
+        </LinearGradient>
+
+        {/* 目玉のカード */}
+        <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+          <HoloCard w={cw} h={cw * CARD_RATIO} rarity={featured.rarity} holo={holoFor(featured.type)}>
+            <GachaItemView item={featured} oshi={oshi} w={cw} />
+          </HoloCard>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+            <RarityTag r={3} size={13} />
+            <Text style={{ color: '#FFF', fontWeight: '800' }}>{featured.name} ほか全{total}種</Text>
+          </View>
+        </View>
+
+        {/* 提供割合・図鑑・天井 */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <SubBtn label="提供割合" onPress={() => setSheet('odds')} />
+          <SubBtn label={`図鑑 ${have}/${total}`} onPress={() => setSheet('book')} />
+          <SubBtn label="祭壇・痛バ" onPress={() => router.push('/gacha/altar')} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 10, gap: 6 }}>
+          <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>
+            SSR以上確定まで あと<Text style={{ color: '#FFD36B', fontWeight: '900' }}>{PITY_MAX - g.pity}</Text>回
+          </Text>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: '#FFFFFF22', overflow: 'hidden' }}>
+            <LinearGradient colors={['#FFE9A3', '#F2C75C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${(g.pity / PITY_MAX) * 100}%`, height: 6 }} />
+          </View>
+        </View>
+        <Pressable accessibilityRole="button" onPress={watchAd} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 10, opacity: adLeft > 0 ? 1 : 0.5 }}>
+          <Text style={{ fontSize: 20 }}>🎬</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>動画を見て 💎{AD_REWARD}</Text>
+            <Text style={{ color: '#BFE3FF', fontSize: 11 }}>{ADS_ON ? `今日はあと${adLeft}回` : '準備中'}</Text>
+          </View>
+          <Text style={{ color: '#FFE9A3', fontWeight: '900' }}>›</Text>
+        </Pressable>
+        {g.loginNotice?.date === today ? (
+          <Text style={{ color: '#8EF0C4', fontSize: 12, fontWeight: '700' }}>
+            今日のログインボーナス 💎{g.loginNotice.dia}{g.loginNotice.note ? `（${g.loginNotice.note}）` : ''} を受け取りました
+          </Text>
+        ) : null}
+        <Text style={{ color: '#FFFFFF88', fontSize: 11, lineHeight: 16 }}>
+          毎日1回は無料。チケット → ダイヤの順に使います。ダイヤはログインボーナス・動画・推しの記念日でももらえます。
+        </Text>
+      </ScrollView>
+
+      {/* 下：1回 / 10回 */}
+      <LinearGradient colors={['#02081500', '#020815']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 30, paddingBottom: insets.bottom + 14, paddingHorizontal: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <PullBtn
+            title="1回開封"
+            sub={urBonus ? 'UR確定' : free ? '今日は無料' : pay1 === 'ticket' ? '🎫 1' : `💎 ${DIA_ONE}`}
+            colors={['#BFE3FF', '#3FB4FF', '#1E6FD9']}
+            ink="#05264F"
+            badge={free ? 'FREE' : undefined}
+            onPress={() => doPull(1)}
+          />
+          <PullBtn title="10回開封" sub={`${pay10 === 'ticket' ? `🎫 ${TEN_COST}` : `💎 ${DIA_TEN.toLocaleString('ja-JP')}`}・SSR以上1枚確定`} colors={['#FFF6C9', '#F2C75C', '#C98E1F']} ink="#4A2E00" onPress={() => doPull(10)} />
+        </View>
+      </LinearGradient>
+
+      {results ? <OpenSequence key={run} results={results} oshi={oshi} onClose={() => setResults(null)} /> : null}
+      <OddsSheet visible={sheet === 'odds'} onClose={() => setSheet(null)} />
+      <ShopSheet visible={sheet === 'shop'} onClose={() => setSheet(null)} />
+      <BookSheet visible={sheet === 'book'} owned={g.owned} oshi={oshi} onClose={() => setSheet(null)} />
+    </View>
+  );
+}
+
+const pill = { height: 36, minWidth: 36, borderRadius: 18, backgroundColor: '#FFFFFF1F', borderWidth: 1, borderColor: '#FFFFFF40', alignItems: 'center', justifyContent: 'center' } as const;
+
+function SubBtn({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: '#FFFFFF1A', borderWidth: 1, borderColor: '#FFFFFF33', alignItems: 'center' }}>
+      <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function PullBtn({ title, sub, colors, ink, badge, onPress }: { title: string; sub: string; colors: [string, string, ...string[]]; ink: string; badge?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}、${sub}`} onPress={onPress} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ borderRadius: 18, paddingVertical: 12, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFFFFFAA', shadowColor: colors[1], shadowOpacity: 0.7, shadowRadius: 12 }}>
+        <Text style={{ color: ink, fontWeight: '900', fontSize: 18 }}>{title}</Text>
+        <Text style={{ color: ink, fontWeight: '700', fontSize: 11, opacity: 0.85 }}>{sub}</Text>
+      </LinearGradient>
+      {badge ? (
+        <View style={{ position: 'absolute', top: -8, right: 10, backgroundColor: '#FF5C9A', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>
+          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: '#0A1633' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16 }}>
+          <Text style={{ flex: 1, color: '#FFF', fontWeight: '900', fontSize: 18 }}>{title}</Text>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}>
+            <Text style={{ color: '#BFE3FF', fontWeight: '800' }}>とじる</Text>
+          </Pressable>
+        </View>
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+function OddsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const table = oddsTable();
+  return (
+    <Sheet visible={visible} title="提供割合" onClose={onClose}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+        <Text style={{ color: '#BFE3FF', fontSize: 12, lineHeight: 18 }}>
+          10回開封は最後の1枚がSSR以上確定（それまでにSSR以上が出ていれば通常の割合）。SSR以上が9回続けて出なかった次の1回はSSR以上確定。推しの記念日は、その日の最初の1回がUR確定です。1回は💎100またはチケット1枚、10回は💎1,000またはチケット10枚。ダイヤは無償分から先に使います。
+        </Text>
+        {table.map((r, i) => (
+          <View key={r.label} style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <RarityTag r={i as GachaRarity} size={14} />
+              <Text style={{ color: '#FFF', fontWeight: '900' }}>{r.rate}%</Text>
+            </View>
+            {r.items.map((x) => (
+              <View key={x.item.id} style={{ flexDirection: 'row', paddingLeft: 8 }}>
+                <Text style={{ flex: 1, color: '#FFFFFFCC', fontSize: 13 }}>
+                  {x.item.name}（{GACHA_TYPE_LABELS[x.item.type]}）
+                </Text>
+                <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>{x.rate.toFixed(2)}%</Text>
+              </View>
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+const TYPES: GachaType[] = ['frame', 'badge', 'cheki', 'uchiwa', 'sticker'];
+
+function BookSheet({ visible, owned, oshi, onClose }: { visible: boolean; owned: Record<string, number>; oshi?: GachaOshi; onClose: () => void }) {
+  const { width } = useWindowDimensions();
+  const w = (width - 32 - 8 * 3) / 4;
+  const [zoom, setZoom] = useState<PullResult[] | null>(null);
+  return (
+    <Sheet visible={visible} title="図鑑" onClose={onClose}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 40 }}>
+        {TYPES.map((t) => {
+          const list = GACHA_ITEMS.filter((i) => i.type === t).sort((a, b) => a.rarity - b.rarity);
+          const n = list.filter((i) => owned[i.id]).length;
+          return (
+            <View key={t} style={{ gap: 8 }}>
+              <Text style={{ color: '#FFF', fontWeight: '900' }}>
+                {GACHA_TYPE_LABELS[t]}　<Text style={{ color: '#BFE3FF' }}>{n}/{list.length}</Text>
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {list.map((it) =>
+                  owned[it.id] ? (
+                    <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={it.name} onPress={() => setZoom([{ item: it, isNew: false }])}>
+                      <GachaItemView item={it} oshi={oshi} w={w} />
+                      {owned[it.id] > 1 ? (
+                        <View style={{ position: 'absolute', right: 3, bottom: 3, backgroundColor: '#000A', borderRadius: 6, paddingHorizontal: 5 }}>
+                          <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>×{owned[it.id]}</Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  ) : (
+                    <View key={it.id} style={{ width: w, height: w * CARD_RATIO, borderRadius: w * 0.05, backgroundColor: '#FFFFFF10', borderWidth: 1, borderColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                      <Text style={{ color: '#FFFFFF55', fontSize: w * 0.3, fontWeight: '900' }}>？</Text>
+                      <Text style={{ color: '#FFFFFF66', fontSize: 10, fontWeight: '800' }}>{GACHA_RARITIES[it.rarity].label}</Text>
+                    </View>
+                  ),
+                )}
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
+      {zoom ? <Zoom results={zoom} index={0} oshi={oshi} onIndex={() => {}} onClose={() => setZoom(null)} /> : null}
+    </Sheet>
+  );
+}

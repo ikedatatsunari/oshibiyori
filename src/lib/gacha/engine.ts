@@ -1,0 +1,299 @@
+// 推しカードガチャの抽選・天井・チケット。画面から切り離した純粋な関数（node --test で確認）
+import { GACHA_ITEMS, GACHA_RARITIES, type GachaItem, type GachaRarity } from './catalog.ts';
+
+export type GachaState = {
+  tickets: number;
+  /** アイテムID → 持っている数（ダブり含む） */
+  owned: Record<string, number>;
+  /** SSR以上が出ていない回数（10で次はSSR以上確定） */
+  pity: number;
+  /** 無料の1回を使った日（YYYY-MM-DD） */
+  freeDate?: string;
+  /** 記念日のUR確定を使った日 */
+  annivDate?: string;
+  /** 記念日のチケットをもらった日 */
+  annivTicketDate?: string;
+  /** これまでに引いた数 */
+  total: number;
+  /** マイ祭壇（9枠） */
+  altar?: (string | null)[];
+  bagLayout?: 'grid' | 'heart';
+  /** ダイヤ。有償（購入）と無償（配布）を分けて持つ（資金決済法・返金対応のため） */
+  paid?: number;
+  free?: number;
+  /** 広告でダイヤをもらった日と回数 */
+  adDate?: string;
+  adCount?: number;
+  /** 推し活パスの有効期限（この日まで毎日受け取れる）と最後に受け取った日 */
+  passUntil?: string;
+  passClaimed?: string;
+  /** 年齢区分（初回購入時に確認） */
+  age?: AgeGroup;
+  /** 購入履歴（新しい順） */
+  purchases?: PurchaseRecord[];
+  /** ホームに出すログインボーナスのお知らせ */
+  loginNotice?: { date: string; dia: number; note?: string };
+  /** マイホームの3D部屋に飾るための画像（アイテムID → 画像のURI） */
+  art?: Record<string, string>;
+};
+
+export type AgeGroup = 'u16' | 'u18' | 'adult';
+export type PurchaseRecord = { at: string; sku: string; yen: number; paid: number; free: number; /** ストアの取引ID（二重付与を防ぐ） */ tx?: string };
+
+export const PITY_MAX = 10;
+/** はじめてのプレゼント：チケット10枚（＝10回1回分）＋ダイヤ500 */
+export const WELCOME_TICKETS = 10;
+export const WELCOME_DIA = 500;
+export const ANNIV_TICKETS = 10;
+/** 10回開封に使うチケット */
+export const TEN_COST = 10;
+/** ダイヤの値段 */
+export const DIA_ONE = 100;
+export const DIA_TEN = 1000;
+
+export function newGachaState(): GachaState {
+  return { tickets: WELCOME_TICKETS, owned: {}, pity: 0, total: 0, paid: 0, free: WELCOME_DIA };
+}
+
+export function diamonds(s: GachaState): number {
+  return (s.paid ?? 0) + (s.free ?? 0);
+}
+
+/** 無償から先に使う（遊ぶ人に有利な順） */
+export function spendDiamonds(s: GachaState, n: number): GachaState | null {
+  if (diamonds(s) < n) return null;
+  const fromFree = Math.min(s.free ?? 0, n);
+  return { ...s, free: (s.free ?? 0) - fromFree, paid: (s.paid ?? 0) - (n - fromFree) };
+}
+
+/* ───────── ログインボーナス ───────── */
+export const LOGIN_DAILY = 20;
+export const LOGIN_WEEKLY = 100;
+/** 合計ログイン日数のごほうび */
+export const LOGIN_MILESTONES: Record<number, number> = { 3: 200, 10: 300, 30: 500, 50: 500, 100: 1000, 200: 1000, 365: 2000 };
+
+/** その日のログインでもらえるダイヤ（total=合計日数, streak=連続日数） */
+export function loginDiamonds(total: number, streak: number): { dia: number; note?: string } {
+  let dia = LOGIN_DAILY;
+  const notes: string[] = [];
+  if (streak > 0 && streak % 7 === 0) {
+    dia += LOGIN_WEEKLY;
+    notes.push(`${streak}日連続`);
+  }
+  const m = LOGIN_MILESTONES[total];
+  if (m) {
+    dia += m;
+    notes.push(`ログイン${total}日目`);
+  }
+  return { dia, note: notes.length ? notes.join('・') : undefined };
+}
+
+export function grantLogin(s: GachaState, today: string, total: number, streak: number): GachaState {
+  if (s.loginNotice?.date === today) return s;
+  const { dia, note } = loginDiamonds(total, streak);
+  return { ...s, free: (s.free ?? 0) + dia, loginNotice: { date: today, dia, note } };
+}
+
+/* ───────── 広告 ───────── */
+export const AD_REWARD = 15;
+export const AD_DAILY_MAX = 3;
+
+export function adsLeft(s: GachaState, today: string): number {
+  return s.adDate === today ? Math.max(0, AD_DAILY_MAX - (s.adCount ?? 0)) : AD_DAILY_MAX;
+}
+
+export function grantAd(s: GachaState, today: string): GachaState | null {
+  if (adsLeft(s, today) <= 0) return null;
+  const count = s.adDate === today ? (s.adCount ?? 0) + 1 : 1;
+  return { ...s, free: (s.free ?? 0) + AD_REWARD, adDate: today, adCount: count };
+}
+
+/* ───────── ダイヤショップ ───────── */
+export type DiaProduct = { sku: string; yen: number; paid: number; free: number; label: string; pass?: boolean };
+
+/** 価格は App Store の価格帯に合わせて調整する（目安） */
+export const DIA_PRODUCTS: DiaProduct[] = [
+  { sku: 'jp.oshikinenbi.app.dia.1', yen: 160, paid: 80, free: 0, label: 'ダイヤ 80' },
+  { sku: 'jp.oshikinenbi.app.dia.2', yen: 480, paid: 250, free: 0, label: 'ダイヤ 250' },
+  { sku: 'jp.oshikinenbi.app.dia.3', yen: 980, paid: 530, free: 0, label: 'ダイヤ 530' },
+  { sku: 'jp.oshikinenbi.app.dia.4', yen: 1980, paid: 1100, free: 0, label: 'ダイヤ 1,100' },
+  { sku: 'jp.oshikinenbi.app.dia.5', yen: 4900, paid: 2900, free: 0, label: 'ダイヤ 2,900' },
+  { sku: 'jp.oshikinenbi.app.dia.6', yen: 9800, paid: 6000, free: 0, label: 'ダイヤ 6,000' },
+  { sku: 'jp.oshikinenbi.app.pass30', yen: 600, paid: 300, free: 0, label: '推し活パス（30日）', pass: true },
+];
+export const PASS_DAILY = 50;
+export const PASS_DAYS = 30;
+
+/** 年齢ごとの1か月の購入上限（円）。undefined は上限なし */
+export const MONTHLY_LIMIT: Record<AgeGroup, number | undefined> = { u16: 5000, u18: 10000, adult: undefined };
+
+export function monthSpent(s: GachaState, month: string): number {
+  return (s.purchases ?? []).filter((p) => p.at.startsWith(month)).reduce((a, p) => a + p.yen, 0);
+}
+
+/** 買えるかどうか。だめなら理由 */
+export function canBuy(s: GachaState, p: DiaProduct, today: string): 'ok' | 'need-age' | 'limit' | 'pass-active' {
+  if (!s.age) return 'need-age';
+  const limit = MONTHLY_LIMIT[s.age];
+  if (limit !== undefined && monthSpent(s, today.slice(0, 7)) + p.yen > limit) return 'limit';
+  if (p.pass && s.passUntil && s.passUntil >= today) return 'pass-active';
+  return 'ok';
+}
+
+/** 初回ボーナス：各パック1回だけ有償と同じ数の無償ダイヤを追加（パスは対象外） */
+export function firstBonus(s: GachaState, p: DiaProduct): number {
+  if (p.pass) return 0;
+  return (s.purchases ?? []).some((x) => x.sku === p.sku) ? 0 : p.paid;
+}
+
+function addDays(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+
+export function grantPurchase(s: GachaState, sku: string, today: string, at: string, tx?: string): GachaState {
+  const p = DIA_PRODUCTS.find((x) => x.sku === sku);
+  if (!p) return s;
+  if (tx && (s.purchases ?? []).some((x) => x.tx === tx)) return s;
+  const bonus = firstBonus(s, p);
+  let next: GachaState = {
+    ...s,
+    paid: (s.paid ?? 0) + p.paid,
+    free: (s.free ?? 0) + p.free + bonus,
+    purchases: [{ at, sku, yen: p.yen, paid: p.paid, free: p.free + bonus, tx }, ...(s.purchases ?? [])].slice(0, 200),
+  };
+  if (p.pass) next = { ...next, passUntil: addDays(today, PASS_DAYS - 1), passClaimed: undefined };
+  return next;
+}
+
+/** 推し活パスの毎日分（有効期間中、1日1回） */
+export function claimPass(s: GachaState, today: string): GachaState | null {
+  if (!s.passUntil || s.passUntil < today || s.passClaimed === today) return null;
+  return { ...s, free: (s.free ?? 0) + PASS_DAILY, passClaimed: today };
+}
+
+export type Rng = () => number;
+
+/** 提供割合どおりにレア度を決める。floor 未満は出ない（割合は floor 以上で配分し直す） */
+export function rollRarity(rng: Rng, floor: GachaRarity = 0): GachaRarity {
+  const pool = GACHA_RARITIES.map((r, i) => ({ i: i as GachaRarity, rate: r.rate })).filter((r) => r.i >= floor);
+  const sum = pool.reduce((a, r) => a + r.rate, 0);
+  let x = rng() * sum;
+  for (const r of pool) {
+    x -= r.rate;
+    if (x < 0) return r.i;
+  }
+  return pool[pool.length - 1].i;
+}
+
+export function pickItem(rng: Rng, rarity: GachaRarity, items: GachaItem[] = GACHA_ITEMS): GachaItem {
+  const list = items.filter((i) => i.rarity === rarity);
+  return list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+}
+
+/** 提供割合の一覧（アイテムごと）。App Storeの確率表示に使う */
+export function oddsTable(items: GachaItem[] = GACHA_ITEMS) {
+  return GACHA_RARITIES.map((r, i) => {
+    const list = items.filter((it) => it.rarity === i);
+    return { label: r.label, rate: r.rate, items: list.map((it) => ({ item: it, rate: r.rate / Math.max(1, list.length) })) };
+  });
+}
+
+export type PullResult = { item: GachaItem; isNew: boolean };
+
+export type PullError = 'no-tickets';
+/** 何で払ったか */
+export type PullPay = 'free' | 'ticket' | 'diamond';
+
+export type PullOptions = {
+  rng?: Rng;
+  today: string;
+  /** 今日が推しの記念日なら最初の1回はUR確定 */
+  anniversary?: boolean;
+};
+
+export function canFree(s: GachaState, today: string): boolean {
+  return s.freeDate !== today;
+}
+
+export function annivBonusAvailable(s: GachaState, today: string, anniversary: boolean): boolean {
+  return anniversary && s.annivDate !== today;
+}
+
+/** 記念日のチケット（1日1回）。もらえたら新しい state */
+export function claimAnnivTickets(s: GachaState, today: string, anniversary: boolean): GachaState | null {
+  if (!anniversary || s.annivTicketDate === today) return null;
+  return { ...s, tickets: s.tickets + ANNIV_TICKETS, annivTicketDate: today };
+}
+
+/**
+ * 1回 or 10回引く。1回は無料枠があればそれを使い、なければチケット1枚。
+ * 10回はチケット10枚で、SSR以上を1枚確定。
+ */
+/** 次に引くときの払い方（無料 → チケット → ダイヤ）。足りなければ null */
+export function payFor(s: GachaState, count: 1 | 10, today: string): PullPay | null {
+  if (count === 1) {
+    if (canFree(s, today)) return 'free';
+    if (s.tickets >= 1) return 'ticket';
+    return diamonds(s) >= DIA_ONE ? 'diamond' : null;
+  }
+  if (s.tickets >= TEN_COST) return 'ticket';
+  return diamonds(s) >= DIA_TEN ? 'diamond' : null;
+}
+
+export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: GachaState; results: PullResult[]; pay: PullPay } | PullError {
+  const rng = opt.rng ?? Math.random;
+  const pay = payFor(s, count, opt.today);
+  if (!pay) return 'no-tickets';
+  let next: GachaState = { ...s, owned: { ...s.owned } };
+  if (pay === 'free') next.freeDate = opt.today;
+  else if (pay === 'ticket') next.tickets -= count === 1 ? 1 : TEN_COST;
+  else next = { ...spendDiamonds(next, count === 1 ? DIA_ONE : DIA_TEN)!, owned: next.owned };
+
+  const results: PullResult[] = [];
+  for (let k = 0; k < count; k++) {
+    let floor: GachaRarity = 0;
+    if (annivBonusAvailable(next, opt.today, !!opt.anniversary)) {
+      floor = 3;
+      next.annivDate = opt.today;
+    } else if (next.pity >= PITY_MAX - 1) {
+      floor = 2;
+    } else if (count === 10 && k === count - 1 && !results.some((r) => r.item.rarity >= 2)) {
+      floor = 2;
+    }
+    const rarity = rollRarity(rng, floor);
+    const item = pickItem(rng, rarity);
+    const isNew = !next.owned[item.id];
+    next.owned[item.id] = (next.owned[item.id] ?? 0) + 1;
+    next.pity = rarity >= 2 ? 0 : next.pity + 1;
+    next.total += 1;
+    results.push({ item, isNew });
+  }
+  return { state: next, results, pay };
+}
+
+export function bestRarity(results: PullResult[]): GachaRarity {
+  return results.reduce<GachaRarity>((a, r) => (r.item.rarity > a ? r.item.rarity : a), 0);
+}
+
+/** 図鑑の進み具合 */
+export function collectionProgress(s: GachaState, items: GachaItem[] = GACHA_ITEMS) {
+  const have = items.filter((i) => (s.owned[i.id] ?? 0) > 0).length;
+  return { have, all: items.length };
+}
+
+/** おまかせで祭壇に飾る：レア度の高い順に9つ */
+export function autoAltar(s: GachaState, items: GachaItem[] = GACHA_ITEMS): (string | null)[] {
+  const mine = items.filter((i) => (s.owned[i.id] ?? 0) > 0).sort((a, b) => b.rarity - a.rarity);
+  return Array.from({ length: 9 }, (_, i) => mine[i]?.id ?? null);
+}
+
+/** 痛バに並べる缶バッジ（ダブりも1つずつ） */
+export function bagBadges(s: GachaState, items: GachaItem[] = GACHA_ITEMS): GachaItem[] {
+  const out: GachaItem[] = [];
+  for (const it of items.filter((i) => i.type === 'badge').sort((a, b) => b.rarity - a.rarity)) {
+    for (let n = 0; n < (s.owned[it.id] ?? 0); n++) out.push(it);
+  }
+  return out;
+}

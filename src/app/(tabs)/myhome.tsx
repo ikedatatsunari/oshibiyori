@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { lazy, Suspense, useEffect, useRef, useState, Component, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
+import { GachaBanner } from '@/components/gacha/banner';
 import type { Room3DHandle } from '@/components/room3d';
 import { Room3DEditor } from '@/components/room3d-editor';
 import { useHomeSong } from '@/components/song-chip';
@@ -159,6 +160,8 @@ export default function MyHome() {
               <Button title="壁紙として保存" style={{ flex: 1 }} onPress={saveImage} disabled={!ready} />
               <Button title="グッズを追加" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/goods/edit')} />
             </View>
+            {/* ガチャで集めた景品は「模様替え」で部屋に飾れる */}
+            <GachaBanner />
             <Pressable onPress={() => router.push('/items')}>
               <Text style={[s.sub, { textAlign: 'center' }]}>
                 ログイン {data.login?.total ?? 0} 日目{next ? ` · あと${next.inDays}日で「${next.item.name}」` : ''} ›
