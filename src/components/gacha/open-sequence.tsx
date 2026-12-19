@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GACHA_RARITIES, GACHA_TYPE_LABELS, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
-import { HoloCard, sfx } from './holo';
+import { FlatCard, HoloCard, sfx } from './holo';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -207,7 +207,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
                 transform: [{ scale: charge.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 0.9, 1.05] }) }, { rotate: charge.interpolate({ inputRange: [0, 0.8, 0.85, 0.9, 0.95, 1], outputRange: ['0deg', '0deg', '-2deg', '2deg', '-2deg', '0deg'] }) }],
                 opacity: phase === 'burst' ? 0 : 1,
               }}>
-              <CardBack w={cw * 0.8} oshi={oshi} glow={glow} />
+              <View style={{ width: cw * 0.8, height: cw * 0.8 * CARD_RATIO }}>
+                <FlatCard w={cw * 0.8} h={cw * 0.8 * CARD_RATIO}>
+                  <CardBack w={cw * 0.8} oshi={oshi} glow={glow} />
+                </FlatCard>
+              </View>
             </Animated.View>
           </View>
         ) : null}
@@ -322,7 +326,9 @@ function ResultGrid({ results, oshi, top, onOpen }: { results: PullResult[]; osh
                 opacity: flips[i].interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
                 transform: [{ perspective: 600 }, { rotateY: flips[i].interpolate({ inputRange: [0, 1], outputRange: ['90deg', '0deg'] }) }],
               }}>
-              <GachaItemView item={r.item} oshi={oshi} w={w} />
+              <FlatCard w={w} h={w * CARD_RATIO}>
+                <GachaItemView item={r.item} oshi={oshi} w={w} />
+              </FlatCard>
               {r.isNew ? (
                 <View style={{ position: 'absolute', right: -4, top: -6, backgroundColor: '#FF5C9A', borderRadius: 5, paddingHorizontal: 4 }}>
                   <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 9 }}>NEW</Text>

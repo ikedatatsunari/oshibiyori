@@ -30,6 +30,27 @@ export function sfx(name: SfxName, volume = 0.8) {
 }
 
 const HOLO = [0, 0.13, 0.22, 0.33];
+
+/** まとめて描く絵のまわりにとる透明な余白（pt） */
+const FLAT_PAD = 2;
+
+/**
+ * カードの絵を1枚の絵にまとめて描く（iOSのラスタライズ）。
+ * 傾けたり回したりすると、iOSは中の線・ふち・文字を1つずつ斜めに描くため、ふちがギザギザにちらつく。
+ * 1枚の絵にしてから傾けると、なめらかに補間される。まわりに透明な余白をとって、外側のふちもなめらかにする。
+ * 親は w × h の大きさにしておく（この部品は余白の分だけ外にはみ出して置く）。
+ */
+export function FlatCard({ w, h, r, children }: { w: number; h: number; r?: number; children: ReactNode }) {
+  return (
+    <View
+      collapsable={false}
+      shouldRasterizeIOS
+      pointerEvents="none"
+      style={{ position: 'absolute', left: -FLAT_PAD, top: -FLAT_PAD, width: w + FLAT_PAD * 2, height: h + FLAT_PAD * 2, padding: FLAT_PAD }}>
+      <View style={{ width: w, height: h, borderRadius: r ?? w * 0.05, overflow: 'hidden' }}>{children}</View>
+    </View>
+  );
+}
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** 傾き・ホロ・光の帯をまとめたカード */
@@ -125,8 +146,11 @@ export function HoloCard({
             transform: [{ translateX: Animated.multiply(tx, -10) }, { translateY: Animated.multiply(ty, -6) }],
           }}
         />
-        <View style={{ width: w, height: h, borderRadius: r, overflow: 'hidden' }}>
+        {/* カードの絵（1枚の絵にまとめてから傾ける） */}
+        <FlatCard w={w} h={h} r={r}>
           {children}
+        </FlatCard>
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: w, height: h, borderRadius: r, overflow: 'hidden' }}>
           {/* ホロ（虹色を色覆い焼きで重ねる） */}
           {holoOpacity > 0 ? (
             <Animated.View
