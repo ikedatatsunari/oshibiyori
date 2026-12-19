@@ -88,7 +88,18 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
           Animated.spring(a.hop, { toValue: 0, friction: 4, useNativeDriver: true }),
         ]),
         Animated.spring(a.dot, { toValue: next, friction: 8, useNativeDriver: true }),
-      ]).start(() => setBusy(false));
+        // どれかの動きが途中で止まっても、ほかの動き（セリフの表示など）は止めない
+      ], { stopTogether: false }).start(({ finished }) => {
+        // 念のため、途中で止まったときも最後の状態にそろえる（セリフが透明のまま残らないように）
+        if (!finished) {
+          a.content.setValue(1);
+          a.slide.setValue(0);
+          a.icon.setValue(1);
+          a.hop.setValue(0);
+          a.dot.setValue(next);
+        }
+        setBusy(false);
+      });
     });
   };
 
@@ -141,22 +152,22 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
           <Animated.View style={{ opacity: a.enter, transform: [{ translateY: charaY }, { scale: charaScale }] }}>
             <Image source={CHARA_IMAGES.ryusei_chibi} style={{ width: 230, height: 348 }} contentFit="contain" accessibilityLabel={CHARA.name} />
           </Animated.View>
-          {step.icon ? (
-            <Animated.View
-              style={{
-                position: 'absolute',
-                right: 10,
-                top: 30,
-                opacity: a.icon,
-                transform: [
-                  { scale: a.icon },
-                  { rotate: a.icon.interpolate({ inputRange: [0, 1], outputRange: ['-25deg', '0deg'] }) },
-                  { translateY: a.float.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) },
-                ],
-              }}>
-              <ItemImg name={step.icon} size={84} />
-            </Animated.View>
-          ) : null}
+          {/* アイコンの入れ物は常に置き、中身だけ切り替える（入れ物が消えるとアイコンの動きが止まり、
+              一緒に動いているセリフの表示まで止まって、セリフと「4 / 4」が見えなくなるため） */}
+          <Animated.View
+            style={{
+              position: 'absolute',
+              right: 10,
+              top: 30,
+              opacity: a.icon,
+              transform: [
+                { scale: a.icon },
+                { rotate: a.icon.interpolate({ inputRange: [0, 1], outputRange: ['-25deg', '0deg'] }) },
+                { translateY: a.float.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) },
+              ],
+            }}>
+            {step.icon ? <ItemImg name={step.icon} size={84} /> : null}
+          </Animated.View>
         </View>
 
         <Animated.View
