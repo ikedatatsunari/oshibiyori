@@ -148,10 +148,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveAnniversary = useCallback((a: Anniversary) => {
     setData((d) => {
-      const exists = d.anniversaries.some((x) => x.id === a.id);
+      const prev = d.anniversaries.find((x) => x.id === a.id);
+      // 追加・日付やくり返しの変更をした日を残す（ガチャの記念日特典は7日間対象外）
+      const changed = !prev || prev.date !== a.date || prev.repeatYearly !== a.repeatYearly;
+      const saved: Anniversary = { ...a, dateSetAt: changed ? formatYMD(new Date()) : prev.dateSetAt };
       return {
         ...d,
-        anniversaries: exists ? d.anniversaries.map((x) => (x.id === a.id ? a : x)) : [...d.anniversaries, a],
+        anniversaries: prev ? d.anniversaries.map((x) => (x.id === a.id ? saved : x)) : [...d.anniversaries, saved],
       };
     });
   }, []);

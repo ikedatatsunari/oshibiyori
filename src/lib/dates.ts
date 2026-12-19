@@ -120,6 +120,7 @@ export function milestonesOf(a: Anniversary, fromZero = false): Anniversary[] {
     repeatYearly: false,
     milestone: n,
     sourceId: a.id,
+    dateSetAt: a.dateSetAt,
   }));
 }
 

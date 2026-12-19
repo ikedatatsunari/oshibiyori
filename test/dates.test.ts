@@ -158,3 +158,9 @@ test('backup: データ内の写真パスを拾う', async () => {
   const json = JSON.stringify({ a: 'file:///x/photos/a.jpg', b: ['file:///y/w/b.png', 'file:///x/photos/a.jpg'], c: 'https://e.com' });
   assert.deepEqual(fileUris(json), ['file:///x/photos/a.jpg', 'file:///y/w/b.png']);
 });
+
+test('キリ番は元の記念日の追加・変更日を引き継ぐ（ガチャの記念日特典の7日ルール用）', () => {
+  const ms = milestonesOf({ id: 's', oshiId: 'o', kind: 'oshi-start', title: '推し始めた日', date: '2027-01-01', repeatYearly: true, dateSetAt: '2027-04-05' });
+  assert.ok(ms.length > 0);
+  for (const m of ms) assert.equal(m.dateSetAt, '2027-04-05');
+});

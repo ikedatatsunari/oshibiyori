@@ -19,6 +19,8 @@ import {
   AD_REWARD,
   adsLeft,
   annivBonusAvailable,
+  annivBonusDay,
+  annivNoBonusReason,
   claimAnnivTickets,
   claimPass,
   collectionProgress,
@@ -32,6 +34,7 @@ import {
   payFor,
   PITY_MAX,
   pull,
+  startAnnivDay,
   TEN_COST,
   type PullResult,
 } from '@/lib/gacha/engine';
@@ -39,6 +42,11 @@ import { useStore } from '@/lib/store';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const FEATURED = 'frame-aurora';
+const NO_BONUS_TEXT = {
+  new: '記念日特典は、追加・日付変更から7日後から',
+  used: 'この記念日の特典は今年もらいました',
+  monthly: '記念日特典は今月2日分もらいました',
+} as const;
 
 export default function GachaScreen() {
   const { data, all, update } = useStore();
@@ -48,9 +56,16 @@ export default function GachaScreen() {
   const oshi = useGachaOshi();
   const g = data.gacha ?? newGachaState();
   const today = formatYMD(new Date());
-  const anniv = useMemo(() => upcoming(all, new Date()).find((x) => x.days === 0), [all]);
+  const todays = useMemo(() => upcoming(all, new Date()).filter((x) => x.days === 0), [all]);
+  const annivCands = useMemo(() => todays.map((x) => ({ id: x.anniversary.id, dateSetAt: x.anniversary.dateSetAt })), [todays]);
+  // 記念日特典（追加・日付変更から7日は対象外、同じ記念日は年1回、月2日まで）
+  const bonus = annivBonusDay(g, today, annivCands);
+  const noBonus = annivNoBonusReason(g, today, annivCands);
+  const usedTodayId = Object.entries(g.annivUsed ?? {}).find(([, d]) => d === today)?.[0];
+  const anniv = todays.find((x) => x.anniversary.id === (bonus.id ?? usedTodayId)) ?? todays[0];
   const annivOshi = anniv ? data.oshis.find((o) => o.id === anniv.anniversary.oshiId) : undefined;
   const isAnniv = !!anniv;
+  const isBonus = bonus.day;
   const [results, setResults] = useState<PullResult[] | null>(null);
   const [run, setRun] = useState(0);
   const [sheet, setSheet] = useState<'odds' | 'book' | 'shop' | null>(null);
@@ -84,13 +99,15 @@ export default function GachaScreen() {
       return n ? { ...d, gacha: n } : d;
     });
   };
-  const urBonus = annivBonusAvailable(g, today, isAnniv);
-  const annivTickets = isAnniv && g.annivTicketDate !== today;
+  const urBonus = annivBonusAvailable(g, today, isBonus);
+  const annivTickets = isBonus && g.annivTicketDate !== today;
   const { have, all: total } = collectionProgress(g);
 
   const doPull = (count: 1 | 10) => {
-    const base = claimAnnivTickets(g, today, isAnniv) ?? g;
-    const r = pull(base, count, { today, anniversary: isAnniv });
+    let base = g;
+    if (bonus.day && bonus.id) base = startAnnivDay(base, today, bonus.id);
+    base = claimAnnivTickets(base, today, bonus.day) ?? base;
+    const r = pull(base, count, { today, anniversary: bonus.day });
     if (r === 'no-tickets') {
       Alert.alert('ダイヤが足りません', `1回は💎${DIA_ONE}、10回は💎${DIA_TEN}です。ログインボーナスや動画でもダイヤがもらえます。`, [
         { text: 'とじる', style: 'cancel' },
@@ -140,7 +157,11 @@ export default function GachaScreen() {
             <Text style={{ color: '#BFE3FF', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{isAnniv ? '記念日スペシャル' : '開催中'}</Text>
             <Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>{isAnniv ? `今日は${annivOshi?.name ?? '推し'}の${anniv?.anniversary.title ?? '記念日'}` : GACHA_BANNER.title}</Text>
             <Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>
-              {isAnniv ? `${urBonus ? '最初の1回はUR確定' : 'UR確定は使用済み'}${annivTickets ? '・チケット10枚プレゼント' : ''}` : GACHA_BANNER.sub}
+              {isAnniv
+                ? isBonus
+                  ? `${urBonus ? '最初の1回はUR確定' : 'UR確定は使用済み'}${annivTickets ? '・チケット10枚プレゼント' : ''}`
+                  : NO_BONUS_TEXT[noBonus ?? 'used']
+                : GACHA_BANNER.sub}
             </Text>
           </View>
         </LinearGradient>
@@ -266,7 +287,11 @@ function OddsSheet({ visible, onClose }: { visible: boolean; onClose: () => void
           note="10回開封の10枚目（それまでの9枚にSSR以上がないとき）と、SSR以上が9回続けて出なかった次の1回（天井）はこの割合です。"
           floor={2}
         />
-        <OddsBlock title="記念日のUR確定の枠" note="推しの記念日は、その日の最初の1回がこの割合です（10回開封なら1枚目）。" floor={3} />
+        <OddsBlock
+          title="記念日のUR確定の枠"
+          note="推しの記念日は、その日の最初の1回がこの割合です（10回開封なら1枚目）。記念日を追加・日付変更した日から7日間は対象外、同じ記念日は1年に1回、特典の日は1か月に2日までです。"
+          floor={3}
+        />
       </ScrollView>
     </Sheet>
   );
