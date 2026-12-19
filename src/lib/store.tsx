@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { formatYMD, withMilestones } from './dates';
-import { grantLogin, newGachaState } from './gacha/engine';
+import { grantLogin, newGachaState, normalizeGachaState } from './gacha/engine';
 import { CHARA } from './chara';
 import { recordLogin, type Item } from './items';
 import { attachCharaPhoto, charaSeed } from './seed';
@@ -86,6 +86,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (raw) {
           const parsed: AppData = { ...EMPTY, ...JSON.parse(raw) };
+          // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える
+          if (parsed.gacha != null) parsed.gacha = normalizeGachaState(parsed.gacha);
           setData(parsed);
           // 以前の版で入れた龍青に、切り抜き画像を足す
           const chara = parsed.oshis.find((o) => o.id === CHARA.id);

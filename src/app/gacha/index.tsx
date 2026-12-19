@@ -25,6 +25,7 @@ import {
   DIA_ONE,
   DIA_TEN,
   diamonds,
+  formatRate,
   grantAd,
   newGachaState,
   oddsTable,
@@ -253,31 +254,49 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
 }
 
 function OddsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const table = oddsTable();
   return (
     <Sheet visible={visible} title="提供割合" onClose={onClose}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 22, paddingBottom: 40 }}>
         <Text style={{ color: '#BFE3FF', fontSize: 12, lineHeight: 18 }}>
-          10回開封は最後の1枚がSSR以上確定（それまでにSSR以上が出ていれば通常の割合）。SSR以上が9回続けて出なかった次の1回はSSR以上確定。推しの記念日は、その日の最初の1回がUR確定です。1回は💎100またはチケット1枚、10回は💎1,000またはチケット10枚。ダイヤは無償分から先に使います。
+          1回は💎100またはチケット1枚、10回は💎1,000またはチケット10枚。ダイヤは無償分から先に使います。確定枠の割合は下にのせています。
         </Text>
-        {table.map((r, i) => (
-          <View key={r.label} style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <RarityTag r={i as GachaRarity} size={14} />
-              <Text style={{ color: '#FFF', fontWeight: '900' }}>{r.rate}%</Text>
-            </View>
-            {r.items.map((x) => (
-              <View key={x.item.id} style={{ flexDirection: 'row', paddingLeft: 8 }}>
-                <Text style={{ flex: 1, color: '#FFFFFFCC', fontSize: 13 }}>
-                  {x.item.name}（{GACHA_TYPE_LABELS[x.item.type]}）
-                </Text>
-                <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>{x.rate.toFixed(2)}%</Text>
-              </View>
-            ))}
-          </View>
-        ))}
+        <OddsBlock title="通常の1枚" note="下の確定枠に当たらないときの割合です。" />
+        <OddsBlock
+          title="SSR以上確定の枠"
+          note="10回開封の10枚目（それまでの9枚にSSR以上がないとき）と、SSR以上が9回続けて出なかった次の1回（天井）はこの割合です。"
+          floor={2}
+        />
+        <OddsBlock title="記念日のUR確定の枠" note="推しの記念日は、その日の最初の1回がこの割合です（10回開封なら1枚目）。" floor={3} />
       </ScrollView>
     </Sheet>
+  );
+}
+
+function OddsBlock({ title, note, floor = 0 }: { title: string; note: string; floor?: GachaRarity }) {
+  const table = oddsTable(GACHA_ITEMS, floor);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ gap: 4 }}>
+        <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 15 }}>{title}</Text>
+        <Text style={{ color: '#BFE3FF', fontSize: 12, lineHeight: 18 }}>{note}</Text>
+      </View>
+      {table.map((r) => (
+        <View key={r.label} style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <RarityTag r={r.rarity} size={14} />
+            <Text style={{ color: '#FFF', fontWeight: '900' }}>{formatRate(r.rate)}</Text>
+          </View>
+          {r.items.map((x) => (
+            <View key={x.item.id} style={{ flexDirection: 'row', paddingLeft: 8 }}>
+              <Text style={{ flex: 1, color: '#FFFFFFCC', fontSize: 13 }}>
+                {x.item.name}（{GACHA_TYPE_LABELS[x.item.type]}）
+              </Text>
+              <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>{x.rate.toFixed(2)}%</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 

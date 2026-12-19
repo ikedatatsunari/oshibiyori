@@ -3,6 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 import { fileUris } from './backup-uris';
 import { APP_GROUP } from './config';
+import { normalizeGachaState } from './gacha/engine';
 import type { AppData } from './types';
 
 /**
@@ -78,7 +79,10 @@ export async function readBackup(uri: string): Promise<BackupInfo> {
         await f.write(bytes);
         json = json.split(oldUri).join(f.uri);
       }
-      return JSON.parse(json) as AppData;
+      const restored = JSON.parse(json) as AppData;
+      // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える
+      if (restored.gacha != null) restored.gacha = normalizeGachaState(restored.gacha);
+      return restored;
     },
   };
 }

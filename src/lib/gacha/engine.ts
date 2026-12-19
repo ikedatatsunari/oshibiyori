@@ -192,12 +192,54 @@ export function pickItem(rng: Rng, rarity: GachaRarity, items: GachaItem[] = GAC
   return list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
 }
 
-/** 提供割合の一覧（アイテムごと）。App Storeの確率表示に使う */
-export function oddsTable(items: GachaItem[] = GACHA_ITEMS) {
-  return GACHA_RARITIES.map((r, i) => {
+/**
+ * 提供割合の一覧（アイテムごと）。App Storeの確率表示に使う。
+ * floor を渡すと確定枠（floor 以上だけで配分し直した割合）。rollRarity と同じ計算。
+ */
+export function oddsTable(items: GachaItem[] = GACHA_ITEMS, floor: GachaRarity = 0) {
+  const pool = GACHA_RARITIES.map((r, i) => ({ r, i })).filter((x) => x.i >= floor);
+  const sum = pool.reduce((a, x) => a + x.r.rate, 0);
+  return pool.map(({ r, i }) => {
+    const rate = (r.rate / sum) * 100;
     const list = items.filter((it) => it.rarity === i);
-    return { label: r.label, rate: r.rate, items: list.map((it) => ({ item: it, rate: r.rate / Math.max(1, list.length) })) };
+    return { rarity: i as GachaRarity, label: r.label, rate, items: list.map((it) => ({ item: it, rate: rate / Math.max(1, list.length) })) };
   });
+}
+
+/** 確率を画面用の文字にする（小数2桁まで、末尾の0は消す） */
+export function formatRate(rate: number): string {
+  return `${Number(rate.toFixed(2))}%`;
+}
+
+const toCount = (v: unknown): number => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+};
+
+/**
+ * 保存データ（古い版・バックアップ・壊れたデータ）を読むときに、数の項目を整える。
+ * 天井の回数が欠けたり数でなかったりすると NaN になり、天井が二度と効かなくなるため。
+ */
+export function normalizeGachaState(raw: unknown): GachaState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return newGachaState();
+  const s = raw as Partial<GachaState>;
+  const owned: Record<string, number> = {};
+  if (s.owned && typeof s.owned === 'object') {
+    for (const [id, n] of Object.entries(s.owned)) {
+      const c = toCount(n);
+      if (c > 0) owned[id] = c;
+    }
+  }
+  return {
+    ...s,
+    tickets: toCount(s.tickets),
+    owned,
+    pity: Math.min(toCount(s.pity), PITY_MAX - 1),
+    total: toCount(s.total),
+    paid: toCount(s.paid),
+    free: toCount(s.free),
+    ...(s.adCount !== undefined ? { adCount: toCount(s.adCount) } : {}),
+  };
 }
 
 export type PullResult = { item: GachaItem; isNew: boolean };
@@ -244,9 +286,10 @@ export function payFor(s: GachaState, count: 1 | 10, today: string): PullPay | n
 
 export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: GachaState; results: PullResult[]; pay: PullPay } | PullError {
   const rng = opt.rng ?? Math.random;
-  const pay = payFor(s, count, opt.today);
+  const base = normalizeGachaState(s);
+  const pay = payFor(base, count, opt.today);
   if (!pay) return 'no-tickets';
-  let next: GachaState = { ...s, owned: { ...s.owned } };
+  let next: GachaState = { ...base, owned: { ...base.owned } };
   if (pay === 'free') next.freeDate = opt.today;
   else if (pay === 'ticket') next.tickets -= count === 1 ? 1 : TEN_COST;
   else next = { ...spendDiamonds(next, count === 1 ? DIA_ONE : DIA_TEN)!, owned: next.owned };

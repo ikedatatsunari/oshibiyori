@@ -15,7 +15,9 @@ import {
   grantPurchase,
   loginDiamonds,
   payFor,
+  formatRate,
   newGachaState,
+  normalizeGachaState,
   oddsTable,
   pull,
   rollRarity,
@@ -182,4 +184,56 @@ test('ダイヤのパック: 価格と個数（2026-12-18 改定）', () => {
   const unit = (p: (typeof packs)[number]) => p.yen / p.paid;
   for (let i = 2; i < packs.length; i++) assert.ok(unit(packs[i]) < unit(packs[i - 1]));
   for (let i = 3; i < packs.length; i++) for (let j = 0; j < i; j++) assert.ok(unit(packs[i]) < unit(packs[j]));
+});
+
+test('提供割合: 確定枠の割合も出せて、抽選と同じ計算になっている', () => {
+  // SSR以上確定の枠: SSR 12/(12+3)=80%、UR 20%
+  const ssr = oddsTable(GACHA_ITEMS, 2);
+  assert.deepEqual(ssr.map((r) => r.label), ['SSR', 'UR']);
+  assert.deepEqual(ssr.map((r) => formatRate(r.rate)), ['80%', '20%']);
+  assert.ok(Math.abs(ssr.flatMap((r) => r.items).reduce((a, x) => a + x.rate, 0) - 100) < 1e-9);
+  // 記念日のUR確定の枠: UR 100%、UR5種で各20%
+  const ur = oddsTable(GACHA_ITEMS, 3);
+  assert.deepEqual(ur.map((r) => formatRate(r.rate)), ['100%']);
+  assert.equal(ur[0].items.length, 5);
+  for (const x of ur[0].items) assert.equal(formatRate(x.rate), '20%');
+  // 通常はこれまでどおり
+  assert.deepEqual(oddsTable().map((r) => formatRate(r.rate)), ['55%', '30%', '12%', '3%']);
+  // 実際の抽選も表示どおり（SSR以上確定の枠でURがだいたい20%）
+  const rng = seeded(11);
+  let urCount = 0;
+  for (let i = 0; i < 20000; i++) if (rollRarity(rng, 2) === 3) urCount++;
+  assert.ok(Math.abs(urCount / 20000 - 0.2) < 0.015);
+});
+
+test('天井: 保存データの回数が欠けたり壊れたりしても天井が効く', () => {
+  const alwaysLow = () => 0; // いつもR
+  for (const bad of [undefined, null, 'abc', NaN, -3, '4', 99]) {
+    let s = { ...newGachaState(), tickets: 100, pity: bad } as unknown as GachaState;
+    let hit = -1;
+    for (let i = 0; i < 12; i++) {
+      const r = ok(pull(s, 1, { today: `d${i}`, rng: alwaysLow }));
+      s = r.state;
+      assert.ok(Number.isFinite(s.pity), `pity=${String(bad)} のあと数でなくなった`);
+      if (r.results[0].item.rarity >= 2) {
+        hit = i;
+        break;
+      }
+    }
+    assert.ok(hit >= 0, `pity=${String(bad)} で天井が効かなかった`);
+  }
+});
+
+test('保存データの整え: 数の項目を直し、ほかはそのまま', () => {
+  const n = normalizeGachaState({ tickets: '3', owned: { a: 2, b: 'x', c: -1 }, total: undefined, paid: 120, free: NaN, freeDate: '2026-12-19', annivDate: '2026-12-01' });
+  assert.equal(n.tickets, 3);
+  assert.deepEqual(n.owned, { a: 2 });
+  assert.equal(n.pity, 0);
+  assert.equal(n.total, 0);
+  assert.equal(n.paid, 120);
+  assert.equal(n.free, 0);
+  assert.equal(n.freeDate, '2026-12-19');
+  assert.equal(n.annivDate, '2026-12-01');
+  assert.equal(normalizeGachaState({ ...newGachaState(), pity: 7 }).pity, 7);
+  assert.deepEqual(normalizeGachaState('garbage'), newGachaState());
 });
