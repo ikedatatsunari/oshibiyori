@@ -46,11 +46,13 @@
 | ファイル | 中身 |
 |---|---|
 | assets/images/icon.png | アイコン（1024×1024。ピンク〜紫のグラデーションに、ハートのカレンダーと星） |
-| assets/images/splash-icon.png、android-icon-*.png、favicon.png、logo-glow.png | 起動画面・Android・Web用 |
+| assets/images/splash-icon.png | 起動画面の絵（1024×1024、透過）。icon.png の角を丸く切り抜いたもの |
 
-- 2026-12-09 の最初の実装（コミット 15f6363）で入ったものです。単純な図形だけの絵ですが、作り方の記録はリポジトリにありません。出所はオーナーに確認中です。
+- icon.png は 2026-12-09 の最初の実装（コミット 15f6363）で入ったものです。単純な図形だけの絵ですが、作り方の記録はリポジトリにありません。出所はオーナーに確認中です。
+- splash-icon.png は 2026-12-20 に Claude が icon.png から作りました（Python の Pillow で、1024×1024 に角の半径 22.5% の角丸で切り抜き、外側を透明に）。ほかの素材は使っていません。出所は icon.png と同じです。
+  起動画面の背景色 #FFF7FB の上で 180pt 幅で表示します（app.json の expo-splash-screen）。
 
 ## そのほか
 
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。
-- assets/images/ の react-logo・expo-logo・expo-badge・tabIcons など: Expo のひな形の残り（MIT）。アプリのコードからは使っていません。
+- Expo のひな形に入っていた画像（react-logo・expo-logo・expo-badge・tabIcons・android-icon・favicon・logo-glow・tutorial-web、それと以前の splash-icon）は、どこからも使っていなかったので 2026-12-20 に消しました。
