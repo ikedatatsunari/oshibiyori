@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { formatYMD, withMilestones } from './dates';
-import { grantLogin, newGachaState, normalizeGachaState } from './gacha/engine';
+import { claimPass, grantLogin, newGachaState, normalizeGachaState } from './gacha/engine';
 import { CHARA } from './chara';
 import { recordLogin, type Item } from './items';
 import { attachCharaPhoto, charaSeed } from './seed';
@@ -43,8 +43,13 @@ type Store = {
   setWidgetOshi: (id: string | undefined) => void;
   saveLog: (l: LogEntry) => void;
   deleteLog: (id: string) => void;
-  /** その他の設定（ウィジェット着せ替え・マイホーム・予算など）をまとめて更新 */
+  /**
+   * その他の設定（ウィジェット着せ替え・マイホーム・予算など）をまとめて更新。
+   * fn はその場で最新のデータに対して1回だけ呼ばれる（続けて呼んでも前の変更を消さない）
+   */
   update: (fn: (d: AppData) => AppData) => void;
+  /** 今のデータを端末に書き終えるまで待つ（課金の取引を終える前に使う）。書けなければ reject */
+  saveNow: () => Promise<void>;
   /** 今日のログインでもらえたアイテム（受け取り画面用） */
   gift: Item[];
   clearGift: () => void;
@@ -59,27 +64,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loaded = useRef(false);
   const [gift, setGift] = useState<Item[]>([]);
 
+  // 最新のデータ。変更はすべて commit で、このデータに対してその場で行う。
+  // （setData の関数を使うと、画面の古い状態から計算した値で、直前の変更（購入のダイヤなど）を上書きすることがあるため）
   const dataRef = useRef(data);
-  useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
+  const commit = useCallback((fn: (d: AppData) => AppData) => {
+    const next = fn(dataRef.current);
+    if (next === dataRef.current) return;
+    dataRef.current = next;
+    setData(next);
+  }, []);
 
   // 起動時・アプリに戻ってきたときにログイン日数を数える（1日1回）
   useEffect(() => {
     if (!ready) return;
     const check = () => {
-      const r = recordLogin(dataRef.current.login, new Date());
-      if (!r.counted) return;
-      // ガチャのダイヤ（毎日・7日連続・合計日数のごほうび）
-      const gacha = grantLogin(dataRef.current.gacha ?? newGachaState(), formatYMD(new Date()), r.state.total, r.state.streak);
-      dataRef.current = { ...dataRef.current, login: r.state, gacha };
-      setData((d) => ({ ...d, login: r.state, gacha }));
-      if (r.gained.length) setGift((g) => [...g, ...r.gained]);
+      const now = new Date();
+      const today = formatYMD(now);
+      const r = recordLogin(dataRef.current.login, now);
+      if (r.counted) {
+        // ガチャのダイヤ（毎日・7日連続・合計日数のごほうび）
+        commit((d) => ({ ...d, login: r.state, gacha: grantLogin(d.gacha ?? newGachaState(), today, r.state.total, r.state.streak) }));
+        if (r.gained.length) setGift((g) => [...g, ...r.gained]);
+      }
+      // 推し活パスの毎日分（アプリを開いた日に受け取る。ガチャ画面を開かなくてもよい）
+      commit((d) => {
+        const c = d.gacha ? claimPass(d.gacha, today) : null;
+        return c ? { ...d, gacha: c } : d;
+      });
     };
     check();
     const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
     return () => sub.remove();
-  }, [ready]);
+  }, [ready, commit]);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -88,19 +104,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const parsed: AppData = { ...EMPTY, ...JSON.parse(raw) };
           // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える
           if (parsed.gacha != null) parsed.gacha = normalizeGachaState(parsed.gacha);
-          setData(parsed);
+          commit(() => parsed);
           // 以前の版で入れた龍青に、切り抜き画像を足す
           const chara = parsed.oshis.find((o) => o.id === CHARA.id);
           if (chara && !chara.cutoutUri) {
             attachCharaPhoto()
-              .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
+              .then((p) => commit((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
               .catch(() => {});
           }
         } else {
           // 初回起動：公式キャラの龍青を最初の推しとして入れておく（あとから編集・削除できる）
-          setData({ ...EMPTY, ...charaSeed(new Date()) });
+          commit(() => ({ ...EMPTY, ...charaSeed(new Date()) }));
           attachCharaPhoto()
-            .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
+            .then((p) => commit((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
             .catch(() => {});
         }
       })
@@ -109,7 +125,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         loaded.current = true;
         setReady(true);
       });
-  }, []);
+  }, [commit]);
 
   // 変更のたびに保存し、通知とウィジェットを作り直す
   useEffect(() => {
@@ -124,14 +140,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [data]);
 
   const saveOshi = useCallback((o: Oshi) => {
-    setData((d) => {
+    commit((d) => {
       const exists = d.oshis.some((x) => x.id === o.id);
       return { ...d, oshis: exists ? d.oshis.map((x) => (x.id === o.id ? o : x)) : [...d.oshis, o] };
     });
-  }, []);
+  }, [commit]);
 
   const deleteOshi = useCallback((id: string) => {
-    setData((d) => {
+    commit((d) => {
       const target = d.oshis.find((x) => x.id === id);
       deleteFileQuietly(target?.photoUri);
       deleteFileQuietly(target?.widgetPhotoUri);
@@ -144,10 +160,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         widgetOshiId: d.widgetOshiId === id ? undefined : d.widgetOshiId,
       };
     });
-  }, []);
+  }, [commit]);
 
   const saveAnniversary = useCallback((a: Anniversary) => {
-    setData((d) => {
+    commit((d) => {
       const prev = d.anniversaries.find((x) => x.id === a.id);
       // 追加・日付やくり返しの変更をした日を残す（ガチャの記念日特典は7日間対象外）
       const changed = !prev || prev.date !== a.date || prev.repeatYearly !== a.repeatYearly;
@@ -157,48 +173,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         anniversaries: prev ? d.anniversaries.map((x) => (x.id === a.id ? saved : x)) : [...d.anniversaries, saved],
       };
     });
-  }, []);
+  }, [commit]);
 
   const deleteAnniversary = useCallback((id: string) => {
-    setData((d) => ({ ...d, anniversaries: d.anniversaries.filter((a) => a.id !== id) }));
-  }, []);
+    commit((d) => ({ ...d, anniversaries: d.anniversaries.filter((a) => a.id !== id) }));
+  }, [commit]);
 
   const setWidgetOshi = useCallback((id: string | undefined) => {
-    setData((d) => ({ ...d, widgetOshiId: id }));
-  }, []);
+    commit((d) => ({ ...d, widgetOshiId: id }));
+  }, [commit]);
 
   const saveLog = useCallback((l: LogEntry) => {
-    setData((d) => {
+    commit((d) => {
       const logs = d.logs ?? [];
       const exists = logs.some((x) => x.id === l.id);
       return { ...d, logs: exists ? logs.map((x) => (x.id === l.id ? l : x)) : [l, ...logs] };
     });
-  }, []);
+  }, [commit]);
 
   const deleteLog = useCallback((id: string) => {
-    setData((d) => {
+    commit((d) => {
       const target = d.logs?.find((x) => x.id === id);
       deleteFileQuietly(target?.photoUri);
       return { ...d, logs: (d.logs ?? []).filter((x) => x.id !== id) };
     });
-  }, []);
+  }, [commit]);
 
-  const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
+  const update = commit;
+  const saveNow = useCallback(async () => {
+    if (!loaded.current) throw new Error('not loaded');
+    await AsyncStorage.setItem(KEY, JSON.stringify(dataRef.current));
+  }, []);
   const clearGift = useCallback(() => setGift([]), []);
 
   /** 龍青をあとから推しに追加する（すでにいれば何もしない） */
   const addChara = useCallback(() => {
     const seed = charaSeed(new Date());
-    setData((d) => (d.oshis.some((o) => o.id === CHARA.id) ? d : { ...d, oshis: [...d.oshis, ...seed.oshis], anniversaries: [...d.anniversaries, ...seed.anniversaries] }));
+    commit((d) => (d.oshis.some((o) => o.id === CHARA.id) ? d : { ...d, oshis: [...d.oshis, ...seed.oshis], anniversaries: [...d.anniversaries, ...seed.anniversaries] }));
     attachCharaPhoto()
-      .then((p) => setData((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
+      .then((p) => commit((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
       .catch(() => {});
-  }, []);
+  }, [commit]);
 
   const all = useMemo(() => withMilestones(data.anniversaries, !!data.countFromZero), [data.anniversaries, data.countFromZero]);
   const value = useMemo(
-    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift, addChara }),
-    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, gift, clearGift, addChara],
+    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara }),
+    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

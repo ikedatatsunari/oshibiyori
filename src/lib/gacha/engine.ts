@@ -42,7 +42,18 @@ export type GachaState = {
 };
 
 export type AgeGroup = 'u16' | 'u18' | 'adult';
-export type PurchaseRecord = { at: string; sku: string; yen: number; paid: number; free: number; /** ストアの取引ID（二重付与を防ぐ） */ tx?: string };
+export type PurchaseRecord = {
+  /** 購入日時（ISO。世界標準時） */
+  at: string;
+  /** 購入した日（端末の日付 YYYY-MM-DD）。月の上限と履歴の表示はこちらで数える */
+  day?: string;
+  sku: string;
+  yen: number;
+  paid: number;
+  free: number;
+  /** ストアの取引ID（二重付与を防ぐ） */
+  tx?: string;
+};
 
 export const PITY_MAX = 10;
 /** はじめてのプレゼント：チケット10枚（＝10回1回分）＋ダイヤ500 */
@@ -131,8 +142,24 @@ export const PASS_DAYS = 30;
 /** 年齢ごとの1か月の購入上限（円）。undefined は上限なし */
 export const MONTHLY_LIMIT: Record<AgeGroup, number | undefined> = { u16: 5000, u18: 10000, adult: undefined };
 
+/** 端末の日付（YYYY-MM-DD） */
+function localYMD(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * 購入した日（端末の日付）。古い版の記録は day がなく at が世界標準時なので、端末の日付に直す
+ * （日本では 0:00〜8:59 の購入が前の日・前の月に数えられていたため）
+ */
+export function purchaseDay(p: PurchaseRecord): string {
+  if (p.day && /^\d{4}-\d{2}-\d{2}$/.test(p.day)) return p.day;
+  const t = new Date(p.at);
+  return Number.isNaN(t.getTime()) ? p.at.slice(0, 10) : localYMD(t);
+}
+
+/** その月（YYYY-MM、端末の日付）に買った金額 */
 export function monthSpent(s: GachaState, month: string): number {
-  return (s.purchases ?? []).filter((p) => p.at.startsWith(month)).reduce((a, p) => a + p.yen, 0);
+  return (s.purchases ?? []).filter((p) => purchaseDay(p).startsWith(month)).reduce((a, p) => a + p.yen, 0);
 }
 
 /** 買えるかどうか。だめなら理由 */
@@ -165,9 +192,10 @@ export function grantPurchase(s: GachaState, sku: string, today: string, at: str
     ...s,
     paid: (s.paid ?? 0) + p.paid,
     free: (s.free ?? 0) + p.free + bonus,
-    purchases: [{ at, sku, yen: p.yen, paid: p.paid, free: p.free + bonus, tx }, ...(s.purchases ?? [])].slice(0, 200),
+    purchases: [{ at, day: today, sku, yen: p.yen, paid: p.paid, free: p.free + bonus, tx }, ...(s.purchases ?? [])].slice(0, 200),
   };
-  if (p.pass) next = { ...next, passUntil: addDays(today, PASS_DAYS - 1), passClaimed: undefined };
+  // 推し活パス：買った日の分もすぐ受け取る
+  if (p.pass) next = claimPass({ ...next, passUntil: addDays(today, PASS_DAYS - 1), passClaimed: undefined }, today) ?? next;
   return next;
 }
 
@@ -248,6 +276,28 @@ export function normalizeGachaState(raw: unknown): GachaState {
       ? { annivUsed: s.annivUsed && typeof s.annivUsed === 'object' ? Object.fromEntries(Object.entries(s.annivUsed).filter(([, v]) => isYMD(v))) : {} }
       : {}),
   };
+}
+
+/**
+ * バックアップを復元するときのガチャのデータ。
+ * ・ダイヤ・チケット・購入履歴・年齢・パス・毎日の受け取り・記念日特典の記録は、
+ *   この端末のほうが進んでいれば（引いた回数が多い、またはバックアップにない購入がある）この端末のものを残す。
+ *   使ったダイヤが戻ったり、バックアップ後に買ったダイヤが消えたりしないようにするため。
+ * ・新しい機種など、この端末がバックアップより進んでいなければ、バックアップのものを使う（機種変更でダイヤを引き継ぐ）。
+ * ・持っているカードはどちらも残す（同じカードは多いほうの数）。
+ */
+export function restoreGacha(current: unknown, backup: unknown): GachaState | undefined {
+  if (backup == null) return current == null ? undefined : normalizeGachaState(current);
+  const b = normalizeGachaState(backup);
+  if (current == null) return b;
+  const c = normalizeGachaState(current);
+  const key = (p: PurchaseRecord) => p.tx ?? `${p.at}|${p.sku}`;
+  const inBackup = new Set((b.purchases ?? []).map(key));
+  const deviceAhead = c.total > b.total || (c.purchases ?? []).some((p) => !inBackup.has(key(p)));
+  const base = deviceAhead ? c : b;
+  const owned: Record<string, number> = { ...c.owned };
+  for (const [id, n] of Object.entries(b.owned)) owned[id] = Math.max(owned[id] ?? 0, n);
+  return { ...base, owned, total: Math.max(c.total, b.total), art: { ...(c.art ?? {}), ...(b.art ?? {}) } };
 }
 
 export type PullResult = { item: GachaItem; isNew: boolean };

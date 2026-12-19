@@ -95,8 +95,9 @@ function Root() {
       <FirstRunTutorial />
       <GiftModal />
       <AppLock />
-      {PLUS_ON_SALE ? <PlusSync /> : null}
-      {DIA_SHOP_ON_SALE ? <DiaSync /> : null}
+      {/* 課金の受け取りは保存データの読み込みが終わってから（読み込みで付与が上書きされて消えるのを防ぐ） */}
+      {PLUS_ON_SALE && ready ? <PlusSync /> : null}
+      {DIA_SHOP_ON_SALE && ready ? <DiaSync /> : null}
     </>
   );
 }

@@ -1,7 +1,7 @@
 // ダイヤショップ（推し活パス・ダイヤ6種・年齢確認・月の上限・購入履歴）
 import * as WebBrowser from 'expo-web-browser';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { SITE_URL } from '@/lib/config';
@@ -14,11 +14,12 @@ import {
   monthSpent,
   newGachaState,
   PASS_DAILY,
+  purchaseDay,
   PASS_DAYS,
   type AgeGroup,
   type DiaProduct,
 } from '@/lib/gacha/engine';
-import { useDiaShop } from '@/lib/gacha/shop';
+import { DIA_SHOP_ON_SALE, useDiaShop } from '@/lib/gacha/shop';
 import { useStore } from '@/lib/store';
 
 const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
@@ -34,18 +35,43 @@ export function ShopSheet({ visible, onClose }: { visible: boolean; onClose: () 
   const today = formatYMD(new Date());
   const [askAge, setAskAge] = useState<DiaProduct | null>(null);
   const [history, setHistory] = useState(false);
+  /** 価格は App Store から取れたものだけ出す。取れないときは「読み込み中」「—」 */
+  const priceText = (p: DiaProduct) => shop.price(p.sku) ?? (DIA_SHOP_ON_SALE && shop.loading ? '読み込み中' : '—');
   const limit = g.age ? MONTHLY_LIMIT[g.age] : undefined;
   const spent = monthSpent(g, today.slice(0, 7));
 
-  const tryBuy = (p: DiaProduct) => {
-    if (!shop.ready) {
+  // シートを閉じたら「購入中」を解く
+  const { done } = shop;
+  useEffect(() => {
+    if (!visible) done();
+  }, [visible, done]);
+
+  /** age は年齢を選んだ直後に渡す（画面の状態にはまだ入っていないため） */
+  const tryBuy = (p: DiaProduct, age?: AgeGroup) => {
+    if (!DIA_SHOP_ON_SALE) {
       Alert.alert('準備中です', 'ダイヤの販売は次のアップデートで始まります。');
       return;
     }
-    const st = canBuy(g, p, today);
+    if (shop.busy) return;
+    if (!shop.ready) {
+      Alert.alert('App Store につながりません', '通信状況を確かめて、もう一度お試しください。');
+      return;
+    }
+    if (!shop.available(p.sku)) {
+      // App Store から商品が取れていないときは買わせない（「購入を完了できませんでした」にしない）
+      Alert.alert(
+        shop.loading ? '読み込み中です' : '商品を読み込めませんでした',
+        shop.loading ? '少し待ってから、もう一度お試しください。' : '通信状況を確かめて、もう一度お試しください。',
+      );
+      if (!shop.loading) shop.retry();
+      return;
+    }
+    const ageNow = age ?? g.age;
+    const st = canBuy({ ...g, age: ageNow }, p, today);
     if (st === 'need-age') return setAskAge(p);
     if (st === 'limit') {
-      Alert.alert('今月の購入上限です', `${g.age === 'u16' ? '16歳未満' : '18歳未満'}の方は、1か月に${yen(limit ?? 0)}までです。来月またご利用ください。`);
+      const max = ageNow ? MONTHLY_LIMIT[ageNow] : undefined;
+      Alert.alert('今月の購入上限です', `${ageNow === 'u16' ? '16歳未満' : '18歳未満'}の方は、1か月に${yen(max ?? 0)}までです。来月またご利用ください。`);
       return;
     }
     if (st === 'pass-active') {
@@ -59,7 +85,8 @@ export function ShopSheet({ visible, onClose }: { visible: boolean; onClose: () 
     update((d) => ({ ...d, gacha: { ...(d.gacha ?? newGachaState()), age: a } }));
     const p = askAge;
     setAskAge(null);
-    if (p) setTimeout(() => tryBuy({ ...p }), 300);
+    // 選んだ年齢で判定する（ここで古い状態を見ると、年齢の確認がもう一度出てしまう）
+    if (p) setTimeout(() => tryBuy(p, a), 300);
   };
 
   const pass = DIA_PRODUCTS.find((p) => p.pass)!;
@@ -84,22 +111,26 @@ export function ShopSheet({ visible, onClose }: { visible: boolean; onClose: () 
               有償 {(g.paid ?? 0).toLocaleString('ja-JP')}／無償 {(g.free ?? 0).toLocaleString('ja-JP')}
             </Text>
           </View>
-          {!shop.ready ? (
+          {!DIA_SHOP_ON_SALE ? (
             <View style={{ backgroundColor: '#FFD36B22', borderRadius: 12, padding: 10 }}>
               <Text style={{ color: '#FFE9A3', fontSize: 12, lineHeight: 18 }}>ダイヤの販売は準備中です。ログインボーナスや毎日の無料1回で、いまも無料で遊べます。</Text>
             </View>
+          ) : !shop.loading && DIA_PRODUCTS.some((p) => !shop.available(p.sku)) ? (
+            <Pressable accessibilityRole="button" onPress={shop.retry} style={{ backgroundColor: '#FFD36B22', borderRadius: 12, padding: 10 }}>
+              <Text style={{ color: '#FFE9A3', fontSize: 12, lineHeight: 18 }}>商品を読み込めませんでした。通信状況を確かめて、ここを押すともう一度読み込みます。</Text>
+            </Pressable>
           ) : null}
 
           {/* 推し活パス */}
-          <Pressable accessibilityRole="button" onPress={() => tryBuy(pass)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !shop.available(pass.sku) }} onPress={() => tryBuy(pass)} style={({ pressed }) => ({ opacity: shop.available(pass.sku) ? 1 : 0.55, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <LinearGradient colors={['#FF7AB6', '#C49CFF', '#6CC4FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
               <View style={{ borderRadius: 15, backgroundColor: '#140C2ACC', padding: 14, gap: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 17, flex: 1 }}>推し活パス（{PASS_DAYS}日）</Text>
-                  <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 16 }}>{shop.price(pass.sku) ?? yen(pass.yen)}</Text>
+                  <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 16 }}>{priceText(pass)}</Text>
                 </View>
                 <Text style={{ color: '#FFFFFFCC', fontSize: 12, lineHeight: 18 }}>
-                  すぐに💎{pass.paid}＋{PASS_DAYS}日間 毎日💎{PASS_DAILY}（合計💎{(pass.paid + PASS_DAILY * PASS_DAYS).toLocaleString('ja-JP')}）。いちばんおトクです。
+                  すぐに💎{pass.paid}＋{PASS_DAYS}日間、アプリを開いた日に💎{PASS_DAILY}（毎日開くと合計💎{(pass.paid + PASS_DAILY * PASS_DAYS).toLocaleString('ja-JP')}）。開かなかった日の分は受け取れません。
                 </Text>
                 {passOn ? <Text style={{ color: '#8EF0C4', fontSize: 12, fontWeight: '800' }}>有効期間中（{g.passUntil?.slice(5).replace('-', '/')}まで）</Text> : null}
               </View>
@@ -111,13 +142,13 @@ export function ShopSheet({ visible, onClose }: { visible: boolean; onClose: () 
             {packs.map((p) => {
               const bonus = firstBonus(g, p);
               return (
-                <Pressable key={p.sku} accessibilityRole="button" accessibilityLabel={`${p.label}、${shop.price(p.sku) ?? yen(p.yen)}${bonus ? '、初回は2倍' : ''}`} onPress={() => tryBuy(p)} style={({ pressed }) => ({ width: '48%', flexGrow: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                <Pressable key={p.sku} accessibilityRole="button" accessibilityLabel={`${p.label}、${priceText(p)}${bonus ? '、初回は2倍' : ''}`} accessibilityState={{ disabled: !shop.available(p.sku) }} onPress={() => tryBuy(p)} style={({ pressed }) => ({ width: '48%', flexGrow: 1, opacity: shop.available(p.sku) ? 1 : 0.55, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                   <View style={{ backgroundColor: '#FFFFFF10', borderRadius: 14, borderWidth: 1, borderColor: '#FFFFFF26', padding: 12, alignItems: 'center', gap: 4 }}>
                     <Text style={{ fontSize: 26 + DIA_PRODUCTS.indexOf(p) * 2 }}>💎</Text>
                     <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 16 }}>{p.paid.toLocaleString('ja-JP')}</Text>
                     {bonus ? <Text style={{ color: '#FF9CC2', fontWeight: '800', fontSize: 11 }}>初回 +{bonus.toLocaleString('ja-JP')}（2倍）</Text> : <Text style={{ fontSize: 11 }}> </Text>}
                     <View style={{ backgroundColor: '#FFE9A3', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 4, marginTop: 2 }}>
-                      <Text style={{ color: '#4A2E00', fontWeight: '900' }}>{shop.price(p.sku) ?? yen(p.yen)}</Text>
+                      <Text style={{ color: '#4A2E00', fontWeight: '900' }}>{priceText(p)}</Text>
                     </View>
                   </View>
                 </Pressable>
@@ -142,7 +173,7 @@ export function ShopSheet({ visible, onClose }: { visible: boolean; onClose: () 
               {(g.purchases ?? []).map((p, i) => (
                 <View key={i} style={{ flexDirection: 'row' }}>
                   <Text style={{ color: '#FFFFFFAA', fontSize: 12, flex: 1 }}>
-                    {p.at.slice(0, 10)}　{DIA_PRODUCTS.find((x) => x.sku === p.sku)?.label}
+                    {purchaseDay(p)}　{DIA_PRODUCTS.find((x) => x.sku === p.sku)?.label}
                   </Text>
                   <Text style={{ color: '#FFFFFFAA', fontSize: 12 }}>{yen(p.yen)}</Text>
                 </View>
