@@ -16,6 +16,7 @@ import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { createBackup, readBackup } from '@/lib/backup';
 import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
+import { restoreGacha } from '@/lib/gacha/engine';
 import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotifications } from '@/lib/notifications';
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { useStore } from '@/lib/store';
@@ -56,7 +57,7 @@ export default function Settings() {
       setBusy(null);
       Alert.alert(
         'このバックアップで置き換えますか？',
-        `${when.getFullYear()}/${when.getMonth() + 1}/${when.getDate()} 作成・推し${info.data.oshis.length}人・写真${info.photos}枚\n今のデータは上書きされます。`,
+        `${when.getFullYear()}/${when.getMonth() + 1}/${when.getDate()} 作成・推し${info.data.oshis.length}人・写真${info.photos}枚\n今のデータは上書きされます（ガチャのダイヤ・チケット・購入履歴は、この端末で遊んだ分が新しければこの端末のものを残します）。`,
         [
           { text: 'キャンセル', style: 'cancel' },
           {
@@ -66,7 +67,8 @@ export default function Settings() {
               setBusy('restore');
               try {
                 const restored = await info.apply();
-                update(() => restored);
+                // ガチャのダイヤ・購入履歴は、この端末のほうが進んでいればこの端末のものを残す（restoreGacha）
+                update((d) => ({ ...restored, gacha: restoreGacha(d.gacha, restored.gacha) }));
                 Alert.alert('復元しました');
               } catch {
                 Alert.alert('復元できませんでした', 'もう一度お試しください。');

@@ -2,7 +2,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -103,19 +103,40 @@ export default function GachaScreen() {
   const annivTickets = isBonus && g.annivTicketDate !== today;
   const { have, all: total } = collectionProgress(g);
 
-  const doPull = (count: 1 | 10) => {
-    let base = g;
-    if (bonus.day && bonus.id) base = startAnnivDay(base, today, bonus.id);
-    base = claimAnnivTickets(base, today, bonus.day) ?? base;
-    const r = pull(base, count, { today, anniversary: bonus.day });
-    if (r === 'no-tickets') {
+  // 開封演出のあいだは次を引けない（二度押しで2回分の演出が出て、1回分しか残らないのを防ぐ）
+  const pulling = useRef(false);
+
+  const doPull = (count: 1 | 10, confirmed = false) => {
+    if (pulling.current) return;
+    const day = formatYMD(new Date());
+    // ダイヤでの10回開封は確認してから（💎1,000を使うため）
+    if (count === 10 && !confirmed && payFor(data.gacha ?? newGachaState(), 10, day) === 'diamond') {
+      Alert.alert('ダイヤで10回開封しますか？', `💎${DIA_TEN.toLocaleString('ja-JP')}を使います。無償のダイヤから先に使います。`, [
+        { text: 'やめる', style: 'cancel' },
+        { text: '開封する', onPress: () => doPull(10, true) },
+      ]);
+      return;
+    }
+    // 画面の古い状態ではなく、いまのデータから引く（直前に届いた購入や広告のダイヤを消さない）
+    let out = null as ReturnType<typeof pull> | null;
+    update((d) => {
+      let base = d.gacha ?? newGachaState();
+      const b = annivBonusDay(base, day, annivCands);
+      if (b.day && b.id) base = startAnnivDay(base, day, b.id);
+      base = claimAnnivTickets(base, day, b.day) ?? base;
+      const r = pull(base, count, { today: day, anniversary: b.day });
+      out = r;
+      return r === 'no-tickets' ? d : { ...d, gacha: r.state };
+    });
+    const r = out as ReturnType<typeof pull> | null;
+    if (!r || r === 'no-tickets') {
       Alert.alert('ダイヤが足りません', `1回は💎${DIA_ONE}、10回は💎${DIA_TEN}です。ログインボーナスや動画でもダイヤがもらえます。`, [
         { text: 'とじる', style: 'cancel' },
         { text: 'ショップへ', onPress: () => setSheet('shop') },
       ]);
       return;
     }
-    update((d) => ({ ...d, gacha: r.state }));
+    pulling.current = true;
     setResults(r.results);
     setRun((n) => n + 1);
   };
@@ -224,7 +245,17 @@ export default function GachaScreen() {
         </View>
       </LinearGradient>
 
-      {results ? <OpenSequence key={run} results={results} oshi={oshi} onClose={() => setResults(null)} /> : null}
+      {results ? (
+        <OpenSequence
+          key={run}
+          results={results}
+          oshi={oshi}
+          onClose={() => {
+            pulling.current = false;
+            setResults(null);
+          }}
+        />
+      ) : null}
       <OddsSheet visible={sheet === 'odds'} onClose={() => setSheet(null)} />
       <ShopSheet visible={sheet === 'shop'} onClose={() => setSheet(null)} />
       <BookSheet visible={sheet === 'book'} owned={g.owned} oshi={oshi} onClose={() => setSheet(null)} />

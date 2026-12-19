@@ -21,7 +21,10 @@ import {
   newGachaState,
   normalizeGachaState,
   oddsTable,
+  monthSpent,
   pull,
+  purchaseDay,
+  restoreGacha,
   rollRarity,
   startAnnivDay,
   type GachaState,
@@ -162,11 +165,16 @@ test('purchase: age, monthly limit, first bonus, pass', () => {
   assert.equal(diamonds(s), 3750);
   assert.equal(canBuy(s, p, '2026-12-18'), 'limit'); // 3,960円 + 1,980円 > 5,000円
   assert.equal(canBuy(s, p, '2027-01-01'), 'ok');
+  const before = s;
   s = grantPurchase(s, 'jp.oshikinenbi.app.pass30', '2026-12-18', 'x');
   assert.equal(s.passUntil, '2027-01-16');
-  const c = claimPass(s, '2026-12-18')!;
+  // 買った日の分（💎50）もすぐ受け取る
+  assert.equal(s.free! - before.free!, 50);
+  assert.equal(s.paid! - before.paid!, 300);
+  assert.equal(s.passClaimed, '2026-12-18');
+  assert.equal(claimPass(s, '2026-12-18'), null);
+  const c = claimPass(s, '2026-12-19')!;
   assert.equal(c.free! - s.free!, 50);
-  assert.equal(claimPass(c, '2026-12-18'), null);
   assert.equal(claimPass(c, '2027-01-17'), null);
 });
 
@@ -293,4 +301,82 @@ test('保存データの整え: 記念日特典の記録', () => {
   const n = normalizeGachaState({ annivDays: ['2027-01-01', 5, 'x'], annivUsed: { a: '2027-01-01', b: 3 } });
   assert.deepEqual(n.annivDays, ['2027-01-01']);
   assert.deepEqual(n.annivUsed, { a: '2027-01-01' });
+});
+
+/* ───────── 2026-12-20 品質管理の審査前調査で見つかった課金の不具合 ───────── */
+
+test('購入の月: 端末の日付で数える（日本の1月1日の朝の購入が12月に数えられない）', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'Asia/Tokyo';
+  try {
+    const p5 = DIA_PRODUCTS.find((x) => x.sku === 'jp.oshikinenbi.app.dia.5')!; // ¥4,900
+    let s: GachaState = { ...newGachaState(), age: 'u16' };
+    // 1月1日 8:00（日本）に ¥4,900 を買う。世界標準時では 12月31日 23:00
+    const at = new Date(2027, 0, 1, 8, 0).toISOString();
+    assert.equal(at.slice(0, 10), '2026-12-31');
+    s = grantPurchase(s, p5.sku, '2027-01-01', at, 'jan1');
+    assert.equal(purchaseDay(s.purchases![0]), '2027-01-01');
+    assert.equal(monthSpent(s, '2027-01'), 4900);
+    assert.equal(monthSpent(s, '2026-12'), 0);
+    // 同じ朝にもう一度 ¥4,900 は 16歳未満の上限（月¥5,000）を超える
+    assert.equal(canBuy(s, p5, '2027-01-01'), 'limit');
+    // 古い版の記録（day なし、at は世界標準時）も端末の日付に直して数える
+    const legacy: GachaState = { ...newGachaState(), age: 'u16', purchases: [{ at, sku: p5.sku, yen: 4900, paid: 3150, free: 0, tx: 'old' }] };
+    assert.equal(purchaseDay(legacy.purchases![0]), '2027-01-01');
+    assert.equal(canBuy(legacy, p5, '2027-01-01'), 'limit');
+    assert.equal(canBuy(legacy, p5, '2027-02-01'), 'ok');
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});
+
+test('バックアップの復元: この端末のほうが進んでいれば、ダイヤ・購入履歴はこの端末のまま', () => {
+  const p = 'jp.oshikinenbi.app.dia.4';
+  // バックアップ時点：💎を持っていて、カードAを持つ
+  let backup: GachaState = { ...newGachaState(), age: 'adult' };
+  backup = grantPurchase(backup, p, '2026-12-18', '2026-12-18T01:00:00.000Z', 'tx1');
+  backup = { ...backup, owned: { a: 1 }, total: 5, tickets: 0 };
+  // その後この端末で10回引いてダイヤを使い、さらに1つ買った
+  let device = pull(backup, 10, { today: '2026-12-19', rng: seeded(7) });
+  assert.notEqual(device, 'no-tickets');
+  if (device === 'no-tickets') return;
+  assert.equal(diamonds(device.state), diamonds(backup) - 1000);
+  let cur = grantPurchase(device.state, 'jp.oshikinenbi.app.dia.1', '2026-12-19', '2026-12-19T01:00:00.000Z', 'tx2');
+  cur = { ...cur, owned: { ...cur.owned, b: 2 } };
+  const r = restoreGacha(cur, backup)!;
+  assert.equal(diamonds(r), diamonds(cur)); // 使ったダイヤは戻らない・後で買ったダイヤは消えない
+  assert.deepEqual(r.purchases, cur.purchases);
+  assert.equal(r.tickets, cur.tickets);
+  assert.equal(r.owned.a, Math.max(cur.owned.a ?? 0, 1));
+  assert.equal(r.owned.b, 2);
+  assert.equal(r.total, cur.total);
+});
+
+test('バックアップの復元: 新しい機種（バックアップより進んでいない）ではバックアップのダイヤを引き継ぐ', () => {
+  let backup: GachaState = { ...newGachaState(), age: 'adult' };
+  backup = grantPurchase(backup, 'jp.oshikinenbi.app.dia.6', '2026-12-18', '2026-12-18T01:00:00.000Z', 'tx1');
+  backup = { ...backup, owned: { a: 3 }, total: 40 };
+  // 新しい機種で無料の1回だけ引いた
+  const fresh = pull(newGachaState(), 1, { today: '2026-12-20', rng: seeded(7) });
+  if (fresh === 'no-tickets') return assert.fail();
+  const r = restoreGacha(fresh.state, backup)!;
+  assert.equal(r.paid, backup.paid);
+  assert.equal(r.free, backup.free);
+  assert.deepEqual(r.purchases, backup.purchases);
+  assert.equal(r.age, 'adult');
+  assert.equal(r.owned.a, 3);
+  for (const id of Object.keys(fresh.state.owned)) assert.ok((r.owned[id] ?? 0) >= 1); // 新しい機種で引いたカードも残る
+  // どちらかがないとき
+  assert.equal(restoreGacha(undefined, undefined), undefined);
+  assert.equal(restoreGacha(undefined, backup)!.paid, backup.paid);
+  assert.equal(restoreGacha(fresh.state, undefined)!.total, 1);
+});
+
+test('バックアップの復元: バックアップにない購入がこの端末にあれば、引いていなくてもこの端末のまま', () => {
+  const backup: GachaState = { ...newGachaState(), age: 'adult', total: 10 };
+  const cur = grantPurchase({ ...backup }, 'jp.oshikinenbi.app.dia.2', '2026-12-19', '2026-12-19T01:00:00.000Z', 'txNew');
+  const r = restoreGacha(cur, backup)!;
+  assert.equal(diamonds(r), diamonds(cur));
+  assert.equal(r.purchases!.length, 1);
 });
