@@ -9,9 +9,11 @@ const TERMS: { h: string; p: string }[] = [
   { h: '2. データの保存', p: '登録した推し・記念日・写真などのデータは、お使いの端末の中にだけ保存されます。端末の故障やアプリの削除に備えて、設定の「バックアップを作る」で定期的に保存してください。データの消失について、開発者は責任を負いかねます。' },
   { h: '3. 写真・画像の取り扱い', p: '本アプリに取り込む写真や、作った画像を投稿するときは、肖像権・著作権などの権利を侵害しないようご注意ください。公式の規約で二次利用が禁止されている画像は使わないでください。' },
   { h: '4. 禁止事項', p: '法令や公序良俗に反する利用、他人の権利を侵害する利用、本アプリの解析・改変・再配布を禁止します。' },
-  { h: '5. 内容の変更・提供の終了', p: '本アプリの内容は予告なく変更・終了することがあります。' },
-  { h: '6. 免責', p: '本アプリの利用によって生じた損害について、開発者の故意または重大な過失による場合を除き、責任を負いません。通知は端末の設定や状態によって届かないことがあります。' },
-  { h: '7. お問い合わせ', p: '設定の「お問い合わせ・よくある質問」からご連絡ください。' },
+  { h: '5. 推しカードガチャ・ダイヤ', p: 'ガチャはダイヤ・チケット・毎日の無料1回で引けます。各アイテムの提供割合はガチャ画面の「提供割合」に表示しています。ダイヤには、購入した有償ダイヤと、ログインボーナスや動画などで配られる無償ダイヤがあり、無償分から先に使われます。購入したダイヤは、法令に定める場合を除き払い戻しできません。ダイヤやガチャの記録は端末の中に保存されるため、アプリの削除や端末の故障・紛失で失われた場合は復元できません。未成年の方は保護者の同意を得てから購入してください（16歳未満は1か月5,000円、16〜17歳は1か月10,000円まで）。' },
+  { h: '6. 広告', p: '「動画を見てダイヤをもらう」では、Google AdMob の動画広告を表示します。広告の内容は広告主の責任によるもので、広告から移動した先のサービスについて開発者は責任を負いません。' },
+  { h: '7. 内容の変更・提供の終了', p: '本アプリの内容は予告なく変更・終了することがあります。有償ダイヤが残っている状態で提供を終了する場合は、法令に従って払い戻しを行います。' },
+  { h: '8. 免責', p: '本アプリの利用によって生じた損害について、開発者の故意または重大な過失による場合を除き、責任を負いません。通知は端末の設定や状態によって届かないことがあります。' },
+  { h: '9. お問い合わせ', p: '設定の「お問い合わせ・よくある質問」からご連絡ください。' },
 ];
 
 const LICENSES: { name: string; license: string; by: string }[] = [
@@ -26,10 +28,16 @@ const LICENSES: { name: string; license: string; by: string }[] = [
   { name: '@react-native-community/datetimepicker', license: 'MIT License', by: 'React Native Community' },
   { name: 'react-native-view-shot', license: 'MIT License', by: 'Gaëtan Renaudeau' },
   { name: 'fflate', license: 'MIT License', by: 'Arjun Barrett' },
+  { name: 'expo-iap', license: 'MIT License', by: 'hyochan' },
+  { name: 'react-native-google-mobile-ads', license: 'Apache License 2.0', by: 'Invertase Limited' },
+  { name: 'Google Mobile Ads SDK', license: 'Google Mobile Ads SDK の利用規約', by: 'Google LLC' },
 ];
 
 const MIT =
   'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.';
+
+const APACHE =
+  'Licensed under the Apache License, Version 2.0. You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0 . Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.';
 
 export default function About() {
   const { doc } = useLocalSearchParams<{ doc?: string }>();
@@ -45,7 +53,7 @@ export default function About() {
               <Text style={{ color: T.text, lineHeight: 22 }}>{t.p}</Text>
             </View>
           ))}
-          <Text style={s.sub}>2026年12月 制定</Text>
+          <Text style={s.sub}>2026年12月 制定・2026年12月 改定（ガチャ・ダイヤ・広告を追加）</Text>
         </>
       ) : (
         <>
@@ -60,6 +68,8 @@ export default function About() {
           ))}
           <Text style={{ color: T.text, fontWeight: '800' }}>MIT License</Text>
           <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>{MIT}</Text>
+          <Text style={{ color: T.text, fontWeight: '800' }}>Apache License 2.0</Text>
+          <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>{APACHE}</Text>
           <Text style={{ color: T.text, fontWeight: '800' }}>SIL Open Font License 1.1</Text>
           <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>フォントは SIL Open Font License 1.1 に基づいて同梱しています。フォント単体での販売はできません。全文: https://openfontlicense.org</Text>
         </>

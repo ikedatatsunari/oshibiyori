@@ -8,8 +8,8 @@ import { useStore } from '../store';
 
 import { DIA_PRODUCTS, grantPurchase, newGachaState } from './engine';
 
-/** 販売中か。App Store Connect に商品を作り、審査に出すまでは false（ショップは「準備中」表示） */
-export const DIA_SHOP_ON_SALE = false;
+/** 販売中か。false にするとショップは「準備中」表示になり購入できない（12/19 次の審査でショップを開くため true） */
+export const DIA_SHOP_ON_SALE = true;
 
 export const DIA_SKUS = DIA_PRODUCTS.map((p) => p.sku);
 
