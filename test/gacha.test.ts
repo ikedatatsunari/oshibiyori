@@ -380,3 +380,43 @@ test('バックアップの復元: バックアップにない購入がこの端
   assert.equal(diamonds(r), diamonds(cur));
   assert.equal(r.purchases!.length, 1);
 });
+
+test('バックアップの復元: 新しい機種で先に買ってから古いバックアップを復元しても、両方の購入が残る（2026-12-20 品質管理）', () => {
+  // 古い機種のバックアップ：¥9,800（💎6,500＋初回の無償💎6,500）を買っていた
+  let backup: GachaState = { ...newGachaState(), age: 'adult' };
+  backup = grantPurchase(backup, 'jp.oshikinenbi.app.dia.6', '2026-12-10', '2026-12-10T01:00:00.000Z', 'txOld');
+  backup = { ...backup, total: 30, owned: { a: 2 } };
+  // 新しい機種：先に ¥160（💎100＋初回の無償💎100）を買った
+  let fresh: GachaState = { ...newGachaState(), age: 'adult' };
+  fresh = grantPurchase(fresh, 'jp.oshikinenbi.app.dia.1', '2026-12-20', '2026-12-20T01:00:00.000Z', 'txNew');
+  const r = restoreGacha(fresh, backup)!;
+  assert.equal(r.paid, 6500 + 100);
+  // 無償は、新しい機種の分（はじめての💎500＋初回ボーナス💎100）に、バックアップ側の購入の初回ボーナス💎6,500を足す
+  assert.equal(r.free, fresh.free! + 6500);
+  assert.equal(diamonds(r), 100 + 600 + 6500 + 6500);
+  assert.deepEqual(
+    r.purchases!.map((p) => p.tx),
+    ['txNew', 'txOld'],
+  );
+  assert.equal(r.owned.a, 2);
+  // 同じバックアップをもう一度復元しても、ダイヤも履歴も増えない
+  const again = restoreGacha(r, backup)!;
+  assert.equal(diamonds(again), diamonds(r));
+  assert.equal(again.purchases!.length, 2);
+});
+
+test('バックアップの復元: 端末が進んでいて、バックアップにだけある購入があれば、その分のダイヤと履歴を足す', () => {
+  // 端末：たくさん引いていて、¥480 を買っている
+  let cur: GachaState = { ...newGachaState(), age: 'u18', total: 100, free: 0 };
+  cur = grantPurchase(cur, 'jp.oshikinenbi.app.dia.2', '2026-12-19', '2026-12-19T01:00:00.000Z', 'txA');
+  // 別の流れのバックアップ：推し活パスを買っている（端末にはない）
+  let backup: GachaState = { ...newGachaState(), total: 5 };
+  backup = grantPurchase(backup, 'jp.oshikinenbi.app.pass30', '2026-12-18', '2026-12-18T01:00:00.000Z', 'txB');
+  const r = restoreGacha(cur, backup)!;
+  assert.equal(r.paid, cur.paid! + 300);
+  assert.equal(r.free, cur.free!); // パスの毎日分は購入ではないので足さない
+  assert.equal(r.passUntil, backup.passUntil);
+  assert.equal(r.age, 'u18');
+  assert.equal(r.total, 100);
+  assert.equal(r.purchases!.length, 2);
+});

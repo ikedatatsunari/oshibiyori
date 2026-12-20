@@ -281,9 +281,11 @@ export function normalizeGachaState(raw: unknown): GachaState {
 /**
  * バックアップを復元するときのガチャのデータ。
  * ・ダイヤ・チケット・購入履歴・年齢・パス・毎日の受け取り・記念日特典の記録は、
- *   この端末のほうが進んでいれば（引いた回数が多い、またはバックアップにない購入がある）この端末のものを残す。
+ *   この端末のほうが進んでいれば（引いた回数が多い、またはバックアップにない購入がある）この端末のものを土台にする。
  *   使ったダイヤが戻ったり、バックアップ後に買ったダイヤが消えたりしないようにするため。
- * ・新しい機種など、この端末がバックアップより進んでいなければ、バックアップのものを使う（機種変更でダイヤを引き継ぐ）。
+ * ・新しい機種など、この端末がバックアップより進んでいなければ、バックアップのものを土台にする（機種変更でダイヤを引き継ぐ）。
+ * ・土台にしなかった側にしかない購入は、その購入のダイヤ（有償・無償）と履歴を土台に足す（同じ取引は二重にしない）。
+ *   新しい機種で先に買ってから古いバックアップを復元しても、どちらの購入も消えない。
  * ・持っているカードはどちらも残す（同じカードは多いほうの数）。
  */
 export function restoreGacha(current: unknown, backup: unknown): GachaState | undefined {
@@ -295,9 +297,29 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
   const inBackup = new Set((b.purchases ?? []).map(key));
   const deviceAhead = c.total > b.total || (c.purchases ?? []).some((p) => !inBackup.has(key(p)));
   const base = deviceAhead ? c : b;
+  const other = deviceAhead ? b : c;
+  // 土台にない購入（相手側だけにある購入）のダイヤと履歴を足す
+  const inBase = new Set((base.purchases ?? []).map(key));
+  const extra = (other.purchases ?? []).filter((p) => !inBase.has(key(p)));
+  const add = (n: unknown) => toCount(n);
+  const passUntil = [base.passUntil, ...(extra.some((p) => DIA_PRODUCTS.find((x) => x.sku === p.sku)?.pass) ? [other.passUntil] : [])]
+    .filter((d): d is string => isYMD(d))
+    .sort()
+    .pop();
+  const purchases = [...(base.purchases ?? []), ...extra].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, 200);
   const owned: Record<string, number> = { ...c.owned };
   for (const [id, n] of Object.entries(b.owned)) owned[id] = Math.max(owned[id] ?? 0, n);
-  return { ...base, owned, total: Math.max(c.total, b.total), art: { ...(c.art ?? {}), ...(b.art ?? {}) } };
+  return {
+    ...base,
+    paid: (base.paid ?? 0) + extra.reduce((a, p) => a + add(p.paid), 0),
+    free: (base.free ?? 0) + extra.reduce((a, p) => a + add(p.free), 0),
+    purchases,
+    ...(passUntil ? { passUntil } : {}),
+    age: base.age ?? other.age,
+    owned,
+    total: Math.max(c.total, b.total),
+    art: { ...(c.art ?? {}), ...(b.art ?? {}) },
+  };
 }
 
 export type PullResult = { item: GachaItem; isNew: boolean };
