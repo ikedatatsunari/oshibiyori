@@ -53,18 +53,21 @@ export function useDiaShop() {
   const done = useCallback(() => setBusy(false), []);
   /** 'loading' 商品を読み込み中 / 'ok' 読めた / 'failed' 読めなかった */
   const [load, setLoad] = useState<'loading' | 'ok' | 'failed'>('loading');
-  const fetchAll = () => {
-    if (!DIA_SHOP_ON_SALE || !iap.connected) return;
-    setLoad('loading');
+  const fetchAll = () =>
     iap
       .fetchProducts({ skus: DIA_SKUS, type: 'in-app' })
       .then(() => setLoad('ok'))
       .catch(() => setLoad('failed'));
-  };
   useEffect(() => {
-    fetchAll();
+    if (DIA_SHOP_ON_SALE && iap.connected) fetchAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iap.connected]);
+  /** 読み込みに失敗したとき、もう一度読み込む */
+  const retry = () => {
+    if (!DIA_SHOP_ON_SALE || !iap.connected) return;
+    setLoad('loading');
+    fetchAll();
+  };
   /** App Store から取れた価格。取れていない商品は undefined（その商品は買えない） */
   const price = (sku: string) => iap.products.find((p) => p.id === sku)?.displayPrice;
   return {
@@ -74,7 +77,7 @@ export function useDiaShop() {
     price,
     /** その商品を買えるか（App Store から価格が取れたものだけ） */
     available: (sku: string) => DIA_SHOP_ON_SALE && iap.connected && !!price(sku),
-    retry: fetchAll,
+    retry,
     busy,
     error,
     /** 購入中の表示を解く（シートを閉じたとき。保留中の購入は App Store 側で続き、届けば DiaSync が付与する） */
