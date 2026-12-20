@@ -420,3 +420,32 @@ test('バックアップの復元: 端末が進んでいて、バックアップ
   assert.equal(r.total, 100);
   assert.equal(r.purchases!.length, 2);
 });
+
+test('バックアップの復元: バックアップ側で使い切ったダイヤは、端末で買ってから復元しても戻らない（2026-12-20 品質管理 再評価2）', () => {
+  // バックアップ：¥9,800 を買って、ダイヤを使い切っていた
+  let backup: GachaState = { ...newGachaState(), age: 'adult' };
+  backup = grantPurchase(backup, 'jp.oshikinenbi.app.dia.6', '2026-12-10', '2026-12-10T01:00:00.000Z', 'txOld');
+  backup = { ...backup, paid: 0, free: 0, total: 130 };
+  // 端末：¥160 を買った（引いた回数は少ない）
+  let cur: GachaState = { ...newGachaState(), age: 'adult' };
+  cur = grantPurchase(cur, 'jp.oshikinenbi.app.dia.1', '2026-12-20', '2026-12-20T01:00:00.000Z', 'txNew');
+  const r = restoreGacha(cur, backup)!;
+  assert.equal(diamonds(r), diamonds(cur)); // 💎6,500 と初回ボーナスは戻らない
+  assert.equal(r.purchases!.length, 2); // 履歴は両方残る
+  // くり返しても増えない
+  assert.equal(diamonds(restoreGacha(r, backup)!), diamonds(cur));
+});
+
+test('バックアップの復元: 端末に購入がなく引いた回数が多くても、バックアップで使い切ったダイヤは戻らない（2026-12-20 品質管理 再評価2）', () => {
+  let backup: GachaState = { ...newGachaState(), age: 'adult' };
+  backup = grantPurchase(backup, 'jp.oshikinenbi.app.dia.6', '2026-12-10', '2026-12-10T01:00:00.000Z', 'txOld');
+  backup = { ...backup, paid: 0, free: 0, total: 130 };
+  const cur: GachaState = { ...newGachaState(), total: 200 };
+  const r = restoreGacha(cur, backup)!;
+  assert.equal(diamonds(r), diamonds(cur));
+  assert.equal(r.purchases!.length, 1);
+  // バックアップに残っていた分だけなら足す（使い切っていない機種変更は、残高の分だけ引き継ぐ）
+  const partly = restoreGacha(cur, { ...backup, paid: 1200, free: 300 })!;
+  assert.equal(partly.paid, (cur.paid ?? 0) + 1200);
+  assert.equal(partly.free, (cur.free ?? 0) + 300);
+});

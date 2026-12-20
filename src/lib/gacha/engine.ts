@@ -285,6 +285,7 @@ export function normalizeGachaState(raw: unknown): GachaState {
  *   使ったダイヤが戻ったり、バックアップ後に買ったダイヤが消えたりしないようにするため。
  * ・新しい機種など、この端末がバックアップより進んでいなければ、バックアップのものを土台にする（機種変更でダイヤを引き継ぐ）。
  * ・土台にしなかった側にしかない購入は、その購入のダイヤ（有償・無償）と履歴を土台に足す（同じ取引は二重にしない）。
+ *   ただしダイヤは、その側がいま持っている残高まで（その側で使った分は戻さない）。
  *   新しい機種で先に買ってから古いバックアップを復元しても、どちらの購入も消えない。
  * ・持っているカードはどちらも残す（同じカードは多いほうの数）。
  */
@@ -311,8 +312,9 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
   for (const [id, n] of Object.entries(b.owned)) owned[id] = Math.max(owned[id] ?? 0, n);
   return {
     ...base,
-    paid: (base.paid ?? 0) + extra.reduce((a, p) => a + add(p.paid), 0),
-    free: (base.free ?? 0) + extra.reduce((a, p) => a + add(p.free), 0),
+    // 相手側でもう使ったダイヤは戻さない：足すのは、相手側がいま持っている残高まで（有償・無償それぞれ）
+    paid: (base.paid ?? 0) + Math.min(extra.reduce((a, p) => a + add(p.paid), 0), other.paid ?? 0),
+    free: (base.free ?? 0) + Math.min(extra.reduce((a, p) => a + add(p.free), 0), other.free ?? 0),
     purchases,
     ...(passUntil ? { passUntil } : {}),
     age: base.age ?? other.age,
