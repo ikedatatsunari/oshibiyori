@@ -98,7 +98,6 @@ export default function Home() {
   return (
     <View style={{ flex: 1 }}>
       <LinearGradient colors={tc.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <FallingEffect kind={theme.effect} oshi={oshi} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
         {/* 推しの切り替え（長押しで並び替え） */}
         <OshiSwitcher
@@ -209,6 +208,8 @@ export default function Home() {
         ) : null}
         <FooterLinks color={tc.sub} />
       </ScrollView>
+      {/* カードの上に重ねる（下に置くとカードに隠れて、すき間にしか見えなかった）。タップは下に通す */}
+      <FallingEffect kind={theme.effect} oshi={oshi} front />
     </View>
   );
 }

@@ -177,10 +177,15 @@ function Bubble({ size, word, color }: { size: number; word: string; color: stri
   );
 }
 
-export function FallingEffect({ kind, oshi }: { kind: HomeTheme['effect']; oshi?: Oshi }) {
+/**
+ * ホームの降ってくる演出。front=true はカードの上に重ねるとき（文字が読めるよう、数を減らして薄くする）
+ */
+export function FallingEffect({ kind, oshi, front = false }: { kind: HomeTheme['effect']; oshi?: Oshi; front?: boolean }) {
   const { width, height } = useWindowDimensions();
   const rain = kind === 'rain';
-  const N = rain ? 22 : kind === 'uchiwa' || kind === 'bubble' ? 7 : 10;
+  const base = rain ? 22 : kind === 'uchiwa' || kind === 'bubble' ? 7 : 10;
+  const N = front ? Math.ceil(base * 0.6) : base;
+  const fade = front ? 0.55 : 1;
   const rising = kind === 'uchiwa' || kind === 'bubble' || kind === 'notes';
   const [anims] = useState(() => Array.from({ length: 22 }, () => new Animated.Value(0)));
   useEffect(() => {
@@ -196,7 +201,7 @@ export function FallingEffect({ kind, oshi }: { kind: HomeTheme['effect']; oshi?
   if (kind === 'none') return null;
   const accent = oshi?.colors[0] ?? '#FF5C9A';
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height, overflow: 'hidden' }}>
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, width, height, overflow: 'hidden' }}>
       {anims.slice(0, N).map((a, i) => {
         const size = kind === 'uchiwa' ? 64 + (i % 3) * 12 : kind === 'bubble' ? 30 + (i % 3) * 6 : 26 + ((i * 7) % 4) * 10;
         const x = (((i * 37) % 100) / 100) * (width - size);
@@ -206,7 +211,7 @@ export function FallingEffect({ kind, oshi }: { kind: HomeTheme['effect']; oshi?
         const rot = rain ? '12deg' : a.interpolate({ inputRange: [0, 0.5, 1, 1.5, 2], outputRange: kind === 'uchiwa' || kind === 'bubble' ? ['-8deg', '8deg', '-8deg', '8deg', '-8deg'] : ['-20deg', '0deg', '20deg', '30deg', '40deg'] });
         const sway = kind === 'petals' || kind === 'bubble' || kind === 'notes' ? a.interpolate({ inputRange: [0, 0.5, 1, 1.5, 2], outputRange: [0, 18, 0, -18, 0] }) : 0;
         return (
-          <Animated.View key={i} style={{ position: 'absolute', left: x, opacity: rain ? 0.55 : kind === 'uchiwa' ? 0.92 : 0.85, transform: [{ translateY: y }, { translateX: sway }, { rotate: rot }] }}>
+          <Animated.View key={i} style={{ position: 'absolute', left: x, opacity: (rain ? 0.55 : kind === 'uchiwa' ? 0.92 : 0.85) * fade, transform: [{ translateY: y }, { translateX: sway }, { rotate: rot }] }}>
             {kind === 'hearts' ? (
               <View style={{ width: size, height: size }}>
                 <ItemImg name="pink_heart" size={size} />
