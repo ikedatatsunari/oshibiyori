@@ -8,7 +8,7 @@ import { CHARA, CHARA_IMAGES } from '@/lib/chara';
 import { APP_NAME } from '@/lib/config';
 import { itemById } from '@/lib/items';
 import { DecoratedPhoto, ItemImg, Scatter, stickerImages } from './decor';
-import { ART_EFFECTS, EffectArt } from './decor-art';
+import { ART_BACKGROUNDS, ART_EFFECTS, BackgroundArt, EffectArt } from './decor-art';
 import { countdownLabel, nextOccurrence, diffDays, startOfDay, yearsAt } from '@/lib/dates';
 import type { Anniversary, Oshi } from '@/lib/types';
 
@@ -151,7 +151,10 @@ export function TemplateView({ kind, oshi, anniversary, today, font, ref, childr
   const F = fam ? { fontFamily: fam, fontWeight: 'normal' as const } : null;
   const fxId = oshi.decor?.effect;
   const fx = itemById(fxId)?.orn ?? [];
-  const colors = gradientColors(oshi.colors);
+  // 背景アイテム（絵のあるもの）を選んでいれば、その色と絵を敷く
+  const bgId = oshi.decor?.background;
+  const bgArt = !!bgId && (ART_BACKGROUNDS as readonly string[]).includes(bgId);
+  const colors = gradientColors(bgArt ? (itemById(bgId)?.colors ?? oshi.colors) : oshi.colors);
   const fg = readableTextColor(colors[0]);
   const t = TEMPLATES.find((x) => x.kind === kind)!.size;
   const next = anniversary ? nextOccurrence(anniversary, today) : null;
@@ -167,6 +170,7 @@ export function TemplateView({ kind, oshi, anniversary, today, font, ref, childr
         end={kind === 'wallpaper' ? { x: 0.3, y: 1 } : { x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       />
+      {bgArt ? <BackgroundArt id={bgId} /> : null}
       {fxId && (ART_EFFECTS as readonly string[]).includes(fxId) ? (
         <EffectArt id={fxId} animated={false} />
       ) : fx.length ? (

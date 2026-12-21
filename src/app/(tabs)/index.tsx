@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
 import { GachaBanner } from '@/components/gacha/banner';
+import { BackgroundArt } from '@/components/decor-art';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { OshiSwitcher } from '@/components/oshi-switcher';
@@ -98,6 +99,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1 }}>
       <LinearGradient colors={tc.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      {theme.bgItem ? <BackgroundArt id={theme.bgItem} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
         {/* 推しの切り替え（長押しで並び替え） */}
         <OshiSwitcher

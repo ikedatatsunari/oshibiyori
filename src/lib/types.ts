@@ -135,6 +135,8 @@ export type HomeTheme = {
   /** templates の FONTS の id */
   font?: string;
   effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
+  /** ログインでもらった背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
+  bgItem?: string;
 };
 
 export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
