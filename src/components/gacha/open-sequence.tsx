@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GACHA_RARITIES, GACHA_TYPE_LABELS, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
-import { FlatCard, HoloCard, sfx, Stage3D } from './holo';
+import { FlatCard, HoloCard, sfx, Stage3D, UrRim } from './holo';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -35,15 +35,17 @@ type Phase = 'charge' | 'burst' | 'reveal' | 'list';
 function FlipFaces({ v, w, h, back, front }: { v: Animated.Value; w: number; h: number; back: ReactNode; front: ReactNode }) {
   const backRot = v.interpolate({ inputRange: [0, 0.5], outputRange: ['0deg', '90deg'], extrapolate: 'clamp' });
   const frontRot = v.interpolate({ inputRange: [0.5, 1], outputRange: ['-90deg', '0deg'], extrapolateLeft: 'clamp' });
+  // 見る距離はカードの幅に合わせる（小さいカードに遠い距離を使うと、めくりが横に縮むだけに見える）
+  const perspective = Math.round(w * 2.6);
   return (
     <Stage3D w={w} h={h}>
       <Animated.View
         pointerEvents="none"
-        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0], extrapolate: 'clamp' }), transform: [{ perspective: 900 }, { rotateY: backRot }] }}>
+        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: backRot }] }}>
         {back}
       </Animated.View>
       <Animated.View
-        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }), transform: [{ perspective: 900 }, { rotateY: frontRot }] }}>
+        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: frontRot }] }}>
         {front}
       </Animated.View>
     </Stage3D>
@@ -289,7 +291,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
         {phase === 'burst' && best >= 1 ? (
           <View style={[fill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
             <Animated.View style={{ position: 'absolute', left: 0, right: 0, height: 118, opacity: label.interpolate({ inputRange: [0, 1], outputRange: [0, 0.9] }), transform: [{ scaleX: label }] }}>
-              <LinearGradient colors={['#00000000', `${glow === '#FFFFFF' ? '#C49CFF' : glow}66`, '#00000099', `${glow === '#FFFFFF' ? '#C49CFF' : glow}66`, '#00000000']} locations={[0, 0.15, 0.5, 0.85, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+              {best === 3 ? (
+                <LinearGradient colors={['#FF7AB600', '#FF7AB688', '#FFD36B88', '#000000AA', '#8EF0C488', '#6CC4FF88', '#C49CFF00']} locations={[0, 0.12, 0.3, 0.5, 0.7, 0.88, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+              ) : (
+                <LinearGradient colors={['#00000000', `${glow}66`, '#00000099', `${glow}66`, '#00000000']} locations={[0, 0.15, 0.5, 0.85, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+              )}
               <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1.5, backgroundColor: `${glow}CC` }} />
               <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1.5, backgroundColor: `${glow}CC` }} />
             </Animated.View>
@@ -585,9 +591,12 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
                     </FlatCard>
                   }
                   front={
-                    <FlatCard w={w} h={h}>
-                      <GachaItemView item={r.item} oshi={oshi} w={w} />
-                    </FlatCard>
+                    <>
+                      {rar === 3 ? <UrRim w={w} h={h} /> : null}
+                      <FlatCard w={w} h={h}>
+                        <GachaItemView item={r.item} oshi={oshi} w={w} />
+                      </FlatCard>
+                    </>
                   }
                 />
                 {/* めくったときにはじける輪（SSR以上） */}

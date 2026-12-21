@@ -64,6 +64,32 @@ export function Stage3D({ w, h, children }: { w?: number; h?: number; children: 
     </View>
   );
 }
+const RIM: [string, string, ...string[]] = ['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF', '#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF', '#FF7AB6'];
+
+/**
+ * URだけの虹色のふち。カードの外側に細い輪をとり、中で虹のグラデーションをゆっくり回して色が流れるように見せる。
+ * カードと同じ親の中で、カードより先（後ろ）に置く。画像は使わない。
+ */
+export function UrRim({ w, h, r }: { w: number; h: number; r?: number }) {
+  const [spin] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3600, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [spin]);
+  const t = Math.max(2, Math.round(w * 0.016));
+  const rr = (r ?? w * 0.05) + t;
+  const d = Math.hypot(w, h) + t * 2;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: -t, top: -t, width: w + t * 2, height: h + t * 2, borderRadius: rr, overflow: 'hidden' }}>
+      <Animated.View
+        style={{ position: 'absolute', left: (w + t * 2 - d) / 2, top: (h + t * 2 - d) / 2, width: d, height: d, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+        <LinearGradient colors={RIM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+      </Animated.View>
+    </View>
+  );
+}
+
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** 傾き・ホロ・光の帯をまとめたカード */
@@ -160,6 +186,8 @@ export function HoloCard({
               transform: [{ translateX: Animated.multiply(tx, -10) }, { translateY: Animated.multiply(ty, -6) }],
             }}
           />
+          {/* URは虹色のふち */}
+          {rarity === 3 ? <UrRim w={w} h={h} r={r} /> : null}
           {/* カードの絵（1枚の絵にまとめてから傾ける） */}
           <FlatCard w={w} h={h} r={r}>
             {children}
