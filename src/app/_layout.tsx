@@ -91,6 +91,7 @@ function Root() {
         <Stack.Screen name="oshi/links" options={{ title: 'SNS・公式サイト', presentation: 'modal' }} />
         <Stack.Screen name="gacha/index" options={{ headerShown: false, title: '推しカードガチャ' }} />
         <Stack.Screen name="gacha/altar" options={{ title: 'マイ祭壇', headerTintColor: '#BFE3FF' }} />
+        <Stack.Screen name="gacha/exchange" options={{ title: '交換所', headerTintColor: '#BFE3FF' }} />
       </Stack>
       <FirstRunTutorial />
       <GiftModal />

@@ -16,7 +16,7 @@ import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { createBackup, readBackup } from '@/lib/backup';
 import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
-import { restoreGacha } from '@/lib/gacha/engine';
+import { assignLegacyOwned, restoreGacha } from '@/lib/gacha/engine';
 import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotifications } from '@/lib/notifications';
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { useStore } from '@/lib/store';
@@ -68,7 +68,12 @@ export default function Settings() {
               try {
                 const restored = await info.apply();
                 // ガチャのダイヤ・購入履歴は、この端末のほうが進んでいればこの端末のものを残す（restoreGacha）
-                update((d) => ({ ...restored, gacha: restoreGacha(d.gacha, restored.gacha) }));
+                // 推しごとに分ける前のバックアップは、バックアップのホームの推しのものにする
+                const home = (x: typeof restored) => x.homeOshiId ?? x.oshis[0]?.id ?? CHARA.id;
+                update((d) => ({
+                  ...restored,
+                  gacha: restoreGacha(d.gacha == null ? undefined : assignLegacyOwned(d.gacha, home(d)), restored.gacha == null ? undefined : assignLegacyOwned(restored.gacha, home(restored))),
+                }));
                 Alert.alert('復元しました');
               } catch {
                 Alert.alert('復元できませんでした', 'もう一度お試しください。');

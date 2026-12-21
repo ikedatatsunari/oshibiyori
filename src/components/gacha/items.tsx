@@ -82,6 +82,15 @@ export function RarityTag({ r, size = 14 }: { r: GachaRarity; size?: number }) {
   );
 }
 
+/** ショップで買ったもの（レア度の代わり） */
+export function ShopTag({ size = 14 }: { size?: number }) {
+  return (
+    <View style={{ borderRadius: size * 0.4, paddingHorizontal: size * 0.45, paddingVertical: size * 0.08, borderWidth: 1, borderColor: '#FFFFFFAA', backgroundColor: '#FF5C9A' }}>
+      <Text style={{ fontSize: size * 0.85, fontWeight: '900', letterSpacing: 0.5, color: '#FFFFFF' }}>SHOP</Text>
+    </View>
+  );
+}
+
 /** 白フチ文字（うちわ・チェキ用）。RNは文字のフチを描けないので、ずらした白文字を重ねる */
 export function OutlinedText({ children, style, outline, outlineColor = '#FFFFFF', shadow }: { children: string; style: TextStyle; outline: number; outlineColor?: string; shadow?: string }) {
   const dirs = [
@@ -128,7 +137,8 @@ function Backdrop({ w, h, r, oshi, children }: { w: number; h: number; r: GachaR
 function FrameCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: number }) {
   const h = w * CARD_RATIO;
   const pat = item.pattern ?? 'basic';
-  const border: G = pat === 'basic' ? oshiMetal(oshi) : pat === 'lace' ? SILVER : pat === 'stars' ? GOLD : AURORA;
+  // ショップの色違いは、ふちの色だけ変える（柄はそのまま）
+  const border: G = item.tint ?? (pat === 'basic' ? oshiMetal(oshi) : pat === 'lace' ? SILVER : pat === 'stars' ? GOLD : AURORA);
   const pad = w * 0.05;
   const cut = cutoutSource(oshi);
   const c = oshiMain(oshi);
@@ -182,7 +192,7 @@ function FrameCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: nu
         {/* 名前の帯 */}
         <LinearGradient colors={['#00000000', '#000000AA']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.2, justifyContent: 'flex-end', padding: w * 0.04 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <RarityTag r={item.rarity} size={w * 0.06} />
+            {item.series === 'shop' ? <ShopTag size={w * 0.06} /> : <RarityTag r={item.rarity} size={w * 0.06} />}
             <Text style={{ color: '#FFF', fontWeight: '900', fontSize: w * 0.07, flex: 1 }} numberOfLines={1}>
               {oshi?.name ?? '水ノ都 龍青'}
             </Text>
@@ -425,5 +435,19 @@ export function CardBack({ w, oshi, glow }: { w: number; oshi?: GachaOshi; glow:
         <Text style={{ marginTop: w * 0.06, color: '#BFE3FF', letterSpacing: 3, fontSize: w * 0.05, fontWeight: '800' }}>OSHI CARD</Text>
       </LinearGradient>
     </LinearGradient>
+  );
+}
+
+/** かけらのしるし（ダイヤ💎と見分けやすい、淡い虹色のひし形） */
+export function ShardIcon({ size = 14 }: { size?: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <LinearGradient
+        colors={['#E9FFF8', '#9EE8F2', '#B8A6FF', '#FFC6E8']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ width: size * 0.66, height: size * 0.66, borderRadius: size * 0.1, transform: [{ rotate: '45deg' }], borderWidth: 1, borderColor: '#FFFFFFCC' }}
+      />
+    </View>
   );
 }

@@ -2,15 +2,17 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as MediaLibrary from 'expo-media-library';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image as RNImage, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
 import { Badge, GACHA_IMAGES, GachaItemView, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
-import { GACHA_ITEMS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
-import { autoAltar, bagBadges, newGachaState } from '@/lib/gacha/engine';
+import { OshiChips } from '@/components/gacha/oshi-chips';
+import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
+import { altarBgFor, altarFor, autoAltar, bagBadges, hasAltarBg, newGachaState, ownedFor, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -19,14 +21,20 @@ const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as c
 export default function AltarScreen() {
   const { data, update } = useStore();
   useGachaFonts();
-  const oshi = useGachaOshi();
+  const home = useGachaOshi();
+  const [sel, setSel] = useState<string | undefined>(undefined);
+  // 祭壇・痛バは推しごと（推しを選ぶと、その推しで当てたグッズが並ぶ）
+  const oshi = data.oshis.find((o) => o.id === sel) ?? home;
+  const oshiId = oshi?.id ?? 'ryusei';
   const g = data.gacha ?? newGachaState();
+  const bg = altarBgFor(g, oshiId);
+  const { width } = useWindowDimensions();
   const [tab, setTab] = useState<'altar' | 'bag'>('altar');
   const [pick, setPick] = useState<number | null>(null);
   const shot = useRef<ComponentRef<typeof View>>(null);
-  const altar = g.altar ?? Array.from({ length: 9 }, () => null);
+  const altar = altarFor(g, oshiId);
 
-  const setAltar = (next: (string | null)[]) => update((d) => ({ ...d, gacha: { ...(d.gacha ?? newGachaState()), altar: next } }));
+  const setAltar = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
   const save = async () => {
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
@@ -44,6 +52,7 @@ export default function AltarScreen() {
     <View style={{ flex: 1, backgroundColor: '#050913' }}>
       <Stack.Screen options={{ title: tab === 'altar' ? 'マイ祭壇' : '痛バ', headerStyle: { backgroundColor: '#050913' }, headerTitleStyle: { color: '#FFF', fontWeight: '800' } }} />
       <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 60 }}>
+        <OshiChips oshis={data.oshis} value={oshiId} onChange={setSel} />
         <View style={{ flexDirection: 'row', backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 3 }}>
           {(['altar', 'bag'] as const).map((k) => (
             <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={{ flex: 1, paddingVertical: 9, borderRadius: 10, backgroundColor: tab === k ? '#FFFFFF' : 'transparent', alignItems: 'center' }}>
@@ -53,13 +62,44 @@ export default function AltarScreen() {
         </View>
 
         <View ref={shot} collapsable={false} style={{ borderRadius: 18, overflow: 'hidden' }}>
-          {tab === 'altar' ? <Altar ids={altar} oshi={oshi} onSlot={setPick} /> : <Bag badges={bagBadges(g)} oshi={oshi} heart={g.bagLayout === 'heart'} />}
+          {tab === 'altar' ? <Altar ids={altar} oshi={oshi} bg={bg} onSlot={setPick} /> : <Bag badges={bagBadges(g, ALL_ITEMS, oshiId)} oshi={oshi} heart={g.bagLayout === 'heart'} />}
         </View>
 
         {tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Btn label="おまかせで飾る" onPress={() => setAltar(autoAltar(g))} />
+            <Btn label="おまかせで飾る" onPress={() => setAltar(autoAltar(g, ALL_ITEMS, oshiId))} />
             <Btn label="画像で保存" onPress={save} />
+          </View>
+        ) : null}
+        {tab === 'altar' ? (
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>背景</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {ALTAR_BGS.map((b) => {
+                const have = hasAltarBg(g, b.id);
+                const on = b.id === bg;
+                const sw = Math.min(110, (width - 28) / 3.4);
+                return (
+                  <Pressable
+                    key={b.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`背景「${b.name}」${have ? '' : '、交換所で買えます'}`}
+                    onPress={() => (have ? update((d) => ({ ...d, gacha: setAltarBg(d.gacha ?? newGachaState(), oshiId, b.id) })) : router.push('/gacha/exchange'))}
+                    style={{ gap: 4, alignItems: 'center' }}>
+                    <View style={{ borderRadius: 12, borderWidth: 2, borderColor: on ? '#FFFFFF' : 'transparent', padding: 2 }}>
+                      <AltarSwatch bg={b.id} color={oshiMain(oshi)} w={sw} />
+                      {!have ? (
+                        <View style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 10, backgroundColor: '#0009', alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>🔒 💎{b.dia}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={{ color: on ? '#FFF' : '#FFFFFFAA', fontSize: 11, fontWeight: '700' }}>{b.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
         ) : (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -68,13 +108,13 @@ export default function AltarScreen() {
           </View>
         )}
         <Text style={{ color: '#FFFFFF88', fontSize: 12, lineHeight: 18 }}>
-          {tab === 'altar' ? '枠をタップして、持っているアイテムを選んで飾れます。マイホームの「模様替え」から3Dの部屋にも飾れます。' : '持っている缶バッジを、ダブりも含めて全部並べます。ガチャで缶バッジを集めると、カバンがにぎやかになります。'}
+          {tab === 'altar' ? '枠をタップして、この推しで当てたグッズを選んで飾れます。マイホームの「模様替え」から3Dの部屋にも飾れます。' : 'この推しで当てた缶バッジを、ダブりも含めて全部並べます。ガチャで缶バッジを集めると、カバンがにぎやかになります。'}
         </Text>
       </ScrollView>
 
       <Picker
         visible={pick !== null}
-        owned={g.owned}
+        owned={ownedFor(g, oshiId)}
         oshi={oshi}
         onClose={() => setPick(null)}
         onPick={(id) => {
@@ -100,15 +140,15 @@ function Btn({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 /* ───────── 祭壇 ───────── */
-function Altar({ ids, oshi, onSlot }: { ids: (string | null)[]; oshi?: GachaOshi; onSlot: (i: number) => void }) {
+function Altar({ ids, oshi, bg, onSlot }: { ids: (string | null)[]; oshi?: GachaOshi; bg: string; onSlot: (i: number) => void }) {
   const { width } = useWindowDimensions();
   const W = width - 28;
   const slot = (W - 40) / 3;
   const c = oshiMain(oshi);
+  const look = altarLook(bg);
   return (
     <View style={{ width: W, paddingBottom: 18 }}>
-      <LinearGradient colors={['#2A1A12', '#3B2519', '#1E120C']} style={fill} />
-      <LinearGradient colors={[`${tone(c, -0.3)}55`, '#00000000']} style={fill} />
+      <AltarBackdrop bg={bg} color={c} />
       {/* 電飾 */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10 }}>
         {Array.from({ length: 11 }, (_, i) => (
@@ -140,8 +180,8 @@ function Altar({ ids, oshi, onSlot }: { ids: (string | null)[]; oshi?: GachaOshi
           </View>
           {/* 棚板（木目＋手前のふち＋影） */}
           <View style={{ height: 16, marginHorizontal: 4 }}>
-            <LinearGradient colors={['#8A5A3B', '#6B4329']} style={{ height: 7, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />
-            <LinearGradient colors={['#C08A5E', '#7A4C2E', '#5A341E']} style={{ height: 9, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }} />
+            <LinearGradient colors={look.shelf} style={{ height: 7, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />
+            <LinearGradient colors={look.lip} style={{ height: 9, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }} />
             <LinearGradient colors={['#00000066', '#00000000']} style={{ height: 10 }} />
           </View>
         </View>
@@ -234,7 +274,7 @@ function Bag({ badges, oshi, heart }: { badges: GachaItem[]; oshi?: GachaOshi; h
 function Picker({ visible, owned, oshi, onClose, onPick }: { visible: boolean; owned: Record<string, number>; oshi?: GachaOshi; onClose: () => void; onPick: (id: string | null) => void }) {
   const { width } = useWindowDimensions();
   const w = (width - 32 - 8 * 3) / 4;
-  const mine = GACHA_ITEMS.filter((i) => owned[i.id]).sort((a, b) => b.rarity - a.rarity);
+  const mine = ALL_ITEMS.filter((i) => owned[i.id]).sort((a, b) => b.rarity - a.rarity);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#0A1633' }}>

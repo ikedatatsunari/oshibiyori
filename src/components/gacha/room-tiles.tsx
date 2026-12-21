@@ -4,8 +4,8 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { GACHA_ITEMS, type GachaItem } from '@/lib/gacha/catalog';
-import { newGachaState } from '@/lib/gacha/engine';
+import { ALL_ITEMS, type GachaItem } from '@/lib/gacha/catalog';
+import { newGachaState, ownedFor } from '@/lib/gacha/engine';
 import { storeGoodsImage } from '@/lib/photos';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -21,7 +21,9 @@ export function GachaRoomTiles({ put, isSel }: { put: (it: SlotItem) => void; is
   useGachaFonts();
   const oshi = useGachaOshi();
   const g = data.gacha ?? newGachaState();
-  const mine = GACHA_ITEMS.filter((i) => g.owned[i.id]).sort((a, b) => b.rarity - a.rarity);
+  // その推しで当てたグッズだけ（推しごと）
+  const owned = ownedFor(g, oshi?.id ?? 'ryusei');
+  const mine = ALL_ITEMS.filter((i) => owned[i.id]).sort((a, b) => b.rarity - a.rarity);
   const [making, setMaking] = useState<GachaItem | null>(null);
   const host = useRef<ComponentRef<typeof View>>(null);
   const key = (it: GachaItem) => `${it.id}:${oshi?.id ?? 'ryusei'}`;

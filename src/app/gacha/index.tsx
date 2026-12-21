@@ -8,14 +8,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HoloCard } from '@/components/gacha/holo';
 import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
-import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from '@/components/gacha/items';
+import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, ShardIcon, ShopTag } from '@/components/gacha/items';
+import { OshiChips } from '@/components/gacha/oshi-chips';
 import { holoFor, OpenSequence, Zoom } from '@/components/gacha/open-sequence';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { OshiAvatar } from '@/components/ui';
 import { ADS_ON, showRewardedAd } from '@/lib/ads';
 import { formatYMD, upcoming } from '@/lib/dates';
-import { GACHA_BANNER, GACHA_ITEMS, GACHA_RARITIES, GACHA_TYPE_LABELS, gachaItemById, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
+import { ALL_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
 import {
+  activeBanners,
   AD_REWARD,
   adsLeft,
   annivBonusAvailable,
@@ -31,6 +33,7 @@ import {
   grantAd,
   newGachaState,
   oddsTable,
+  ownedFor,
   payFor,
   PITY_MAX,
   pull,
@@ -39,9 +42,9 @@ import {
   type PullResult,
 } from '@/lib/gacha/engine';
 import { useStore } from '@/lib/store';
+import type { Oshi } from '@/lib/types';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
-const FEATURED = 'frame-aurora';
 const NO_BONUS_TEXT = {
   new: '記念日特典は、追加・日付変更から7日後から',
   used: 'この記念日の特典は今年もらいました',
@@ -66,9 +69,24 @@ export default function GachaScreen() {
   const annivOshi = anniv ? data.oshis.find((o) => o.id === anniv.anniversary.oshiId) : undefined;
   const isAnniv = !!anniv;
   const isBonus = bonus.day;
+  // 開催中の弾（常設・推しの誕生日・期間限定・復刻）
+  const birthdays = useMemo(
+    () => data.anniversaries.filter((a) => a.kind === 'birthday' && a.repeatYearly && !a.milestone && data.oshis.some((o) => o.id === a.oshiId)).map((a) => ({ oshiId: a.oshiId, date: a.date })),
+    [data.anniversaries, data.oshis],
+  );
+  const banners = activeBanners(today, birthdays);
+  const [bannerKey, setBannerKey] = useState<string | null>(null);
+  const keyOf = (b: (typeof banners)[number]) => `${b.series.id}:${b.oshiId ?? ''}`;
+  const banner = banners.find((b) => keyOf(b) === bannerKey) ?? banners[0];
+  const pool = seriesPool(banner.series);
+  // 引いたアイテムを持たせる推し（誕生日ガチャはその推し、ほかはホームの推し）
+  const bannerOshi = (banner.oshiId ? data.oshis.find((o) => o.id === banner.oshiId) : undefined) ?? oshi;
+  const pullOshiId = bannerOshi?.id;
   const [results, setResults] = useState<PullResult[] | null>(null);
+  const [lastShards, setLastShards] = useState<{ dupes: number; shards: number } | null>(null);
   const [run, setRun] = useState(0);
   const [sheet, setSheet] = useState<'odds' | 'book' | 'shop' | null>(null);
+  const shards = g.shards ?? 0;
 
   const pay1 = payFor(g, 1, today);
   const pay10 = payFor(g, 10, today);
@@ -101,7 +119,7 @@ export default function GachaScreen() {
   };
   const urBonus = annivBonusAvailable(g, today, isBonus);
   const annivTickets = isBonus && g.annivTicketDate !== today;
-  const { have, all: total } = collectionProgress(g);
+  const { have, all: total } = collectionProgress(g, pool, pullOshiId);
 
   // 開封演出のあいだは次を引けない（二度押しで2回分の演出が出て、1回分しか残らないのを防ぐ）
   const pulling = useRef(false);
@@ -124,7 +142,7 @@ export default function GachaScreen() {
       const b = annivBonusDay(base, day, annivCands);
       if (b.day && b.id) base = startAnnivDay(base, day, b.id);
       base = claimAnnivTickets(base, day, b.day) ?? base;
-      const r = pull(base, count, { today: day, anniversary: b.day });
+      const r = pull(base, count, { today: day, anniversary: b.day, oshiId: pullOshiId, pool });
       out = r;
       return r === 'no-tickets' ? d : { ...d, gacha: r.state };
     });
@@ -137,12 +155,13 @@ export default function GachaScreen() {
       return;
     }
     pulling.current = true;
+    setLastShards(null);
     setResults(r.results);
     setRun((n) => n + 1);
   };
 
   const cw = Math.min(width * 0.6, 260);
-  const featured = gachaItemById(FEATURED)!;
+  const featured = gachaItemById(banner.series.featured) ?? pool[pool.length - 1];
 
   return (
     <View style={{ flex: 1, backgroundColor: '#020815' }}>
@@ -158,6 +177,10 @@ export default function GachaScreen() {
         <Text style={{ flex: 1, color: '#FFF', fontWeight: '900', fontSize: 16 }} numberOfLines={1}>
           ガチャ
         </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`かけら${shards}個、交換所を開く`} onPress={() => router.push('/gacha/exchange')} style={[pill, { flexDirection: 'row', gap: 3, paddingHorizontal: 9 }]}>
+          <ShardIcon size={14} />
+          <Text style={{ color: '#C9FFF0', fontWeight: '900', fontSize: 14 }}>{shards.toLocaleString('ja-JP')}</Text>
+        </Pressable>
         <View style={[pill, { flexDirection: 'row', gap: 4, paddingHorizontal: 10 }]} accessibilityLabel={`チケット${g.tickets}枚`}>
           <Text style={{ fontSize: 12 }}>🎫</Text>
           <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 14 }}>{g.tickets}</Text>
@@ -172,17 +195,36 @@ export default function GachaScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 200, gap: 12 }}>
+        {/* 開催中の弾が2つ以上なら切り替え */}
+        {banners.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {banners.map((b) => {
+              const on = keyOf(b) === keyOf(banner);
+              const who = b.oshiId ? data.oshis.find((o) => o.id === b.oshiId)?.name : undefined;
+              return (
+                <Pressable key={keyOf(b)} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setBannerKey(keyOf(b))} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? '#FFFFFF' : '#FFFFFF1A', borderWidth: 1, borderColor: on ? '#FFFFFF' : '#FFFFFF33' }}>
+                  <Text style={{ color: on ? '#0A1633' : '#FFFFFFCC', fontWeight: '800', fontSize: 13 }} numberOfLines={1}>
+                    {b.series.kind === 'birthday' && who ? `🎂 ${who}` : b.series.kind === 'regular' ? b.series.title.replace('推し活グッズ ', '') : b.series.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
         {/* イベントバナー */}
-        <LinearGradient colors={isAnniv ? ['#FF7AB6', '#C49CFF', '#6CC4FF'] : ['#10306B', '#1E9BFF', '#10306B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
+        <LinearGradient colors={isAnniv ? ['#FF7AB6', '#C49CFF', '#6CC4FF'] : banner.series.kind === 'birthday' ? ['#FFB86B', '#FF7AB6', '#C49CFF'] : ['#10306B', '#1E9BFF', '#10306B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
           <View style={{ borderRadius: 15, backgroundColor: '#050913CC', padding: 12, gap: 2 }}>
-            <Text style={{ color: '#BFE3FF', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{isAnniv ? '記念日スペシャル' : '開催中'}</Text>
-            <Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>{isAnniv ? `今日は${annivOshi?.name ?? '推し'}の${anniv?.anniversary.title ?? '記念日'}` : GACHA_BANNER.title}</Text>
+            <Text style={{ color: '#BFE3FF', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{isAnniv ? '記念日スペシャル' : banner.until ? `${Number(banner.until.slice(5, 7))}/${Number(banner.until.slice(8, 10))}まで開催` : '開催中'}</Text>
+            <Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>
+              {isAnniv ? `今日は${annivOshi?.name ?? '推し'}の${anniv?.anniversary.title ?? '記念日'}` : banner.series.kind === 'birthday' ? `${bannerOshi?.name ?? '推し'}の${banner.series.title}` : banner.series.title}
+            </Text>
             <Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>
               {isAnniv
                 ? isBonus
                   ? `${urBonus ? '最初の1回はUR確定' : 'UR確定は使用済み'}${annivTickets ? '・チケット10枚プレゼント' : ''}`
                   : NO_BONUS_TEXT[noBonus ?? 'used']
-                : GACHA_BANNER.sub}
+                : banner.series.sub}
             </Text>
           </View>
         </LinearGradient>
@@ -190,12 +232,13 @@ export default function GachaScreen() {
         {/* 目玉のカード */}
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
           <HoloCard w={cw} h={cw * CARD_RATIO} rarity={featured.rarity} holo={holoFor(featured.type)}>
-            <GachaItemView item={featured} oshi={oshi} w={cw} />
+            <GachaItemView item={featured} oshi={bannerOshi} w={cw} />
           </HoloCard>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
-            <RarityTag r={3} size={13} />
+            <RarityTag r={featured.rarity} size={13} />
             <Text style={{ color: '#FFF', fontWeight: '800' }}>{featured.name} ほか全{total}種</Text>
           </View>
+          {bannerOshi ? <Text style={{ color: '#BFE3FF', fontSize: 11, marginTop: 4 }}>当たったグッズは{bannerOshi.name}の図鑑に入ります</Text> : null}
         </View>
 
         {/* 提供割合・図鑑・天井 */}
@@ -203,7 +246,17 @@ export default function GachaScreen() {
           <SubBtn label="提供割合" onPress={() => setSheet('odds')} />
           <SubBtn label={`図鑑 ${have}/${total}`} onPress={() => setSheet('book')} />
           <SubBtn label="祭壇・痛バ" onPress={() => router.push('/gacha/altar')} />
+          <SubBtn label="交換所" onPress={() => router.push('/gacha/exchange')} />
         </View>
+        {lastShards ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/gacha/exchange')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#8EF0C41F', borderWidth: 1, borderColor: '#8EF0C466', borderRadius: 12, padding: 10 }}>
+            <ShardIcon size={18} />
+            <Text style={{ flex: 1, color: '#C9FFF0', fontWeight: '800', fontSize: 12 }}>
+              ダブり{lastShards.dupes}枚がかけら{lastShards.shards}個になりました（いま{shards}個）
+            </Text>
+            <Text style={{ color: '#C9FFF0', fontWeight: '900' }}>交換所 ›</Text>
+          </Pressable>
+        ) : null}
         <View style={{ backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 10, gap: 6 }}>
           <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>
             SSR以上確定まで あと<Text style={{ color: '#FFD36B', fontWeight: '900' }}>{PITY_MAX - g.pity}</Text>回
@@ -226,7 +279,7 @@ export default function GachaScreen() {
           </Text>
         ) : null}
         <Text style={{ color: '#FFFFFF88', fontSize: 11, lineHeight: 16 }}>
-          毎日1回は無料。チケット → ダイヤの順に使います。ダイヤはログインボーナス・動画・推しの記念日でももらえます。
+          毎日1回は無料。チケット → ダイヤの順に使います。ダイヤはログインボーナス・動画・推しの記念日でももらえます。同じ推しで同じグッズがダブると「かけら」になり、交換所で好きなグッズと交換できます。
         </Text>
       </ScrollView>
 
@@ -249,16 +302,18 @@ export default function GachaScreen() {
         <OpenSequence
           key={run}
           results={results}
-          oshi={oshi}
+          oshi={bannerOshi}
           onClose={() => {
             pulling.current = false;
+            const dupes = results.filter((r) => r.shards);
+            setLastShards(dupes.length ? { dupes: dupes.length, shards: dupes.reduce((a, r) => a + (r.shards ?? 0), 0) } : null);
             setResults(null);
           }}
         />
       ) : null}
-      <OddsSheet visible={sheet === 'odds'} onClose={() => setSheet(null)} />
+      <OddsSheet visible={sheet === 'odds'} pool={pool} title={banner.series.title} onClose={() => setSheet(null)} />
       <ShopSheet visible={sheet === 'shop'} onClose={() => setSheet(null)} />
-      <BookSheet visible={sheet === 'book'} owned={g.owned} oshi={oshi} onClose={() => setSheet(null)} />
+      <BookSheet visible={sheet === 'book'} oshis={data.oshis} first={pullOshiId} ownedOf={(id) => ownedFor(g, id)} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -268,7 +323,9 @@ const pill = { height: 36, minWidth: 36, borderRadius: 18, backgroundColor: '#FF
 function SubBtn({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: '#FFFFFF1A', borderWidth: 1, borderColor: '#FFFFFF33', alignItems: 'center' }}>
-      <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -305,20 +362,22 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
   );
 }
 
-function OddsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function OddsSheet({ visible, pool, title, onClose }: { visible: boolean; pool: GachaItem[]; title: string; onClose: () => void }) {
   return (
-    <Sheet visible={visible} title="提供割合" onClose={onClose}>
+    <Sheet visible={visible} title={`提供割合（${title}）`} onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 22, paddingBottom: 40 }}>
         <Text style={{ color: '#BFE3FF', fontSize: 12, lineHeight: 18 }}>
           1回は💎100またはチケット1枚、10回は💎1,000またはチケット10枚。ダイヤは無償分から先に使います。確定枠の割合は下にのせています。
         </Text>
-        <OddsBlock title="通常の1枚" note="下の確定枠に当たらないときの割合です。" />
+        <OddsBlock pool={pool} title="通常の1枚" note="下の確定枠に当たらないときの割合です。" />
         <OddsBlock
+          pool={pool}
           title="SSR以上確定の枠"
           note="10回開封の10枚目（それまでの9枚にSSR以上がないとき）と、SSR以上が9回続けて出なかった次の1回（天井）はこの割合です。"
           floor={2}
         />
         <OddsBlock
+          pool={pool}
           title="記念日のUR確定の枠"
           note="推しの記念日は、その日の最初の1回がこの割合です（10回開封なら1枚目）。記念日を追加・日付変更した日から7日間は対象外、同じ記念日は1年に1回、特典の日は1か月に2日までです。"
           floor={3}
@@ -328,8 +387,8 @@ function OddsSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   );
 }
 
-function OddsBlock({ title, note, floor = 0 }: { title: string; note: string; floor?: GachaRarity }) {
-  const table = oddsTable(GACHA_ITEMS, floor);
+function OddsBlock({ pool, title, note, floor = 0 }: { pool: GachaItem[]; title: string; note: string; floor?: GachaRarity }) {
+  const table = oddsTable(pool, floor);
   return (
     <View style={{ gap: 10 }}>
       <View style={{ gap: 4 }}>
@@ -358,40 +417,66 @@ function OddsBlock({ title, note, floor = 0 }: { title: string; note: string; fl
 
 const TYPES: GachaType[] = ['frame', 'badge', 'cheki', 'uchiwa', 'sticker'];
 
-function BookSheet({ visible, owned, oshi, onClose }: { visible: boolean; owned: Record<string, number>; oshi?: GachaOshi; onClose: () => void }) {
+/** 図鑑（推しごと・弾ごと） */
+function BookSheet({ visible, oshis, first, ownedOf, onClose }: { visible: boolean; oshis: Oshi[]; first?: string; ownedOf: (oshiId: string | undefined) => Record<string, number>; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const w = (width - 32 - 8 * 3) / 4;
   const [zoom, setZoom] = useState<PullResult[] | null>(null);
+  const [pick, setPick] = useState<string | undefined>(undefined);
+  const oshiId = pick && oshis.some((o) => o.id === pick) ? pick : first;
+  const oshi = oshis.find((o) => o.id === oshiId);
+  const owned = ownedOf(oshiId);
+  const cell = (it: GachaItem) =>
+    owned[it.id] ? (
+      <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={it.name} onPress={() => setZoom([{ item: it, isNew: false }])}>
+        <GachaItemView item={it} oshi={oshi} w={w} />
+        {owned[it.id] > 1 ? (
+          <View style={{ position: 'absolute', right: 3, bottom: 3, backgroundColor: '#000A', borderRadius: 6, paddingHorizontal: 5 }}>
+            <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>×{owned[it.id]}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+    ) : (
+      <View key={it.id} accessibilityLabel={`${it.name}（まだ持っていません）`} style={{ width: w, height: w * CARD_RATIO, borderRadius: w * 0.05, backgroundColor: '#FFFFFF10', borderWidth: 1, borderColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+        <Text style={{ color: '#FFFFFF55', fontSize: w * 0.3, fontWeight: '900' }}>？</Text>
+        {itemSeries(it) === 'shop' ? <ShopTag size={9} /> : <Text style={{ color: '#FFFFFF66', fontSize: 10, fontWeight: '800' }}>{GACHA_RARITIES[it.rarity].label}</Text>}
+      </View>
+    );
   return (
-    <Sheet visible={visible} title="図鑑" onClose={onClose}>
+    <Sheet visible={visible} title={oshi ? `${oshi.name}の図鑑` : '図鑑'} onClose={onClose}>
+      <View style={{ paddingHorizontal: 16 }}>
+        <OshiChips oshis={oshis} value={oshiId} onChange={setPick} />
+      </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 40 }}>
-        {TYPES.map((t) => {
-          const list = GACHA_ITEMS.filter((i) => i.type === t).sort((a, b) => a.rarity - b.rarity);
-          const n = list.filter((i) => owned[i.id]).length;
+        {GACHA_SERIES.map((sr) => {
+          const items = ALL_ITEMS.filter((i) => itemSeries(i) === sr.id);
+          if (!items.length) return null;
+          const n = items.filter((i) => owned[i.id]).length;
           return (
-            <View key={t} style={{ gap: 8 }}>
-              <Text style={{ color: '#FFF', fontWeight: '900' }}>
-                {GACHA_TYPE_LABELS[t]}　<Text style={{ color: '#BFE3FF' }}>{n}/{list.length}</Text>
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {list.map((it) =>
-                  owned[it.id] ? (
-                    <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={it.name} onPress={() => setZoom([{ item: it, isNew: false }])}>
-                      <GachaItemView item={it} oshi={oshi} w={w} />
-                      {owned[it.id] > 1 ? (
-                        <View style={{ position: 'absolute', right: 3, bottom: 3, backgroundColor: '#000A', borderRadius: 6, paddingHorizontal: 5 }}>
-                          <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>×{owned[it.id]}</Text>
-                        </View>
-                      ) : null}
-                    </Pressable>
-                  ) : (
-                    <View key={it.id} style={{ width: w, height: w * CARD_RATIO, borderRadius: w * 0.05, backgroundColor: '#FFFFFF10', borderWidth: 1, borderColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                      <Text style={{ color: '#FFFFFF55', fontSize: w * 0.3, fontWeight: '900' }}>？</Text>
-                      <Text style={{ color: '#FFFFFF66', fontSize: 10, fontWeight: '800' }}>{GACHA_RARITIES[it.rarity].label}</Text>
-                    </View>
-                  ),
-                )}
+            <View key={sr.id} style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 15 }}>{sr.title}</Text>
+                <Text style={{ color: '#BFE3FF', fontWeight: '800' }}>
+                  {n}/{items.length}
+                </Text>
               </View>
+              {sr.id === 'vol1' ? (
+                TYPES.map((t) => {
+                  const list = items.filter((i) => i.type === t).sort((a, b) => a.rarity - b.rarity);
+                  return (
+                    <View key={t} style={{ gap: 6 }}>
+                      <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }}>
+                        {GACHA_TYPE_LABELS[t]}　<Text style={{ color: '#BFE3FF' }}>{list.filter((i) => owned[i.id]).length}/{list.length}</Text>
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>{list.map(cell)}</View>
+                    </View>
+                  );
+                })
+              ) : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...items].sort((a, b) => a.rarity - b.rarity).map(cell)}</View>
+              )}
+              {sr.kind === 'birthday' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの誕生日から7日間のガチャで出ます。</Text> : null}
+              {sr.kind === 'shop' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>交換所の「ダイヤで買う」で、確率なしで買えます。</Text> : null}
             </View>
           );
         })}
