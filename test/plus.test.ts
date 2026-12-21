@@ -42,3 +42,22 @@ test('無料体験でないオファー・オファーなしは null（「無料
   assert.equal(trialLabel({ paymentMode: 'pay-as-you-go', period: { unit: 'month', value: 1 } }), null);
   assert.equal(trialLabel({ paymentMode: 'free-trial', period: null }), null);
 });
+
+test('プランの変更の案内: 下げたときは「次の更新日から」、上げた・新しく入ったときはすぐ', async () => {
+  const { planChangeMessage } = await import('../src/lib/plus.ts');
+  assert.match(planChangeMessage(10, 30), /^次の更新日から推し10人のプランに変わります。それまでは今のプラン（推し30人まで）のまま/);
+  assert.match(planChangeMessage(20, 30), /次の更新日から推し20人/);
+  assert.doesNotMatch(planChangeMessage(10, 30), /登録できるようになりました/);
+  assert.match(planChangeMessage(30, 10), /推しを30人まで登録できるようになりました/);
+  assert.match(planChangeMessage(10, undefined), /推しを10人まで登録できるようになりました/);
+  assert.match(planChangeMessage(10, null), /推しを10人まで登録できるようになりました/);
+  assert.match(planChangeMessage(20, 20), /ご利用中/);
+});
+
+test('アプリに戻ったときの確かめ直し: 期限が切れて有効な購読がなくなれば無料の上限に戻る', async () => {
+  const { oshisFromSkus, oshiLimit } = await import('../src/lib/plus.ts');
+  // 開いたまま30人プランが切れた → 確かめ直しで有効な購読なし
+  assert.equal(oshiLimit(oshisFromSkus([])), 2);
+  // 30人から10人に下げて、更新日を過ぎた
+  assert.equal(oshiLimit(oshisFromSkus(['jp.oshikinenbi.app.plus.oshi10'])), 10);
+});

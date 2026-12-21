@@ -28,6 +28,18 @@ export function oshisFromSkus(skus: readonly string[]): number | undefined {
   return n.length ? Math.max(...n) : undefined;
 }
 
+/**
+ * 購入（プランの変更）が届いたときの案内。
+ * 上のプランへはすぐ切り替わるが、下のプランへは今の期間が終わってから切り替わる（App Store の決まり）
+ */
+export function planChangeMessage(newOshis: number, currentOshis?: number | null): string {
+  if (currentOshis && newOshis < currentOshis) {
+    return `次の更新日から推し${newOshis}人のプランに変わります。それまでは今のプラン（推し${currentOshis}人まで）のまま使えます。`;
+  }
+  if (currentOshis && newOshis === currentOshis) return `推し${newOshis}人のプランをご利用中です。`;
+  return `推しを${newOshis}人まで登録できるようになりました。ありがとうございます！`;
+}
+
 /** いま登録できる推しの上限（無料は FREE_OSHIS、Plus はプランの人数） */
 export function oshiLimit(plusOshis?: number | null): number {
   return plusOshis && plusOshis > FREE_OSHIS ? plusOshis : FREE_OSHIS;

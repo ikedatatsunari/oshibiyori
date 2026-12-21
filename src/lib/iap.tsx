@@ -1,7 +1,8 @@
 import { isEligibleForIntroOfferIOS, useIAP, type Purchase } from 'expo-iap';
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
-import { PLUS_SKUS, oshisFromSkus, tierOshis, trialLabel } from './plus';
+import { PLUS_SKUS, oshisFromSkus, planChangeMessage, tierOshis, trialLabel } from './plus';
 import { useStore } from './store';
 import type { AppData } from './types';
 
@@ -23,26 +24,41 @@ export function PlusSync() {
       // 上のプランに変えたときはすぐ反映（下のプランへの変更は、確かめ直しで反映）
       update((d) => ((d.plusOshis ?? 0) >= n ? d : withPlus(d, n)));
       await finishTransaction({ purchase, isConsumable: false }).catch(() => {});
-      getAvailablePurchases()
-        .then(() => setChecked(true))
-        .catch(() => {});
+      recheck();
     },
   });
   const asked = useRef(false);
   const [checked, setChecked] = useState(false);
+  // 確かめ直した回数（結果が前と同じ配列でも、もう一度反映させるため）
+  const [round, setRound] = useState(0);
+  const recheck = () =>
+    getAvailablePurchases()
+      .then(() => {
+        setChecked(true);
+        setRound((r) => r + 1);
+      })
+      .catch(() => {});
   useEffect(() => {
     if (connected && !asked.current) {
       asked.current = true;
-      getAvailablePurchases()
-        .then(() => setChecked(true))
-        .catch(() => {});
+      recheck();
     }
-  }, [connected, getAvailablePurchases]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected]);
+  // アプリに戻ってきたときも確かめ直す（開いたまま期限が切れた・解約した・プランが変わった場合）
+  useEffect(() => {
+    if (!connected) return;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') recheck();
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected]);
   useEffect(() => {
     if (!checked) return;
     const n = activeOshis(availablePurchases);
     update((d) => withPlus(d, n));
-  }, [checked, availablePurchases, update]);
+  }, [checked, round, availablePurchases, update]);
   return null;
 }
 
@@ -58,15 +74,23 @@ export type PlusPlan = {
 };
 
 export function usePlusShop() {
-  const { update } = useStore();
+  const { update, data } = useStore();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // 購入が届いた時点の加入プラン（下げたのか上げたのかで案内を変える）
+  const currentRef = useRef<number | undefined>(undefined);
+  const currentOshis = data.plus ? data.plusOshis : undefined;
+  useEffect(() => {
+    currentRef.current = currentOshis;
+  }, [currentOshis]);
   const iap = useIAP({
     onPurchaseSuccess: async (purchase) => {
       const n = tierOshis(purchase.productId);
       if (!n) return;
+      const current = currentRef.current;
+      // 上のプランへはすぐ反映。下のプランへは今の期間が終わるまで今のまま（確かめ直しで切り替わる）
       update((d) => ((d.plusOshis ?? 0) >= n ? d : withPlus(d, n)));
-      setMessage(`推しを${n}人まで登録できるようになりました。ありがとうございます！`);
+      setMessage(planChangeMessage(n, current));
       setBusy(false);
       await iap.finishTransaction({ purchase, isConsumable: false }).catch(() => {});
     },
