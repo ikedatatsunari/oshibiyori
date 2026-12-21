@@ -3,21 +3,47 @@
 /** 販売中か。false の間は購入画面を「制作中」にし、App Store への問い合わせもしない（2026-12-21 ユーザー決定: 1.1.0 から販売する） */
 export const PLUS_ON_SALE = true;
 
-export const PLUS_MONTHLY = 'jp.oshikinenbi.app.plus.monthly';
-export const PLUS_YEARLY = 'jp.oshikinenbi.app.plus.yearly';
-export const PLUS_SKUS = [PLUS_MONTHLY, PLUS_YEARLY];
+/**
+ * Plus のプラン（2026-12-21 ユーザー決定: 月額の3段階。無制限のプランは作らない）
+ * 同じサブスクリプショングループに入れ、上のプランへの変更・下のプランへの変更は App Store が処理する。
+ * 値段は App Store Connect で付ける（目安: 10人 月160円、20人 月300円、30人 月480円）。画面には App Store の値段をそのまま出す。
+ */
+export const PLUS_TIERS = [
+  { sku: 'jp.oshikinenbi.app.plus.oshi10', oshis: 10, yen: 160 },
+  { sku: 'jp.oshikinenbi.app.plus.oshi20', oshis: 20, yen: 300 },
+  { sku: 'jp.oshikinenbi.app.plus.oshi30', oshis: 30, yen: 480 },
+] as const;
+export const PLUS_SKUS: string[] = PLUS_TIERS.map((t) => t.sku);
+/** いちばん上のプランの人数 */
+export const PLUS_MAX_OSHIS = Math.max(...PLUS_TIERS.map((t) => t.oshis));
+
+/** そのプランで登録できる推しの数（Plus の商品でなければ undefined） */
+export function tierOshis(sku: string): number | undefined {
+  return PLUS_TIERS.find((t) => t.sku === sku)?.oshis;
+}
+
+/** 有効な購読の商品IDから、使えるいちばん大きいプランの人数を出す（なければ undefined） */
+export function oshisFromSkus(skus: readonly string[]): number | undefined {
+  const n = skus.map(tierOshis).filter((x): x is number => typeof x === 'number');
+  return n.length ? Math.max(...n) : undefined;
+}
+
+/** いま登録できる推しの上限（無料は FREE_OSHIS、Plus はプランの人数） */
+export function oshiLimit(plusOshis?: number | null): number {
+  return plusOshis && plusOshis > FREE_OSHIS ? plusOshis : FREE_OSHIS;
+}
 
 /**
  * Plus 向けに作った遠征モード・割り勘精算を出すか。
  * 2026-12-21 ユーザー決定: Plus は最初は推しの登録上限の解除だけ。ほかの機能は付けない（遠征・割り勘は今回は出さない）
  */
 export const PLUS_EXTRAS = false;
-/** 無料で登録できる推しの数（同梱のサンプル推しは数えない）。Plus は無制限 */
+/** 無料で登録できる推しの数（同梱のサンプル推しは数えない）。Plus はプランの人数まで */
 export const FREE_OSHIS = 2;
 
-/** Plus の特典（2026-12-21 ユーザー決定: 最初は推しの登録上限の解除だけ） */
+/** Plus の特典（2026-12-21 ユーザー決定: 推しの登録数を増やすことだけ） */
 export const PLUS_FEATURES: { icon: string; title: string; body: string }[] = [
-  { icon: '💞', title: '推しを無制限に登録', body: `無料版は${FREE_OSHIS}人まで。Plus なら何人でも登録できます` },
+  { icon: '💞', title: '推しの登録数を増やす', body: `無料版は${FREE_OSHIS}人まで。Plus なら10人・20人・30人の3つのプランから選べます` },
 ];
 
 /** 無料体験の長さ（App Store の「お試しオファー」から作る）。無料体験でなければ null */
@@ -36,12 +62,4 @@ export function trialLabel(offer?: { paymentMode?: string | null; period?: { uni
     default:
       return null;
   }
-}
-
-/** 年額プランの「月あたり」と「何か月分おトク」。円で値段が取れたときだけ（取れなければ null） */
-export function yearlyDeal(monthly?: number | null, yearly?: number | null): { perMonth: number; savedMonths: number } | null {
-  if (!yearly || yearly <= 0) return null;
-  const perMonth = Math.floor(yearly / 12);
-  const savedMonths = monthly && monthly > 0 ? Math.floor((monthly * 12 - yearly) / monthly) : 0;
-  return { perMonth, savedMonths: Math.max(0, savedMonths) };
 }

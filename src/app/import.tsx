@@ -10,7 +10,7 @@ import { CHARA } from '@/lib/chara';
 import { ensurePermission } from '@/lib/notifications';
 import { importOshibana, type ImportResult } from '@/lib/oshibana-import';
 import { capIncluded, oshisLeft } from '@/lib/oshi-limit';
-import { FREE_OSHIS, PLUS_ON_SALE } from '@/lib/plus';
+import { PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit } from '@/lib/plus';
 import { storeOshiPhoto } from '@/lib/photos';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -23,8 +23,8 @@ export default function ImportScreen() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
   // 無料版の上限まで。すでに登録している推しはそのまま（減らさない）
-  const room = oshisLeft(data.oshis, data.plus, CHARA.id);
-  const limited = Number.isFinite(room);
+  const room = oshisLeft(data.oshis, data.plus ? data.plusOshis : undefined, CHARA.id);
+  const limit = oshiLimit(data.plus ? data.plusOshis : undefined);
 
   const pick = async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'public.zip-archive', '*/*'], copyToCacheDirectory: true });
@@ -92,7 +92,7 @@ export default function ImportScreen() {
   };
 
   const selected = result?.oshis.filter((o) => o.include).length ?? 0;
-  const over = limited && selected > room;
+  const over = selected > room;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
@@ -143,17 +143,17 @@ export default function ImportScreen() {
               ))}
             </Card>
           ))}
-          {limited && result.oshis.length > room ? (
+          {result.oshis.length > room ? (
             <Card style={{ gap: 8 }}>
               <Text style={{ color: T.text, fontWeight: '800' }}>
-                {room > 0 ? `無料版では、あと${room}人まで取り込めます` : `無料版で登録できる推し（${FREE_OSHIS}人）に達しています`}
+                {room > 0 ? `いまのプランでは、あと${room}人まで取り込めます` : `いまのプランで登録できる推し（${limit}人）に達しています`}
               </Text>
               <Text style={s.sub}>
                 {room > 0 ? '取り込む推しを選んでください。' : ''}
-                {PLUS_ON_SALE ? 'Plus にすると、もっとたくさん取り込めます。' : ''}
+                {PLUS_ON_SALE && limit < PLUS_MAX_OSHIS ? 'Plus のプランを上げると、もっと取り込めます。' : ''}
                 すでに登録している推しは、そのまま残ります。
               </Text>
-              {PLUS_ON_SALE ? <Button title="Plus を見る" kind="secondary" onPress={() => router.push('/plus')} /> : null}
+              {PLUS_ON_SALE && limit < PLUS_MAX_OSHIS ? <Button title="Plus を見る" kind="secondary" onPress={() => router.push('/plus')} /> : null}
             </Card>
           ) : null}
           {result.oshis.length > 0 ? (

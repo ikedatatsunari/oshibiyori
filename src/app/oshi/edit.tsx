@@ -8,7 +8,7 @@ import { ensurePermission } from '@/lib/notifications';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
 import { CHARA } from '@/lib/chara';
 import { canAddOshi, countedOshis } from '@/lib/oshi-limit';
-import { FREE_OSHIS, PLUS_ON_SALE } from '@/lib/plus';
+import { FREE_OSHIS, PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit } from '@/lib/plus';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -17,23 +17,32 @@ export default function EditOshi() {
   const existing = useOshi(id);
   const { data } = useStore();
   // 開いたときに一度だけ判定する（登録した直後に案内へ切り替わらないように）
-  const [blocked] = useState(() => !existing && !canAddOshi(data.oshis, data.plus, CHARA.id));
+  const [blocked] = useState(() => !existing && !canAddOshi(data.oshis, data.plus ? data.plusOshis : undefined, CHARA.id));
   return blocked ? <OshiLimitNotice /> : <EditOshiForm />;
 }
 
-/** 無料版で推しの上限に達したときの案内（登録済みの推しはそのまま。追加だけ止める） */
+/** 推しの上限に達したときの案内（登録済みの推しはそのまま。追加だけ止める） */
 function OshiLimitNotice() {
   const { data } = useStore();
-  const over = countedOshis(data.oshis, CHARA.id) > FREE_OSHIS;
+  const plusOshis = data.plus ? data.plusOshis : undefined;
+  const limit = oshiLimit(plusOshis);
+  const over = countedOshis(data.oshis, CHARA.id) > limit;
+  const top = limit >= PLUS_MAX_OSHIS;
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { alignItems: 'stretch', paddingTop: 32, gap: 16 }]}>
       <View style={{ alignItems: 'center', gap: 10 }}>
         <Text style={{ fontSize: 56 }}>💞</Text>
-        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>無料版で登録できる推しは{FREE_OSHIS}人までです</Text>
+        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>
+          {plusOshis ? `いまのプランで登録できる推しは${limit}人までです` : `無料版で登録できる推しは${FREE_OSHIS}人までです`}
+        </Text>
         <Text style={[s.sub, { textAlign: 'center', lineHeight: 20 }]}>
-          {PLUS_ON_SALE
-            ? '推し日和 Plus なら、推しを何人でも登録できます。'
-            : '推しを何人でも登録できる「推し日和 Plus」を、次のバージョンでご用意します。'}
+          {!PLUS_ON_SALE
+            ? '推しをもっと登録できる「推し日和 Plus」を、次のバージョンでご用意します。'
+            : top
+              ? `${PLUS_MAX_OSHIS}人がいちばん上のプランです。ほかの推しを削除すると、新しい推しを追加できます。`
+              : plusOshis
+                ? `上のプランに変えると、推しを最大${PLUS_MAX_OSHIS}人まで登録できます。`
+                : `推し日和 Plus なら、10人・20人・${PLUS_MAX_OSHIS}人のプランから選べます。`}
         </Text>
       </View>
       <Card style={{ gap: 6 }}>
@@ -42,8 +51,8 @@ function OshiLimitNotice() {
         {over ? <Text style={{ color: T.text, fontSize: 13 }}>・これまでに登録した推しは、そのまま使えます</Text> : null}
         <Text style={{ color: T.text, fontSize: 13 }}>・登録済みの推しの編集はいつでもできます</Text>
       </Card>
-      <Button title={PLUS_ON_SALE ? 'Plus を見る' : 'Plus について見る'} onPress={() => router.replace('/plus')} />
-      <Button title="もどる" kind="secondary" onPress={() => router.back()} />
+      {top && PLUS_ON_SALE ? null : <Button title={PLUS_ON_SALE ? (plusOshis ? 'プランを見る' : 'Plus を見る') : 'Plus について見る'} onPress={() => router.replace('/plus')} />}
+      <Button title="もどる" kind={top && PLUS_ON_SALE ? 'primary' : 'secondary'} onPress={() => router.back()} />
     </ScrollView>
   );
 }

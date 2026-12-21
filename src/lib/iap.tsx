@@ -1,20 +1,31 @@
 import { isEligibleForIntroOfferIOS, useIAP, type Purchase } from 'expo-iap';
 import { useEffect, useRef, useState } from 'react';
 
-import { PLUS_SKUS, trialLabel } from './plus';
+import { PLUS_SKUS, oshisFromSkus, tierOshis, trialLabel } from './plus';
 import { useStore } from './store';
+import type { AppData } from './types';
 
-const active = (list: Purchase[]) => list.some((p) => PLUS_SKUS.includes(p.productId));
+/** 有効な購読から、加入中のプランの人数を出す（なければ undefined） */
+const activeOshis = (list: Purchase[]) => oshisFromSkus(list.map((p) => p.productId));
+
+/** 加入状態を保存する（変わったときだけ） */
+const withPlus = (d: AppData, oshis: number | undefined): AppData =>
+  d.plusOshis === oshis && d.plus === !!oshis ? d : { ...d, plus: !!oshis, plusOshis: oshis };
 
 /** 起動時に有効な購読を確認する。確認できたときだけ状態を更新（オフラインでは変えない） */
 export function PlusSync() {
   const { update } = useStore();
-  // 購入の途中でアプリが閉じた・自動更新が届いたときも、ここで受け取って完了させる
+  // 購入の途中でアプリが閉じた・自動更新・プランの変更が届いたときも、ここで受け取って完了させ、加入状態を確かめ直す
   const { connected, getAvailablePurchases, availablePurchases, finishTransaction } = useIAP({
     onPurchaseSuccess: async (purchase) => {
-      if (!PLUS_SKUS.includes(purchase.productId)) return;
-      update((d) => (d.plus ? d : { ...d, plus: true }));
+      const n = tierOshis(purchase.productId);
+      if (!n) return;
+      // 上のプランに変えたときはすぐ反映（下のプランへの変更は、確かめ直しで反映）
+      update((d) => ((d.plusOshis ?? 0) >= n ? d : withPlus(d, n)));
       await finishTransaction({ purchase, isConsumable: false }).catch(() => {});
+      getAvailablePurchases()
+        .then(() => setChecked(true))
+        .catch(() => {});
     },
   });
   const asked = useRef(false);
@@ -29,8 +40,8 @@ export function PlusSync() {
   }, [connected, getAvailablePurchases]);
   useEffect(() => {
     if (!checked) return;
-    const on = active(availablePurchases);
-    update((d) => (d.plus === on ? d : { ...d, plus: on }));
+    const n = activeOshis(availablePurchases);
+    update((d) => withPlus(d, n));
   }, [checked, availablePurchases, update]);
   return null;
 }
@@ -39,9 +50,8 @@ export type PlusPlan = {
   id: string;
   /** 表示用の値段（App Store の表記そのまま） */
   price: string;
-  /** 値段の数値（円で比べる用。取れないときは undefined） */
-  amount?: number;
-  currency?: string;
+  /** このプランで登録できる推しの数 */
+  oshis: number;
   title: string;
   /** 無料体験の長さ（例「7日間」）。無料体験がない・対象外なら undefined */
   trial?: string;
@@ -53,9 +63,10 @@ export function usePlusShop() {
   const [message, setMessage] = useState<string | null>(null);
   const iap = useIAP({
     onPurchaseSuccess: async (purchase) => {
-      if (!PLUS_SKUS.includes(purchase.productId)) return;
-      update((d) => ({ ...d, plus: true }));
-      setMessage('Plus が使えるようになりました。ありがとうございます！');
+      const n = tierOshis(purchase.productId);
+      if (!n) return;
+      update((d) => ((d.plusOshis ?? 0) >= n ? d : withPlus(d, n)));
+      setMessage(`推しを${n}人まで登録できるようになりました。ありがとうございます！`);
       setBusy(false);
       await iap.finishTransaction({ purchase, isConsumable: false }).catch(() => {});
     },
@@ -72,7 +83,8 @@ export function usePlusShop() {
   }, [iap.connected]);
 
   useEffect(() => {
-    if (active(iap.availablePurchases)) update((d) => (d.plus ? d : { ...d, plus: true }));
+    const n = activeOshis(iap.availablePurchases);
+    if (n) update((d) => ((d.plusOshis ?? 0) === n ? d : withPlus(d, n)));
   }, [iap.availablePurchases, update]);
 
   // 無料体験は、はじめて購読する人だけ。対象外の人に「無料で試す」と出さないよう App Store に確かめる
@@ -95,8 +107,7 @@ export function usePlusShop() {
     if (!p) return [];
     const offer = p.subscriptionOffers?.find((o) => o.paymentMode === 'free-trial');
     const trial = eligible ? trialLabel(offer) ?? undefined : undefined;
-    const amount = typeof p.price === 'number' ? p.price : undefined;
-    return [{ id, price: p.displayPrice, amount, currency: p.currency, title: p.title, trial }];
+    return [{ id, price: p.displayPrice, oshis: tierOshis(id) ?? 0, title: p.title, trial }];
   });
 
   return {

@@ -233,6 +233,8 @@ export type AppData = {
   lives?: Live[];
   /** Plus 加入中か（購入履歴から更新） */
   plus?: boolean;
+  /** 加入中の Plus プランで登録できる推しの数（10・20・30。購入履歴から更新、未加入なら undefined） */
+  plusOshis?: number;
   /** 無料お試しの使用回数 */
   plusTries?: Partial<Record<'itabag' | 'trade', number>>;
   todos?: Todo[];
