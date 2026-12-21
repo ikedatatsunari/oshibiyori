@@ -9,12 +9,14 @@ export const PLUS_SKUS = [PLUS_MONTHLY, PLUS_YEARLY];
 
 /** 無料で使える上限 */
 export const FREE_LIVES = 3;
+/** 無料で登録できる推しの数（同梱のサンプル推しは数えない）。Plus は無制限 */
+export const FREE_OSHIS = 2;
 export const FREE_TRIES = 1;
 
-export type PlusFeature = 'itabag' | 'trade' | 'live' | 'trip';
+export type PlusFeature = 'oshis' | 'trade' | 'live' | 'trip';
 
 export const PLUS_FEATURES: { icon: string; title: string; body: string }[] = [
-  { icon: '👜', title: '痛バ配置シミュレーター', body: '缶バッジを並べて配置を試し、画像で保存' },
+  { icon: '💞', title: '推しを無制限に登録', body: `無料版は${FREE_OSHIS}人まで。Plus なら何人でも登録できます` },
   { icon: '🔁', title: '求・譲画像メーカー', body: 'グッズから交換募集の画像をワンタップで' },
   { icon: '🎤', title: 'ライブ参戦記録', body: 'セトリ・座席・同行者・感想を何公演でも' },
   { icon: '🧳', title: '遠征モード', body: '予定表・持ち物チェック・前日のお知らせ' },

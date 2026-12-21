@@ -7,7 +7,6 @@ import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'r
 import { captureRef } from 'react-native-view-shot';
 
 import { Button, Chip, Label, s } from '@/components/ui';
-import { usePlusGate } from '@/lib/iap';
 import { autoFill, filledCount, slotPoints, usage } from '@/lib/itabag';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -73,7 +72,6 @@ export default function ItabagScreen() {
   const pts = slotPoints(bag.shape, bag.size);
   const slots = pts.map((_, i) => bag.slots[i] ?? null);
   const [sel, setSel] = useState<number | null>(null);
-  const gate = usePlusGate();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const set = (p: Partial<Itabag>) => update((d) => ({ ...d, itabag: { ...bag, slots, ...p } }));
   const used = usage(slots);
@@ -91,7 +89,6 @@ export default function ItabagScreen() {
   };
 
   const save = async () => {
-    if (!gate.tryUse('itabag')) return;
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) {
@@ -192,7 +189,7 @@ export default function ItabagScreen() {
           <Button title="自動で並べる" kind="secondary" onPress={() => relayout({})} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button title={gate.plus ? '画像で保存' : '画像で保存（Plus）'} onPress={save} />
+          <Button title="画像で保存" onPress={save} />
         </View>
       </View>
     </ScrollView>

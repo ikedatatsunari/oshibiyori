@@ -93,7 +93,7 @@ export function usePlusGate() {
   const plus = !!data.plus;
   return {
     plus,
-    tryUse: (f: 'itabag' | 'trade'): boolean => {
+    tryUse: (f: 'trade'): boolean => {
       if (plus) return true;
       const used = data.plusTries?.[f] ?? 0;
       if (used < FREE_TRIES) {
