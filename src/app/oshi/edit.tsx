@@ -13,6 +13,12 @@ import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 export default function EditOshi() {
+  const { ready } = useStore();
+  // 保存データを読み終える前には上限を判定しない
+  return ready ? <EditOshiGate /> : null;
+}
+
+function EditOshiGate() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useOshi(id);
   const { data } = useStore();
