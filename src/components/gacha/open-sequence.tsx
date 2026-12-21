@@ -1,8 +1,8 @@
-// 開封演出：光が集まる → 光の柱・衝撃波・放射光・光の粒 → カードが返る。10回は結果を1枚ずつめくる
+// 開封演出：光が集まる → 光の柱・衝撃波・放射光・光の粒 → カードが裏から表に返る。10回は裏向きに並べて1枚ずつめくる
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,13 +14,49 @@ import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type Gach
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const RAINBOW = ['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF'];
+const BACK_GLOW = '#6CC4FF';
 
 /** 写真が白く飛ばないように、ホロを弱めるアイテム */
 export function holoFor(t: string) {
   return t === 'frame' ? 1 : t === 'sticker' ? 0.9 : 0.5;
 }
 
+/** レア度の光の色（URは虹の代わりに薄紫） */
+function glowOf(r: GachaRarity) {
+  return r === 3 ? '#E9D8FF' : GACHA_RARITIES[r].glow;
+}
+
 type Phase = 'charge' | 'burst' | 'reveal' | 'list';
+
+/**
+ * 裏 → 表にめくる。v は 0（裏）→ 0.5（真横）→ 1（表）。1を少し越えると表が行き過ぎて戻る（ばねの揺れ）。
+ * 表と裏はそれぞれ「台」に入った1枚の層なので、めくっている途中も絵が欠けない。
+ */
+function FlipFaces({ v, w, h, back, front }: { v: Animated.Value; w: number; h: number; back: ReactNode; front: ReactNode }) {
+  const backRot = v.interpolate({ inputRange: [0, 0.5], outputRange: ['0deg', '90deg'], extrapolate: 'clamp' });
+  const frontRot = v.interpolate({ inputRange: [0.5, 1], outputRange: ['-90deg', '0deg'], extrapolateLeft: 'clamp' });
+  return (
+    <Stage3D w={w} h={h}>
+      <Animated.View
+        pointerEvents="none"
+        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0], extrapolate: 'clamp' }), transform: [{ perspective: 900 }, { rotateY: backRot }] }}>
+        {back}
+      </Animated.View>
+      <Animated.View
+        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }), transform: [{ perspective: 900 }, { rotateY: frontRot }] }}>
+        {front}
+      </Animated.View>
+    </Stage3D>
+  );
+}
+
+/** 裏 → 表のめくり（前半は速く、後半はばねで少し行き過ぎて止まる） */
+function flipAnim(v: Animated.Value, fast = false) {
+  return Animated.sequence([
+    Animated.timing(v, { toValue: 0.5, duration: fast ? 140 : 200, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+    Animated.spring(v, { toValue: 1, friction: fast ? 7 : 6, tension: fast ? 90 : 60, useNativeDriver: true }),
+  ]);
+}
 
 /** 開封ごとに key を変えて作り直す */
 export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]; oshi?: GachaOshi; onClose: () => void }) {
@@ -39,7 +75,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   const [rays] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
   const [label] = useState(() => new Animated.Value(0));
+  const [backOut] = useState(() => new Animated.Value(0));
+  const [shake] = useState(() => new Animated.Value(0));
   const [flip] = useState(() => new Animated.Value(0));
+  const [after1] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(0));
 
   const after = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms));
   const clear = () => {
@@ -47,19 +87,31 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     timers.current = [];
   };
 
+  // SSR以上は画面がゆれる
+  const doShake = (strong: boolean) => {
+    const a = strong ? 9 : 5;
+    shake.setValue(0);
+    Animated.sequence(
+      [a, -a, a * 0.7, -a * 0.6, a * 0.35, -a * 0.2, 0].map((toValue) => Animated.timing(shake, { toValue, duration: 45, easing: Easing.linear, useNativeDriver: true })),
+    ).start();
+  };
+
   const explode = () => {
     setPhase('burst');
     sfx('burst');
     if (best === 3) sfx('ur', 0.9);
     Haptics.notificationAsync(best >= 2 ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    flash.setValue(0.6);
+    if (best >= 2) doShake(best === 3);
+    flash.setValue(best >= 2 ? 0.75 : 0.55);
     Animated.parallel([
       Animated.timing(flash, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(backOut, { toValue: 1, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.timing(wave, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.timing(burst, { toValue: 1, duration: 1300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.spring(label, { toValue: 1, friction: 5, tension: 70, useNativeDriver: true }),
+      Animated.spring(label, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
     ]).start();
-    after(1500, reveal);
+    // Rは大きな文字を出さずに早めにめくる
+    after(best === 0 ? 650 : best === 1 ? 1150 : 1500, reveal);
   };
 
   const reveal = () => {
@@ -68,8 +120,13 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
       return;
     }
     setPhase('reveal');
-    sfx('reveal');
-    Animated.spring(flip, { toValue: 1, friction: 7, tension: 50, useNativeDriver: true }).start();
+    sfx('flip', 0.6);
+    flipAnim(flip).start();
+    after(260, () => {
+      sfx('reveal');
+      if (one.item.rarity >= 2) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    });
+    after(320, () => Animated.timing(after1, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start());
   };
 
   useEffect(() => {
@@ -80,6 +137,12 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     Animated.timing(charge, { toValue: 1, duration: 1400, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     Animated.loop(Animated.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true })).start();
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    ).start();
     after(1400, explode);
     return clear;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,24 +156,32 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     else {
       setPhase('reveal');
       flip.setValue(1);
+      after1.setValue(1);
     }
   };
 
   const cw = Math.min(width * 0.72, 320);
+  const ch = cw * CARD_RATIO;
   const glow = phase === 'charge' ? hint : best === 3 ? '#FFFFFF' : GACHA_RARITIES[best].glow;
   const one = results[0];
+  const oneGlow = glowOf(one.item.rarity);
+  const shakeY = shake.interpolate({ inputRange: [-10, 10], outputRange: [4, -4] });
 
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#020815' }}>
-        <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
-        <View style={[fill, { backgroundColor: '#020815', opacity: phase === 'charge' ? 0.7 : 0.45 }]} />
+        <Animated.View style={[fill, { transform: [{ translateX: shake }, { translateY: shakeY }, { scale: 1.03 }] }]}>
+          <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
+        </Animated.View>
+        <View pointerEvents="none" style={[fill, { backgroundColor: '#020815', opacity: phase === 'charge' ? 0.7 : 0.45 }]} />
+        {/* 上下を暗く落として真ん中に目を集める */}
+        <LinearGradient pointerEvents="none" colors={['#020815E6', '#02081500', '#02081500', '#020815F0']} locations={[0, 0.28, 0.7, 1]} style={fill} />
 
         {/* 放射光（回転） */}
         {phase !== 'charge' && phase !== 'list' ? (
           <Animated.View
             pointerEvents="none"
-            style={{ position: 'absolute', left: width / 2 - height, top: height / 2 - height, width: height * 2, height: height * 2, opacity: 0.38, transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+            style={{ position: 'absolute', left: width / 2 - height, top: height / 2 - height, width: height * 2, height: height * 2, opacity: phase === 'reveal' ? (one.item.rarity >= 2 ? 0.34 : 0.18) : 0.4, transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
             {Array.from({ length: 12 }, (_, i) => (
               <View key={i} style={{ position: 'absolute', left: height - 18, top: 0, width: 36, height: height, transformOrigin: 'bottom', transform: [{ rotate: `${i * 30}deg` }] }}>
                 <LinearGradient colors={[`${best === 3 ? RAINBOW[i % 5] : glow}00`, `${best === 3 ? RAINBOW[i % 5] : glow}88`]} style={{ flex: 1 }} />
@@ -121,7 +192,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
         {/* 光の柱 */}
         {phase === 'burst' || phase === 'reveal' ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - cw * 0.45, width: cw * 0.9, top: 0, bottom: 0, opacity: burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.6, 0.22] }) }}>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - cw * 0.45, width: cw * 0.9, top: 0, bottom: 0, opacity: burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.6, 0.18] }) }}>
             <LinearGradient colors={[`${glow}00`, `${glow}99`, '#FFFFFFBB', `${glow}99`, `${glow}00`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
           </Animated.View>
         ) : null}
@@ -136,41 +207,38 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
                   position: 'absolute',
                   left: width / 2,
                   top: height / 2,
-                  width: p.s,
-                  height: p.s,
-                  borderRadius: p.s,
-                  backgroundColor: glow,
-                  shadowColor: glow,
-                  shadowOpacity: 1,
-                  shadowRadius: 6,
                   opacity: charge.interpolate({ inputRange: [0, 0.2, 0.9, 1], outputRange: [0, 1, 1, 0] }),
                   transform: [
                     { translateX: charge.interpolate({ inputRange: [0, 1], outputRange: [Math.cos(p.a) * p.r * width, 0] }) },
                     { translateY: charge.interpolate({ inputRange: [0, 1], outputRange: [Math.sin(p.a) * p.r * width, 0] }) },
                   ],
+                }}>
+                <Spark s={p.s} color={glow} star={i % 4 === 0} />
+              </Animated.View>
+            ))
+          : null}
+
+        {/* 衝撃波（二重） */}
+        {phase === 'burst' || phase === 'reveal'
+          ? [0, 1].map((k) => (
+              <Animated.View
+                key={`w${k}`}
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: width / 2 - 100,
+                  top: height / 2 - 100,
+                  width: 200,
+                  height: 200,
+                  borderRadius: 100,
+                  borderWidth: k ? 2 : 6,
+                  borderColor: k ? '#FFFFFF' : glow,
+                  opacity: wave.interpolate({ inputRange: [0, 1], outputRange: [k ? 0.8 : 1, 0] }),
+                  transform: [{ scale: wave.interpolate({ inputRange: [0, 1], outputRange: [0.2, k ? 2.6 : 4] }) }],
                 }}
               />
             ))
           : null}
-
-        {/* 衝撃波 */}
-        {phase === 'burst' || phase === 'reveal' ? (
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: width / 2 - 100,
-              top: height / 2 - 100,
-              width: 200,
-              height: 200,
-              borderRadius: 100,
-              borderWidth: 6,
-              borderColor: glow,
-              opacity: wave.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-              transform: [{ scale: wave.interpolate({ inputRange: [0, 1], outputRange: [0.2, 4] }) }],
-            }}
-          />
-        ) : null}
 
         {/* 飛び散る光の粒 */}
         {phase === 'burst' || phase === 'reveal'
@@ -182,21 +250,19 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
                   position: 'absolute',
                   left: width / 2,
                   top: height / 2,
-                  width: p.s * 1.3,
-                  height: p.s * 1.3,
-                  borderRadius: p.s,
-                  backgroundColor: best === 3 ? RAINBOW[i % 5] : i % 3 ? glow : '#FFFFFF',
                   opacity: burst.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 1, 0] }),
                   transform: [
                     { translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(p.a) * p.r * width * 1.3] }) },
                     { translateY: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(p.a) * p.r * width * 1.3 + 60] }) },
+                    { rotate: burst.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(i % 2 ? 1 : -1) * 160}deg`] }) },
                   ],
-                }}
-              />
+                }}>
+                <Spark s={p.s * 1.3} color={best === 3 ? RAINBOW[i % 5] : i % 3 ? glow : '#FFFFFF'} star={i % 3 === 0} />
+              </Animated.View>
             ))
           : null}
 
-        {/* 中央：裏面 → カード */}
+        {/* 中央：裏面（光がはじけると大きくなって消える） */}
         {phase === 'charge' || phase === 'burst' ? (
           <View style={[fill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
             <Animated.View
@@ -204,8 +270,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
                 shadowColor: glow,
                 shadowOpacity: 1,
                 shadowRadius: 20,
-                transform: [{ scale: charge.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 0.9, 1.05] }) }, { rotate: charge.interpolate({ inputRange: [0, 0.8, 0.85, 0.9, 0.95, 1], outputRange: ['0deg', '0deg', '-2deg', '2deg', '-2deg', '0deg'] }) }],
-                opacity: phase === 'burst' ? 0 : 1,
+                opacity: backOut.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                transform: [
+                  { scale: Animated.add(charge.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 0.9, 1.05] }), backOut.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] })) },
+                  { rotate: charge.interpolate({ inputRange: [0, 0.8, 0.85, 0.9, 0.95, 1], outputRange: ['0deg', '0deg', '-2deg', '2deg', '-2deg', '0deg'] }) },
+                ],
               }}>
               <View style={{ width: cw * 0.8, height: cw * 0.8 * CARD_RATIO }}>
                 <FlatCard w={cw * 0.8} h={cw * 0.8 * CARD_RATIO}>
@@ -216,19 +285,25 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
           </View>
         ) : null}
 
-        {/* レア度の大きな文字 */}
-        {phase === 'burst' ? (
+        {/* レア度の大きな文字（SR以上）。帯の上に出す */}
+        {phase === 'burst' && best >= 1 ? (
           <View style={[fill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
+            <Animated.View style={{ position: 'absolute', left: 0, right: 0, height: 118, opacity: label.interpolate({ inputRange: [0, 1], outputRange: [0, 0.9] }), transform: [{ scaleX: label }] }}>
+              <LinearGradient colors={['#00000000', `${glow === '#FFFFFF' ? '#C49CFF' : glow}66`, '#00000099', `${glow === '#FFFFFF' ? '#C49CFF' : glow}66`, '#00000000']} locations={[0, 0.15, 0.5, 0.85, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+              <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1.5, backgroundColor: `${glow}CC` }} />
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1.5, backgroundColor: `${glow}CC` }} />
+            </Animated.View>
             <Animated.Text
               style={{
                 fontSize: 84,
                 fontWeight: '900',
                 fontStyle: 'italic',
+                letterSpacing: 4,
                 color: '#FFFFFF',
                 textShadowColor: glow === '#FFFFFF' ? '#C49CFF' : glow,
-                textShadowRadius: 24,
+                textShadowRadius: 22,
                 opacity: label,
-                transform: [{ scale: label.interpolate({ inputRange: [0, 1], outputRange: [2.4, 1] }) }],
+                transform: [{ scale: label.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }],
               }}>
               {GACHA_RARITIES[best].label}
             </Animated.Text>
@@ -237,21 +312,55 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
         {/* 1回の結果 */}
         {phase === 'reveal' ? (
-          <View style={[fill, { alignItems: 'center', justifyContent: 'center', gap: 18 }]}>
-            <Stage3D>
-              <Animated.View style={{ transform: [{ perspective: 900 }, { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
-                <HoloCard w={cw} h={cw * CARD_RATIO} rarity={one.item.rarity} holo={holoFor(one.item.type)}>
-                  <GachaItemView item={one.item} oshi={oshi} w={cw} />
-                </HoloCard>
-              </Animated.View>
-            </Stage3D>
-            <ItemCaption result={one} />
-            <Text style={{ color: '#BFE3FF', fontSize: 12 }}>カードをなぞると傾きます</Text>
+          <View collapsable={false} style={[fill, { alignItems: 'center', justifyContent: 'center', gap: 18 }]}>
+            <View style={{ width: cw, height: ch }}>
+              {/* 後ろの光（SR以上）。カードと同じ形の板を後ろに置き、その影をにじませてふちを光らせる */}
+              {one.item.rarity >= 1 ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    left: 2,
+                    top: 2,
+                    width: cw - 4,
+                    height: ch - 4,
+                    borderRadius: cw * 0.05,
+                    backgroundColor: oneGlow,
+                    shadowColor: oneGlow,
+                    shadowOpacity: 1,
+                    shadowRadius: one.item.rarity >= 2 ? 30 : 18,
+                    opacity: Animated.multiply(after1, pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0.95] })),
+                  }}
+                />
+              ) : null}
+              <FlipFaces
+                v={flip}
+                w={cw}
+                h={ch}
+                back={
+                  <FlatCard w={cw} h={ch}>
+                    <CardBack w={cw} oshi={oshi} glow={oneGlow} />
+                  </FlatCard>
+                }
+                front={
+                  <HoloCard w={cw} h={ch} rarity={one.item.rarity} holo={holoFor(one.item.type)}>
+                    <GachaItemView item={one.item} oshi={oshi} w={cw} />
+                    <Sweep v={after1} w={cw} h={ch} />
+                  </HoloCard>
+                }
+              />
+              {/* きらめき（SSR以上） */}
+              {one.item.rarity >= 2 ? <Twinkles w={cw} h={ch} color={oneGlow} v={after1} rainbow={one.item.rarity === 3} /> : null}
+            </View>
+            <Animated.View style={{ alignItems: 'center', gap: 18, opacity: after1, transform: [{ translateY: after1.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+              <ItemCaption result={one} />
+              <Text style={{ color: '#BFE3FF', fontSize: 12 }}>カードをなぞると傾きます</Text>
+            </Animated.View>
           </View>
         ) : null}
 
         {/* 10回の結果 */}
-        {phase === 'list' ? <ResultGrid results={results} oshi={oshi} top={insets.top + 70} onOpen={setZoom} /> : null}
+        {phase === 'list' ? <ResultGrid results={results} oshi={oshi} top={insets.top + 56} bottom={insets.bottom + 90} onOpen={setZoom} /> : null}
 
         {/* 閃光 */}
         <Animated.View pointerEvents="none" style={[fill, { backgroundColor: best === 3 ? '#FFFFFF' : glow, opacity: flash }]} />
@@ -277,6 +386,80 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   );
 }
 
+/** 光の粒。star なら四方に光る星形（✦） */
+function Spark({ s, color, star }: { s: number; color: string; star?: boolean }) {
+  if (star) {
+    return (
+      <Text allowFontScaling={false} style={{ position: 'absolute', left: -s * 1.6, top: -s * 2.2, width: s * 3.2, textAlign: 'center', fontSize: s * 3.2, lineHeight: s * 4.4, color: '#FFFFFF', textShadowColor: color, textShadowRadius: s * 1.6 }}>
+        ✦
+      </Text>
+    );
+  }
+  return <View style={{ position: 'absolute', left: -s / 2, top: -s / 2, width: s, height: s, borderRadius: s, backgroundColor: color, shadowColor: color, shadowOpacity: 1, shadowRadius: 6 }} />;
+}
+
+/** めくれた直後にカードの上を1回だけ走る光 */
+function Sweep({ v, w, h }: { v: Animated.Value; w: number; h: number }) {
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: -h * 0.2,
+        width: w * 0.45,
+        height: h * 1.4,
+        opacity: v.interpolate({ inputRange: [0, 0.1, 0.6, 0.75], outputRange: [0, 0.85, 0.85, 0], extrapolate: 'clamp' }),
+        transform: [{ translateX: v.interpolate({ inputRange: [0, 0.7], outputRange: [-w * 0.6, w * 1.15], extrapolate: 'clamp' }) }, { rotate: '20deg' }],
+      }}>
+      <LinearGradient colors={['#FFFFFF00', '#FFFFFFCC', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+    </Animated.View>
+  );
+}
+
+/** カードのまわりでまたたく星 */
+function Twinkles({ w, h, color, v, rainbow }: { w: number; h: number; color: string; v: Animated.Value; rainbow?: boolean }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [t]);
+  return (
+    <>
+      {TWINKLE.map((p, i) => {
+        // 星ごとに光る時をずらす（0〜0.8の間で1回ずつ）
+        const a = (i / TWINKLE.length) * 0.7;
+        const inputRange = [0, a, a + 0.1, a + 0.2, 1];
+        return (
+          <Animated.View
+            key={i}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: p.x * w,
+              top: p.y * h,
+              opacity: Animated.multiply(v, t.interpolate({ inputRange, outputRange: [0.15, 0.15, 1, 0.15, 0.15] })),
+              transform: [{ scale: t.interpolate({ inputRange, outputRange: [0.5, 0.5, 1.2, 0.5, 0.5] }) }],
+            }}>
+            <Spark s={p.s} color={rainbow ? RAINBOW[i % 5] : color} star />
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
+
+const TWINKLE = [
+  { x: -0.08, y: 0.06, s: 4 },
+  { x: 1.07, y: 0.14, s: 5 },
+  { x: 0.92, y: -0.04, s: 3 },
+  { x: -0.06, y: 0.55, s: 3 },
+  { x: 1.08, y: 0.62, s: 4 },
+  { x: 0.1, y: 1.03, s: 5 },
+  { x: 0.85, y: 1.04, s: 3 },
+  { x: 0.5, y: -0.06, s: 3 },
+];
+
 function ItemCaption({ result }: { result: PullResult }) {
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
@@ -294,63 +477,164 @@ function ItemCaption({ result }: { result: PullResult }) {
   );
 }
 
-/** 10回の結果。左上から1枚ずつめくる。タップで大きく */
-function ResultGrid({ results, oshi, top, onOpen }: { results: PullResult[]; oshi?: GachaOshi; top: number; onOpen: (i: number) => void }) {
+/** 10回の結果。裏向きに並べてから左上から1枚ずつめくる。SSR以上は裏がレア度の色に光り、めくると光がはじける。タップで大きく */
+function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResult[]; oshi?: GachaOshi; top: number; bottom: number; onOpen: (i: number) => void }) {
   const { width } = useWindowDimensions();
   const gap = 8;
   const w = (width - 32 - gap * 4) / 5;
+  const h = w * CARD_RATIO;
+  const [deal] = useState(() => results.map(() => new Animated.Value(0)));
   const [flips] = useState(() => results.map(() => new Animated.Value(0)));
+  const [rings] = useState(() => results.map(() => new Animated.Value(0)));
+  const [open, setOpen] = useState<boolean[]>(() => results.map(() => false));
+  const [allOpen, setAllOpen] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const opened = useRef<boolean[]>(results.map(() => false));
+
+  const flipOne = (i: number, fast = false) => {
+    if (opened.current[i]) return;
+    opened.current[i] = true;
+    setOpen(opened.current.slice());
+    const r = results[i].item.rarity;
+    flipAnim(flips[i], fast).start();
+    if (r >= 2) {
+      rings[i].setValue(0);
+      Animated.timing(rings[i], { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      if (!fast) Haptics.impactAsync(r === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    if (!fast) sfx(r >= 2 ? 'reveal' : 'flip', r >= 2 ? 0.6 : 0.45);
+  };
+
   useEffect(() => {
+    // 配る（裏向き）
     Animated.stagger(
-      140,
-      flips.map((f, i) =>
-        Animated.timing(f, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.5)), useNativeDriver: true }),
-      ),
+      45,
+      deal.map((d) => Animated.spring(d, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true })),
     ).start();
-    const ids = results.map((_, i) => setTimeout(() => sfx(results[i].item.rarity >= 2 ? 'reveal' : 'flip', 0.5), i * 140));
+    // 1枚ずつめくる。SSR以上の前は少し間をとる
+    let t = 700;
+    results.forEach((r, i) => {
+      if (r.item.rarity >= 2) t += 260;
+      timers.current.push(setTimeout(() => flipOne(i), t));
+      t += r.item.rarity >= 2 ? 420 : 170;
+    });
+    timers.current.push(setTimeout(() => setAllOpen(true), t + 300));
+    const ids = timers.current;
     return () => ids.forEach(clearTimeout);
-  }, [flips, results]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openAll = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    sfx('flip', 0.5);
+    results.forEach((_, i) => flipOne(i, true));
+    setAllOpen(true);
+  };
 
   return (
-    <View style={{ position: 'absolute', top, left: 16, right: 16, gap: 18 }}>
-      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 20, textAlign: 'center' }}>開封結果</Text>
-      <Text style={{ color: '#BFE3FF', fontSize: 12, textAlign: 'center', marginTop: -12 }}>タップで大きく表示</Text>
+    <View style={{ position: 'absolute', top, bottom, left: 16, right: 16, gap: 18, justifyContent: 'center' }}>
+      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 20, textAlign: 'center', letterSpacing: 2 }}>開封結果</Text>
+      <Text style={{ color: '#BFE3FF', fontSize: 12, textAlign: 'center', marginTop: -12 }}>{allOpen ? 'タップで大きく表示' : 'タップでめくる'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-        {results.map((r, i) => (
-          <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${GACHA_RARITIES[r.item.rarity].label} ${r.item.name}`} onPress={() => onOpen(i)}>
-            <Animated.View
-              style={{
-                width: w,
-                height: w * CARD_RATIO,
-                shadowColor: GACHA_RARITIES[r.item.rarity].glow,
-                shadowOpacity: r.item.rarity >= 2 ? 1 : 0,
-                shadowRadius: 10,
-                opacity: flips[i].interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
-                transform: [{ perspective: 600 }, { rotateY: flips[i].interpolate({ inputRange: [0, 1], outputRange: ['90deg', '0deg'] }) }],
-              }}>
-              <FlatCard w={w} h={w * CARD_RATIO}>
-                <GachaItemView item={r.item} oshi={oshi} w={w} />
-              </FlatCard>
-              {r.isNew ? (
-                <View style={{ position: 'absolute', right: -4, top: -6, backgroundColor: '#FF5C9A', borderRadius: 5, paddingHorizontal: 4 }}>
-                  <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 9 }}>NEW</Text>
-                </View>
-              ) : null}
-            </Animated.View>
-          </Pressable>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-        {[3, 2, 1, 0].map((r) => {
-          const n = results.filter((x) => x.item.rarity === r).length;
-          return n ? (
-            <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <RarityTag r={r as GachaRarity} size={12} />
-              <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
-            </View>
-          ) : null;
+        {results.map((r, i) => {
+          const rar = r.item.rarity;
+          const g = glowOf(rar);
+          const backGlow = rar >= 2 ? g : BACK_GLOW;
+          return (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={open[i] ? `${GACHA_RARITIES[rar].label} ${r.item.name}` : `${i + 1}枚目をめくる`}
+              onPress={() => (open[i] ? onOpen(i) : flipOne(i))}>
+              <Animated.View
+                style={{
+                  width: w,
+                  height: h,
+                  opacity: deal[i],
+                  transform: [{ translateY: deal[i].interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }, { scale: deal[i].interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+                }}>
+                {/* 後ろの光（SSR以上） */}
+                {rar >= 2 ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: 1,
+                      top: 1,
+                      width: w - 2,
+                      height: h - 2,
+                      borderRadius: w * 0.08,
+                      backgroundColor: '#000',
+                      shadowColor: g,
+                      shadowOpacity: 1,
+                      shadowRadius: rar === 3 ? 12 : 9,
+                      // めくっている途中（カードが細いとき）は消す
+                      opacity: flips[i].interpolate({ inputRange: [0, 0.3, 0.38, 0.62, 0.7, 1], outputRange: [1, 1, 0, 0, 1, 1], extrapolate: 'clamp' }),
+                    }}
+                  />
+                ) : null}
+                <FlipFaces
+                  v={flips[i]}
+                  w={w}
+                  h={h}
+                  back={
+                    <FlatCard w={w} h={h}>
+                      <CardBack w={w} oshi={oshi} glow={backGlow} />
+                    </FlatCard>
+                  }
+                  front={
+                    <FlatCard w={w} h={h}>
+                      <GachaItemView item={r.item} oshi={oshi} w={w} />
+                    </FlatCard>
+                  }
+                />
+                {/* めくったときにはじける輪（SSR以上） */}
+                {rar >= 2 ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: w / 2 - w * 0.5,
+                      top: h / 2 - w * 0.5,
+                      width: w,
+                      height: w,
+                      borderRadius: w,
+                      borderWidth: 2,
+                      borderColor: rar === 3 ? '#FFFFFF' : g,
+                      opacity: rings[i].interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 1, 0] }),
+                      transform: [{ scale: rings[i].interpolate({ inputRange: [0, 1], outputRange: [0.4, 2] }) }],
+                    }}
+                  />
+                ) : null}
+                {r.isNew && open[i] ? (
+                  <Animated.View style={{ position: 'absolute', right: -4, top: -6, backgroundColor: '#FF5C9A', borderRadius: 5, paddingHorizontal: 4, opacity: flips[i].interpolate({ inputRange: [0.5, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
+                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 9 }}>NEW</Text>
+                  </Animated.View>
+                ) : null}
+              </Animated.View>
+            </Pressable>
+          );
         })}
       </View>
+      {allOpen ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {[3, 2, 1, 0].map((r) => {
+            const n = results.filter((x) => x.item.rarity === r).length;
+            return n ? (
+              <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <RarityTag r={r as GachaRarity} size={12} />
+                <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
+              </View>
+            ) : null;
+          })}
+        </View>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={openAll} style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
+          <Text style={{ color: '#FFF', fontWeight: '800' }}>すべてめくる</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
