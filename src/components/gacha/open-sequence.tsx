@@ -37,15 +37,17 @@ function FlipFaces({ v, w, h, back, front }: { v: Animated.Value; w: number; h: 
   const frontRot = v.interpolate({ inputRange: [0.5, 1], outputRange: ['-90deg', '0deg'], extrapolateLeft: 'clamp' });
   // 見る距離はカードの幅に合わせる（小さいカードに遠い距離を使うと、めくりが横に縮むだけに見える）
   const perspective = Math.round(w * 2.6);
+  // 手前に来る辺が大きく見えて隣のカードに重ならないよう、真横のあたりで少し小さくする
+  const mid = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.84, 1], extrapolate: 'clamp' });
   return (
     <Stage3D w={w} h={h}>
       <Animated.View
         pointerEvents="none"
-        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: backRot }] }}>
+        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: backRot }, { scale: mid }] }}>
         {back}
       </Animated.View>
       <Animated.View
-        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: frontRot }] }}>
+        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: frontRot }, { scale: mid }] }}>
         {front}
       </Animated.View>
     </Stage3D>

@@ -30,6 +30,8 @@ export function sfx(name: SfxName, volume = 0.8) {
 }
 
 const HOLO = [0, 0.13, 0.22, 0.33];
+/** 触っていないときのホロの強さ（触っているときに対して） */
+const HOLO_IDLE = 0.3;
 
 /** まとめて描く絵のまわりにとる透明な余白（pt） */
 const FLAT_PAD = 2;
@@ -116,6 +118,8 @@ export function HoloCard({
 }) {
   const [tx] = useState(() => new Animated.Value(0));
   const [ty] = useState(() => new Animated.Value(0));
+  // 指で触っている間は1、離すと0。ホロと光の帯は触って傾けている間だけ強くする
+  const [touch] = useState(() => new Animated.Value(0));
   const loop = useRef<Animated.CompositeAnimation | null>(null);
 
   const startIdle = () => {
@@ -148,12 +152,14 @@ export function HoloCard({
     minDistance: 0,
     onBegin: () => {
       loop.current?.stop();
+      Animated.timing(touch, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     },
     onUpdate: (e) => {
       tx.setValue(clamp((e.x / w) * 2 - 1));
       ty.setValue(clamp((e.y / h) * 2 - 1));
     },
     onFinalize: () => {
+      Animated.timing(touch, { toValue: 0, duration: 450, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
       Animated.parallel([
         Animated.spring(tx, { toValue: 0, friction: 5, useNativeDriver: true }),
         Animated.spring(ty, { toValue: 0, friction: 5, useNativeDriver: true }),
@@ -168,6 +174,9 @@ export function HoloCard({
   const shineX = tx.interpolate({ inputRange: [-1, 1], outputRange: [-w * 1.1, w * 1.1] });
   const r = radius ?? w * 0.05;
   const holoOpacity = HOLO[rarity] * holo;
+  // 触っていないときは弱く（絵が白くかすまないように）。触って傾けている間は元の強さ
+  const holoLive = touch.interpolate({ inputRange: [0, 1], outputRange: [holoOpacity * HOLO_IDLE, holoOpacity] });
+  const shineLive = touch.interpolate({ inputRange: [0, 1], outputRange: [0.16, 0.38] });
 
   return (
     <Stage3D w={w} h={h}>
@@ -197,7 +206,7 @@ export function HoloCard({
             {holoOpacity > 0 ? (
               <Animated.View
                 pointerEvents="none"
-                style={{ position: 'absolute', top: 0, left: 0, width: w * 2.4, height: h * 1.4, opacity: holoOpacity, mixBlendMode: 'color-dodge', transform: [{ translateX: holoX }, { translateY: holoY }] }}>
+                style={{ position: 'absolute', top: 0, left: 0, width: w * 2.4, height: h * 1.4, opacity: holoLive, mixBlendMode: 'color-dodge', transform: [{ translateX: holoX }, { translateY: holoY }] }}>
                 <LinearGradient
                   colors={['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF', '#FF7AB6', '#FFD36B', '#8EF0C4']}
                   start={{ x: 0, y: 0 }}
@@ -207,7 +216,7 @@ export function HoloCard({
               </Animated.View>
             ) : null}
             {/* 光の帯 */}
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: 0.38, mixBlendMode: 'screen' }}>
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: shineLive, mixBlendMode: 'screen' }}>
               <LinearGradient colors={['#FFFFFF00', '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
             </Animated.View>
             {/* ラメ（SSR以上） */}

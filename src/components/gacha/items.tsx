@@ -195,12 +195,16 @@ function FrameCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: nu
 
 /* ───────── 缶バッジ ───────── */
 export function Badge({ item, oshi, d }: { item: GachaItem; oshi?: GachaOshi; d: number }) {
+  // 小さいとき（10回の結果など）は金属のふちを太くして、暗い写真でも缶バッジだとわかるようにする
+  const small = d < 100;
   const rim: G = item.rim === 'gold' ? GOLD : item.rim === 'aurora' ? AURORA : item.rim === 'holo' ? ['#E9F2FF', '#BFD6FF', '#F5C9FF', '#C9FFF0', '#FFFFFF'] : oshiMetal(oshi);
   return (
     <View style={{ width: d, height: d, borderRadius: d / 2, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: d * 0.05, shadowOffset: { width: 0, height: d * 0.04 } }}>
       {/* 巻き込んだふち（金属） */}
       <LinearGradient colors={rim} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ ...fill, borderRadius: d / 2 }} />
-      <View style={{ ...fill, margin: d * 0.035, borderRadius: d / 2, overflow: 'hidden', backgroundColor: '#FFF' }}>
+      {/* ふちの外側の明るい線 */}
+      <View style={{ ...fill, borderRadius: d / 2, borderWidth: Math.max(1, d * 0.012), borderColor: '#FFFFFFD0' }} />
+      <View style={{ ...fill, margin: d * (small ? 0.075 : 0.035), borderRadius: d / 2, overflow: 'hidden', backgroundColor: '#FFF' }}>
         <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
         {/* ふちに向かって丸く落ちる陰 */}
         <View style={{ ...fill, borderRadius: d / 2, borderWidth: d * 0.03, borderColor: '#00000022' }} />
@@ -395,10 +399,12 @@ function StickerSheet({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w:
 export function GachaItemView({ item, oshi, w, bare }: { item: GachaItem; oshi?: GachaOshi; w: number; bare?: boolean }) {
   if (item.type === 'frame') return <FrameCard item={item} oshi={oshi} w={w} />;
   const body =
-    item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare ? 0.9 : 0.78)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.92)} /> : <StickerSheet item={item} oshi={oshi} w={w} />;
+    item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare || w < 140 ? 0.9 : 0.78)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.92)} /> : <StickerSheet item={item} oshi={oshi} w={w} />;
   if (bare) return <View style={{ width: w, height: w * CARD_RATIO, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;
   return (
     <Backdrop w={w} h={w * CARD_RATIO} r={item.rarity} oshi={oshi}>
+      {/* 缶バッジの後ろを明るくして、暗い台紙に沈まないようにする */}
+      {item.type === 'badge' ? <View style={{ position: 'absolute', width: w * 1.0, height: w * 1.0, borderRadius: w, backgroundColor: '#FFFFFF', opacity: 0.16 }} /> : null}
       {body}
       <View style={{ position: 'absolute', left: w * 0.05, top: w * 0.05 }}>
         <RarityTag r={item.rarity} size={w * 0.06} />
