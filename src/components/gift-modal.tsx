@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
@@ -10,6 +11,7 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 import { ItemImg, RarityCard } from './decor';
+import { FlipFaces, flipAnim } from './gacha/holo';
 
 const BURST = 14;
 
@@ -102,7 +104,7 @@ export function GiftModal() {
       Animated.timing(a.burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.sequence([Animated.delay(120), Animated.spring(a.panel, { toValue: 1, friction: 6, tension: 70, useNativeDriver: true })]),
       ...a.cards.slice(0, n).map((c, k) =>
-        Animated.sequence([Animated.delay(450 + k * 220), Animated.spring(c, { toValue: 1, friction: 6, tension: 60, useNativeDriver: true })]),
+        Animated.sequence([Animated.delay(450 + k * 220), flipAnim(c)]),
       ),
     ]);
     anim.start(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}));
@@ -229,21 +231,30 @@ export function GiftModal() {
   );
 }
 
-/** 裏返しから表にめくれるカード */
+/** 裏返しから表にめくれるカード（裏はレア度の色に光るプレゼントカード） */
 function GiftCard({ item, size, v }: { item: Item; size: number; v: Animated.Value }) {
+  const r = RARITY[item.rarity];
+  const h = size * 1.15;
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      {/* 立体にめくる層は台の中に入れる（親がまとめて省かれると、奥側の半分が背景の後ろに隠れるため） */}
-      <View collapsable={false}>
-        <Animated.View
-          style={{
-            opacity: v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
-            transform: [{ perspective: 600 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
-          }}>
-          <RarityCard item={item} size={size} />
-        </Animated.View>
-      </View>
-      <Animated.Text style={{ fontSize: 12, fontWeight: '800', color: T.text, opacity: v }} numberOfLines={1}>
+      <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
+        <FlipFaces
+          v={v}
+          w={size}
+          h={h}
+          back={
+            <LinearGradient colors={['#2A1F4D', '#120E22']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: h, borderRadius: size * 0.16, borderWidth: 2, borderColor: r.glow, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: size * 0.46, height: size * 0.46, borderRadius: size, borderWidth: 2, borderColor: r.glow, alignItems: 'center', justifyContent: 'center', shadowColor: r.glow, shadowOpacity: 1, shadowRadius: 8 }}>
+                <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontSize: size * 0.24, textShadowColor: r.glow, textShadowRadius: 6 }}>
+                  ✦
+                </Text>
+              </View>
+            </LinearGradient>
+          }
+          front={<RarityCard item={item} size={size} />}
+        />
+      </Animated.View>
+      <Animated.Text style={{ fontSize: 12, fontWeight: '800', color: T.text, opacity: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0, 1], extrapolate: 'clamp' }) }} numberOfLines={1}>
         {item.name}
       </Animated.Text>
     </View>

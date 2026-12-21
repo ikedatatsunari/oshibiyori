@@ -9,6 +9,8 @@ import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import type { Decor, Oshi } from '@/lib/types';
 
+import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile, BackgroundArt, EffectArt } from './decor-art';
+
 type G = [string, string, ...string[]];
 const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[0] ?? '#FFFFFF']);
 
@@ -117,12 +119,22 @@ export function DecorBackdrop({ colors, decor, style, children }: { colors: stri
   const bg = itemById(decor?.background);
   const fx = itemById(decor?.effect);
   const c = bg?.colors ? gradientColors(bg.colors) : gradientColors(colors);
+  // 絵のある背景・エフェクトはその絵で、ないものは3D画像を散らす
+  const bgArt = !!bg && hasArt(bg.id, ART_BACKGROUNDS);
+  const fxArt = !!fx && hasArt(fx.id, ART_EFFECTS);
+  const icons = [...(bgArt ? [] : (bg?.orn ?? [])), ...(fxArt ? [] : (fx?.orn ?? []))];
   return (
     <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ overflow: 'hidden' }, style]}>
-      <Scatter icons={[...(bg?.orn ?? []), ...(fx?.orn ?? [])]} />
+      {bgArt ? <BackgroundArt id={bg.id} /> : null}
+      <Scatter icons={icons} />
+      {fxArt ? <EffectArt id={fx.id} /> : null}
       {children}
     </LinearGradient>
   );
+}
+
+function hasArt(id: string, list: readonly string[]) {
+  return list.includes(id);
 }
 
 const SPOTS = [
@@ -176,6 +188,12 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
   if (item.type === 'frame') {
     return <FramedPhoto oshi={{ name: '', colors: ['#FFE3EF', '#FFFFFF'] }} size={size * 0.9} frameId={item.id} />;
   }
+  if (item.type === 'background' && hasArt(item.id, ART_BACKGROUNDS)) {
+    return <ArtTile id={item.id} kind="background" size={size * 0.9} colors={item.colors} />;
+  }
+  if (item.type === 'effect' && hasArt(item.id, ART_EFFECTS)) {
+    return <ArtTile id={item.id} kind="effect" size={size * 0.9} />;
+  }
   if (item.type === 'background' || item.type === 'room') {
     return (
       <LinearGradient colors={g(item.colors ?? ['#FFE3EF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#0000000F' }}>
@@ -214,39 +232,59 @@ export function RarityCard({ item, size, owned = true, locked }: { item: Item; s
       </View>
     );
   }
+  const look = CARD_LOOK[item.rarity];
   return (
     <View style={{ width: size, alignItems: 'center', gap: 4 }}>
-      <LinearGradient
-        colors={owned ? g(r.colors) : ['#E5E7EB', '#D1D5DB']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          width: size,
-          height: size * 1.15,
-          borderRadius: size * 0.16,
-          padding: 3,
-          shadowColor: owned ? r.glow : '#000',
-          shadowOpacity: owned ? 0.45 : 0.1,
-          shadowRadius: owned && item.rarity !== 'N' ? 10 : 4,
-          shadowOffset: { width: 0, height: 3 },
-        }}>
-        <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: owned ? '#FFFFFFE6' : '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
-          {owned ? <ItemIcon item={item} size={size * 0.72} /> : <Text style={{ fontSize: size * 0.34, opacity: 0.35 }}>？</Text>}
-          <LinearGradient
-            pointerEvents="none"
-            colors={['#FFFFFF99', '#FFFFFF00']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.6, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: size * 0.14 }}
-          />
-        </View>
-        <View style={{ position: 'absolute', top: 4, left: 6, backgroundColor: owned ? r.glow : '#9CA3AF', borderRadius: 6, paddingHorizontal: 5 }}>
-          <Text style={{ color: '#fff', fontSize: Math.max(9, size * 0.12), fontWeight: '900' }}>{r.label}</Text>
-        </View>
-      </LinearGradient>
+      <View style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, shadowColor: r.glow, shadowOpacity: item.rarity === 'N' ? 0.18 : 0.5, shadowRadius: item.rarity === 'N' ? 4 : 10, shadowOffset: { width: 0, height: 3 } }}>
+        {/* 金属のふち（明→暗→明で立体に） */}
+        <LinearGradient colors={look.rim} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: size * 0.16, padding: Math.max(2.5, size * 0.035) }}>
+          <View style={{ flex: 1, borderRadius: size * 0.13, overflow: 'hidden', borderWidth: 1, borderColor: '#FFFFFFCC', alignItems: 'center', justifyContent: 'center' }}>
+            <LinearGradient colors={look.face} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            <ItemIcon item={item} size={size * 0.72} />
+            {/* ツヤ */}
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FFFFFF99', '#FFFFFF00']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.6, y: 0.5 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          </View>
+        </LinearGradient>
+        {/* SR以上は角で星が光る */}
+        {look.stars.map((p, k) => (
+          <Text key={k} allowFontScaling={false} style={{ position: 'absolute', ...p, fontSize: size * (k ? 0.11 : 0.16), color: '#FFFFFF', textShadowColor: r.glow, textShadowRadius: 4 }}>
+            ✦
+          </Text>
+        ))}
+        {/* レア度の札 */}
+        <LinearGradient
+          colors={look.tag}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ position: 'absolute', top: size * 0.05, left: size * 0.06, borderRadius: 6, paddingHorizontal: 5, borderWidth: 1, borderColor: '#FFFFFFB0' }}>
+          <Text style={{ color: item.rarity === 'N' ? '#4B5563' : '#FFFFFF', fontSize: Math.max(9, size * 0.12), fontWeight: '900', fontStyle: 'italic', textShadowColor: '#00000033', textShadowRadius: 2 }}>{r.label}</Text>
+        </LinearGradient>
+      </View>
     </View>
   );
 }
+
+/** レア度ごとのカードの見た目（ふち・面・札・星） */
+const CARD_LOOK: Record<Item['rarity'], { rim: G; face: G; tag: G; stars: ViewStyle[] }> = {
+  N: { rim: ['#FFFFFF', '#D1D5DB', '#9CA3AF', '#E5E7EB', '#FFFFFF'], face: ['#FFFFFF', '#F3F4F6'], tag: ['#F9FAFB', '#D1D5DB'], stars: [] },
+  R: { rim: ['#DBEAFE', '#60A5FA', '#2563EB', '#93C5FD', '#EFF6FF'], face: ['#FFFFFF', '#EAF3FF'], tag: ['#93C5FD', '#2563EB'], stars: [] },
+  SR: { rim: ['#FAE8FF', '#C084FC', '#7E22CE', '#E9D5FF', '#FDF4FF'], face: ['#FFFFFF', '#F7EDFF'], tag: ['#D8B4FE', '#7E22CE'], stars: [{ top: -6, right: -2 }] },
+  SSR: {
+    rim: ['#FDE68A', '#F472B6', '#818CF8', '#5EEAD4', '#FDE68A', '#F472B6'],
+    face: ['#FFF7E0', '#FFEAF4', '#ECEBFF', '#E6FFF9'],
+    tag: ['#FDE68A', '#F59E0B', '#F472B6'],
+    stars: [
+      { top: -7, right: -3 },
+      { bottom: -3, left: -2 },
+    ],
+  },
+};
 
 const OUTLINE_DIRS = [
   [1, 0],

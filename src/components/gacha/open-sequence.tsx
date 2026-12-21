@@ -2,14 +2,14 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GACHA_RARITIES, GACHA_TYPE_LABELS, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
-import { FlatCard, HoloCard, sfx, Stage3D, UrRim } from './holo';
+import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -27,40 +27,6 @@ function glowOf(r: GachaRarity) {
 }
 
 type Phase = 'charge' | 'burst' | 'reveal' | 'list';
-
-/**
- * 裏 → 表にめくる。v は 0（裏）→ 0.5（真横）→ 1（表）。1を少し越えると表が行き過ぎて戻る（ばねの揺れ）。
- * 表と裏はそれぞれ「台」に入った1枚の層なので、めくっている途中も絵が欠けない。
- */
-function FlipFaces({ v, w, h, back, front }: { v: Animated.Value; w: number; h: number; back: ReactNode; front: ReactNode }) {
-  const backRot = v.interpolate({ inputRange: [0, 0.5], outputRange: ['0deg', '90deg'], extrapolate: 'clamp' });
-  const frontRot = v.interpolate({ inputRange: [0.5, 1], outputRange: ['-90deg', '0deg'], extrapolateLeft: 'clamp' });
-  // 見る距離はカードの幅に合わせる（小さいカードに遠い距離を使うと、めくりが横に縮むだけに見える）
-  const perspective = Math.round(w * 2.6);
-  // 手前に来る辺が大きく見えて隣のカードに重ならないよう、真横のあたりで少し小さくする
-  const mid = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.84, 1], extrapolate: 'clamp' });
-  return (
-    <Stage3D w={w} h={h}>
-      <Animated.View
-        pointerEvents="none"
-        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: backRot }, { scale: mid }] }}>
-        {back}
-      </Animated.View>
-      <Animated.View
-        style={{ position: 'absolute', width: w, height: h, backfaceVisibility: 'hidden', opacity: v.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }), transform: [{ perspective }, { rotateY: frontRot }, { scale: mid }] }}>
-        {front}
-      </Animated.View>
-    </Stage3D>
-  );
-}
-
-/** 裏 → 表のめくり（前半は速く、後半はばねで少し行き過ぎて止まる） */
-function flipAnim(v: Animated.Value, fast = false) {
-  return Animated.sequence([
-    Animated.timing(v, { toValue: 0.5, duration: fast ? 140 : 200, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-    Animated.spring(v, { toValue: 1, friction: fast ? 7 : 6, tension: fast ? 90 : 60, useNativeDriver: true }),
-  ]);
-}
 
 /** 開封ごとに key を変えて作り直す */
 export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]; oshi?: GachaOshi; onClose: () => void }) {
