@@ -55,3 +55,21 @@ test('Plus の特典は推しの登録上限の解除だけ（遠征・割り勘
   assert.equal(list[0].title, '推しを無制限に登録');
   assert.equal(PLUS_EXTRAS, false);
 });
+
+test('引っ越し: 選んだ推しを、あと追加できる人数まで上から残す', async () => {
+  const { capIncluded } = await import('../src/lib/oshi-limit.ts');
+  assert.deepEqual(capIncluded([true, true, true, true], 2), [true, true, false, false]);
+  assert.deepEqual(capIncluded([false, true, true, true], 2), [false, true, true, false]);
+  assert.deepEqual(capIncluded([true, true], 0), [false, false]);
+  assert.deepEqual(capIncluded([true, true, true], Infinity), [true, true, true]);
+  assert.deepEqual(capIncluded([true, false], -1), [false, false]);
+});
+
+test('引っ越し: 無料で推し1人なら、取り込めるのはあと1人（既存の推しは減らさない）', async () => {
+  const { capIncluded, oshisLeft } = await import('../src/lib/oshi-limit.ts');
+  const room = oshisLeft([{ id: 'ryusei' }, { id: 'a' }], false, 'ryusei');
+  assert.equal(room, 1);
+  assert.deepEqual(capIncluded([true, true, true], room), [true, false, false]);
+  const over = oshisLeft([{ id: 'a' }, { id: 'b' }, { id: 'c' }], false, 'ryusei');
+  assert.equal(over, 0);
+});

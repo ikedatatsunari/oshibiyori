@@ -6,8 +6,11 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, ColorDots, s } from '@/components/ui';
+import { CHARA } from '@/lib/chara';
 import { ensurePermission } from '@/lib/notifications';
 import { importOshibana, type ImportResult } from '@/lib/oshibana-import';
+import { capIncluded, oshisLeft } from '@/lib/oshi-limit';
+import { FREE_OSHIS, PLUS_ON_SALE } from '@/lib/plus';
 import { storeOshiPhoto } from '@/lib/photos';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -19,6 +22,9 @@ export default function ImportScreen() {
   const { saveOshi, saveAnniversary, data } = useStore();
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
+  // 無料版の上限まで。すでに登録している推しはそのまま（減らさない）
+  const room = oshisLeft(data.oshis, data.plus, CHARA.id);
+  const limited = Number.isFinite(room);
 
   const pick = async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'public.zip-archive', '*/*'], copyToCacheDirectory: true });
@@ -26,7 +32,10 @@ export default function ImportScreen() {
     setBusy(true);
     try {
       const bytes = await new File(res.assets[0].uri).bytes();
-      setResult(importOshibana(bytes));
+      const r = importOshibana(bytes);
+      // 上限を超える分は、最初から選択を外しておく（上から順に残す）
+      const flags = capIncluded(r.oshis.map((o) => o.include), room);
+      setResult({ ...r, oshis: r.oshis.map((o, i) => ({ ...o, include: flags[i] })) });
     } catch {
       Alert.alert('ファイルを開けませんでした', 'Oshibana で書き出した zip ファイルを選んでください。');
     } finally {
@@ -47,7 +56,9 @@ export default function ImportScreen() {
     setBusy(true);
     let count = 0;
     try {
-      for (const o of result.oshis.filter((x) => x.include)) {
+      // 念のためここでも上限で切る（画面の表示と食い違っても上限を超えて登録しない）
+      const flags = capIncluded(result.oshis.map((x) => x.include), room);
+      for (const o of result.oshis.filter((_, i) => flags[i])) {
         const id = newId();
         let photo: { photoUri?: string; widgetPhotoUri?: string } = {};
         if (o.photo) {
@@ -81,6 +92,7 @@ export default function ImportScreen() {
   };
 
   const selected = result?.oshis.filter((o) => o.include).length ?? 0;
+  const over = limited && selected > room;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
@@ -131,8 +143,25 @@ export default function ImportScreen() {
               ))}
             </Card>
           ))}
+          {limited && result.oshis.length > room ? (
+            <Card style={{ gap: 8 }}>
+              <Text style={{ color: T.text, fontWeight: '800' }}>
+                {room > 0 ? `無料版では、あと${room}人まで取り込めます` : `無料版で登録できる推し（${FREE_OSHIS}人）に達しています`}
+              </Text>
+              <Text style={s.sub}>
+                {room > 0 ? '取り込む推しを選んでください。' : ''}
+                {PLUS_ON_SALE ? 'Plus にすると、もっとたくさん取り込めます。' : ''}
+                すでに登録している推しは、そのまま残ります。
+              </Text>
+              {PLUS_ON_SALE ? <Button title="Plus を見る" kind="secondary" onPress={() => router.push('/plus')} /> : null}
+            </Card>
+          ) : null}
           {result.oshis.length > 0 ? (
-            <Button title={`${selected}人を取り込む`} onPress={run} disabled={busy || selected === 0} />
+            <Button
+              title={over ? `選べるのは${room}人までです` : `${selected}人を取り込む`}
+              onPress={run}
+              disabled={busy || selected === 0 || over}
+            />
           ) : null}
           <Text style={[s.sub, { fontSize: 12 }]}>{SUPPORT_NOTE}</Text>
           <Button title="ファイルの形をコピー" kind="secondary" onPress={copyShape} />

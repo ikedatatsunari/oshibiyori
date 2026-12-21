@@ -24,3 +24,17 @@ export function oshisLeft(oshis: readonly OshiLike[], plus: boolean | undefined,
   if (plus) return Infinity;
   return Math.max(0, FREE_OSHIS - countedOshis(oshis, sampleId));
 }
+
+/**
+ * 引っ越し（取り込み）で選んだ推しを、あと追加できる人数までにする。
+ * 選んだ順（上から）に残し、超えた分の選択だけ外す。すでに登録済みの推しには触れない。
+ */
+export function capIncluded(include: readonly boolean[], room: number): boolean[] {
+  let left = Math.max(0, room);
+  return include.map((on) => {
+    if (!on) return false;
+    if (left <= 0) return false;
+    left--;
+    return true;
+  });
+}
