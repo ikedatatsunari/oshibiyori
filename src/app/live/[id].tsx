@@ -8,7 +8,7 @@ import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { yen } from '@/lib/logs';
 import { ME, settle, totalOf } from '@/lib/lives';
 import { pickPhoto, storeLogPhoto } from '@/lib/photos';
-import { PLUS_ON_SALE } from '@/lib/plus';
+import { PLUS_EXTRAS } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { Live } from '@/lib/types';
@@ -37,7 +37,7 @@ export default function LiveDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, update } = useStore();
   const live = data.lives?.find((l) => l.id === id);
-  const [tab, setTab] = useState<Tab>(() => (!PLUS_ON_SALE || (live && new Date(live.date).getTime() < Date.now()) ? 'log' : 'trip'));
+  const [tab, setTab] = useState<Tab>(() => (!PLUS_EXTRAS || (live && new Date(live.date).getTime() < Date.now()) ? 'log' : 'trip'));
   const [time, setTime] = useState('');
   const [amount, setAmount] = useState('');
   const [payer, setPayer] = useState(ME);
@@ -76,7 +76,7 @@ export default function LiveDetail() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {PLUS_ON_SALE || data.plus ? (
+        {PLUS_EXTRAS ? (
           <>
             <Chip label="🧳 遠征" selected={tab === 'trip'} onPress={() => setTab('trip')} />
             <Chip label="💴 精算" selected={tab === 'money'} onPress={() => setTab('money')} />
@@ -90,7 +90,7 @@ export default function LiveDetail() {
           <Text style={{ fontSize: 40 }}>{tab === 'trip' ? '🧳' : '💴'}</Text>
           <Text style={{ fontWeight: '800', color: T.text }}>{tab === 'trip' ? '遠征モードは Plus の機能です' : '割り勘精算は Plus の機能です'}</Text>
           <Text style={[s.sub, { textAlign: 'center' }]}>予定表・持ち物チェック・前日のお知らせ・{'\n'}立て替えの精算がまとめて使えます。</Text>
-          <Button title="7日間無料で試す" onPress={() => router.push('/plus')} />
+          <Button title="Plus を見る" onPress={() => router.push('/plus')} />
         </Card>
       ) : null}
 

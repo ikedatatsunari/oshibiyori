@@ -95,7 +95,7 @@ export default function Settings() {
           <Text style={{ fontSize: 30 }}>👑</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
-            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : PLUS_ON_SALE ? '推しの登録無制限・求譲・ライブ記録・遠征・割り勘　7日間無料' : '推しの登録無制限・求譲・遠征・割り勘など　次のバージョンで登場'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : PLUS_ON_SALE ? '推しを何人でも登録できます' : '推しを何人でも登録　次のバージョンで登場'}</Text>
           </View>
           <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
         </LinearGradient>

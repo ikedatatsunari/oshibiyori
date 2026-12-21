@@ -43,3 +43,15 @@ test('Plus の特典に痛バ配置は入れず、推しの無制限登録を入
   assert.doesNotMatch(titles, /痛バ/);
   assert.match(titles, /推しを無制限に登録/);
 });
+
+test('Plus は販売中', async () => {
+  const { PLUS_ON_SALE } = await import('../src/lib/plus.ts');
+  assert.equal(PLUS_ON_SALE, true);
+});
+
+test('Plus の特典は推しの登録上限の解除だけ（遠征・割り勘は出さない）', async () => {
+  const { PLUS_FEATURES: list, PLUS_EXTRAS } = await import('../src/lib/plus.ts');
+  assert.equal(list.length, 1);
+  assert.equal(list[0].title, '推しを無制限に登録');
+  assert.equal(PLUS_EXTRAS, false);
+});

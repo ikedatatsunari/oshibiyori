@@ -7,7 +7,6 @@ import { Alert, Pressable, ScrollView, Text, TextInput, useWindowDimensions, Vie
 import { captureRef } from 'react-native-view-shot';
 
 import { Button, Chip, Field, Label, s } from '@/components/ui';
-import { usePlusGate } from '@/lib/iap';
 import { pickPhoto, storeGoodsImage } from '@/lib/photos';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -58,7 +57,6 @@ export default function TradeScreen() {
   const set = (p: Partial<TradeList>) => update((d) => ({ ...d, trade: { ...t, ...p } }));
   const [wantName, setWantName] = useState('');
   const ref = useRef<ComponentRef<typeof View>>(null);
-  const gate = usePlusGate();
   const W = width - 32;
   const half = (W - 30) / 2;
 
@@ -89,7 +87,6 @@ export default function TradeScreen() {
 
   const capture = () => captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
   const share = async () => {
-    if (!gate.tryUse('trade')) return;
     try {
       const uri = await capture();
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: '求・譲画像を共有' });
@@ -98,7 +95,6 @@ export default function TradeScreen() {
     }
   };
   const save = async () => {
-    if (!gate.tryUse('trade')) return;
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) return Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');

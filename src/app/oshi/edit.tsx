@@ -32,7 +32,7 @@ function OshiLimitNotice() {
         <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>無料版で登録できる推しは{FREE_OSHIS}人までです</Text>
         <Text style={[s.sub, { textAlign: 'center', lineHeight: 20 }]}>
           {PLUS_ON_SALE
-            ? '推し日和 Plus なら、推しを何人でも登録できます。7日間の無料体験もあります。'
+            ? '推し日和 Plus なら、推しを何人でも登録できます。'
             : '推しを何人でも登録できる「推し日和 Plus」を、次のバージョンでご用意します。'}
         </Text>
       </View>
@@ -42,7 +42,7 @@ function OshiLimitNotice() {
         {over ? <Text style={{ color: T.text, fontSize: 13 }}>・これまでに登録した推しは、そのまま使えます</Text> : null}
         <Text style={{ color: T.text, fontSize: 13 }}>・登録済みの推しの編集はいつでもできます</Text>
       </Card>
-      <Button title={PLUS_ON_SALE ? 'Plus を見る（7日間無料）' : 'Plus について見る'} onPress={() => router.replace('/plus')} />
+      <Button title={PLUS_ON_SALE ? 'Plus を見る' : 'Plus について見る'} onPress={() => router.replace('/plus')} />
       <Button title="もどる" kind="secondary" onPress={() => router.back()} />
     </ScrollView>
   );

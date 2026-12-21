@@ -1,8 +1,7 @@
-import { useIAP, type Purchase } from 'expo-iap';
-import { router } from 'expo-router';
+import { isEligibleForIntroOfferIOS, useIAP, type Purchase } from 'expo-iap';
 import { useEffect, useRef, useState } from 'react';
 
-import { FREE_TRIES, PLUS_SKUS } from './plus';
+import { PLUS_SKUS, trialLabel } from './plus';
 import { useStore } from './store';
 
 const active = (list: Purchase[]) => list.some((p) => PLUS_SKUS.includes(p.productId));
@@ -10,7 +9,14 @@ const active = (list: Purchase[]) => list.some((p) => PLUS_SKUS.includes(p.produ
 /** 起動時に有効な購読を確認する。確認できたときだけ状態を更新（オフラインでは変えない） */
 export function PlusSync() {
   const { update } = useStore();
-  const { connected, getAvailablePurchases, availablePurchases } = useIAP();
+  // 購入の途中でアプリが閉じた・自動更新が届いたときも、ここで受け取って完了させる
+  const { connected, getAvailablePurchases, availablePurchases, finishTransaction } = useIAP({
+    onPurchaseSuccess: async (purchase) => {
+      if (!PLUS_SKUS.includes(purchase.productId)) return;
+      update((d) => (d.plus ? d : { ...d, plus: true }));
+      await finishTransaction({ purchase, isConsumable: false }).catch(() => {});
+    },
+  });
   const asked = useRef(false);
   const [checked, setChecked] = useState(false);
   useEffect(() => {
@@ -29,7 +35,17 @@ export function PlusSync() {
   return null;
 }
 
-export type PlusPlan = { id: string; price: string; title: string };
+export type PlusPlan = {
+  id: string;
+  /** 表示用の値段（App Store の表記そのまま） */
+  price: string;
+  /** 値段の数値（円で比べる用。取れないときは undefined） */
+  amount?: number;
+  currency?: string;
+  title: string;
+  /** 無料体験の長さ（例「7日間」）。無料体験がない・対象外なら undefined */
+  trial?: string;
+};
 
 export function usePlusShop() {
   const { update } = useStore();
@@ -59,9 +75,28 @@ export function usePlusShop() {
     if (active(iap.availablePurchases)) update((d) => (d.plus ? d : { ...d, plus: true }));
   }, [iap.availablePurchases, update]);
 
+  // 無料体験は、はじめて購読する人だけ。対象外の人に「無料で試す」と出さないよう App Store に確かめる
+  const group = iap.subscriptions.find((x) => PLUS_SKUS.includes(x.id) && 'subscriptionGroupIdIOS' in x && x.subscriptionGroupIdIOS);
+  const groupId = group && 'subscriptionGroupIdIOS' in group ? group.subscriptionGroupIdIOS ?? undefined : undefined;
+  const [eligible, setEligible] = useState(false);
+  useEffect(() => {
+    if (!groupId) return;
+    let live = true;
+    Promise.resolve(isEligibleForIntroOfferIOS(groupId))
+      .then((ok) => live && setEligible(!!ok))
+      .catch(() => live && setEligible(false));
+    return () => {
+      live = false;
+    };
+  }, [groupId]);
+
   const plans: PlusPlan[] = PLUS_SKUS.flatMap((id) => {
     const p = iap.subscriptions.find((x) => x.id === id);
-    return p ? [{ id, price: p.displayPrice, title: p.title }] : [];
+    if (!p) return [];
+    const offer = p.subscriptionOffers?.find((o) => o.paymentMode === 'free-trial');
+    const trial = eligible ? trialLabel(offer) ?? undefined : undefined;
+    const amount = typeof p.price === 'number' ? p.price : undefined;
+    return [{ id, price: p.displayPrice, amount, currency: p.currency, title: p.title, trial }];
   });
 
   return {
@@ -83,25 +118,6 @@ export function usePlusShop() {
         .then(() => setMessage('購入履歴を確認しました。有効な購読があれば Plus に切り替わります。'))
         .catch(() => setMessage('購入履歴を確認できませんでした。'))
         .finally(() => setBusy(false));
-    },
-  };
-}
-
-/** Plus 機能を使う前の確認。無料お試しが残っていれば消費して true */
-export function usePlusGate() {
-  const { data, update } = useStore();
-  const plus = !!data.plus;
-  return {
-    plus,
-    tryUse: (f: 'trade'): boolean => {
-      if (plus) return true;
-      const used = data.plusTries?.[f] ?? 0;
-      if (used < FREE_TRIES) {
-        update((d) => ({ ...d, plusTries: { ...d.plusTries, [f]: used + 1 } }));
-        return true;
-      }
-      router.push('/plus');
-      return false;
     },
   };
 }
