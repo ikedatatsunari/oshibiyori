@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GACHA_RARITIES, GACHA_TYPE_LABELS, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
-import { FlatCard, HoloCard, sfx } from './holo';
+import { FlatCard, HoloCard, sfx, Stage3D } from './holo';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -238,11 +238,13 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
         {/* 1回の結果 */}
         {phase === 'reveal' ? (
           <View style={[fill, { alignItems: 'center', justifyContent: 'center', gap: 18 }]}>
-            <Animated.View style={{ transform: [{ perspective: 900 }, { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
-              <HoloCard w={cw} h={cw * CARD_RATIO} rarity={one.item.rarity} holo={holoFor(one.item.type)}>
-                <GachaItemView item={one.item} oshi={oshi} w={cw} />
-              </HoloCard>
-            </Animated.View>
+            <Stage3D>
+              <Animated.View style={{ transform: [{ perspective: 900 }, { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+                <HoloCard w={cw} h={cw * CARD_RATIO} rarity={one.item.rarity} holo={holoFor(one.item.type)}>
+                  <GachaItemView item={one.item} oshi={oshi} w={cw} />
+                </HoloCard>
+              </Animated.View>
+            </Stage3D>
             <ItemCaption result={one} />
             <Text style={{ color: '#BFE3FF', fontSize: 12 }}>カードをなぞると傾きます</Text>
           </View>

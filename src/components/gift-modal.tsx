@@ -233,13 +233,16 @@ export function GiftModal() {
 function GiftCard({ item, size, v }: { item: Item; size: number; v: Animated.Value }) {
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <Animated.View
-        style={{
-          opacity: v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
-          transform: [{ perspective: 600 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
-        }}>
-        <RarityCard item={item} size={size} />
-      </Animated.View>
+      {/* 立体にめくる層は台の中に入れる（親がまとめて省かれると、奥側の半分が背景の後ろに隠れるため） */}
+      <View collapsable={false}>
+        <Animated.View
+          style={{
+            opacity: v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+            transform: [{ perspective: 600 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['100deg', '0deg'] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
+          }}>
+          <RarityCard item={item} size={size} />
+        </Animated.View>
+      </View>
       <Animated.Text style={{ fontSize: 12, fontWeight: '800', color: T.text, opacity: v }} numberOfLines={1}>
         {item.name}
       </Animated.Text>

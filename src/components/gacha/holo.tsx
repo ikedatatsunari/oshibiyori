@@ -51,6 +51,19 @@ export function FlatCard({ w, h, r, children }: { w: number; h: number; r?: numb
     </View>
   );
 }
+/**
+ * 立体に傾ける・めくる部品を入れる台。
+ * iOSは、立体に傾けた層を「同じ親の中のほかの層」と奥行きでぶつけて描く。
+ * 親が描画上まとめて省かれると、カードの奥側の半分が全画面の背景や暗幕の後ろに回って消える（半分だけ見える不具合）。
+ * この台は必ず1枚の層として残し（collapsable=false）、傾けた層の相手をこの台の中だけにする。
+ */
+export function Stage3D({ w, h, children }: { w?: number; h?: number; children: ReactNode }) {
+  return (
+    <View collapsable={false} style={w !== undefined && h !== undefined ? { width: w, height: h } : undefined}>
+      {children}
+    </View>
+  );
+}
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** 傾き・ホロ・光の帯をまとめたカード */
@@ -131,68 +144,70 @@ export function HoloCard({
   const holoOpacity = HOLO[rarity] * holo;
 
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View style={{ width: w, height: h, transform: [{ perspective: 900 }, { rotateX }, { rotateY }] }}>
-        <Animated.View
-          style={{
-            position: 'absolute',
-            left: 6,
-            right: 6,
-            top: 10,
-            bottom: -4,
-            borderRadius: r,
-            backgroundColor: '#000',
-            opacity: 0.35,
-            transform: [{ translateX: Animated.multiply(tx, -10) }, { translateY: Animated.multiply(ty, -6) }],
-          }}
-        />
-        {/* カードの絵（1枚の絵にまとめてから傾ける） */}
-        <FlatCard w={w} h={h} r={r}>
-          {children}
-        </FlatCard>
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: w, height: h, borderRadius: r, overflow: 'hidden' }}>
-          {/* ホロ（虹色を色覆い焼きで重ねる） */}
-          {holoOpacity > 0 ? (
-            <Animated.View
-              pointerEvents="none"
-              style={{ position: 'absolute', top: 0, left: 0, width: w * 2.4, height: h * 1.4, opacity: holoOpacity, mixBlendMode: 'color-dodge', transform: [{ translateX: holoX }, { translateY: holoY }] }}>
-              <LinearGradient
-                colors={['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF', '#FF7AB6', '#FFD36B', '#8EF0C4']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0.6 }}
-                style={{ flex: 1 }}
-              />
-            </Animated.View>
-          ) : null}
-          {/* 光の帯 */}
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: 0.38, mixBlendMode: 'screen' }}>
-            <LinearGradient colors={['#FFFFFF00', '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
-          </Animated.View>
-          {/* ラメ（SSR以上） */}
-          {rarity >= 2
-            ? GLITTER.map((g, i) => (
-                <Animated.View
-                  key={i}
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    left: g.x * w,
-                    top: g.y * h,
-                    width: g.s,
-                    height: g.s,
-                    borderRadius: g.s,
-                    backgroundColor: '#FFFFFF',
-                    shadowColor: '#FFF',
-                    shadowOpacity: 1,
-                    shadowRadius: 3,
-                    opacity: tx.interpolate({ inputRange: [-1, g.p - 0.25, g.p, g.p + 0.25, 1], outputRange: [0, 0, 1, 0, 0], extrapolate: 'clamp' }),
-                  }}
+    <Stage3D w={w} h={h}>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={{ width: w, height: h, transform: [{ perspective: 900 }, { rotateX }, { rotateY }] }}>
+          <Animated.View
+            style={{
+              position: 'absolute',
+              left: 6,
+              right: 6,
+              top: 10,
+              bottom: -4,
+              borderRadius: r,
+              backgroundColor: '#000',
+              opacity: 0.35,
+              transform: [{ translateX: Animated.multiply(tx, -10) }, { translateY: Animated.multiply(ty, -6) }],
+            }}
+          />
+          {/* カードの絵（1枚の絵にまとめてから傾ける） */}
+          <FlatCard w={w} h={h} r={r}>
+            {children}
+          </FlatCard>
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: w, height: h, borderRadius: r, overflow: 'hidden' }}>
+            {/* ホロ（虹色を色覆い焼きで重ねる） */}
+            {holoOpacity > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 0, left: 0, width: w * 2.4, height: h * 1.4, opacity: holoOpacity, mixBlendMode: 'color-dodge', transform: [{ translateX: holoX }, { translateY: holoY }] }}>
+                <LinearGradient
+                  colors={['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF', '#FF7AB6', '#FFD36B', '#8EF0C4']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0.6 }}
+                  style={{ flex: 1 }}
                 />
-              ))
-            : null}
-        </View>
-      </Animated.View>
-    </GestureDetector>
+              </Animated.View>
+            ) : null}
+            {/* 光の帯 */}
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: 0.38, mixBlendMode: 'screen' }}>
+              <LinearGradient colors={['#FFFFFF00', '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+            </Animated.View>
+            {/* ラメ（SSR以上） */}
+            {rarity >= 2
+              ? GLITTER.map((g, i) => (
+                  <Animated.View
+                    key={i}
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: g.x * w,
+                      top: g.y * h,
+                      width: g.s,
+                      height: g.s,
+                      borderRadius: g.s,
+                      backgroundColor: '#FFFFFF',
+                      shadowColor: '#FFF',
+                      shadowOpacity: 1,
+                      shadowRadius: 3,
+                      opacity: tx.interpolate({ inputRange: [-1, g.p - 0.25, g.p, g.p + 0.25, 1], outputRange: [0, 0, 1, 0, 0], extrapolate: 'clamp' }),
+                    }}
+                  />
+                ))
+              : null}
+          </View>
+        </Animated.View>
+      </GestureDetector>
+    </Stage3D>
   );
 }
 
