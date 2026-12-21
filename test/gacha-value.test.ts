@@ -1,0 +1,243 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ALL_ITEMS, BDAY_ITEMS, GACHA_ITEMS, GACHA_SERIES, SHOP_ITEMS, seriesById, seriesPool, type GachaSeries } from '../src/lib/gacha/catalog.ts';
+import {
+  SHARD_COST,
+  SHARD_GAIN,
+  SHOP_ITEM_DIA,
+  activeBanners,
+  altarBgFor,
+  altarFor,
+  assignLegacyOwned,
+  autoAltar,
+  bagBadges,
+  buyAltarBg,
+  buyShopItem,
+  collectionProgress,
+  diamonds,
+  exchangeItem,
+  exchangeable,
+  newGachaState,
+  normalizeGachaState,
+  ownedFor,
+  pull,
+  restoreGacha,
+  setAltarBg,
+  setAltarFor,
+  type GachaState,
+} from '../src/lib/gacha/engine.ts';
+
+const today = '2026-12-22';
+/** 決まった順に数を返す乱数 */
+const seq = (xs: number[]) => {
+  let i = 0;
+  return () => xs[i++ % xs.length];
+};
+const isErr = <T,>(v: T | string): v is string => typeof v === 'string';
+
+test('かけら: 同じ推しで2枚目からかけらになり、ダブり自体も残る', () => {
+  let s: GachaState = { ...newGachaState(), tickets: 5 };
+  // rng 0 → R、R の最初のアイテム
+  const a = pull(s, 1, { today, rng: () => 0, oshiId: 'a' });
+  assert.ok(!isErr(a));
+  assert.equal(a.results[0].isNew, true);
+  assert.equal(a.results[0].shards, undefined);
+  s = a.state;
+  const b = pull(s, 1, { today, rng: () => 0, oshiId: 'a' });
+  assert.ok(!isErr(b));
+  assert.equal(b.results[0].isNew, false);
+  assert.equal(b.results[0].shards, SHARD_GAIN[0]);
+  assert.equal(b.state.shards, SHARD_GAIN[0]);
+  const id = b.results[0].item.id;
+  assert.equal(b.state.owned[id], 2);
+  assert.equal(ownedFor(b.state, 'a')[id], 2);
+});
+
+test('推しごと: 別の推しで同じアイテムは新しく、かけらにならない', () => {
+  const s: GachaState = { ...newGachaState(), tickets: 5 };
+  const a = pull(s, 1, { today, rng: () => 0, oshiId: 'a' });
+  assert.ok(!isErr(a));
+  const b = pull(a.state, 1, { today, rng: () => 0, oshiId: 'b' });
+  assert.ok(!isErr(b));
+  assert.equal(b.results[0].isNew, true);
+  assert.equal(b.state.shards ?? 0, 0);
+  const id = a.results[0].item.id;
+  assert.equal(ownedFor(b.state, 'a')[id], 1);
+  assert.equal(ownedFor(b.state, 'b')[id], 1);
+  assert.equal(b.state.owned[id], 2);
+  assert.equal(collectionProgress(b.state, GACHA_ITEMS, 'a').have, 1);
+  assert.equal(collectionProgress(b.state, GACHA_ITEMS, 'c').have, 0);
+});
+
+test('推しごと: 以前のデータはホームの推しのものになり、ダブりはかけらになる（ダブりは残る）', () => {
+  const old = { tickets: 3, owned: { 'frame-basic': 3, 'frame-aurora': 2, 'badge-gold': 1 }, pity: 2, total: 6, altar: ['frame-aurora', null, null, null, null, null, null, null, null], paid: 0, free: 100 };
+  const s = assignLegacyOwned(old, 'ryusei');
+  assert.deepEqual(ownedFor(s, 'ryusei'), old.owned);
+  assert.deepEqual(ownedFor(s, 'other'), {});
+  assert.equal(altarFor(s, 'ryusei')[0], 'frame-aurora');
+  assert.equal(altarFor(s, 'other')[0], null);
+  assert.equal(s.shards, 2 * SHARD_GAIN[0] + 1 * SHARD_GAIN[3]);
+  assert.deepEqual(s.owned, old.owned);
+  assert.equal(s.tickets, 3);
+  assert.equal(s.pity, 2);
+  assert.equal(diamonds(s), 100);
+  // 2回目は何も変えない（かけらを二重に足さない）
+  const again = assignLegacyOwned(s, 'other');
+  assert.deepEqual(again, s);
+  assert.equal(normalizeGachaState(s).shards, s.shards);
+});
+
+test('推しごと: 祭壇・痛バ・おまかせは推しごと', () => {
+  let s = assignLegacyOwned({ ...newGachaState(), owned: { 'badge-gold': 2, 'frame-basic': 1 } }, 'a');
+  s = setAltarFor(s, 'b', ['frame-basic', null, null, null, null, null, null, null, null]);
+  assert.equal(altarFor(s, 'b')[0], 'frame-basic');
+  assert.equal(altarFor(s, 'a')[0], null);
+  assert.equal(bagBadges(s, ALL_ITEMS, 'a').length, 2);
+  assert.equal(bagBadges(s, ALL_ITEMS, 'b').length, 0);
+  assert.equal(autoAltar(s, ALL_ITEMS, 'a')[0], 'badge-gold');
+  assert.equal(autoAltar(s, ALL_ITEMS, 'b')[0], null);
+});
+
+test('交換所: かけらで好きなアイテムと交換、足りなければ交換できない', () => {
+  const pool = GACHA_ITEMS;
+  const ur = GACHA_ITEMS.find((i) => i.rarity === 3)!;
+  let s: GachaState = { ...newGachaState(), shards: SHARD_COST[3] - 1 };
+  assert.equal(exchangeItem(s, ur.id, 'a', pool), 'no-shards');
+  s = { ...s, shards: SHARD_COST[3] + 5 };
+  const r = exchangeItem(s, ur.id, 'a', pool);
+  assert.ok(!isErr(r));
+  assert.equal(r.shards, 5);
+  assert.equal(ownedFor(r, 'a')[ur.id], 1);
+  assert.equal(r.owned[ur.id], 1);
+  assert.equal(r.actions, 1);
+  // 天井・引いた回数・ダイヤは変わらない
+  assert.equal(r.total, s.total);
+  assert.equal(r.pity, s.pity);
+  assert.equal(diamonds(r), diamonds(s));
+  // 開催していない弾・ショップのものは交換できない
+  assert.equal(exchangeItem({ ...s, shards: 9999 }, BDAY_ITEMS[0].id, 'a', pool), 'not-exchangeable');
+  assert.equal(exchangeItem({ ...s, shards: 9999 }, SHOP_ITEMS[0].id, 'a', [...pool, ...SHOP_ITEMS]), 'not-exchangeable');
+});
+
+test('ショップ: ふち色違いトレカはダイヤで確率なし、推しごとに1つ', () => {
+  const it = SHOP_ITEMS[0];
+  let s: GachaState = { ...newGachaState(), free: 100, paid: SHOP_ITEM_DIA };
+  const r = buyShopItem(s, it.id, 'a');
+  assert.ok(!isErr(r));
+  assert.equal(diamonds(r), 100);
+  assert.equal(r.free, 0); // 無償から先に使う
+  assert.equal(ownedFor(r, 'a')[it.id], 1);
+  assert.equal(buyShopItem({ ...r, free: 1000 }, it.id, 'a'), 'owned');
+  const other = buyShopItem({ ...r, free: 1000 }, it.id, 'b');
+  assert.ok(!isErr(other));
+  assert.equal(buyShopItem({ ...r, free: 0, paid: 0 }, SHOP_ITEMS[1].id, 'a'), 'no-dia');
+  assert.equal(buyShopItem(s, GACHA_ITEMS[0].id, 'a'), 'not-for-sale');
+  s = r;
+  assert.equal(s.actions, 1);
+});
+
+test('ショップ: 祭壇の背景は全推しで使え、持っていない背景は選べない', () => {
+  let s: GachaState = { ...newGachaState(), free: 0, paid: 0 };
+  assert.equal(altarBgFor(s, 'a'), 'wood');
+  assert.equal(setAltarBg(s, 'a', 'night'), s);
+  assert.equal(buyAltarBg(s, 'night'), 'no-dia');
+  assert.equal(buyAltarBg(s, 'wood'), 'not-for-sale');
+  const r = buyAltarBg({ ...s, free: 600 }, 'night');
+  assert.ok(!isErr(r));
+  assert.equal(diamonds(r), 100);
+  assert.equal(buyAltarBg({ ...r, free: 999 }, 'night'), 'owned');
+  s = setAltarBg(setAltarBg(r, 'a', 'night'), 'b', 'night');
+  assert.equal(altarBgFor(s, 'a'), 'night');
+  assert.equal(altarBgFor(s, 'b'), 'night');
+  assert.equal(altarBgFor(s, 'c'), 'wood');
+});
+
+test('弾: 常設だけの日、誕生日から7日間は誕生日ガチャ（年またぎ・前年分も）', () => {
+  assert.deepEqual(activeBanners('2026-06-01').map((b) => b.series.id), ['vol1']);
+  const bd = [{ oshiId: 'a', date: '2000-06-01' }, { oshiId: 'b', date: '1999-12-30' }];
+  const d1 = activeBanners('2026-06-01', bd);
+  assert.deepEqual(d1.map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['bday', 'a', '2026-06-07']]);
+  assert.equal(activeBanners('2026-06-07', bd).length, 2);
+  assert.equal(activeBanners('2026-06-08', bd).length, 1);
+  assert.equal(activeBanners('2026-05-31', bd).length, 1);
+  // 12/30 生まれは翌年1/5まで
+  const jan = activeBanners('2027-01-05', bd);
+  assert.deepEqual(jan.map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['bday', 'b', '2027-01-05']]);
+  assert.equal(activeBanners('2027-01-06', bd).length, 1);
+  // 2/29 生まれは、うるう年でない年は 2/28 から
+  assert.equal(activeBanners('2027-02-28', [{ oshiId: 'c', date: '2000-02-29' }]).length, 2);
+});
+
+test('弾: 期間限定・復刻は期間のあいだだけ、復刻は元の弾のアイテムが出る', () => {
+  const lim: GachaSeries = { id: 'xmas', kind: 'limited', title: 'クリスマス', sub: '', featured: 'x', windows: [{ start: '2026-12-20', end: '2026-12-25' }] };
+  const rev: GachaSeries = { id: 'xmas-r', kind: 'revival', title: '復刻', sub: '', featured: 'x', revivalOf: 'bday', windows: [{ start: '2027-12-20', end: '2027-12-25' }] };
+  const list = [...GACHA_SERIES, lim, rev];
+  assert.deepEqual(activeBanners('2026-12-22', [], list).map((b) => b.series.id), ['vol1', 'xmas']);
+  assert.deepEqual(activeBanners('2026-12-26', [], list).map((b) => b.series.id), ['vol1']);
+  assert.deepEqual(activeBanners('2027-12-20', [], list).map((b) => b.series.id), ['vol1', 'xmas-r']);
+  assert.deepEqual(seriesPool(rev).map((i) => i.id), BDAY_ITEMS.map((i) => i.id));
+  // ショップはガチャに出ない
+  assert.deepEqual(seriesPool(seriesById('shop')!), []);
+});
+
+test('誕生日ガチャ: 第1弾＋お祝いグッズが出て、引いたものは誕生日の推しのもの。交換所にも並ぶ', () => {
+  const banners = activeBanners('2026-06-02', [{ oshiId: 'a', date: '2000-06-01' }]);
+  const bday = banners.find((b) => b.series.kind === 'birthday')!;
+  const pool = seriesPool(bday.series);
+  assert.equal(pool.length, GACHA_ITEMS.length + BDAY_ITEMS.length);
+  // UR を出す（rng 0.99 → UR、最後のUR = お祝いのUR）
+  const r = pull({ ...newGachaState(), tickets: 1 }, 1, { today: '2026-06-02', rng: seq([0.99, 0.99]), oshiId: bday.oshiId, pool });
+  assert.ok(!isErr(r));
+  assert.equal(r.results[0].item.id, 'bday-cheki');
+  assert.equal(ownedFor(r.state, 'a')['bday-cheki'], 1);
+  const ex = exchangeable(banners).map((i) => i.id);
+  assert.ok(ex.includes('bday-cheki'));
+  assert.ok(!exchangeable(activeBanners('2026-06-20', [{ oshiId: 'a', date: '2000-06-01' }])).some((i) => i.id === 'bday-cheki'));
+});
+
+test('引く弾にないレア度は近いレア度から出る', () => {
+  const onlyR = GACHA_ITEMS.filter((i) => i.rarity === 0);
+  const r = pull({ ...newGachaState(), tickets: 1 }, 1, { today, rng: () => 0.99, pool: onlyR });
+  assert.ok(!isErr(r));
+  assert.equal(r.results[0].item.rarity, 0);
+});
+
+test('復元: 推しごとの所持・背景はどちらも残り、交換したあとに古いバックアップを戻してもかけらは戻らない', () => {
+  const backup = assignLegacyOwned({ ...newGachaState(), owned: { 'frame-basic': 2 }, total: 2 }, 'a');
+  assert.equal(backup.shards, 1);
+  // この端末：かけらを使って交換（引いた回数は同じ）
+  let dev: GachaState = { ...backup, shards: SHARD_COST[0] };
+  const ex = exchangeItem(dev, 'badge-gloss', 'a', GACHA_ITEMS);
+  assert.ok(!isErr(ex));
+  dev = ex;
+  const r = restoreGacha(dev, backup)!;
+  assert.equal(r.shards, 0);
+  assert.equal(ownedFor(r, 'a')['badge-gloss'], 1);
+  // 新しい機種（何もしていない）にバックアップを戻すと、かけら・所持・背景が戻る
+  const withBg = buyAltarBg({ ...backup, free: 500 }, 'gold');
+  assert.ok(!isErr(withBg));
+  const fresh = restoreGacha(assignLegacyOwned(newGachaState(), 'x'), { ...withBg, actions: 1 })!;
+  assert.equal(fresh.shards, 1);
+  assert.deepEqual(fresh.cosmetics, ['gold']);
+  assert.equal(ownedFor(fresh, 'a')['frame-basic'], 2);
+  // ダイヤでショップを使ったあと、古いバックアップを戻してもダイヤは戻らない
+  const shop = buyShopItem({ ...backup, free: SHOP_ITEM_DIA }, SHOP_ITEMS[0].id, 'a');
+  assert.ok(!isErr(shop));
+  const back = restoreGacha(shop, { ...backup, free: SHOP_ITEM_DIA })!;
+  assert.equal(diamonds(back), 0);
+  assert.equal(ownedFor(back, 'a')[SHOP_ITEMS[0].id], 1);
+});
+
+test('壊れた保存データでも、かけら・推しごとの数は数として読める', () => {
+  const s = normalizeGachaState({ owned: {}, shards: '12', actions: 'x', oshiOwned: { a: { 'frame-basic': '2', bad: -1 }, b: 'oops' }, cosmetics: ['night', 3] });
+  assert.equal(s.shards, 12);
+  assert.equal(s.actions, 0);
+  assert.deepEqual(s.oshiOwned, { a: { 'frame-basic': 2 } });
+  assert.deepEqual(s.cosmetics, ['night']);
+});
+
+test('ショップのアイテムは id がほかと重ならず、すべてどこかの弾に入っている', () => {
+  const ids = ALL_ITEMS.map((i) => i.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const it of ALL_ITEMS) assert.ok(seriesById(it.series), it.id);
+});

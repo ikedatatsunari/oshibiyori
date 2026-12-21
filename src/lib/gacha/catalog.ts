@@ -1,5 +1,5 @@
-// 推しカードガチャのアイテム一覧（第1弾）。
-// 1行足すだけで新しいアイテムになり、提供割合・図鑑も自動で増える。
+// 推しカードガチャのアイテム一覧と、弾（シリーズ）の一覧。
+// 弾を1つ足し、アイテムに series をつけて並べるだけで、新しいガチャになる（提供割合・図鑑・交換所も自動で増える）。
 // 将来はサーバーから同じ形のJSONを配って、iOSビルドなしで追加できるようにする。
 
 /** 0=R 1=SR 2=SSR 3=UR */
@@ -9,6 +9,8 @@ export type GachaType = 'frame' | 'badge' | 'cheki' | 'uchiwa' | 'sticker';
 
 export type GachaItem = {
   id: string;
+  /** どの弾のアイテムか（なければ第1弾） */
+  series?: string;
   type: GachaType;
   rarity: GachaRarity;
   name: string;
@@ -24,6 +26,8 @@ export type GachaItem = {
   lines?: [string, string];
   /** シールのセット */
   set?: 'heart' | 'star' | 'crown' | 'holo';
+  /** トレカのふちの色（ショップの色違い）。メタルの色を左上から順に */
+  tint?: [string, string, ...string[]];
 };
 
 export const GACHA_RARITIES: {
@@ -49,11 +53,54 @@ export const GACHA_TYPE_LABELS: Record<GachaType, string> = {
   sticker: 'デコシール',
 };
 
-export const GACHA_BANNER = {
-  id: 'vol1',
-  title: '推し活グッズ 第1弾',
-  sub: 'トレカ・缶バッジ・チェキなど 全20種',
+/**
+ * 弾（シリーズ）の種類。
+ * regular=常設 / limited=期間限定 / birthday=推しの誕生日 / revival=復刻 / shop=ダイヤで直接買う（ガチャには出ない）
+ */
+export type SeriesKind = 'regular' | 'limited' | 'birthday' | 'revival' | 'shop';
+
+export type GachaSeries = {
+  id: string;
+  kind: SeriesKind;
+  title: string;
+  sub: string;
+  /** ガチャ画面の目玉 */
+  featured: string;
+  /**
+   * 開催期間（YYYY-MM-DD、両端を含む）。なければいつでも。
+   * 復刻は同じ弾に期間を足すか、revivalOf で元の弾のアイテムをそのまま出す
+   */
+  windows?: { start: string; end: string }[];
+  /** 復刻：この弾のアイテムを出す */
+  revivalOf?: string;
+  /** 誕生日ガチャの開催日数（誕生日の当日から） */
+  birthdayDays?: number;
+  /** 引くときに第1弾のアイテムもまぜる（誕生日ガチャなど、種類が少ない弾） */
+  withBase?: boolean;
 };
+
+export const BASE_SERIES = 'vol1';
+
+export const GACHA_SERIES: GachaSeries[] = [
+  { id: 'vol1', kind: 'regular', title: '推し活グッズ 第1弾', sub: 'トレカ・缶バッジ・チェキなど 全20種', featured: 'frame-aurora' },
+  {
+    id: 'bday',
+    kind: 'birthday',
+    title: 'お誕生日ガチャ',
+    sub: '誕生日から7日間だけ。お祝いグッズ4種＋第1弾',
+    featured: 'bday-cheki',
+    birthdayDays: 7,
+    withBase: true,
+  },
+  { id: 'shop', kind: 'shop', title: 'ショップ限定', sub: 'ダイヤで直接買えるグッズ', featured: 'shop-frame-pearl' },
+];
+
+/** いまの第1弾の見出し（以前の名前のまま使えるように） */
+export const GACHA_BANNER = GACHA_SERIES[0];
+
+export function seriesById(id: string | undefined): GachaSeries | undefined {
+  return GACHA_SERIES.find((s) => s.id === (id ?? BASE_SERIES));
+}
 
 export const GACHA_ITEMS: GachaItem[] = [
   { id: 'frame-basic', type: 'frame', rarity: 0, name: '推し色トレカ', pattern: 'basic' },
@@ -78,6 +125,52 @@ export const GACHA_ITEMS: GachaItem[] = [
   { id: 'sticker-holo', type: 'sticker', rarity: 3, name: 'ホロシール', set: 'holo' },
 ];
 
+/** 推しの誕生日ガチャのグッズ（第1弾の描き方に、お祝いの言葉をのせる） */
+export const BDAY_ITEMS: GachaItem[] = [
+  { id: 'bday-uchiwa', series: 'bday', type: 'uchiwa', rarity: 0, name: 'ハピバうちわ', style: 'basic', lines: ['ハピ', 'バ'] },
+  { id: 'bday-cheki-dots', series: 'bday', type: 'cheki', rarity: 1, name: 'バースデーチェキ', style: 'dots', text: 'お誕生日おめでとう' },
+  { id: 'bday-uchiwa2', series: 'bday', type: 'uchiwa', rarity: 2, name: 'おめでとうの金うちわ', style: 'gold', lines: ['おめで', 'とう'] },
+  { id: 'bday-cheki', series: 'bday', type: 'cheki', rarity: 3, name: 'バースデーサインチェキ', style: 'sign', text: 'Happy Birthday!' },
+];
+
+/** ダイヤで直接買える、トレカのふちの色違い（確率なし。推しごとに持つ） */
+export const SHOP_ITEMS: GachaItem[] = [
+  { id: 'shop-frame-pearl', series: 'shop', type: 'frame', rarity: 1, name: 'パールふちトレカ', pattern: 'basic', tint: ['#FFFFFF', '#F3EEF8', '#D9D2E6', '#FFFFFF', '#E8E2F0'] },
+  { id: 'shop-frame-rose', series: 'shop', type: 'frame', rarity: 1, name: 'ローズゴールドふちトレカ', pattern: 'basic', tint: ['#FFE6E0', '#F2B8A8', '#C9826E', '#FFD9CF', '#E0A090'] },
+  { id: 'shop-frame-mint', series: 'shop', type: 'frame', rarity: 1, name: 'ミントふちトレカ', pattern: 'lace', tint: ['#E9FFF6', '#9EE8CB', '#4FB896', '#C9F7E5', '#7DD9B6'] },
+  { id: 'shop-frame-lavender', series: 'shop', type: 'frame', rarity: 1, name: 'ラベンダーふちトレカ', pattern: 'lace', tint: ['#F4ECFF', '#C9B0F2', '#8E6CC9', '#E6D9FF', '#B496E8'] },
+  { id: 'shop-frame-noir', series: 'shop', type: 'frame', rarity: 1, name: 'ノワールゴールドふちトレカ', pattern: 'stars', tint: ['#3A3A3A', '#111111', '#C9A24A', '#1C1C1C', '#E8C873'] },
+];
+
+/** 図鑑・所持・飾るときに使う、すべてのアイテム（ガチャに出ないショップのものも含む） */
+export const ALL_ITEMS: GachaItem[] = [...GACHA_ITEMS, ...BDAY_ITEMS, ...SHOP_ITEMS];
+
 export function gachaItemById(id: string | undefined): GachaItem | undefined {
-  return id ? GACHA_ITEMS.find((i) => i.id === id) : undefined;
+  return id ? ALL_ITEMS.find((i) => i.id === id) : undefined;
 }
+
+export function itemSeries(item: GachaItem): string {
+  return item.series ?? BASE_SERIES;
+}
+
+/** 弾のアイテム（復刻は元の弾のアイテム） */
+export function seriesItems(series: GachaSeries): GachaItem[] {
+  const id = series.revivalOf ?? series.id;
+  return ALL_ITEMS.filter((i) => itemSeries(i) === id);
+}
+
+/** その弾で引いたときに出るアイテム（withBase なら第1弾もまぜる） */
+export function seriesPool(series: GachaSeries): GachaItem[] {
+  if (series.kind === 'shop') return [];
+  const own = seriesItems(series);
+  return series.withBase ? [...GACHA_ITEMS, ...own] : own;
+}
+
+/** 祭壇の背景。dia=0 は最初から使える。値段は案（ユーザー確認待ち） */
+export const ALTAR_BGS: { id: string; name: string; dia: number }[] = [
+  { id: 'wood', name: '木の棚', dia: 0 },
+  { id: 'night', name: '星空ステージ', dia: 500 },
+  { id: 'live', name: 'ペンライトの客席', dia: 500 },
+  { id: 'sakura', name: '桜のお祝い', dia: 500 },
+  { id: 'gold', name: '金の舞台', dia: 500 },
+];

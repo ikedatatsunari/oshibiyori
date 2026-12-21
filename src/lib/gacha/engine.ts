@@ -1,5 +1,17 @@
 // 推しカードガチャの抽選・天井・チケット。画面から切り離した純粋な関数（node --test で確認）
-import { GACHA_ITEMS, GACHA_RARITIES, type GachaItem, type GachaRarity } from './catalog.ts';
+import {
+  ALL_ITEMS,
+  ALTAR_BGS,
+  GACHA_ITEMS,
+  GACHA_RARITIES,
+  GACHA_SERIES,
+  gachaItemById,
+  itemSeries,
+  seriesPool,
+  type GachaItem,
+  type GachaRarity,
+  type GachaSeries,
+} from './catalog.ts';
 
 export type GachaState = {
   tickets: number;
@@ -39,6 +51,18 @@ export type GachaState = {
   loginNotice?: { date: string; dia: number; note?: string };
   /** マイホームの3D部屋に飾るための画像（アイテムID → 画像のURI） */
   art?: Record<string, string>;
+  /** かけら。ダブり（その推しで2枚目から）でたまり、交換所で好きなアイテムと交換できる */
+  shards?: number;
+  /** 推しごとの持っている数（推しID → アイテムID → 数）。owned はすべての推しの合計 */
+  oshiOwned?: Record<string, Record<string, number>>;
+  /** 推しごとの祭壇（9枠） */
+  oshiAltar?: Record<string, (string | null)[]>;
+  /** ダイヤで買った祭壇の背景（すべての推しで使える） */
+  cosmetics?: string[];
+  /** 推しごとの祭壇の背景 */
+  altarBg?: Record<string, string>;
+  /** 交換所・ショップを使った回数（バックアップの復元で、どちらの端末が進んでいるかを見る） */
+  actions?: number;
 };
 
 export type AgeGroup = 'u16' | 'u18' | 'adult';
@@ -220,7 +244,12 @@ export function rollRarity(rng: Rng, floor: GachaRarity = 0): GachaRarity {
 }
 
 export function pickItem(rng: Rng, rarity: GachaRarity, items: GachaItem[] = GACHA_ITEMS): GachaItem {
-  const list = items.filter((i) => i.rarity === rarity);
+  // その弾にそのレア度がなければ、近いレア度（下 → 上）から選ぶ
+  let list = items.filter((i) => i.rarity === rarity);
+  for (let d = 1; !list.length && d < 4; d++) {
+    list = items.filter((i) => i.rarity === rarity - d);
+    if (!list.length) list = items.filter((i) => i.rarity === rarity + d);
+  }
   return list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
 }
 
@@ -262,8 +291,14 @@ export function normalizeGachaState(raw: unknown): GachaState {
       if (c > 0) owned[id] = c;
     }
   }
+  const oshiOwned = s.oshiOwned && typeof s.oshiOwned === 'object' && !Array.isArray(s.oshiOwned) ? cleanOshiOwned(s.oshiOwned) : undefined;
   return {
     ...s,
+    ...(oshiOwned ? { oshiOwned } : {}),
+    // かけらが入る前の版：持っているダブりを、いまのレートでかけらにしておく（ダブり自体は残す）
+    shards: s.shards === undefined ? legacyShards(owned) : toCount(s.shards),
+    actions: toCount(s.actions),
+    ...(s.cosmetics !== undefined ? { cosmetics: Array.isArray(s.cosmetics) ? s.cosmetics.filter((x): x is string => typeof x === 'string') : [] } : {}),
     tickets: toCount(s.tickets),
     owned,
     pity: Math.min(toCount(s.pity), PITY_MAX - 1),
@@ -276,6 +311,208 @@ export function normalizeGachaState(raw: unknown): GachaState {
       ? { annivUsed: s.annivUsed && typeof s.annivUsed === 'object' ? Object.fromEntries(Object.entries(s.annivUsed).filter(([, v]) => isYMD(v))) : {} }
       : {}),
   };
+}
+
+function cleanOshiOwned(raw: Record<string, unknown>): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const [oshi, items] of Object.entries(raw)) {
+    if (!items || typeof items !== 'object' || Array.isArray(items)) continue;
+    const m: Record<string, number> = {};
+    for (const [id, n] of Object.entries(items as Record<string, unknown>)) {
+      const c = toCount(n);
+      if (c > 0) m[id] = c;
+    }
+    out[oshi] = m;
+  }
+  return out;
+}
+
+function legacyShards(owned: Record<string, number>): number {
+  let n = 0;
+  for (const [id, c] of Object.entries(owned)) {
+    const it = gachaItemById(id);
+    if (it && c > 1) n += (c - 1) * SHARD_GAIN[it.rarity];
+  }
+  return n;
+}
+
+/* ───────── 推しごとの景品 ───────── */
+
+/**
+ * 推しごとに分ける前のデータを、指定の推し（読み込んだときのホームの推し）のものにする。
+ * すでに分けてあれば何もしない。
+ */
+export function assignLegacyOwned(raw: unknown, oshiId: string): GachaState {
+  const s = normalizeGachaState(raw);
+  if (s.oshiOwned) return s;
+  return {
+    ...s,
+    oshiOwned: Object.keys(s.owned).length ? { [oshiId]: { ...s.owned } } : {},
+    oshiAltar: s.altar ? { [oshiId]: [...s.altar] } : {},
+  };
+}
+
+/** その推しの持っているアイテム（推しごとに分ける前のデータなら全部） */
+export function ownedFor(s: GachaState, oshiId: string | undefined): Record<string, number> {
+  if (!s.oshiOwned || !oshiId) return s.owned;
+  return s.oshiOwned[oshiId] ?? {};
+}
+
+const EMPTY_ALTAR = (): (string | null)[] => Array.from({ length: 9 }, () => null);
+
+export function altarFor(s: GachaState, oshiId: string | undefined): (string | null)[] {
+  if (!s.oshiAltar || !oshiId) return s.altar ?? EMPTY_ALTAR();
+  return s.oshiAltar[oshiId] ?? EMPTY_ALTAR();
+}
+
+export function setAltarFor(s: GachaState, oshiId: string, altar: (string | null)[]): GachaState {
+  const base = assignLegacyOwned(s, oshiId);
+  return { ...base, oshiAltar: { ...(base.oshiAltar ?? {}), [oshiId]: altar } };
+}
+
+/** アイテムを1つ足す（その推しの分と、合計） */
+function giveItem(s: GachaState, oshiId: string | undefined, id: string): GachaState {
+  const owned = { ...s.owned, [id]: (s.owned[id] ?? 0) + 1 };
+  if (!oshiId || !s.oshiOwned) return { ...s, owned };
+  const mine = s.oshiOwned[oshiId] ?? {};
+  return { ...s, owned, oshiOwned: { ...s.oshiOwned, [oshiId]: { ...mine, [id]: (mine[id] ?? 0) + 1 } } };
+}
+
+/* ───────── かけら・交換所 ───────── */
+
+/** ダブり1枚でもらえるかけら（R / SR / SSR / UR）。値は案（ユーザー確認待ち） */
+export const SHARD_GAIN: Record<GachaRarity, number> = { 0: 1, 1: 3, 2: 10, 3: 40 };
+/** 交換所で1つもらうのに使うかけら（R / SR / SSR / UR）。値は案（ユーザー確認待ち） */
+export const SHARD_COST: Record<GachaRarity, number> = { 0: 10, 1: 30, 2: 100, 3: 300 };
+
+export type ExchangeError = 'not-exchangeable' | 'no-shards';
+
+/** 交換所でアイテムと交換する。allowed は、いま交換できるアイテム（開催中の弾） */
+export function exchangeItem(s: GachaState, itemId: string, oshiId: string, allowed: GachaItem[]): GachaState | ExchangeError {
+  const item = allowed.find((i) => i.id === itemId);
+  if (!item || itemSeries(item) === 'shop') return 'not-exchangeable';
+  const base = assignLegacyOwned(s, oshiId);
+  const cost = SHARD_COST[item.rarity];
+  if ((base.shards ?? 0) < cost) return 'no-shards';
+  const next = giveItem(base, oshiId, item.id);
+  return { ...next, shards: (base.shards ?? 0) - cost, actions: (base.actions ?? 0) + 1 };
+}
+
+/* ───────── ダイヤで直接買う ───────── */
+
+/** ふち色違いトレカの値段（ダイヤ）。値は案（ユーザー確認待ち） */
+export const SHOP_ITEM_DIA = 300;
+
+export type ShopError = 'not-for-sale' | 'owned' | 'no-dia';
+
+/** ショップのトレカを買う（その推しのもの。確率なし） */
+export function buyShopItem(s: GachaState, itemId: string, oshiId: string): GachaState | ShopError {
+  const item = gachaItemById(itemId);
+  if (!item || itemSeries(item) !== 'shop') return 'not-for-sale';
+  const base = assignLegacyOwned(s, oshiId);
+  if ((ownedFor(base, oshiId)[itemId] ?? 0) > 0) return 'owned';
+  const paid = spendDiamonds(base, SHOP_ITEM_DIA);
+  if (!paid) return 'no-dia';
+  return { ...giveItem(paid, oshiId, item.id), actions: (base.actions ?? 0) + 1 };
+}
+
+/** 祭壇の背景を買う（すべての推しで使える） */
+export function buyAltarBg(s: GachaState, bgId: string): GachaState | ShopError {
+  const bg = ALTAR_BGS.find((b) => b.id === bgId);
+  if (!bg || bg.dia <= 0) return 'not-for-sale';
+  const base = normalizeGachaState(s);
+  if ((base.cosmetics ?? []).includes(bgId)) return 'owned';
+  const paid = spendDiamonds(base, bg.dia);
+  if (!paid) return 'no-dia';
+  return { ...paid, cosmetics: [...(base.cosmetics ?? []), bgId], actions: (base.actions ?? 0) + 1 };
+}
+
+export function hasAltarBg(s: GachaState, bgId: string): boolean {
+  const bg = ALTAR_BGS.find((b) => b.id === bgId);
+  return !!bg && (bg.dia <= 0 || (s.cosmetics ?? []).includes(bgId));
+}
+
+export function altarBgFor(s: GachaState, oshiId: string | undefined): string {
+  const id = oshiId ? s.altarBg?.[oshiId] : undefined;
+  return id && hasAltarBg(s, id) ? id : ALTAR_BGS[0].id;
+}
+
+/** 祭壇の背景を選ぶ（持っているものだけ） */
+export function setAltarBg(s: GachaState, oshiId: string, bgId: string): GachaState {
+  if (!hasAltarBg(s, bgId)) return s;
+  return { ...s, altarBg: { ...(s.altarBg ?? {}), [oshiId]: bgId } };
+}
+
+/* ───────── 開催中の弾 ───────── */
+
+export type Banner = {
+  series: GachaSeries;
+  /** 誕生日ガチャの推し（引いたアイテムはこの推しのものになる） */
+  oshiId?: string;
+  /** 最終日（YYYY-MM-DD） */
+  until?: string;
+};
+
+/** 推しの誕生日（YYYY-MM-DD。年は使わない） */
+export type OshiBirthday = { oshiId: string; date: string };
+
+function ymdAdd(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** その年の誕生日（2/29 は、うるう年でなければ 2/28） */
+function birthdayIn(year: number, date: string): string {
+  const [, m, d] = date.split('-').map(Number);
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const dd = m === 2 && d === 29 && !leap ? 28 : d;
+  return `${year}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+}
+
+/** 今日ひける弾（常設 → 誕生日 → 期間限定・復刻の順） */
+export function activeBanners(today: string, birthdays: OshiBirthday[] = [], series: GachaSeries[] = GACHA_SERIES): Banner[] {
+  const out: Banner[] = [];
+  for (const sr of series) {
+    if (sr.kind === 'shop') continue;
+    if (sr.kind === 'birthday') {
+      const days = sr.birthdayDays ?? 7;
+      const seen = new Set<string>();
+      for (const b of birthdays) {
+        if (!isYMD(b.date) || seen.has(b.oshiId)) continue;
+        const y = Number(today.slice(0, 4));
+        for (const start of [birthdayIn(y, b.date), birthdayIn(y - 1, b.date)]) {
+          const until = ymdAdd(start, days - 1);
+          if (start <= today && today <= until) {
+            out.push({ series: sr, oshiId: b.oshiId, until });
+            seen.add(b.oshiId);
+            break;
+          }
+        }
+      }
+      continue;
+    }
+    if (!sr.windows?.length) {
+      out.push({ series: sr });
+      continue;
+    }
+    const w = sr.windows.find((x) => x.start <= today && today <= x.end);
+    if (w) out.push({ series: sr, until: w.end });
+  }
+  const order = { regular: 0, birthday: 1, limited: 2, revival: 2, shop: 3 } as const;
+  return out.sort((a, b) => order[a.series.kind] - order[b.series.kind]);
+}
+
+/** 交換所で交換できるアイテム（開催中の弾に出るもの。ショップのものは除く） */
+export function exchangeable(banners: Banner[]): GachaItem[] {
+  const seen = new Set<string>();
+  const out: GachaItem[] = [];
+  for (const b of banners)
+    for (const it of seriesPool(b.series))
+      if (!seen.has(it.id)) {
+        seen.add(it.id);
+        out.push(it);
+      }
+  return out.sort((a, b) => b.rarity - a.rarity);
 }
 
 /**
@@ -296,7 +533,8 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
   const c = normalizeGachaState(current);
   const key = (p: PurchaseRecord) => p.tx ?? `${p.at}|${p.sku}`;
   const inBackup = new Set((b.purchases ?? []).map(key));
-  const deviceAhead = c.total > b.total || (c.purchases ?? []).some((p) => !inBackup.has(key(p)));
+  // 交換所・ショップで使った回数も見る（交換してから古いバックアップを戻して、かけら・ダイヤを取り戻すのを防ぐ）
+  const deviceAhead = c.total > b.total || (c.actions ?? 0) > (b.actions ?? 0) || (c.purchases ?? []).some((p) => !inBackup.has(key(p)));
   const base = deviceAhead ? c : b;
   const other = deviceAhead ? b : c;
   // 土台にない購入（相手側だけにある購入）のダイヤと履歴を足す
@@ -310,6 +548,18 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
   const purchases = [...(base.purchases ?? []), ...extra].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, 200);
   const owned: Record<string, number> = { ...c.owned };
   for (const [id, n] of Object.entries(b.owned)) owned[id] = Math.max(owned[id] ?? 0, n);
+  // 推しごとの所持もどちらも残す（同じ推しの同じアイテムは多いほう）
+  let oshiOwned: GachaState['oshiOwned'];
+  if (c.oshiOwned || b.oshiOwned) {
+    oshiOwned = {};
+    for (const src of [c.oshiOwned ?? {}, b.oshiOwned ?? {}])
+      for (const [oshi, items] of Object.entries(src)) {
+        const m = { ...(oshiOwned[oshi] ?? {}) };
+        for (const [id, n] of Object.entries(items)) m[id] = Math.max(m[id] ?? 0, n);
+        oshiOwned[oshi] = m;
+      }
+  }
+  const cosmetics = [...new Set([...(c.cosmetics ?? []), ...(b.cosmetics ?? [])])];
   return {
     ...base,
     // 相手側でもう使ったダイヤは戻さない：足すのは、相手側がいま持っている残高まで（有償・無償それぞれ）
@@ -321,10 +571,20 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
     owned,
     total: Math.max(c.total, b.total),
     art: { ...(c.art ?? {}), ...(b.art ?? {}) },
+    ...(oshiOwned ? { oshiOwned } : {}),
+    ...(c.oshiAltar || b.oshiAltar ? { oshiAltar: { ...(other.oshiAltar ?? {}), ...(base.oshiAltar ?? {}) } } : {}),
+    ...(cosmetics.length ? { cosmetics } : {}),
+    ...(c.altarBg || b.altarBg ? { altarBg: { ...(other.altarBg ?? {}), ...(base.altarBg ?? {}) } } : {}),
   };
 }
 
-export type PullResult = { item: GachaItem; isNew: boolean };
+export type PullResult = {
+  item: GachaItem;
+  /** その推しで初めて */
+  isNew: boolean;
+  /** ダブりでもらったかけら */
+  shards?: number;
+};
 
 export type PullError = 'no-tickets';
 /** 何で払ったか */
@@ -335,6 +595,10 @@ export type PullOptions = {
   today: string;
   /** 今日が推しの記念日なら最初の1回はUR確定 */
   anniversary?: boolean;
+  /** 引いたアイテムを持たせる推し（なければ推しごとに分けない） */
+  oshiId?: string;
+  /** 出るアイテム（弾）。なければ第1弾 */
+  pool?: GachaItem[];
 };
 
 export function canFree(s: GachaState, today: string): boolean {
@@ -424,7 +688,8 @@ export function payFor(s: GachaState, count: 1 | 10, today: string): PullPay | n
 
 export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: GachaState; results: PullResult[]; pay: PullPay } | PullError {
   const rng = opt.rng ?? Math.random;
-  const base = normalizeGachaState(s);
+  const pool = opt.pool?.length ? opt.pool : GACHA_ITEMS;
+  const base = opt.oshiId ? assignLegacyOwned(s, opt.oshiId) : normalizeGachaState(s);
   const pay = payFor(base, count, opt.today);
   if (!pay) return 'no-tickets';
   let next: GachaState = { ...base, owned: { ...base.owned } };
@@ -444,12 +709,14 @@ export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: G
       floor = 2;
     }
     const rarity = rollRarity(rng, floor);
-    const item = pickItem(rng, rarity);
-    const isNew = !next.owned[item.id];
-    next.owned[item.id] = (next.owned[item.id] ?? 0) + 1;
+    const item = pickItem(rng, rarity, pool);
+    const isNew = !(ownedFor(next, opt.oshiId)[item.id] ?? 0);
+    next = giveItem(next, opt.oshiId, item.id);
+    const gain = isNew ? 0 : SHARD_GAIN[item.rarity];
+    next.shards = (next.shards ?? 0) + gain;
     next.pity = rarity >= 2 ? 0 : next.pity + 1;
     next.total += 1;
-    results.push({ item, isNew });
+    results.push(gain ? { item, isNew, shards: gain } : { item, isNew });
   }
   return { state: next, results, pay };
 }
@@ -458,23 +725,26 @@ export function bestRarity(results: PullResult[]): GachaRarity {
   return results.reduce<GachaRarity>((a, r) => (r.item.rarity > a ? r.item.rarity : a), 0);
 }
 
-/** 図鑑の進み具合 */
-export function collectionProgress(s: GachaState, items: GachaItem[] = GACHA_ITEMS) {
-  const have = items.filter((i) => (s.owned[i.id] ?? 0) > 0).length;
+/** 図鑑の進み具合（oshiId を渡すとその推しの分） */
+export function collectionProgress(s: GachaState, items: GachaItem[] = GACHA_ITEMS, oshiId?: string) {
+  const owned = ownedFor(s, oshiId);
+  const have = items.filter((i) => (owned[i.id] ?? 0) > 0).length;
   return { have, all: items.length };
 }
 
 /** おまかせで祭壇に飾る：レア度の高い順に9つ */
-export function autoAltar(s: GachaState, items: GachaItem[] = GACHA_ITEMS): (string | null)[] {
-  const mine = items.filter((i) => (s.owned[i.id] ?? 0) > 0).sort((a, b) => b.rarity - a.rarity);
+export function autoAltar(s: GachaState, items: GachaItem[] = ALL_ITEMS, oshiId?: string): (string | null)[] {
+  const owned = ownedFor(s, oshiId);
+  const mine = items.filter((i) => (owned[i.id] ?? 0) > 0).sort((a, b) => b.rarity - a.rarity);
   return Array.from({ length: 9 }, (_, i) => mine[i]?.id ?? null);
 }
 
 /** 痛バに並べる缶バッジ（ダブりも1つずつ） */
-export function bagBadges(s: GachaState, items: GachaItem[] = GACHA_ITEMS): GachaItem[] {
+export function bagBadges(s: GachaState, items: GachaItem[] = ALL_ITEMS, oshiId?: string): GachaItem[] {
+  const owned = ownedFor(s, oshiId);
   const out: GachaItem[] = [];
   for (const it of items.filter((i) => i.type === 'badge').sort((a, b) => b.rarity - a.rarity)) {
-    for (let n = 0; n < (s.owned[it.id] ?? 0); n++) out.push(it);
+    for (let n = 0; n < (owned[it.id] ?? 0); n++) out.push(it);
   }
   return out;
 }
