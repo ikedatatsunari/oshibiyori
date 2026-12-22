@@ -87,7 +87,7 @@ export default function GoodsEdit() {
     ]);
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Card style={{ alignItems: 'center', justifyContent: 'center', minHeight: 260, backgroundColor: '#F4EEF5' }}>
         {busy ? <ActivityIndicator size="large" /> : shown ? <CutoutSticker uri={shown} size={220} outline={shownCut ? 4 : 0} /> : <Text style={{ fontSize: 60 }}>📸</Text>}
         {!shown && !busy ? <Text style={[s.sub, { textAlign: 'center' }]}>撮るだけで背景を消して{'\n'}ステッカーにします</Text> : null}

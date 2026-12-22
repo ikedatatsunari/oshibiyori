@@ -55,7 +55,7 @@ export default function LiveDetail() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Stack.Screen
         options={{
           title: live.title,

@@ -95,7 +95,7 @@ export default function ImportScreen() {
   const over = selected > room;
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       {!result ? (
         <>
           <Text style={s.h1}>Oshibana から引っ越す</Text>

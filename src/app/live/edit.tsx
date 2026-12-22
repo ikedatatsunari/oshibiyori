@@ -60,7 +60,7 @@ export default function LiveEdit() {
     ]);
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Field label="公演名" value={title} onChangeText={setTitle} placeholder="例：〇〇 LIVE TOUR 2027 大阪公演" maxLength={60} />
       <Field label="会場" value={venue} onChangeText={setVenue} placeholder="例：大阪城ホール" maxLength={40} />
       <Label>開演</Label>

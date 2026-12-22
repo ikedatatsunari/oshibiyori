@@ -106,7 +106,7 @@ export default function TradeScreen() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View ref={ref} collapsable={false} style={{ width: W, borderRadius: 22, overflow: 'hidden' }}>
         <LinearGradient colors={['#FFE6F0', '#EDE6FF']} style={{ padding: 10, gap: 10 }}>
           {t.title ? <Text style={{ textAlign: 'center', fontWeight: '900', fontSize: 16, color: '#333' }}>{t.title}</Text> : null}
