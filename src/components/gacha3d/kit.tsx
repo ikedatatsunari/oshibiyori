@@ -63,7 +63,6 @@ export function useTex(src: Src) {
   return use(p);
 }
 
-/** くり返し貼る用の複製（iOS版の読み込み方の印もそのまま引き継ぐ） */
 /**
  * useMemo で作った形・材質を、作り直したとき・画面から消えたときに片付ける。
  * （r3f は geometry= / material= で渡したものは片付けないため、推しを替えるたびに端末のメモリに残っていた）
@@ -81,6 +80,7 @@ export function useDisposable<T extends { dispose(): void } | null>(obj: T, ownM
   return obj;
 }
 
+/** くり返し貼る用の複製（iOS版の読み込み方の印もそのまま引き継ぐ） */
 export function repeatTex(tex: THREE.Texture, n: number) {
   const t = tex.clone();
   const flag = (tex as unknown as { isDataTexture?: boolean }).isDataTexture;
