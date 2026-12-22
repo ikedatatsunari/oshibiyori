@@ -12,7 +12,7 @@ import { Button, s } from '@/components/ui';
 import { nextReward } from '@/lib/items';
 import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
-import { markBroken, markOk, markProbing, readGlError, readGlState, saveGlError } from '@/lib/gl-guard';
+import { markBroken, markOk, markProbing, markReady, readGlError, readGlState, saveGlError } from '@/lib/gl-guard';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { HomeState } from '@/lib/types';
@@ -145,7 +145,7 @@ export default function MyHome() {
                 height={editing ? w * 0.95 : w * 1.2}
                 selected={editing ? slot : undefined}
                 onFail={fail3d}
-                onReady={() => markOk()}
+                onReady={() => markReady()}
                 handle={handle3d}
               />
             </Suspense>

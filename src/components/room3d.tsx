@@ -7,7 +7,6 @@ import { GLView } from "expo-gl";
 import {
   Component,
   Suspense,
-  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -536,14 +535,6 @@ export function Room3DView({
   const cam = useRef<Cam>({ theta: 0.78, r: 7.4 });
   const start = useRef<Cam>({ theta: 0.78, r: 7.4 });
   const glRef = useRef<WebGL2RenderingContext | null>(null);
-  // 「問題なく描けた」の知らせは、描けなかったとき・画面を離れたときには出さない
-  // （出すと「3Dで落ちた」の記録が「ok」で上書きされ、次も3Dで開いてしまう）
-  const readyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(readyTimer.current), []);
-  const fail = (message: string) => {
-    clearTimeout(readyTimer.current);
-    onFail?.(message);
-  };
   const floor =
     FLOORS.find((f) => f.id === room.floor)?.color ?? FLOORS[0].color;
   const dark =
@@ -588,7 +579,7 @@ export function Room3DView({
   const gesture = useSimultaneousGestures(pan, pinch);
 
   return (
-    <GLBoundary onFail={fail}>
+    <GLBoundary onFail={onFail}>
       <GestureDetector gesture={gesture}>
         <View
           style={{
@@ -603,7 +594,7 @@ export function Room3DView({
             gl={{ antialias: true }}
             onCreated={({ gl }) => {
               glRef.current = gl.getContext() as WebGL2RenderingContext;
-              readyTimer.current = setTimeout(() => onReady?.(), 3000);
+              setTimeout(() => onReady?.(), 3000);
               gl.toneMapping = THREE.ACESFilmicToneMapping;
             }}
           >

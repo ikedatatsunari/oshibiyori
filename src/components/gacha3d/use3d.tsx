@@ -70,7 +70,8 @@ export function use3D() {
     on: state === 'on',
     /** 3Dが数秒問題なく描けた */
     ready: () => {
-      markOk();
+      // 描けなかった（broken）と記録したあとに、遅れて届いた「描けた」で上書きしない
+      if (cached !== 'broken') markOk();
     },
     /** 3Dが描けなかった → 2Dに戻す */
     fail: (msg: string) => {

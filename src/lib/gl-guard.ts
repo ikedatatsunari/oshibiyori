@@ -31,6 +31,11 @@ export async function markOk() {
   await AsyncStorage.setItem(KEY, 'ok').catch(() => {});
 }
 
+/** 3Dが数秒問題なく描けた。描けなかった（broken）と記録したあとに遅れて届いたときは上書きしない */
+export async function markReady() {
+  if (cached !== 'broken') await markOk();
+}
+
 export async function markBroken() {
   cached = 'broken';
   await AsyncStorage.setItem(KEY, 'broken').catch(() => {});
