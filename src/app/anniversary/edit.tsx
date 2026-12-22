@@ -29,14 +29,20 @@ export default function EditAnniversary() {
     setRepeat(k !== 'event');
   };
 
+  // 保存を2回押しても同じ記念日を2つ作らない
+  const [aid] = useState(() => existing?.id ?? newId());
+
   const save = () => {
+    const ymd = formatYMD(date);
     saveAnniversary({
-      id: existing?.id ?? newId(),
+      id: aid,
       oshiId: oshiId!,
       kind,
       title: title.trim() || KIND_LABELS[kind],
-      date: formatYMD(date),
+      date: ymd,
       repeatYearly: repeat,
+      // 生まれ年不明（龍青の誕生日など）は、年を変えない限りそのまま（年齢を出さない）
+      noYear: existing?.noYear && ymd.slice(0, 4) === existing.date.slice(0, 4) ? true : undefined,
     });
     if (first === '1') {
       // はじめての記念日: ウィジェットにこの推しを出し、追加方法を案内する
