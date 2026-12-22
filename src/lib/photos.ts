@@ -143,9 +143,12 @@ export function livePhotoUri(uri: string): string {
     if (rel) {
       const inDocs = new File(Paths.document, ...rel.split('/').map(decodeURIComponent));
       if (inDocs.exists) return inDocs.uri;
+      const inPhotos = new File(new Directory(Paths.document, 'photos'), name);
+      if (inPhotos.exists) return inPhotos.uri;
+      return uri;
     }
-    const inPhotos = new File(new Directory(Paths.document, 'photos'), name);
-    if (inPhotos.exists) return inPhotos.uri;
+    // それ以外はウィジェット用（App Group）。アプリ用の写真と同じ名前なので、photos では探さない
+    // （探すとウィジェットから読めない場所を指してしまう）
     const wdir = widgetDir();
     if (wdir) {
       const inWidget = new File(wdir, name);
