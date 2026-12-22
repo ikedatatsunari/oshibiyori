@@ -4,6 +4,7 @@
 import { Suspense, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 
+import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
 import { gachaItemById } from '@/lib/gacha/catalog';
 
@@ -65,7 +66,7 @@ function Velvet({ color }: { color: string }) {
 }
 
 /** 段の前のLED。推し色と電球色が交互にゆっくりまたたく */
-function Leds({ color }: { color: string }) {
+function Leds({ color, still }: { color: string; still: boolean }) {
   const mats = useRef<THREE.MeshBasicMaterial[]>([]);
   const bulbs = useMemo(() => {
     const out: { p: [number, number, number]; c: string }[] = [];
@@ -76,7 +77,7 @@ function Leds({ color }: { color: string }) {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     mats.current.forEach((m, i) => {
-      if (m) m.opacity = 0.65 + 0.35 * Math.sin(t * 2.2 + i * 0.7);
+      if (m) m.opacity = still ? 0.85 : 0.65 + 0.35 * Math.sin(t * 2.2 + i * 0.7);
     });
   });
   return (
@@ -210,10 +211,10 @@ function Penlight({ color, x, rot }: { color: string; x: number; rot: number }) 
 }
 
 /** 空いている枠の目印（ゆっくり脈打つ輪） */
-function EmptyMark({ pos, active }: { pos: [number, number, number]; active: boolean }) {
+function EmptyMark({ pos, active, still }: { pos: [number, number, number]; active: boolean; still: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
-    if (ref.current) ref.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 3) * 0.06);
+    if (ref.current && !still) ref.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 3) * 0.06);
   });
   return (
     <mesh ref={ref} position={[pos[0], pos[1] + 0.006, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -237,7 +238,7 @@ function PickRing({ pos }: { pos: [number, number, number] }) {
   );
 }
 
-function Slot({ id, i, oshi, selected }: { id: string | null; i: number; oshi?: Oshi3D; selected: boolean }) {
+function Slot({ id, i, oshi, selected, still }: { id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean }) {
   const pos = altarSlotPos(i);
   const it = gachaItemById(id ?? undefined);
   return (
@@ -262,13 +263,13 @@ function Slot({ id, i, oshi, selected }: { id: string | null; i: number; oshi?: 
           </group>
         </group>
       ) : (
-        <EmptyMark pos={pos} active={selected} />
+        <EmptyMark pos={pos} active={selected} still={still} />
       )}
     </group>
   );
 }
 
-export function AltarScene({ ids, oshi, selected }: { ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null }) {
+export function AltarScene({ ids, oshi, selected, still = false }: { ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean }) {
   const c = oshiColor3D(oshi);
   const wall = useMemo(() => {
     const g = new THREE.PlaneGeometry(14, 8, 1, 8);
@@ -311,13 +312,13 @@ export function AltarScene({ ids, oshi, selected }: { ids: (string | null)[]; os
       <Suspense fallback={null}>
         <Velvet color={c} />
       </Suspense>
-      <Leds color={c} />
+      <Leds color={c} still={still} />
       <Penlight color={c} x={-1.52} rot={0.2} />
       <Penlight color={c} x={1.52} rot={-0.2} />
       {ids.slice(0, 9).map((id, i) => (
-        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} />
+        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} />
       ))}
-      <Sparkles count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={tone(c, 0.6)} size={0.09} />
+      <Sparkles still={still} count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={tone(c, 0.6)} size={0.09} />
     </>
   );
 }
@@ -339,6 +340,7 @@ export function Altar3DView({
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
 }) {
+  const still = useReduceMotion();
   return (
     <Stage
       height={height}
@@ -350,7 +352,7 @@ export function Altar3DView({
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <AltarScene ids={ids} oshi={oshi} selected={selected} />
+      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} />
     </Stage>
   );
 }

@@ -6,6 +6,8 @@ import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGesture
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
+import { useReduceMotion } from '@/components/decor-art';
+
 import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -249,7 +251,7 @@ export function Env({ intensity = 1 }: { intensity?: number }) {
 }
 
 /** 浮かぶきらめき（ゆっくり上がって消える） */
-export function Sparkles({ count = 40, area = [4, 3, 2], color = '#FFFFFF', center = [0, 1.5, 0], size = 0.08 }: { count?: number; area?: [number, number, number]; color?: string; center?: [number, number, number]; size?: number }) {
+export function Sparkles({ still = false, count = 40, area = [4, 3, 2], color = '#FFFFFF', center = [0, 1.5, 0], size = 0.08 }: { still?: boolean; count?: number; area?: [number, number, number]; color?: string; center?: [number, number, number]; size?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const seeds = useMemo(
     () =>
@@ -267,7 +269,8 @@ export function Sparkles({ count = 40, area = [4, 3, 2], color = '#FFFFFF', cent
   useFrame(({ clock, camera }) => {
     const mesh = ref.current;
     if (!mesh) return;
-    const t = clock.elapsedTime;
+    // 「視差効果を減らす」のときは動かさない（止まったきらめき）
+    const t = still ? 4 : clock.elapsedTime;
     q.copy(camera.quaternion);
     seeds.forEach((p, i) => {
       const y = (p.y + t * p.sp) % 1;
@@ -398,6 +401,8 @@ export function Stage({
   const touched = useRef(false);
   const last = useRef(0);
   const glRef = useRef<THREE.WebGLRenderer | null>(null);
+  // 「視差効果を減らす」のときは、触っていない間の自動のゆれをしない
+  const reduce = useReduceMotion();
 
   useImperativeHandle(handle, () => ({
     snapshot: async () => (glRef.current ? snapshotGL(glRef.current) : null),
@@ -461,7 +466,7 @@ export function Stage({
             <color attach="background" args={[bg]} />
             <Grab grabRef={glRef} />
             <Clock lastRef={last} touchedRef={touched} />
-            <Rig cam={cam} target={target} idle last={last} />
+            <Rig cam={cam} target={target} idle={!reduce} last={last} />
             {children}
           </Canvas>
         </View>

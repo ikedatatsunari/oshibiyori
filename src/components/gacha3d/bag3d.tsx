@@ -4,6 +4,7 @@
 import { Suspense, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 
+import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
 import type { Pt } from '@/lib/itabag';
 import type { Itabag } from '@/lib/types';
@@ -270,6 +271,7 @@ export function BagScene({
   selected,
   glow,
   dark,
+  still = false,
 }: {
   shape: Itabag['shape'];
   color: string;
@@ -282,6 +284,8 @@ export function BagScene({
   /** 推し色の光（後ろのにじみ・きらめき） */
   glow: string;
   dark: boolean;
+  /** 「視差効果を減らす」のとき true */
+  still?: boolean;
 }) {
   const WW = winWidth(shape);
   const d = badgeD * WW;
@@ -332,7 +336,7 @@ export function BagScene({
           <Tag color={color} />
         </Suspense>
       </group>
-      {dark ? <Sparkles count={30} area={[5, 4, 1.5]} center={[0, 0.6, -0.8]} color={tone(glow, 0.6)} size={0.1} /> : null}
+      {dark ? <Sparkles still={still} count={30} area={[5, 4, 1.5]} center={[0, 0.6, -0.8]} color={tone(glow, 0.6)} size={0.1} /> : null}
     </>
   );
 }
@@ -351,6 +355,7 @@ export function Bag3DView({
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
 }) {
+  const still = useReduceMotion();
   return (
     <Stage
       height={height}
@@ -362,7 +367,7 @@ export function Bag3DView({
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <BagScene {...scene} />
+      <BagScene {...scene} still={still} />
     </Stage>
   );
 }
