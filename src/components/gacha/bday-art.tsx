@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text, View } from 'react-native';
 
 import type { GachaItem } from '@/lib/gacha/catalog';
-import { bdayNameSize } from '@/lib/gacha/text-fit';
+import { bdayNameLayout } from '@/lib/gacha/text-fit';
 import { useStore } from '@/lib/store';
 
 import { cutoutSource, GACHA_IMAGES, oshiMain, OutlinedText, photoSource, RarityTag, tone, type GachaOshi } from './items';
@@ -136,7 +136,9 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
   const cut = cutoutSource(oshi);
   const dark = item.rarity === 3;
   const name = oshi?.name ?? '水ノ都 龍青';
-  const nameSize = bdayNameSize(name, w);
+  // 長い名前は2行に分けて、読める大きさにする（帯が少し太くなる）
+  const { lines: nameLines, size: nameSize } = bdayNameLayout(name, w);
+  const lift = (nameLines.length - 1) * nameSize * 1.3;
   return (
     <LinearGradient colors={look.ribbon} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: w, height: h, borderRadius: w * 0.05, padding: pad }}>
       {/* リボンのふちのステッチ */}
@@ -170,7 +172,7 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
           : null}
         {/* SR：ろうそく（下に並ぶ） */}
         {!look.cake && look.candles ? (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: h * 0.2, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end' }}>
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: h * 0.2 + lift, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end' }}>
             {Array.from({ length: look.candles }, (_, i) => (
               <Candle key={i} w={w * 0.04} h={w * (0.1 + (i % 2) * 0.04)} c={i % 2 ? '#FF9CC2' : c} />
             ))}
@@ -178,7 +180,7 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
         ) : null}
         {/* SSR・UR：ケーキ */}
         {look.cake ? (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: h * 0.165, alignItems: 'center' }}>
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: h * 0.165 + lift, alignItems: 'center' }}>
             <Cake w={w} tiers={look.cake === 3 ? 3 : 1} c={c} candles={look.candles} />
           </View>
         ) : null}
@@ -187,10 +189,12 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
           <Text style={{ fontFamily: 'MochiyPopOne', fontSize: w * 0.045, color: look.edge, letterSpacing: 1 }} numberOfLines={1}>
             HAPPY BIRTHDAY{date ? `  ${date}` : ''}
           </Text>
-          {/* 長い名前は帯に収まるように小さく（ふち取りも同じ大きさに合わせる） */}
-          <OutlinedText outline={nameSize * 0.11} outlineColor="#FFFFFF" style={{ fontFamily: 'MochiyPopOne', fontSize: nameSize, color: dark ? '#7A3DB8' : look.edge }}>
-            {name}
-          </OutlinedText>
+          {/* 長い名前は2行に。ふち取りも文字の大きさに合わせる */}
+          {nameLines.map((line, i) => (
+            <OutlinedText key={i} outline={nameSize * 0.09} outlineColor="#FFFFFF" style={{ fontFamily: 'MochiyPopOne', fontSize: nameSize, lineHeight: nameSize * 1.3, color: dark ? '#7A3DB8' : look.edge }}>
+              {line}
+            </OutlinedText>
+          ))}
         </LinearGradient>
       </View>
       <View style={{ position: 'absolute', left: pad + w * 0.02, top: pad + w * 0.02 }}>

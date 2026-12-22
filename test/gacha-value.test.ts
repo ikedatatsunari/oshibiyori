@@ -246,13 +246,37 @@ test('ショップのアイテムは id がほかと重ならず、すべてど�
   for (const it of ALL_ITEMS) assert.ok(seriesById(it.series), it.id);
 });
 
-test('誕生日カードの帯: 長い名前（30文字まで）は文字を小さくして1行に収める', async () => {
-  const { bdayNameSize, textUnits } = await import('../src/lib/gacha/text-fit.ts');
-  const w = 300;
-  assert.equal(bdayNameSize('水ノ都 龍青', w), w * 0.075);
-  for (const name of ['あ'.repeat(12), 'あ'.repeat(30), 'A'.repeat(30), '星野ミカ（Hoshino Mika）オフィシャル推し']) {
-    const size = bdayNameSize(name, w);
-    assert.ok(size <= w * 0.075);
-    assert.ok(size * textUnits(name) <= w * 0.8 + 1e-9, name);
+test('誕生日カードの帯: 12文字を超える名前は2行に分け、30文字でも読める大きさにする', async () => {
+  const { bdayNameLayout, splitName, textUnits, charUnits } = await import('../src/lib/gacha/text-fit.ts');
+  const w = 225; // iPhone SE でめくったカードの幅
+  const short = bdayNameLayout('水ノ都 龍青', w);
+  assert.deepEqual(short.lines, ['水ノ都 龍青']);
+  assert.equal(short.size, w * 0.075);
+  const z12 = bdayNameLayout('あ'.repeat(12), w);
+  assert.equal(z12.lines.length, 1);
+  const z20 = bdayNameLayout('あ'.repeat(20), w);
+  assert.equal(z20.lines.length, 2);
+  assert.ok(z20.size >= 16, String(z20.size));
+  const z30 = bdayNameLayout('あ'.repeat(30), w);
+  assert.deepEqual(z30.lines.map((l) => l.length), [15, 15]);
+  assert.ok(z30.size >= 12.8, String(z30.size));
+  // 英字・半角カナの数え方
+  assert.equal(charUnits('A'), 0.7);
+  assert.equal(charUnits('ｱ'), 0.6);
+  assert.equal(charUnits('あ'), 1);
+  const en = bdayNameLayout('SEVENTEEN JEONGHAN', w);
+  assert.deepEqual(en.lines, ['SEVENTEEN', 'JEONGHAN']);
+  // 区切りは空白・（ を優先
+  assert.deepEqual(splitName('星野ミカ（ほしのみか）'), ['星野ミカ', '（ほしのみか）']);
+  // 小さい「ィ」や「ー」で行を始めない
+  for (const name of ['星野ミカ（ほしのみか）オフィシャル推し活ネーム長めの例', 'あああああああああああああィシャル', 'ああああああああああああーーーーー']) {
+    const [, second] = splitName(name);
+    assert.ok(!/^[ィーッャ]/.test(second), second);
+  }
+  // どの名前も、使える幅を超えない
+  for (const name of ['あ'.repeat(30), 'A'.repeat(30), 'ｾﾌﾞﾝﾃｨｰﾝ ｼﾞｮﾝﾊﾝ', '星野ミカ（ほしのみか）オフィシャル推し活ネーム長めの例', 'SEVENTEEN JEONGHAN']) {
+    const l = bdayNameLayout(name, w);
+    const limit = l.lines.length === 1 ? w * 0.8 : w * 0.86;
+    for (const line of l.lines) assert.ok(l.size * textUnits(line) <= limit + 1e-9, `${name} / ${line}`);
   }
 });
