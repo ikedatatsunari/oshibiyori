@@ -133,15 +133,17 @@ function Layer({
   const pos = drag ?? l;
   const style = [{ color: l.color, fontSize: l.size, fontWeight: '900' as const, textAlign: 'center' as const }, strokeStyle(l.color, l.stroke), font];
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        style={{
-          position: 'absolute',
-          left: pos.x * width - width * 0.45,
-          top: pos.y * height - (l.img ? l.size : l.size * 0.75),
-          width: width * 0.9,
-          alignItems: 'center',
-        }}>
+    // つかめるのは文字そのもの（外側の枠はキャンバスの幅の9割あるので、空いたところのタップを通す）
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        left: pos.x * width - width * 0.45,
+        top: pos.y * height - (l.img ? l.size : l.size * 0.75),
+        width: width * 0.9,
+        alignItems: 'center',
+      }}>
+      <GestureDetector gesture={gesture}>
         <View style={{ borderWidth: selected ? 1.5 : 0, borderColor: '#FF5C9A', borderStyle: 'dashed', borderRadius: 6, paddingHorizontal: 4, transform: [{ rotate: `${l.r ?? 0}deg` }] }}>
           {l.img ? (
             <ItemImg name={l.img} size={l.size * 2} />
@@ -151,7 +153,7 @@ function Layer({
             <Text style={style}>{l.text}</Text>
           )}
         </View>
-      </View>
-    </GestureDetector>
+      </GestureDetector>
+    </View>
   );
 }
