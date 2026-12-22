@@ -192,7 +192,7 @@ export function EffectArt({ id, animated = true }: { id?: string; animated?: boo
   if (!id || !(ART_EFFECTS as readonly string[]).includes(id)) return null;
   return (
     <View pointerEvents="none" onLayout={onLayout} style={[fill, { overflow: 'hidden' }]}>
-      {size ? <EffectBody key={animated && !reduce ? 'a' : 's'} id={id} w={size.w} h={size.h} animated={animated && !reduce} /> : null}
+      {size ? <EffectBody key={`${id}-${animated && !reduce ? 'a' : 's'}`} id={id} w={size.w} h={size.h} animated={animated && !reduce} /> : null}
     </View>
   );
 }
