@@ -123,8 +123,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const load = async () => {
-      // 読み出しに失敗したときは保存しない（端末に残っているデータを空のデータで上書きしないため）
-      const raw = await AsyncStorage.getItem(KEY);
+      // 読み出しに失敗したときは一度だけ読み直し、それでもだめならこの起動では保存しない
+      // （端末に残っているデータを空のデータで上書きしないため。購入は保存できるまで取引を終えないので失われない）
+      const raw = await AsyncStorage.getItem(KEY).catch(() => AsyncStorage.getItem(KEY));
       let parsed: AppData | null = null;
       if (raw) {
         try {
