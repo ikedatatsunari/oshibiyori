@@ -482,6 +482,14 @@ export function Stage({
   const touched = useRef(false);
   const last = useRef(0);
   const glRef = useRef<THREE.WebGLRenderer | null>(null);
+  // 「問題なく描けた」の知らせは、描けなかったとき・画面を離れたときには出さない
+  // （出すと「3Dで落ちた」の記録が「ok」で上書きされ、次も3Dで開いてしまう）
+  const readyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(readyTimer.current), []);
+  const fail = (message: string) => {
+    clearTimeout(readyTimer.current);
+    onFail?.(message);
+  };
   // 「視差効果を減らす」のときは、触っていない間の自動のゆれをしない
   const reduce = useReduceMotion();
   const visible = useVisible();
@@ -546,7 +554,7 @@ export function Stage({
   const gesture = useSimultaneousGestures(pan, pinch, reset);
 
   return (
-    <GLBoundary onFail={onFail}>
+    <GLBoundary onFail={fail}>
       <GestureDetector gesture={gesture}>
         <View style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: bg }}>
           <Canvas
@@ -555,7 +563,7 @@ export function Stage({
             onCreated={({ gl }) => {
               gl.toneMapping = THREE.ACESFilmicToneMapping;
               gl.toneMappingExposure = 1.05;
-              setTimeout(() => onReady?.(), 3000);
+              readyTimer.current = setTimeout(() => onReady?.(), 3000);
             }}>
             <color attach="background" args={[bg]} />
             <Grab grabRef={glRef} />
