@@ -30,7 +30,7 @@ function nextStamp(img: string, w: number): TextLayer {
 export default function Create() {
   const params = useLocalSearchParams<{ oshiId: string; anniversaryId?: string }>();
   const oshi = useOshi(params.oshiId);
-  const { data, all, update } = useStore();
+  const { ready, data, all, update } = useStore();
   // 登録した記念日＋直近のキリ番（通知から来たキリ番も含める）
   const today0 = new Date();
   const nextMs = upcoming(all.filter((a) => a.milestone && a.oshiId === params.oshiId), today0).slice(0, 2).map((x) => x.anniversary);
@@ -65,7 +65,16 @@ export default function Create() {
   const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
   const { width } = useWindowDimensions();
 
-  if (!oshi) return null;
+  if (!oshi) {
+    // 通知などから、もういない推しの画面を開いたとき
+    if (!ready) return null;
+    return (
+      <View style={[s.screen, s.content, { alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
+        <Text style={s.sub}>この推しは見つかりませんでした</Text>
+        <Button title="もどる" kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      </View>
+    );
+  }
   const frameId = frame ?? oshi.decor?.frame;
   const bgId = bgPick ?? oshi.decor?.background;
   const fxId = fxPick ?? oshi.decor?.effect;
