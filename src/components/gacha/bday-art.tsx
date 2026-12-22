@@ -146,8 +146,8 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
       <View style={{ flex: 1, borderRadius: w * 0.03, overflow: 'hidden' }}>
         <LinearGradient colors={look.bg(c)} style={fill} />
         {dark ? <Image source={GACHA_IMAGES.cardbg} style={[fill, { opacity: 0.35 }]} contentFit="cover" /> : null}
-        {/* 推し */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: h * (look.cake ? 0.62 : 0.72), alignItems: 'center', justifyContent: 'flex-end' }}>
+        {/* 推し（名前が2行のときは帯が太くなるので、そのぶん上げる） */}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: h * (look.cake ? 0.62 : 0.72) - lift, alignItems: 'center', justifyContent: 'flex-end' }}>
           {cut ? (
             <Image source={cut} style={{ width: '92%', height: '96%' }} contentFit="contain" contentPosition="bottom" />
           ) : (

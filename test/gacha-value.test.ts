@@ -280,3 +280,38 @@ test('誕生日カードの帯: 12文字を超える名前は2行に分け、30�
     for (const line of l.lines) assert.ok(l.size * textUnits(line) <= limit + 1e-9, `${name} / ${line}`);
   }
 });
+
+test('誕生日カードの帯: 絵文字の途中（つなぎ・肌の色・国旗）では行を分けない', async () => {
+  const { graphemesFallback, graphemes, splitName, bdayNameLayout } = await import('../src/lib/gacha/text-fit.ts');
+  const family = '👨\u200d👩\u200d👧\u200d👦';
+  const flag = '🇯🇵';
+  const skin = '👍🏽';
+  const heart = '❤\ufe0f';
+  const kana = 'か\u3099';
+  for (const f of [graphemesFallback, graphemes]) {
+    assert.deepEqual(f(`a${family}b`), ['a', family, 'b']);
+    assert.deepEqual(f(`${flag}${flag}`), [flag, flag]);
+    assert.deepEqual(f(`${skin}${heart}`), [skin, heart]);
+    assert.deepEqual(f(`${kana}あ`), [kana, 'あ']);
+  }
+  // 国旗3つ（6文字の地域指示子）は 🇯🇵 🇰🇷 🇺🇸 に分かれる
+  assert.deepEqual(graphemesFallback('🇯🇵🇰🇷🇺🇸'), ['🇯🇵', '🇰🇷', '🇺🇸']);
+  // どこで分けても絵文字は壊れない
+  const names = [
+    `推し${family}${family}${family}ファミリーだいすき${flag}${flag}`,
+    `${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}${flag}`,
+    `ああああああ${skin}${skin}${skin}${skin}${skin}${skin}${skin}${skin}`,
+    `ありがとう${heart}${heart}${heart}${heart}${heart}${heart}${heart}${heart}${heart}`,
+  ];
+  for (const name of names) {
+    const [a, b] = splitName(name);
+    assert.equal(a + b, name.replace(/^\s+|\s+$/g, ''), name);
+    for (const part of [a, b]) {
+      assert.ok(!/^[\u200d\ufe0f]/u.test(part) && !/\u200d$/u.test(part), part);
+      assert.ok(!/^[\u{1F3FB}-\u{1F3FF}]/u.test(part), part);
+      // 国旗の数（地域指示子）は偶数のまま
+      assert.equal(([...part].filter((c) => /[\u{1F1E6}-\u{1F1FF}]/u.test(c)).length) % 2, 0, part);
+    }
+    assert.equal(bdayNameLayout(name, 225).lines.length, 2);
+  }
+});
