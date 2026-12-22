@@ -2,15 +2,21 @@ import * as MediaLibrary from 'expo-media-library';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { lazy, Suspense, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import type { StageHandle } from '@/components/gacha3d/kit';
+import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
 import { Button, Chip, Label, s } from '@/components/ui';
+import { badgeFrac } from '@/lib/bag-layout';
 import { autoFill, filledCount, slotPoints, usage } from '@/lib/itabag';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { GoodsItem, Itabag } from '@/lib/types';
+
+// 3D（three.js）は開いたときに読み込む
+const Bag3DView = lazy(() => import('@/components/gacha3d/bag3d'));
 
 const COLORS = ['#FFFFFF', '#FFD1E3', '#1F1F2E', '#BFE3FF', '#D9C9FF', '#FFF1B8', '#10306B', '#FF5C9A'];
 const SHAPES: { id: Itabag['shape']; label: string }[] = [
@@ -73,11 +79,18 @@ export default function ItabagScreen() {
   const slots = pts.map((_, i) => bag.slots[i] ?? null);
   const [sel, setSel] = useState<number | null>(null);
   const ref = useRef<ComponentRef<typeof View>>(null);
+  const stage = useRef<StageHandle | null>(null);
+  const v3 = use3D();
+  const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
+  const accent = mainOshi?.colors[0] ?? T.accent;
   const set = (p: Partial<Itabag>) => update((d) => ({ ...d, itabag: { ...bag, slots, ...p } }));
   const used = usage(slots);
   const filled = filledCount(slots);
   const W = width - 32;
-  const win = W * 0.72;
+  // 3Dのときは下の配置図を小さめにする（タップして入れ替える用）
+  const win = W * (v3.on ? 0.56 : 0.72);
+  /** 2Dのカバンの幅（3Dのときは配置図として小さく） */
+  const B = v3.on ? W * 0.78 : W;
   const d = (win / (bag.shape === 'square' ? bag.size : bag.size + 2)) * (bag.shape === 'square' ? 0.9 : 1.02);
   const dark = ['#1F1F2E', '#10306B'].includes(bag.color);
 
@@ -96,7 +109,8 @@ export default function ItabagScreen() {
         return;
       }
       setSel(null);
-      const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+      const uri = v3.on ? await stage.current?.snapshot() : await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+      if (!uri) throw new Error('no image');
       await MediaLibrary.Asset.create(uri);
       Alert.alert('保存しました', '痛バのイメージ画像を写真に保存しました。');
     } catch {
@@ -116,10 +130,48 @@ export default function ItabagScreen() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
-      <View ref={ref} collapsable={false} style={{ width: W, alignItems: 'center', paddingTop: W * 0.16, paddingBottom: 18, backgroundColor: T.bg }}>
+      {v3.state === 'checking' ? (
+        <View style={{ height: W * 1.05, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={s.sub}>3Dを準備しています…</Text>
+        </View>
+      ) : v3.on ? (
+        <>
+          <Load3DBoundary onFail={v3.fail}>
+            <Suspense
+              fallback={
+                <View style={{ height: W * 1.05, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={s.sub}>3Dを準備しています…</Text>
+                </View>
+              }>
+              <Bag3DView
+                height={W * 1.05}
+                bg={T.bg}
+                shape={bag.shape}
+                color={bag.color}
+                trim={accent}
+                glow={accent}
+                dark={false}
+                points={pts}
+                badgeD={badgeFrac(bag.shape, bag.size)}
+                badges={slots.map((id) => {
+                  const g = goods.find((x) => x.id === id);
+                  return g ? { src: g.imageUri, rim: 'silver' } : null;
+                })}
+                selected={sel}
+                onFail={v3.fail}
+                onReady={v3.ready}
+                handle={stage}
+              />
+            </Suspense>
+          </Load3DBoundary>
+          <Text style={[s.sub, { textAlign: 'center', fontSize: 12 }]}>なぞると回転・2本指で拡大・2回タップで正面</Text>
+          <Label>配置（缶バッジをタップして入れ替え）</Label>
+        </>
+      ) : null}
+      <View ref={ref} collapsable={false} style={{ width: W, alignItems: 'center', paddingTop: B * 0.16, paddingBottom: 18, backgroundColor: T.bg }}>
         {/* 持ち手 */}
-        <View style={{ position: 'absolute', top: 8, width: W * 0.46, height: W * 0.36, borderWidth: W * 0.035, borderColor: bag.color, borderRadius: W * 0.2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3 }} />
-        <View style={{ width: W * 0.92, paddingVertical: W * 0.07, borderRadius: W * 0.07, backgroundColor: bag.color, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, borderWidth: 1, borderColor: '#0001' }}>
+        <View style={{ position: 'absolute', top: 8, width: B * 0.46, height: B * 0.36, borderWidth: B * 0.035, borderColor: bag.color, borderRadius: B * 0.2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3 }} />
+        <View style={{ width: B * 0.92, paddingVertical: B * 0.07, borderRadius: B * 0.07, backgroundColor: bag.color, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, borderWidth: 1, borderColor: '#0001' }}>
           <Window shape={bag.shape} w={win}>
             {pts.map((p, i) => {
               const g = goods.find((x) => x.id === slots[i]);
@@ -192,6 +244,14 @@ export default function ItabagScreen() {
           <Button title="画像で保存" onPress={save} />
         </View>
       </View>
+      {v3.state !== 'checking' ? (
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          {v3.state === 'broken' ? <Text style={[s.sub, { fontSize: 12, textAlign: 'center' }]}>この端末では3Dを開けなかったので、平面で表示しています。</Text> : null}
+          <Pressable accessibilityRole="button" hitSlop={10} onPress={() => v3.set(!v3.on)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#0002' }}>
+            <Text style={{ color: T.accent, fontWeight: '800', fontSize: 12 }}>{v3.on ? '平面（2D）で表示する' : v3.state === 'broken' ? '3Dをもう一度試す' : '3Dで表示する'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
