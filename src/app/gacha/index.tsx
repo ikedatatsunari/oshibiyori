@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FocusStatusBar } from '@/components/focus-status-bar';
 import { HoloCard } from '@/components/gacha/holo';
 import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from '@/components/gacha/items';
@@ -146,6 +147,7 @@ export default function GachaScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#020815' }}>
+      <FocusStatusBar light />
       <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
       <LinearGradient colors={['#02081599', '#02081522', '#020815EE']} locations={[0, 0.4, 1]} style={fill} />
 

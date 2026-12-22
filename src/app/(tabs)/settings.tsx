@@ -94,8 +94,8 @@ export default function Settings() {
         <LinearGradient colors={['#FF8DB8', '#B69CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Text style={{ fontSize: 30 }}>👑</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? '推し日和 Plus 利用中' : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
-            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? '購読の管理・復元はこちら' : PLUS_ON_SALE ? '推しの登録無制限・求譲・ライブ記録・遠征・割り勘　7日間無料' : '推しの登録無制限・求譲・遠征・割り勘など　次のバージョンで登場'}</Text>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? `推し日和 Plus 利用中（推し${data.plusOshis ?? ''}人まで）` : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? 'プランの変更・購読の管理はこちら' : PLUS_ON_SALE ? '推しを10人・20人・30人まで登録できるプラン' : '推しをもっと登録できるプラン　次のバージョンで登場'}</Text>
           </View>
           <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
         </LinearGradient>

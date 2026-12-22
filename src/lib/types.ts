@@ -135,6 +135,8 @@ export type HomeTheme = {
   /** templates の FONTS の id */
   font?: string;
   effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
+  /** ログインでもらった背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
+  bgItem?: string;
 };
 
 export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
@@ -233,6 +235,8 @@ export type AppData = {
   lives?: Live[];
   /** Plus 加入中か（購入履歴から更新） */
   plus?: boolean;
+  /** 加入中の Plus プランで登録できる推しの数（10・20・30。購入履歴から更新、未加入なら undefined） */
+  plusOshis?: number;
   /** 無料お試しの使用回数 */
   plusTries?: Partial<Record<'itabag' | 'trade', number>>;
   todos?: Todo[];
