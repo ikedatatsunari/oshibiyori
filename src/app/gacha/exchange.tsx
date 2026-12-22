@@ -17,6 +17,9 @@ import {
   activeBanners,
   buyAltarBg,
   buyShopItem,
+  buyShopSet,
+  SHOP_SETS,
+  shopSetPrice,
   diamonds,
   exchangeable,
   exchangeItem,
@@ -108,6 +111,28 @@ export default function ExchangeScreen() {
     ]);
   };
 
+  const buySet = (setId: string) => {
+    const set = SHOP_SETS.find((x) => x.id === setId);
+    const { dia: price, missing } = shopSetPrice(g, setId, oshiId);
+    if (!set || !missing.length) return;
+    if (dia < price) return noDia();
+    Alert.alert(`${set.name}を買いますか？`, `💎${price}で、まだ持っていない${missing.length}色が${who}の図鑑に入ります（無償のダイヤから先に使います）。`, [
+      { text: 'やめる', style: 'cancel' },
+      {
+        text: '買う',
+        onPress: () => {
+          let ok = false;
+          update((d) => {
+            const r = buyShopSet(d.gacha ?? newGachaState(), setId, oshiId);
+            ok = typeof r !== 'string';
+            return typeof r === 'string' ? d : { ...d, gacha: r };
+          });
+          done(ok, '買えませんでした', 'ダイヤの数が変わったか、もう持っているかもしれません。');
+        },
+      },
+    ]);
+  };
+
   const buyBg = (bg: (typeof ALTAR_BGS)[number]) => {
     if (hasAltarBg(g, bg.id)) return;
     if (dia < bg.dia) return noDia();
@@ -186,6 +211,41 @@ export default function ExchangeScreen() {
               <Text style={{ color: '#FFFFFFAA', fontSize: 11, lineHeight: 16 }}>確率なしで、選んだものがそのまま手に入ります。ダイヤは無償のものから先に使います。</Text>
             </View>
             <Text style={{ color: '#FFE9A3', fontWeight: '900' }}>ふちの色違いトレカ</Text>
+            {SHOP_SETS.map((set) => {
+              const { dia: price, missing } = shopSetPrice(g, set.id, oshiId);
+              const names = set.items.map((id) => SHOP_ITEMS.find((i) => i.id === id)?.name.replace('ふちトレカ', '') ?? '').join('・');
+              return (
+                <Pressable
+                  key={set.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={missing.length ? `${set.name}、ダイヤ${price}` : `${set.name}（全部持っています）`}
+                  onPress={() => buySet(set.id)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 10, backgroundColor: '#FFFFFF14', borderWidth: 1, borderColor: '#FFE9A355', opacity: missing.length && dia < price ? 0.6 : 1 }}>
+                  <View style={{ flexDirection: 'row' }}>
+                    {set.items.map((id, i) => {
+                      const it = SHOP_ITEMS.find((x) => x.id === id);
+                      return it ? (
+                        <View key={id} style={{ marginLeft: i ? -w * 0.22 : 0, transform: [{ rotate: `${(i - 1) * 8}deg` }] }}>
+                          <GachaItemView item={it} oshi={oshi} w={w * 0.42} />
+                        </View>
+                      ) : null;
+                    })}
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>{set.name}</Text>
+                    <Text style={{ color: '#FFFFFFAA', fontSize: 11 }}>{names}</Text>
+                    {missing.length ? (
+                      <>
+                        <Price n={price} />
+                        {price < SHOP_ITEM_DIA * missing.length ? <Text style={{ color: '#FFB8D6', fontSize: 11, fontWeight: '800' }}>1枚ずつより💎{SHOP_ITEM_DIA * missing.length - price}おトク</Text> : null}
+                      </>
+                    ) : (
+                      <Owned />
+                    )}
+                  </View>
+                </Pressable>
+              );
+            })}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {SHOP_ITEMS.map((it) => {
                 const have = (owned[it.id] ?? 0) > 0;

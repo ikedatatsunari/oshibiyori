@@ -5,6 +5,9 @@ import {
   SHARD_COST,
   SHARD_GAIN,
   SHOP_ITEM_DIA,
+  SHOP_SETS,
+  buyShopSet,
+  shopSetPrice,
   activeBanners,
   altarBgFor,
   altarFor,
@@ -314,4 +317,25 @@ test('誕生日カードの帯: 絵文字の途中（つなぎ・肌の色・国
     }
     assert.equal(bdayNameLayout(name, 225).lines.length, 2);
   }
+});
+
+test('ショップ: 3色セットは💎500、持っている色は除いて安いほうの値段', () => {
+  const set = SHOP_SETS[0];
+  assert.equal(SHOP_ITEM_DIA, 200);
+  let s: GachaState = { ...newGachaState(), free: 500, paid: 0 };
+  assert.deepEqual(shopSetPrice(s, set.id, 'a'), { dia: 500, missing: set.items });
+  const r = buyShopSet(s, set.id, 'a');
+  assert.ok(typeof r !== 'string');
+  assert.equal(diamonds(r), 0);
+  for (const id of set.items) assert.equal(ownedFor(r, 'a')[id], 1);
+  assert.equal(buyShopSet({ ...r, free: 999 }, set.id, 'a'), 'owned');
+  // 1色持っていれば残り2色ぶん（💎400）、2色なら💎200
+  s = buyShopItem({ ...newGachaState(), free: 1000 }, set.items[0], 'b') as GachaState;
+  assert.equal(shopSetPrice(s, set.id, 'b').dia, 400);
+  const two = buyShopItem(s, set.items[1], 'b') as GachaState;
+  assert.equal(shopSetPrice(two, set.id, 'b').dia, 200);
+  // 足りなければ買えない
+  assert.equal(buyShopSet({ ...newGachaState(), free: 499, paid: 0 }, set.id, 'c'), 'no-dia');
+  // セットの色はすべてショップのトレカ
+  for (const id of set.items) assert.ok(SHOP_ITEMS.some((i) => i.id === id));
 });

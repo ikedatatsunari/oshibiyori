@@ -402,8 +402,35 @@ export function exchangeItem(s: GachaState, itemId: string, oshiId: string, allo
 
 /* ───────── ダイヤで直接買う ───────── */
 
-/** ふち色違いトレカの値段（ダイヤ）。値は案（ユーザー確認待ち） */
-export const SHOP_ITEM_DIA = 300;
+/** ふち色違いトレカの値段（ダイヤ）。品質管理のおすすめ💎200（ユーザー確認待ち。元の案は💎300） */
+export const SHOP_ITEM_DIA = 200;
+
+/** まとめ買いのセット。足りない色だけを、1枚ずつ（SHOP_ITEM_DIA）とセット価格の安いほうで買う */
+export const SHOP_SETS: { id: string; name: string; items: string[]; dia: number }[] = [
+  { id: 'set-pastel', name: 'パステル3色セット', items: ['shop-frame-pearl', 'shop-frame-mint', 'shop-frame-lavender'], dia: 500 },
+];
+
+/** セットの値段（その推しがまだ持っていない色のぶん）。全部持っていれば 0 */
+export function shopSetPrice(s: GachaState, setId: string, oshiId: string): { dia: number; missing: string[] } {
+  const set = SHOP_SETS.find((x) => x.id === setId);
+  if (!set) return { dia: 0, missing: [] };
+  const owned = ownedFor(s, oshiId);
+  const missing = set.items.filter((id) => !(owned[id] ?? 0));
+  return { dia: missing.length ? Math.min(set.dia, SHOP_ITEM_DIA * missing.length) : 0, missing };
+}
+
+/** セットを買う（その推しのもの。持っていない色だけ） */
+export function buyShopSet(s: GachaState, setId: string, oshiId: string): GachaState | ShopError {
+  if (!SHOP_SETS.some((x) => x.id === setId)) return 'not-for-sale';
+  const base = assignLegacyOwned(s, oshiId);
+  const { dia, missing } = shopSetPrice(base, setId, oshiId);
+  if (!missing.length) return 'owned';
+  const paid = spendDiamonds(base, dia);
+  if (!paid) return 'no-dia';
+  let next = paid;
+  for (const id of missing) next = giveItem(next, oshiId, id);
+  return { ...next, actions: (base.actions ?? 0) + 1 };
+}
 
 export type ShopError = 'not-for-sale' | 'owned' | 'no-dia';
 
