@@ -48,8 +48,10 @@ export function nextOccurrence(a: Pick<Anniversary, 'date' | 'repeatYearly'>, to
     const d = toLocalDate(base);
     return diffDays(t, d) >= 0 ? d : null;
   }
-  let d = occurrenceInYear(base, t.getFullYear());
-  if (diffDays(t, d) < 0) d = occurrenceInYear(base, t.getFullYear() + 1);
+  // 基準日が未来の年なら、その年より前には来ない
+  const year = Math.max(t.getFullYear(), base.y);
+  let d = occurrenceInYear(base, year);
+  if (diffDays(t, d) < 0) d = occurrenceInYear(base, year + 1);
   return d;
 }
 

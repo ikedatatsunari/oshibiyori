@@ -164,3 +164,10 @@ test('キリ番は元の記念日の追加・変更日を引き継ぐ（ガチ�
   assert.ok(ms.length > 0);
   for (const m of ms) assert.equal(m.dateSetAt, '2027-04-05');
 });
+
+test('yearly: a date set in a future year does not show up a year early', () => {
+  assert.equal(formatYMD(nextOccurrence({ date: '2028-06-01', repeatYearly: true }, d(2026, 12, 22))!), '2028-06-01');
+  assert.equal(formatYMD(nextOccurrence({ date: '2027-12-30', repeatYearly: true }, d(2026, 12, 22))!), '2027-12-30');
+  // その年に入ってからは今まで通り
+  assert.equal(formatYMD(nextOccurrence({ date: '2027-12-30', repeatYearly: true }, d(2028, 1, 5))!), '2028-12-30');
+});
