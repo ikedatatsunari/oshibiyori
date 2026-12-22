@@ -73,7 +73,14 @@ export default function GoodsEdit() {
         style: 'destructive',
         onPress: () => {
           deleteFileQuietly(prev.imageUri);
-          update((d) => ({ ...d, goods: (d.goods ?? []).filter((g) => g.id !== prev.id), goodsBoard: (d.goodsBoard ?? []).filter((l) => l.ref !== prev.id) }));
+          update((d) => ({
+            ...d,
+            goods: (d.goods ?? []).filter((g) => g.id !== prev.id),
+            goodsBoard: (d.goodsBoard ?? []).filter((l) => l.ref !== prev.id),
+            // 痛バ・譲の一覧に置いたままにしない
+            itabag: d.itabag ? { ...d.itabag, slots: d.itabag.slots.map((x) => (x === prev.id ? null : x)) } : d.itabag,
+            trade: d.trade ? { ...d.trade, give: d.trade.give.filter((x) => x.id !== prev.id) } : d.trade,
+          }));
           router.back();
         },
       },

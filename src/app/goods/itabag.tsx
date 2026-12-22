@@ -76,7 +76,11 @@ export default function ItabagScreen() {
   const goods = data.goods ?? [];
   const bag: Itabag = data.itabag ?? { color: '#FFFFFF', shape: 'heart', size: 4, slots: [] };
   const pts = slotPoints(bag.shape, bag.size);
-  const slots = pts.map((_, i) => bag.slots[i] ?? null);
+  // 消したグッズが置かれたままなら空きとして扱う（以前の版で消したもの）
+  const slots = pts.map((_, i) => {
+    const id = bag.slots[i];
+    return id && goods.some((g) => g.id === id) ? id : null;
+  });
   const [sel, setSel] = useState<number | null>(null);
   const ref = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<StageHandle | null>(null);
