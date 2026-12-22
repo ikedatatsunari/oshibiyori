@@ -83,7 +83,8 @@ export default function GachaScreen() {
   const pool = seriesPool(banner.series);
   // 引いたアイテムを持たせる推し（誕生日ガチャはその推し、ほかはホームの推し）
   const bannerOshi = (banner.oshiId ? data.oshis.find((o) => o.id === banner.oshiId) : undefined) ?? oshi;
-  const pullOshiId = bannerOshi?.id;
+  // 推しがいないときは、交換所・祭壇と同じく龍青のものにする（図鑑が分かれないように）
+  const pullOshiId = bannerOshi?.id ?? 'ryusei';
   // 記念日の案内は第1弾の画面に出す（誕生日ガチャの画面ではその案内を優先）
   const isAnniv = isAnnivDay && banner.series.kind !== 'birthday';
   const [results, setResults] = useState<PullResult[] | null>(null);
@@ -96,6 +97,8 @@ export default function GachaScreen() {
   const pay10 = payFor(g, 10, today);
   const free = pay1 === 'free';
   const adLeft = adsLeft(g, today);
+  // 動画の読み込み中（最大15秒）にもう一度押されても、2本目を頼まない
+  const [adBusy, setAdBusy] = useState(false);
 
   // 推し活パスの毎日分を受け取る
   useEffect(() => {
@@ -110,8 +113,9 @@ export default function GachaScreen() {
       Alert.alert('準備中です', '動画を見てダイヤをもらう機能は、次のアップデートで始まります。');
       return;
     }
-    if (adLeft <= 0) return;
-    const ok = await showRewardedAd();
+    if (adLeft <= 0 || adBusy) return;
+    setAdBusy(true);
+    const ok = await showRewardedAd().finally(() => setAdBusy(false));
     if (!ok) {
       Alert.alert('ダイヤはもらえませんでした', '動画を最後まで見るともらえます。動画が出ないときは、少し時間をおいてお試しください。');
       return;
@@ -278,7 +282,7 @@ export default function GachaScreen() {
             <LinearGradient colors={['#FFE9A3', '#F2C75C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${(g.pity / PITY_MAX) * 100}%`, height: 6 }} />
           </View>
         </View>
-        <Pressable accessibilityRole="button" onPress={watchAd} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 10, opacity: adLeft > 0 ? 1 : 0.5 }}>
+        <Pressable accessibilityRole="button" onPress={watchAd} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 10, opacity: adLeft > 0 && !adBusy ? 1 : 0.5 }}>
           <Text style={{ fontSize: 20 }}>🎬</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>動画を見て 💎{AD_REWARD}</Text>
