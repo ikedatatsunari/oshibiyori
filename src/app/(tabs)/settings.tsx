@@ -72,6 +72,9 @@ export default function Settings() {
                 const home = (x: typeof restored) => x.homeOshiId ?? x.oshis[0]?.id ?? CHARA.id;
                 update((d) => ({
                   ...restored,
+                  // Plus の加入状態は App Store の購入から決まるので、バックアップの値ではなくこの端末のものを使う
+                  plus: d.plus,
+                  plusOshis: d.plusOshis,
                   gacha: restoreGacha(d.gacha == null ? undefined : assignLegacyOwned(d.gacha, home(d)), restored.gacha == null ? undefined : assignLegacyOwned(restored.gacha, home(restored))),
                 }));
                 Alert.alert('復元しました');
