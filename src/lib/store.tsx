@@ -65,6 +65,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
   const [gift, setGift] = useState<Item[]>([]);
+  const [resumed, setResumed] = useState(0);
 
   // 最新のデータ。変更はすべて commit で、このデータに対してその場で行う。
   // （setData の関数を使うと、画面の古い状態から計算した値で、直前の変更（購入のダイヤなど）を上書きすることがあるため）
@@ -95,7 +96,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     };
     check();
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') return;
+      check();
+      // 通知の許可ダイアログや設定アプリから戻ったときにも、通知を予約し直す
+      setResumed((n) => n + 1);
+    });
     return () => sub.remove();
   }, [ready, commit]);
 
@@ -152,17 +158,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, [commit, attachChara]);
 
-  // 変更のたびに保存し、通知とウィジェットを作り直す
+  // 変更のたびに保存する
   useEffect(() => {
     if (!loaded.current) return;
     AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
-    rescheduleNotifications(data).catch(() => {});
+  }, [data]);
+
+  // 通知とウィジェットは、使うデータが変わったとき・ログインした日が変わったとき・アプリに戻ったときだけ作り直す
+  // （ガチャを引くたびに通知の予約を全部やり直すと重いため）
+  const loginDay = data.login?.last;
+  useEffect(() => {
+    if (!loaded.current) return;
+    const d = dataRef.current;
+    rescheduleNotifications(d).catch(() => {});
     try {
-      syncWidget(data);
+      syncWidget(d);
     } catch {
       // ウィジェット未対応環境（Expo Go 等）
     }
-  }, [data]);
+  }, [data.oshis, data.anniversaries, data.countFromZero, data.notify, data.todos, data.lives, data.widgetOshiId, data.widgetStyle, loginDay, resumed]);
 
   const saveOshi = useCallback((o: Oshi) => {
     commit((d) => {
