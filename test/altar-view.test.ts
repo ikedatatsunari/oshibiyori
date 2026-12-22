@@ -73,3 +73,13 @@ test('祭壇の画面: 誕生日カードは目印（capKey）が変わったと
   assert.match(src, /deleteFileQuietly/);
   assert.match(src, /<BdayFaces capKey=\{bdayKey\}/);
 });
+
+test('誕生日カードの画像: 幅512pxで写し、替えたら前のテクスチャを片付け、フォントが読めなくても写す', () => {
+  const screen = readFileSync(new URL('../src/app/gacha/altar.tsx', import.meta.url), 'utf8');
+  const altar3d = readFileSync(new URL('../src/components/gacha3d/altar3d.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /width: 512, height: 717/);
+  assert.match(screen, /fontsLoaded \|\| !!fontError \|\| fontWaitOver/);
+  // タブを替えても部品を消さない（tab の条件で BdayFaces を出し入れしない）
+  assert.doesNotMatch(screen, /tab === 'altar' && bdayKey/);
+  assert.match(altar3d, /releaseTexture/);
+});

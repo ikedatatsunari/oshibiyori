@@ -36,7 +36,14 @@ const CHARA_UPPER = require('../../../assets/chara/ryusei_upper.jpg');
 
 export default function AltarScreen() {
   const { data, update } = useStore();
-  const [fontsLoaded] = useGachaFonts();
+  const [fontsLoaded, fontError] = useGachaFonts();
+  // フォントが読めない・遅いときも、3秒たったら手元のフォントで写す
+  const [fontWaitOver, setFontWaitOver] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setFontWaitOver(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const fontsReady = fontsLoaded || !!fontError || fontWaitOver;
   const focused = useIsFocused();
   // 祭壇・痛バは推しごと（推しを選ぶと、その推しで当てたグッズが並ぶ。ガチャ・図鑑・交換所と同じ選択）
   const [oshi, setSel] = useGachaPick();
@@ -125,7 +132,8 @@ export default function AltarScreen() {
         {v3.on ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}
         {v3.on && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
         {tab === 'altar' && v3.on ? <SlotGrid ids={view.ids} oshi={oshi} onSlot={setPick} /> : null}
-        {v3.on && tab === 'altar' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsLoaded && focused} onDone={setFaces} /> : null}
+        {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す */}
+        {v3.state !== 'checking' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsReady && focused} onDone={setFaces} /> : null}
 
         {tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -239,7 +247,8 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
         for (const id of bdayIdsOfKey(capKey)) {
           const v = refs.current[id];
           if (!v) continue;
-          const uri = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile' });
+          // 3Dのカード面には幅512pxで十分（大きく写すと、iPhoneでは1枚約6.5MBになる）
+          const uri = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile', width: 512, height: 717 });
           if (uri) out[id] = uri;
         }
         return out;
@@ -269,7 +278,7 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
       live = false;
     };
   }, [capKey, ready, oshi, onDone]);
-  // この部品が消える（タブを替える・2Dにする・誕生日カードを外す）ときは画像も消す
+  // この部品が消える（画面を出る・誕生日カードを外す）ときは画像も消す
   useEffect(() => {
     const box = last.current;
     return () => {

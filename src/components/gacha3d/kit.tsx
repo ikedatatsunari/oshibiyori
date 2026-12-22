@@ -2,7 +2,7 @@
 // 3D 祭壇・痛バで共通に使う道具（テクスチャ・形・材質・ライト・回せる台）
 import { useIsFocused } from 'expo-router';
 import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -16,6 +16,20 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 /* ───────── テクスチャ ───────── */
 
 const texCache = new Map<Src, Promise<THREE.Texture>>();
+
+/**
+ * もう使わない画像のテクスチャを片付ける（端末のメモリを返す）。
+ * 誕生日カードのように画像が入れ替わるものに使う
+ */
+export function releaseTexture(src: Src) {
+  const p = texCache.get(src);
+  if (!p) return;
+  texCache.delete(src);
+  p.then((t) => t.dispose()).catch(() => {});
+}
+
+// 品質管理の確認用（ブラウザ版だけ）: いま持っているテクスチャの数
+if (Platform.OS === 'web') (globalThis as { __gacha3dTextures?: () => number }).__gacha3dTextures = () => texCache.size;
 
 /** 画像のテクスチャ（Suspense で待つ。同じ画像は1回だけ読む） */
 export function useTex(src: Src) {

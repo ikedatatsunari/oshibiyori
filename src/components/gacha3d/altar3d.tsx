@@ -1,7 +1,7 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // マイ祭壇の3D。3段のひな壇にベルベットの布、金のふち、LED、推しの写真の額、カーテン、ペンライト。
 // 集めたアイテムを立体で飾り、指で回して角度を変えて眺められる。
-import { Suspense, useMemo, useRef, type Ref } from 'react';
+import { Suspense, useEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 
 import { useReduceMotion } from '@/components/decor-art';
@@ -10,7 +10,7 @@ import { gachaItemById } from '@/lib/gacha/catalog';
 
 import { useFrame } from './gl';
 import { Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, repeatTex, useTex, type StageHandle } from './kit';
+import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, useTex, type StageHandle } from './kit';
 
 const W = 3.3;
 const D = 0.72;
@@ -382,6 +382,20 @@ export function Altar3DView({
   handle?: Ref<StageHandle | null>;
 }) {
   const still = useReduceMotion();
+  // 誕生日カードの画像が替わったら、前の画像のテクスチャを片付ける。3Dを閉じるときは全部片付ける
+  const shown = useRef<{ uris: string[] }>({ uris: [] });
+  useEffect(() => {
+    const now = Object.values(faces ?? {});
+    shown.current.uris.filter((u) => !now.includes(u)).forEach(releaseTexture);
+    shown.current.uris = now;
+  }, [faces]);
+  useEffect(() => {
+    const box = shown.current;
+    return () => {
+      box.uris.forEach(releaseTexture);
+      box.uris = [];
+    };
+  }, []);
   return (
     <Stage
       height={height}
