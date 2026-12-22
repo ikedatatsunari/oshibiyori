@@ -11,7 +11,7 @@ import type { Itabag } from '@/lib/types';
 
 import { useFrame } from './gl';
 import { Badge3D, TextPlane } from './items3d';
-import { Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useTex, type MetalKind, type StageHandle } from './kit';
+import { Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
 import type { Src } from './gl';
 
 export type Badge3DSpec = { src: Src; rim: MetalKind } | null;
@@ -99,14 +99,14 @@ function pvcStreaks() {
 
 function Body({ color }: { color: string }) {
   const fabric = useTex(require('../../../assets/gacha/fabric.png'));
-  const geo = useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(BW - BEV * 2, BH - BEV * 2, 0.24), { depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 5, curveSegments: 16 }), []);
-  const mat = useMemo(() => {
+  const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(BW - BEV * 2, BH - BEV * 2, 0.24), { depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 5, curveSegments: 16 }), []));
+  const mat = useDisposable(useMemo(() => {
     // 布目は色ではなく凹凸として貼る（白いカバンが灰色にならないように）
     const t = repeatTex(fabric, 2.2);
     const c = new THREE.Color(color);
     const dark = c.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3;
     return new THREE.MeshPhysicalMaterial({ color, bumpMap: t, bumpScale: 2.2, roughness: 0.86, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(dark ? tone(color, 0.4) : '#FFFFFF') });
-  }, [fabric, color]);
+  }, [fabric, color]), true);
   return <mesh geometry={geo} material={mat} position={[0, 0, -DEPTH / 2]} />;
 }
 
@@ -114,11 +114,11 @@ function Body({ color }: { color: string }) {
 function Window({ shape, color, trim, badgeR, children }: { shape: Itabag['shape']; color: string; trim: string; badgeR: number; children: React.ReactNode }) {
   const fabric = useTex(require('../../../assets/gacha/fabric.png'));
   const s = useMemo(() => windowShape(shape, badgeR), [shape, badgeR]);
-  const board = useMemo(() => shapeGeometry(s, 64), [s]);
-  const outline = useMemo(() => {
+  const board = useDisposable(useMemo(() => shapeGeometry(s, 64), [s]));
+  const outline = useDisposable(useMemo(() => {
     const pts = s.getSpacedPoints(160).map((p) => new THREE.Vector3(p.x, p.y, 0));
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 240, 0.045, 10, true);
-  }, [s]);
+  }, [s]));
   const stitches = useMemo(() => {
     const pts = s.getSpacedPoints(90);
     const cx = 0;
@@ -131,14 +131,14 @@ function Window({ shape, color, trim, badgeR, children }: { shape: Itabag['shape
       return { x: cx + dx * k, y: cy + dy * k, rot: Math.atan2(q.y - p.y, q.x - p.x) };
     });
   }, [s, shape]);
-  const felt = useMemo(() => {
+  const felt = useDisposable(useMemo(() => {
     const t = repeatTex(fabric, 4);
     const base = new THREE.Color(color);
     const felt = base.getHSL({ h: 0, s: 0, l: 0 }).l > 0.85 ? new THREE.Color('#FFE3EE') : base.clone().lerp(new THREE.Color('#FFFFFF'), 0.62);
     return new THREE.MeshPhysicalMaterial({ color: felt, bumpMap: t, bumpScale: 3, roughness: 0.96, sheen: 0.5, sheenColor: new THREE.Color('#FFFFFF') });
-  }, [fabric, color]);
-  const pipe = useMemo(() => new THREE.MeshPhysicalMaterial({ color: trim, roughness: 0.35, clearcoat: 0.8 }), [trim]);
-  const pvc = useMemo(
+  }, [fabric, color]), true);
+  const pipe = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color: trim, roughness: 0.35, clearcoat: 0.8 }), [trim]));
+  const pvc = useDisposable(useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
         color: '#FFFFFF',
@@ -153,7 +153,7 @@ function Window({ shape, color, trim, badgeR, children }: { shape: Itabag['shape
         depthWrite: false,
       }),
     [],
-  );
+  ));
   const stitchColor = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35 ? '#FFFFFF' : tone(color, -0.45);
   return (
     <group position={[0, WIN_Y, ZF]}>
@@ -174,7 +174,7 @@ function Window({ shape, color, trim, badgeR, children }: { shape: Itabag['shape
 
 function Handles({ trim }: { trim: string }) {
   const top = BH / 2;
-  const tube = useMemo(() => {
+  const tube = useDisposable(useMemo(() => {
     const pts = [
       [-0.78, top - 0.05],
       [-0.82, top + 0.55],
@@ -185,9 +185,9 @@ function Handles({ trim }: { trim: string }) {
       [0.78, top - 0.05],
     ].map(([x, y]) => new THREE.Vector3(x, y, 0));
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.07, 14, false);
-  }, [top]);
-  const strap = useMemo(() => new THREE.MeshPhysicalMaterial({ color: trim, roughness: 0.55, sheen: 0.5, sheenColor: new THREE.Color('#FFFFFF') }), [trim]);
-  const metal = useMemo(() => metalMaterial('silver', '#FFFFFF'), []);
+  }, [top]));
+  const strap = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color: trim, roughness: 0.55, sheen: 0.5, sheenColor: new THREE.Color('#FFFFFF') }), [trim]));
+  const metal = useDisposable(useMemo(() => metalMaterial('silver', '#FFFFFF'), []));
   return (
     <group>
       {[0.16, -0.16].map((z) => (
@@ -233,7 +233,7 @@ function Handles({ trim }: { trim: string }) {
 }
 
 function Tag({ color }: { color: string }) {
-  const geo = useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.52, 0.2, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 }), []);
+  const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.52, 0.2, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 }), []));
   const dark = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
   return (
     <group position={[BW / 2 - 0.5, -BH / 2 + 0.24, ZF - 0.01]}>

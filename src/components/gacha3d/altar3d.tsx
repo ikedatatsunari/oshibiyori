@@ -10,7 +10,7 @@ import { gachaItemById } from '@/lib/gacha/catalog';
 
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useTex, type StageHandle } from './kit';
+import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useTex, type StageHandle } from './kit';
 
 const W = 3.3;
 const D = 0.72;
@@ -30,7 +30,7 @@ export function altarSlotPos(i: number): [number, number, number] {
 
 function Velvet({ color, cloth, sheen }: { color: string; cloth: string; sheen: string }) {
   const fabric = useTex(require('../../../assets/gacha/fabric.png'));
-  const mat = useMemo(
+  const mat = useDisposable(useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
         bumpMap: repeatTex(fabric, 6),
@@ -43,8 +43,8 @@ function Velvet({ color, cloth, sheen }: { color: string; cloth: string; sheen: 
         envMapIntensity: 0.25,
       }),
     [cloth, sheen, fabric],
-  );
-  const gold = useMemo(() => metalMaterial('gold', color), [color]);
+  ), true);
+  const gold = useDisposable(useMemo(() => metalMaterial('gold', color), [color]));
   return (
     <group>
       {[0, 1, 2].map((i) => (
@@ -111,7 +111,7 @@ function Leds({ color, still }: { color: string; still: boolean }) {
 /** 上の電球のガーランド */
 function Garland({ color }: { color: string }) {
   const pts = useMemo(() => Array.from({ length: 13 }, (_, i) => [-2 + (i * 4) / 12, 3.62 - Math.sin((i / 12) * Math.PI) * 0.3, -2.05] as [number, number, number]), []);
-  const wire = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1] + 0.05, p[2]))), 64, 0.006, 4, false), [pts]);
+  const wire = useDisposable(useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1] + 0.05, p[2]))), 64, 0.006, 4, false), [pts]));
   return (
     <group>
       <mesh geometry={wire}>
@@ -137,10 +137,10 @@ function Garland({ color }: { color: string }) {
 function Portrait({ oshi }: { oshi?: Oshi3D }) {
   const c = oshiColor3D(oshi);
   const tex = useTex(photoSrc3D(oshi));
-  const frame = useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(1.12, 1.12, 0.09), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 }), []);
-  const gold = useMemo(() => metalMaterial('gold', c), [c]);
-  const photo = useMemo(() => coverUV(new THREE.PlaneGeometry(0.92, 0.92), aspectOf(tex), 1, 0.6), [tex]);
-  const pm = useMemo(() => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), [tex]);
+  const frame = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(1.12, 1.12, 0.09), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 }), []));
+  const gold = useDisposable(useMemo(() => metalMaterial('gold', c), [c]));
+  const photo = useDisposable(useMemo(() => coverUV(new THREE.PlaneGeometry(0.92, 0.92), aspectOf(tex), 1, 0.6), [tex]));
+  const pm = useDisposable(useMemo(() => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), [tex]));
   return (
     <group position={[0, 2.72, -1.86]} rotation={[-0.06, 0, 0]}>
       <mesh position={[0, 0, -0.4]}>
@@ -159,15 +159,15 @@ function Portrait({ oshi }: { oshi?: Oshi3D }) {
 
 /** 左右のカーテン（ひだのあるベルベット） */
 function Curtains({ color }: { color: string }) {
-  const geo = useMemo(() => {
+  const geo = useDisposable(useMemo(() => {
     const g = new THREE.PlaneGeometry(1.0, 4.6, 40, 1);
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 26) * 0.05);
     g.computeVertexNormals();
     return g;
-  }, []);
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: tone(color, -0.55), roughness: 0.85, sheen: 0.8, sheenRoughness: 0.35, sheenColor: new THREE.Color(tone(color, 0.05)), side: THREE.DoubleSide, envMapIntensity: 0.25 }), [color]);
-  const gold = useMemo(() => metalMaterial('gold', color), [color]);
+  }, []));
+  const mat = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color: tone(color, -0.55), roughness: 0.85, sheen: 0.8, sheenRoughness: 0.35, sheenColor: new THREE.Color(tone(color, 0.05)), side: THREE.DoubleSide, envMapIntensity: 0.25 }), [color]));
+  const gold = useDisposable(useMemo(() => metalMaterial('gold', color), [color]));
   return (
     <group>
       {[-1, 1].map((s) => (
@@ -271,7 +271,7 @@ function Slot({ id, i, oshi, selected, still, face }: { id: string | null; i: nu
 
 /** 奥の壁（上が背景の色、下が暗い） */
 function Wall({ wallTop }: { wallTop: string }) {
-  const wall = useMemo(() => {
+  const wall = useDisposable(useMemo(() => {
     const g = new THREE.PlaneGeometry(14, 8, 1, 8);
     const p = g.getAttribute('position');
     const top = new THREE.Color(wallTop);
@@ -284,7 +284,7 @@ function Wall({ wallTop }: { wallTop: string }) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     return g;
-  }, [wallTop]);
+  }, [wallTop]));
   return (
     <mesh geometry={wall} position={[0, 4, -2.3]}>
       <meshBasicMaterial vertexColors />
