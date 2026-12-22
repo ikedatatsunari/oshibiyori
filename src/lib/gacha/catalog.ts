@@ -130,7 +130,7 @@ export const BDAY_ITEMS: GachaItem[] = [
   { id: 'bday-uchiwa', series: 'bday', type: 'uchiwa', rarity: 0, name: 'ハピバうちわ', style: 'basic', lines: ['ハピ', 'バ'] },
   { id: 'bday-cheki-dots', series: 'bday', type: 'cheki', rarity: 1, name: 'バースデーチェキ', style: 'dots', text: 'お誕生日おめでとう' },
   { id: 'bday-uchiwa2', series: 'bday', type: 'uchiwa', rarity: 2, name: 'おめでとうの金うちわ', style: 'gold', lines: ['おめで', 'とう'] },
-  { id: 'bday-cheki', series: 'bday', type: 'cheki', rarity: 3, name: 'バースデーサインチェキ', style: 'sign', text: 'Happy Birthday!' },
+  { id: 'bday-cheki', series: 'bday', type: 'cheki', rarity: 3, name: 'バースデーサインチェキ', style: 'sign', text: 'おたおめ♡' },
 ];
 
 /** ダイヤで直接買える、トレカのふちの色違い（確率なし。推しごとに持つ） */

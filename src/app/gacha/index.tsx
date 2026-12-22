@@ -67,7 +67,7 @@ export default function GachaScreen() {
   const usedTodayId = Object.entries(g.annivUsed ?? {}).find(([, d]) => d === today)?.[0];
   const anniv = todays.find((x) => x.anniversary.id === (bonus.id ?? usedTodayId)) ?? todays[0];
   const annivOshi = anniv ? data.oshis.find((o) => o.id === anniv.anniversary.oshiId) : undefined;
-  const isAnniv = !!anniv;
+  const isAnnivDay = !!anniv;
   const isBonus = bonus.day;
   // 開催中の弾（常設・推しの誕生日・期間限定・復刻）
   const birthdays = useMemo(
@@ -82,6 +82,8 @@ export default function GachaScreen() {
   // 引いたアイテムを持たせる推し（誕生日ガチャはその推し、ほかはホームの推し）
   const bannerOshi = (banner.oshiId ? data.oshis.find((o) => o.id === banner.oshiId) : undefined) ?? oshi;
   const pullOshiId = bannerOshi?.id;
+  // 記念日の案内は第1弾の画面に出す（誕生日ガチャの画面ではその案内を優先）
+  const isAnniv = isAnnivDay && banner.series.kind !== 'birthday';
   const [results, setResults] = useState<PullResult[] | null>(null);
   const [lastShards, setLastShards] = useState<{ dupes: number; shards: number } | null>(null);
   const [run, setRun] = useState(0);
