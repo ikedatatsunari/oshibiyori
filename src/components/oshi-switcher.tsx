@@ -102,18 +102,20 @@ export function OshiSwitcher({ oshis, current, sub, onSelect, onReorder }: { osh
             />
           );
         })}
-        {editing ? (
-          <Pressable accessibilityRole="button" onPress={finish} style={{ backgroundColor: T.accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>完了</Text>
-          </Pressable>
-        ) : (
+        {editing ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel="推しを追加" onPress={() => router.push('/oshi/edit')} style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 2, borderStyle: 'dashed', borderColor: sub, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: sub, fontSize: 22, marginTop: -2 }}>＋</Text>
           </Pressable>
         )}
       </ScrollView>
       {editing ? (
-        <Text style={{ color: sub, fontSize: 11 }}>{picked ? '移動先のアイコンをタップ' : 'ドラッグで移動／タップして移動先をタップ'}</Text>
+        // 完了は横に流れる列の外に置く（並べ替え中は列が動かないので、推しが多いと列の中の完了に届かない）
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ flex: 1, color: sub, fontSize: 11 }}>{picked ? '移動先のアイコンをタップ' : 'ドラッグで移動／タップして移動先をタップ'}</Text>
+          <Pressable accessibilityRole="button" onPress={finish} style={{ backgroundColor: T.accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>完了</Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );
