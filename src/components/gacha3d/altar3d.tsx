@@ -28,21 +28,21 @@ export function altarSlotPos(i: number): [number, number, number] {
   return [(col - 1) * 1.02, tierTop(tier), tierZ(tier) + 0.06];
 }
 
-function Velvet({ color }: { color: string }) {
+function Velvet({ color, cloth, sheen }: { color: string; cloth: string; sheen: string }) {
   const fabric = useTex(require('../../../assets/gacha/fabric.png'));
   const mat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
         bumpMap: repeatTex(fabric, 6),
         bumpScale: 1.5,
-        color: tone(color, -0.62),
+        color: cloth,
         roughness: 0.9,
         sheen: 0.7,
         sheenRoughness: 0.35,
-        sheenColor: new THREE.Color(tone(color, -0.1)),
+        sheenColor: new THREE.Color(sheen),
         envMapIntensity: 0.25,
       }),
-    [color, fabric],
+    [cloth, sheen, fabric],
   );
   const gold = useMemo(() => metalMaterial('gold', color), [color]);
   return (
@@ -269,12 +269,12 @@ function Slot({ id, i, oshi, selected, still }: { id: string | null; i: number; 
   );
 }
 
-export function AltarScene({ ids, oshi, selected, still = false }: { ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean }) {
-  const c = oshiColor3D(oshi);
+/** 奥の壁（上が背景の色、下が暗い） */
+function Wall({ wallTop }: { wallTop: string }) {
   const wall = useMemo(() => {
     const g = new THREE.PlaneGeometry(14, 8, 1, 8);
     const p = g.getAttribute('position');
-    const top = new THREE.Color(tone(c, -0.62));
+    const top = new THREE.Color(wallTop);
     const bot = new THREE.Color('#07040C');
     const k = new THREE.Color();
     const cols = new Float32Array(p.count * 3);
@@ -284,7 +284,38 @@ export function AltarScene({ ids, oshi, selected, still = false }: { ids: (strin
     }
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     return g;
-  }, [c]);
+  }, [wallTop]);
+  return (
+    <mesh geometry={wall} position={[0, 4, -2.3]}>
+      <meshBasicMaterial vertexColors />
+    </mesh>
+  );
+}
+
+/**
+ * 祭壇の背景（ダイヤで買える背景の id）ごとの色。id がないとき・知らない id は推し色。
+ * 背景の id は claude/gacha-value の ALTAR_BGS（wood / night / live / sakura / gold）に合わせてある。
+ */
+export type Altar3DLook = { cloth: string; sheen: string; wallTop: string; curtain: string; sparkle: string; light: string; extraPenlights?: boolean; trim?: 'gold' | 'silver' };
+export function altar3DLook(bg: string | undefined, c: string): Altar3DLook {
+  const oshi: Altar3DLook = { cloth: tone(c, -0.62), sheen: tone(c, -0.1), wallTop: tone(c, -0.62), curtain: c, sparkle: tone(c, 0.6), light: c };
+  switch (bg) {
+    case 'night':
+      return { cloth: '#18214D', sheen: '#6F84E8', wallTop: '#1B2A78', curtain: '#3A4A8A', sparkle: '#FFFFFF', light: '#8EA4FF', trim: 'silver' };
+    case 'live':
+      return { cloth: '#15141C', sheen: '#55556A', wallTop: '#2A1648', curtain: '#4A3A6A', sparkle: tone(c, 0.5), light: c, extraPenlights: true, trim: 'silver' };
+    case 'sakura':
+      return { cloth: '#C9708F', sheen: '#FFD6E5', wallTop: '#F2A9C4', curtain: '#E58FB0', sparkle: '#FFE3EE', light: '#FFB8D0' };
+    case 'gold':
+      return { cloth: '#4A3008', sheen: '#E8C873', wallTop: '#7A5410', curtain: '#B8841F', sparkle: '#FFE9A3', light: '#FFD36B' };
+    default:
+      return oshi;
+  }
+}
+
+export function AltarScene({ ids, oshi, selected, still = false, bg }: { ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean; bg?: string }) {
+  const c = oshiColor3D(oshi);
+  const look = altar3DLook(bg, c);
   return (
     <>
       <Env intensity={0.6} />
@@ -292,12 +323,10 @@ export function AltarScene({ ids, oshi, selected, still = false }: { ids: (strin
       <hemisphereLight args={['#FFF4E6', tone(c, -0.5), 0.45]} />
       <spotLight position={[0, 5, 4.2]} angle={0.6} penumbra={0.7} intensity={2.6} decay={0} color="#FFF1DD" />
       <directionalLight position={[-3, 4, 3]} intensity={0.7} color="#DDE8FF" />
-      <pointLight position={[0, 3.0, -1.4]} intensity={0.9} decay={0} distance={4} color={c} />
+      <pointLight position={[0, 3.0, -1.4]} intensity={0.9} decay={0} distance={4} color={look.light} />
       <pointLight position={[2.2, 1.2, 1.2]} intensity={0.35} decay={0} distance={5} color={tone(c, 0.3)} />
 
-      <mesh geometry={wall} position={[0, 4, -2.3]}>
-        <meshBasicMaterial vertexColors />
-      </mesh>
+      <Wall wallTop={look.wallTop} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.5]}>
         <planeGeometry args={[14, 10]} />
         <meshStandardMaterial color="#060409" roughness={0.6} metalness={0.05} envMapIntensity={0.2} />
@@ -307,18 +336,24 @@ export function AltarScene({ ids, oshi, selected, still = false }: { ids: (strin
       <Suspense fallback={null}>
         <Portrait oshi={oshi} />
       </Suspense>
-      <Curtains color={c} />
+      <Curtains color={look.curtain} />
       <Garland color={c} />
       <Suspense fallback={null}>
-        <Velvet color={c} />
+        <Velvet color={c} cloth={look.cloth} sheen={look.sheen} />
       </Suspense>
       <Leds color={c} still={still} />
       <Penlight color={c} x={-1.52} rot={0.2} />
       <Penlight color={c} x={1.52} rot={-0.2} />
+      {look.extraPenlights ? (
+        <>
+          <Penlight color={tone(c, 0.3)} x={-1.3} rot={0.05} />
+          <Penlight color={tone(c, 0.3)} x={1.3} rot={-0.05} />
+        </>
+      ) : null}
       {ids.slice(0, 9).map((id, i) => (
         <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} />
       ))}
-      <Sparkles still={still} count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={tone(c, 0.6)} size={0.09} />
+      <Sparkles still={still} count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={look.sparkle} size={0.09} />
     </>
   );
 }
@@ -326,6 +361,7 @@ export function AltarScene({ ids, oshi, selected, still = false }: { ids: (strin
 export function Altar3DView({
   ids,
   oshi,
+  bg,
   height,
   selected,
   onFail,
@@ -334,6 +370,8 @@ export function Altar3DView({
 }: {
   ids: (string | null)[];
   oshi?: Oshi3D;
+  /** 祭壇の背景の id（なければ推し色） */
+  bg?: string;
   height: number;
   selected?: number | null;
   onFail?: (message: string) => void;
@@ -352,7 +390,7 @@ export function Altar3DView({
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} />
+      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} />
     </Stage>
   );
 }

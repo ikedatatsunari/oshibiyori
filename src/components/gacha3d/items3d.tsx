@@ -561,6 +561,8 @@ export function Item3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   else if (item.type === 'cheki') body = <Cheki3D item={item} oshi={oshi} />;
   else if (item.type === 'uchiwa') body = <Uchiwa3D item={item} oshi={oshi} />;
   else if (item.type === 'sticker') body = <Sticker3D item={item} oshi={oshi} />;
+  // まだ立体の形がない種類（今後足すアイテム）は、トレカの形で出す
+  else if (item.type !== 'badge') body = <Card3D item={{ ...item, pattern: item.pattern ?? 'basic' }} oshi={oshi} />;
   else
     body = (
       <group>
