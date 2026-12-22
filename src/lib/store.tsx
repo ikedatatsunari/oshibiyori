@@ -33,8 +33,12 @@ export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
+/** 保存データを読めなかったとき。read: 2回とも読み出せなかった（この起動では保存しない） corrupt: 壊れていて読めなかった（別の名前で残して初めから） */
+export type LoadProblem = 'read' | 'corrupt';
+
 type Store = {
   ready: boolean;
+  loadProblem: LoadProblem | null;
   data: AppData;
   /** 登録した記念日＋自動のキリ番 */
   all: Anniversary[];
@@ -66,6 +70,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loaded = useRef(false);
   const [gift, setGift] = useState<Item[]>([]);
   const [resumed, setResumed] = useState(0);
+  const [loadProblem, setLoadProblem] = useState<LoadProblem | null>(null);
 
   // 最新のデータ。変更はすべて commit で、このデータに対してその場で行う。
   // （setData の関数を使うと、画面の古い状態から計算した値で、直前の変更（購入のダイヤなど）を上書きすることがあるため）
@@ -132,8 +137,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // iOS はアップデートや復元でアプリのフォルダ名が変わることがある。保存した写真のパスを今のフォルダに合わせる
           parsed = { ...EMPTY, ...JSON.parse(rebaseFileUris(raw, livePhotoUri)) };
         } catch {
-          // 壊れて読めないデータは、上書きする前に別の名前で残しておく
+          // 壊れて読めないデータは、上書きする前に別の名前で残しておく（残せなければ下の catch で「読めなかった」扱い）
           await AsyncStorage.setItem(`${KEY}/unreadable-${Date.now()}`, raw);
+          setLoadProblem('corrupt');
         }
       }
       if (parsed) {
@@ -155,7 +161,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loaded.current = true;
     };
     load()
-      .catch(() => {})
+      .catch(() => setLoadProblem('read'))
       .finally(() => setReady(true));
   }, [commit, attachChara]);
 
@@ -249,8 +255,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const all = useMemo(() => withMilestones(data.anniversaries, !!data.countFromZero), [data.anniversaries, data.countFromZero]);
   const value = useMemo(
-    () => ({ ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara }),
-    [ready, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara],
+    () => ({ ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara }),
+    [ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

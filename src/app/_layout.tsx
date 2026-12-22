@@ -45,10 +45,20 @@ function useLastCrashReport() {
   }, []);
 }
 
+// 保存データを読めなかったことを知らせる（何も言わずに空の画面にしない）
+function useLoadProblemNotice() {
+  const { loadProblem } = useStore();
+  useEffect(() => {
+    if (loadProblem === 'read') Alert.alert('データを読み込めませんでした', 'アプリを再起動してください。');
+    if (loadProblem === 'corrupt') Alert.alert('データが壊れていて読み込めませんでした', '初めから始めます。元のデータは端末に残してあります。');
+  }, [loadProblem]);
+}
+
 function Root() {
   const { ready } = useStore();
   useNotificationRouting();
   useLastCrashReport();
+  useLoadProblemNotice();
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
