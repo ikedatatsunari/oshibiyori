@@ -193,6 +193,10 @@ test('誕生日ガチャ: 第1弾＋お祝いグッズが出て、引いたも�
   const ex = exchangeable(banners).map((i) => i.id);
   assert.ok(ex.includes('bday-cheki'));
   assert.ok(!exchangeable(activeBanners('2026-06-20', [{ oshiId: 'a', date: '2000-06-01' }])).some((i) => i.id === 'bday-cheki'));
+  // 誕生日のグッズは、誕生日の推しにだけ交換できる
+  assert.ok(exchangeable(banners, 'a').some((i) => i.id === 'bday-cheki'));
+  assert.ok(!exchangeable(banners, 'b').some((i) => i.id === 'bday-cheki'));
+  assert.equal(exchangeable(banners, 'b').length, GACHA_ITEMS.length);
 });
 
 test('引く弾にないレア度は近いレア度から出る', () => {

@@ -502,12 +502,15 @@ export function activeBanners(today: string, birthdays: OshiBirthday[] = [], ser
   return out.sort((a, b) => order[a.series.kind] - order[b.series.kind]);
 }
 
-/** 交換所で交換できるアイテム（開催中の弾に出るもの。ショップのものは除く） */
-export function exchangeable(banners: Banner[]): GachaItem[] {
+/**
+ * 交換所で交換できるアイテム（開催中の弾に出るもの。ショップのものは除く）。
+ * oshiId を渡すと、誕生日ガチャのグッズはその推しの誕生日のあいだだけ（ほかの推しには出さない）
+ */
+export function exchangeable(banners: Banner[], oshiId?: string): GachaItem[] {
   const seen = new Set<string>();
   const out: GachaItem[] = [];
   for (const b of banners)
-    for (const it of seriesPool(b.series))
+    for (const it of oshiId && b.oshiId && b.oshiId !== oshiId ? [] : seriesPool(b.series))
       if (!seen.has(it.id)) {
         seen.add(it.id);
         out.push(it);
