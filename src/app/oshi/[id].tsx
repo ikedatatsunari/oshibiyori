@@ -65,8 +65,8 @@ export default function OshiDetail() {
         <View style={{ gap: 8 }}>
           <Text style={s.h2}>好きなもの</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {oshi.likes.map((l) => (
-              <View key={l} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1.5, borderColor: oshi.colors[0] ?? T.accent }}>
+            {oshi.likes.map((l, i) => (
+              <View key={`${i}-${l}`} style={{ backgroundColor: T.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1.5, borderColor: oshi.colors[0] ?? T.accent }}>
                 <Text style={{ color: T.text, fontWeight: '700' }}>♡ {l}</Text>
               </View>
             ))}
