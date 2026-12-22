@@ -10,7 +10,7 @@ import type { StageHandle } from '@/components/gacha3d/kit';
 import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
 import { Button, Chip, Label, s } from '@/components/ui';
 import { badgeFrac } from '@/lib/bag-layout';
-import { autoFill, filledCount, slotPoints, usage } from '@/lib/itabag';
+import { autoFill, filledCount, liveItabag, slotPoints, usage } from '@/lib/itabag';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { GoodsItem, Itabag } from '@/lib/types';
@@ -74,20 +74,22 @@ export default function ItabagScreen() {
   const { data, update } = useStore();
   const { width } = useWindowDimensions();
   const goods = data.goods ?? [];
-  const bag: Itabag = data.itabag ?? { color: '#FFFFFF', shape: 'heart', size: 4, slots: [] };
-  const pts = slotPoints(bag.shape, bag.size);
   // 消したグッズが置かれたままなら空きとして扱う（以前の版で消したもの）
-  const slots = pts.map((_, i) => {
-    const id = bag.slots[i];
-    return id && goods.some((g) => g.id === id) ? id : null;
-  });
+  const bag = liveItabag(data.itabag, goods);
+  const pts = slotPoints(bag.shape, bag.size);
+  const slots = bag.slots;
   const [sel, setSel] = useState<number | null>(null);
   const ref = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<StageHandle | null>(null);
   const v3 = use3D();
   const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const accent = mainOshi?.colors[0] ?? T.accent;
-  const set = (p: Partial<Itabag>) => update((d) => ({ ...d, itabag: { ...bag, slots, ...p } }));
+  // 変更は、画面に描いたときではなく、その場の最新の痛バに足す（続けて置いたとき前の分が消えないように）
+  const set = (p: Partial<Itabag> | ((cur: Itabag) => Partial<Itabag>)) =>
+    update((d) => {
+      const cur = liveItabag(d.itabag, d.goods ?? []);
+      return { ...d, itabag: { ...cur, ...(typeof p === 'function' ? p(cur) : p) } };
+    });
   const used = usage(slots);
   const filled = filledCount(slots);
   const W = width - 32;
@@ -198,7 +200,7 @@ export default function ItabagScreen() {
         <View style={{ gap: 8 }}>
           <Label>この位置に置く缶バッジ</Label>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            <Pressable accessibilityRole="button" onPress={() => set({ slots: slots.map((x, i) => (i === sel ? null : x)) })} style={{ alignItems: 'center', width: 64, gap: 4 }}>
+            <Pressable accessibilityRole="button" onPress={() => set((cur) => ({ slots: cur.slots.map((x, i) => (i === sel ? null : x)) }))} style={{ alignItems: 'center', width: 64, gap: 4 }}>
               <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', borderColor: T.sub, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: T.sub }}>✕</Text>
               </View>
@@ -207,7 +209,7 @@ export default function ItabagScreen() {
             {goods.map((g) => {
               const n = used.get(g.id) ?? 0;
               return (
-                <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く`} onPress={() => set({ slots: slots.map((x, i) => (i === sel ? g.id : x)) })} style={{ alignItems: 'center', width: 64, gap: 4 }}>
+                <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く`} onPress={() => set((cur) => ({ slots: cur.slots.map((x, i) => (i === sel ? g.id : x)) }))} style={{ alignItems: 'center', width: 64, gap: 4 }}>
                   <Badge g={g} d={52} selected={slots[sel] === g.id} />
                   <Text numberOfLines={1} style={{ fontSize: 10, color: n > g.count ? T.danger : T.text }}>
                     {n}/{g.count}個

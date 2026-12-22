@@ -52,3 +52,15 @@ export function usage(slots: (string | null)[]): Map<string, number> {
   for (const s of slots) if (s) m.set(s, (m.get(s) ?? 0) + 1);
   return m;
 }
+
+export const DEFAULT_ITABAG: Itabag = { color: '#FFFFFF', shape: 'heart', size: 4, slots: [] };
+
+/** 今の痛バ。置き場所の数を形に合わせ、消したグッズが置かれたままなら空きにする */
+export function liveItabag(bag: Itabag | undefined, goods: GoodsItem[]): Itabag {
+  const b = bag ?? DEFAULT_ITABAG;
+  const slots = slotPoints(b.shape, b.size).map((_, i) => {
+    const id = b.slots[i];
+    return id && goods.some((g) => g.id === id) ? id : null;
+  });
+  return { ...b, slots };
+}
