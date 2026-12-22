@@ -99,39 +99,58 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [ready, commit]);
 
-  useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (raw) {
-          // iOS はアップデートや復元でアプリのフォルダ名が変わることがある。保存した写真のパスを今のフォルダに合わせる
-          const parsed: AppData = { ...EMPTY, ...JSON.parse(rebaseFileUris(raw, livePhotoUri)) };
-          // 以前の版で消した推しを指したままのホームの推しは外す
-          if (parsed.homeOshiId && !parsed.oshis.some((o) => o.id === parsed.homeOshiId)) parsed.homeOshiId = undefined;
-          // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える。
-          // 推しごとに分ける前の景品は、いまのホームの推しのものにする
-          if (parsed.gacha != null) parsed.gacha = assignLegacyOwned(parsed.gacha, parsed.homeOshiId ?? parsed.oshis[0]?.id ?? CHARA.id);
-          commit(() => parsed);
-          // 以前の版で入れた龍青に、切り抜き画像を足す
-          const chara = parsed.oshis.find((o) => o.id === CHARA.id);
-          if (chara && !chara.cutoutUri) {
-            attachCharaPhoto()
-              .then((p) => commit((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
-              .catch(() => {});
-          }
-        } else {
-          // 初回起動：公式キャラの龍青を最初の推しとして入れておく（あとから編集・削除できる）
-          commit(() => ({ ...EMPTY, ...charaSeed(new Date()) }));
-          attachCharaPhoto()
-            .then((p) => commit((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
-            .catch(() => {});
-        }
+  // 龍青の写真・切り抜きを作って、まだ無いところに付ける。使わなかった新しいファイルは消す
+  const attachChara = useCallback(() => {
+    attachCharaPhoto()
+      .then((p) => {
+        let kept: Oshi | undefined;
+        commit((d) => {
+          const oshis = d.oshis.map((o) => fillChara(o, p));
+          kept = oshis.find((o) => o.id === CHARA.id);
+          return { ...d, oshis };
+        });
+        const used = [kept?.photoUri, kept?.widgetPhotoUri, kept?.cutoutUri, kept?.widgetCutoutUri];
+        for (const u of [p.photoUri, p.widgetPhotoUri, p.cutoutUri, p.widgetCutoutUri]) if (u && !used.includes(u)) deleteFileQuietly(u);
       })
-      .catch(() => {})
-      .finally(() => {
-        loaded.current = true;
-        setReady(true);
-      });
+      .catch(() => {});
   }, [commit]);
+
+  useEffect(() => {
+    const load = async () => {
+      // 読み出しに失敗したときは保存しない（端末に残っているデータを空のデータで上書きしないため）
+      const raw = await AsyncStorage.getItem(KEY);
+      let parsed: AppData | null = null;
+      if (raw) {
+        try {
+          // iOS はアップデートや復元でアプリのフォルダ名が変わることがある。保存した写真のパスを今のフォルダに合わせる
+          parsed = { ...EMPTY, ...JSON.parse(rebaseFileUris(raw, livePhotoUri)) };
+        } catch {
+          // 壊れて読めないデータは、上書きする前に別の名前で残しておく
+          await AsyncStorage.setItem(`${KEY}/unreadable-${Date.now()}`, raw);
+        }
+      }
+      if (parsed) {
+        // 以前の版で消した推しを指したままのホームの推しは外す
+        if (parsed.homeOshiId && !parsed.oshis.some((o) => o.id === parsed.homeOshiId)) parsed.homeOshiId = undefined;
+        // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える。
+        // 推しごとに分ける前の景品は、いまのホームの推しのものにする
+        if (parsed.gacha != null) parsed.gacha = assignLegacyOwned(parsed.gacha, parsed.homeOshiId ?? parsed.oshis[0]?.id ?? CHARA.id);
+        const data = parsed;
+        commit(() => data);
+        // 以前の版で入れた龍青に、切り抜き画像を足す
+        const chara = data.oshis.find((o) => o.id === CHARA.id);
+        if (chara && !chara.cutoutUri) attachChara();
+      } else {
+        // 初回起動：公式キャラの龍青を最初の推しとして入れておく（あとから編集・削除できる）
+        commit(() => ({ ...EMPTY, ...charaSeed(new Date()) }));
+        attachChara();
+      }
+      loaded.current = true;
+    };
+    load()
+      .catch(() => {})
+      .finally(() => setReady(true));
+  }, [commit, attachChara]);
 
   // 変更のたびに保存し、通知とウィジェットを作り直す
   useEffect(() => {
@@ -210,10 +229,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addChara = useCallback(() => {
     const seed = charaSeed(new Date());
     commit((d) => (d.oshis.some((o) => o.id === CHARA.id) ? d : { ...d, oshis: [...d.oshis, ...seed.oshis], anniversaries: [...d.anniversaries, ...seed.anniversaries] }));
-    attachCharaPhoto()
-      .then((p) => commit((d) => ({ ...d, oshis: d.oshis.map((o) => fillChara(o, p)) })))
-      .catch(() => {});
-  }, [commit]);
+    attachChara();
+  }, [commit, attachChara]);
 
   const all = useMemo(() => withMilestones(data.anniversaries, !!data.countFromZero), [data.anniversaries, data.countFromZero]);
   const value = useMemo(
