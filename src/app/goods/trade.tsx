@@ -54,7 +54,12 @@ export default function TradeScreen() {
   const { width } = useWindowDimensions();
   const goods = data.goods ?? [];
   const t: TradeList = data.trade ?? { give: [], want: [], note: '郵送のみ', title: '' };
-  const set = (p: Partial<TradeList>) => update((d) => ({ ...d, trade: { ...(d.trade ?? t), ...p } }));
+  // 変更は、画面に描いたときではなく、その場の最新の一覧に足す（続けて押したとき前の分が消えないように）
+  const set = (p: Partial<TradeList> | ((cur: TradeList) => Partial<TradeList>)) =>
+    update((d) => {
+      const cur = d.trade ?? t;
+      return { ...d, trade: { ...cur, ...(typeof p === 'function' ? p(cur) : p) } };
+    });
   const [wantName, setWantName] = useState('');
   const ref = useRef<ComponentRef<typeof View>>(null);
   const W = width - 32;
@@ -66,12 +71,13 @@ export default function TradeScreen() {
   });
   const wantCells: Cell[] = t.want.map((x) => ({ key: x.key, name: x.name, uri: x.imageUri }));
 
-  const toggleGive = (id: string, count: number) => {
-    const cur = t.give.find((x) => x.id === id);
-    if (!cur) set({ give: [...t.give, { id, n: Math.max(1, count - 1) }] });
-    else if (cur.n < count) set({ give: t.give.map((x) => (x.id === id ? { ...x, n: x.n + 1 } : x)) });
-    else set({ give: t.give.filter((x) => x.id !== id) });
-  };
+  const toggleGive = (id: string, count: number) =>
+    set(({ give }) => {
+      const cur = give.find((x) => x.id === id);
+      if (!cur) return { give: [...give, { id, n: Math.max(1, count - 1) }] };
+      if (cur.n < count) return { give: give.map((x) => (x.id === id ? { ...x, n: x.n + 1 } : x)) };
+      return { give: give.filter((x) => x.id !== id) };
+    });
 
   const addWant = async (withPhoto: boolean) => {
     if (!wantName.trim()) return;
@@ -81,7 +87,8 @@ export default function TradeScreen() {
       const uri = await pickPhoto(false);
       if (uri) imageUri = await storeGoodsImage(key, uri, false, 1200).catch(() => undefined);
     }
-    set({ want: [...t.want, { key, name: wantName.trim(), imageUri }] });
+    const name = wantName.trim();
+    set(({ want }) => ({ want: [...want, { key, name, imageUri }] }));
     setWantName('');
   };
 
@@ -159,7 +166,7 @@ export default function TradeScreen() {
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {t.want.map((w) => (
-          <Chip key={w.key} label={`${w.name} ✕`} selected onPress={() => set({ want: t.want.filter((x) => x.key !== w.key) })} />
+          <Chip key={w.key} label={`${w.name} ✕`} selected onPress={() => set(({ want }) => ({ want: want.filter((x) => x.key !== w.key) }))} />
         ))}
       </View>
 
@@ -172,10 +179,12 @@ export default function TradeScreen() {
               key={n}
               label={n}
               selected={on}
-              onPress={() => {
-                const parts = t.note.split('・').filter(Boolean);
-                set({ note: (on ? parts.filter((x) => x !== n) : [...parts, n]).join('・') });
-              }}
+              onPress={() =>
+                set(({ note }) => {
+                  const parts = note.split('・').filter(Boolean);
+                  return { note: (parts.includes(n) ? parts.filter((x) => x !== n) : [...parts, n]).join('・') };
+                })
+              }
             />
           );
         })}
