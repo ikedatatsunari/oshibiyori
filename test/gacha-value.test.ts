@@ -188,14 +188,14 @@ test('誕生日ガチャ: 第1弾＋お祝いグッズが出て、引いたも�
   // UR を出す（rng 0.99 → UR、最後のUR = お祝いのUR）
   const r = pull({ ...newGachaState(), tickets: 1 }, 1, { today: '2026-06-02', rng: seq([0.99, 0.99]), oshiId: bday.oshiId, pool });
   assert.ok(!isErr(r));
-  assert.equal(r.results[0].item.id, 'bday-cheki');
-  assert.equal(ownedFor(r.state, 'a')['bday-cheki'], 1);
+  assert.equal(r.results[0].item.id, 'bday-stage');
+  assert.equal(ownedFor(r.state, 'a')['bday-stage'], 1);
   const ex = exchangeable(banners).map((i) => i.id);
-  assert.ok(ex.includes('bday-cheki'));
-  assert.ok(!exchangeable(activeBanners('2026-06-20', [{ oshiId: 'a', date: '2000-06-01' }])).some((i) => i.id === 'bday-cheki'));
+  assert.ok(ex.includes('bday-stage'));
+  assert.ok(!exchangeable(activeBanners('2026-06-20', [{ oshiId: 'a', date: '2000-06-01' }])).some((i) => i.id === 'bday-stage'));
   // 誕生日のグッズは、誕生日の推しにだけ交換できる
-  assert.ok(exchangeable(banners, 'a').some((i) => i.id === 'bday-cheki'));
-  assert.ok(!exchangeable(banners, 'b').some((i) => i.id === 'bday-cheki'));
+  assert.ok(exchangeable(banners, 'a').some((i) => i.id === 'bday-stage'));
+  assert.ok(!exchangeable(banners, 'b').some((i) => i.id === 'bday-stage'));
   assert.equal(exchangeable(banners, 'b').length, GACHA_ITEMS.length);
 });
 

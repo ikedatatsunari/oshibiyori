@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Text, View, type TextStyle } from 'react-native';
 
 import { ItemImg } from '@/components/decor';
+import { BirthdayCard } from '@/components/gacha/bday-art';
 import { lighten, readableTextColor } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
 import { GACHA_RARITIES, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
@@ -408,6 +409,7 @@ function StickerSheet({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w:
  */
 export function GachaItemView({ item, oshi, w, bare }: { item: GachaItem; oshi?: GachaOshi; w: number; bare?: boolean }) {
   if (item.type === 'frame') return <FrameCard item={item} oshi={oshi} w={w} />;
+  if (item.type === 'bday') return <BirthdayCard item={item} oshi={oshi} w={w} />;
   const body =
     item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare || w < 140 ? 0.9 : 0.78)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.92)} /> : <StickerSheet item={item} oshi={oshi} w={w} />;
   if (bare) return <View style={{ width: w, height: w * CARD_RATIO, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;

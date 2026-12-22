@@ -5,7 +5,8 @@
 /** 0=R 1=SR 2=SSR 3=UR */
 export type GachaRarity = 0 | 1 | 2 | 3;
 
-export type GachaType = 'frame' | 'badge' | 'cheki' | 'uchiwa' | 'sticker';
+/** bday = お誕生日ガチャのカード（リボン・ろうそく・ケーキ） */
+export type GachaType = 'frame' | 'badge' | 'cheki' | 'uchiwa' | 'sticker' | 'bday';
 
 export type GachaItem = {
   id: string;
@@ -51,6 +52,7 @@ export const GACHA_TYPE_LABELS: Record<GachaType, string> = {
   cheki: 'チェキ',
   uchiwa: 'うちわ',
   sticker: 'デコシール',
+  bday: 'バースデーカード',
 };
 
 /**
@@ -88,7 +90,7 @@ export const GACHA_SERIES: GachaSeries[] = [
     kind: 'birthday',
     title: 'お誕生日ガチャ',
     sub: '誕生日から7日間だけ。お祝いグッズ4種＋第1弾',
-    featured: 'bday-cheki',
+    featured: 'bday-stage',
     birthdayDays: 7,
     withBase: true,
   },
@@ -125,12 +127,12 @@ export const GACHA_ITEMS: GachaItem[] = [
   { id: 'sticker-holo', type: 'sticker', rarity: 3, name: 'ホロシール', set: 'holo' },
 ];
 
-/** 推しの誕生日ガチャのグッズ（第1弾の描き方に、お祝いの言葉をのせる） */
+/** 推しの誕生日ガチャのカード（リボン・ろうそく・ケーキに推しの名前と誕生日。絵は components/gacha/bday-art.tsx） */
 export const BDAY_ITEMS: GachaItem[] = [
-  { id: 'bday-uchiwa', series: 'bday', type: 'uchiwa', rarity: 0, name: 'ハピバうちわ', style: 'basic', lines: ['ハピ', 'バ'] },
-  { id: 'bday-cheki-dots', series: 'bday', type: 'cheki', rarity: 1, name: 'バースデーチェキ', style: 'dots', text: 'お誕生日おめでとう' },
-  { id: 'bday-uchiwa2', series: 'bday', type: 'uchiwa', rarity: 2, name: 'おめでとうの金うちわ', style: 'gold', lines: ['おめで', 'とう'] },
-  { id: 'bday-cheki', series: 'bday', type: 'cheki', rarity: 3, name: 'バースデーサインチェキ', style: 'sign', text: 'おたおめ♡' },
+  { id: 'bday-ribbon', series: 'bday', type: 'bday', rarity: 0, name: 'バースデーリボンカード' },
+  { id: 'bday-candle', series: 'bday', type: 'bday', rarity: 1, name: 'バースデーキャンドルカード' },
+  { id: 'bday-cake', series: 'bday', type: 'bday', rarity: 2, name: 'バースデーケーキカード' },
+  { id: 'bday-stage', series: 'bday', type: 'bday', rarity: 3, name: 'バースデーステージカード' },
 ];
 
 /** ダイヤで直接買える、トレカのふちの色違い（確率なし。推しごとに持つ） */
