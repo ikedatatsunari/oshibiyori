@@ -80,7 +80,8 @@ function EditOshiForm() {
   const [isGroup, setIsGroup] = useState(!!existing?.memberIds || group === '1');
   const [memberIds, setMemberIds] = useState<string[]>(existing?.memberIds ?? []);
   const candidates = data.oshis.filter((o) => !o.memberIds && o.id !== existing?.id);
-  const oshiId = existing?.id ?? id ?? newId();
+  // 画面を開いたときに決める（描画のたびに作ると、保存を2回押したとき推しが2人できる）
+  const [oshiId] = useState(() => existing?.id ?? id ?? newId());
 
   const choosePhoto = async () => {
     const uri = await pickPhoto();

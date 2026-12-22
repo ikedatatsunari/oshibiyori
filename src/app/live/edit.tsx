@@ -26,13 +26,19 @@ export default function LiveEdit() {
   const [comp, setComp] = useState(prev?.companions.join('、') ?? '');
   const [oshiIds, setOshiIds] = useState<string[]>(prev?.oshiIds ?? (data.homeOshiId ? [data.homeOshiId] : []));
 
+  // 保存を2回押しても同じライブを2つ作らない
+  const [lid] = useState(() => prev?.id ?? newId());
+
   const save = () => {
     if (!title.trim()) return;
-    const companions = comp.split(/[、,，\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, 8);
+    const companions = [...new Set(comp.split(/[、,，\s]+/).map((x) => x.trim()).filter(Boolean))].slice(0, 8);
     const live: Live = prev
       ? { ...prev, title: title.trim(), venue: venue.trim(), date: date.toISOString(), seat: seat.trim() || undefined, companions, oshiIds }
-      : { id: newId(), title: title.trim(), venue: venue.trim(), date: date.toISOString(), seat: seat.trim() || undefined, companions, oshiIds, setlist: [], plan: [], items: DEFAULT_ITEMS.map((t, i) => ({ key: `d${i}`, text: t, done: false })), expenses: [] };
-    update((d) => ({ ...d, lives: prev ? (d.lives ?? []).map((l) => (l.id === live.id ? live : l)) : [...(d.lives ?? []), live] }));
+      : { id: lid, title: title.trim(), venue: venue.trim(), date: date.toISOString(), seat: seat.trim() || undefined, companions, oshiIds, setlist: [], plan: [], items: DEFAULT_ITEMS.map((t, i) => ({ key: `d${i}`, text: t, done: false })), expenses: [] };
+    update((d) => {
+      const lives = d.lives ?? [];
+      return { ...d, lives: lives.some((l) => l.id === live.id) ? lives.map((l) => (l.id === live.id ? live : l)) : [...lives, live] };
+    });
     if (prev) router.back();
     else router.replace({ pathname: '/live/[id]', params: { id: live.id } });
   };

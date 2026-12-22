@@ -28,8 +28,11 @@ export default function EditTodo() {
   const [due, setDue] = useState<Date>(existing ? new Date(existing.due) : defaultDue(date));
   const [who, setWho] = useState<string | undefined>(existing?.oshiId ?? oshiId ?? data.homeOshiId ?? data.oshis[0]?.id);
 
+  // 保存を2回押しても同じやることを2つ作らない
+  const [tid] = useState(() => existing?.id ?? newId());
+
   const save = async () => {
-    const t = { id: existing?.id ?? newId(), title: title.trim() || 'やること', due: due.toISOString(), oshiId: who, done: existing?.done ?? false };
+    const t = { id: tid, title: title.trim() || 'やること', due: due.toISOString(), oshiId: who, done: existing?.done ?? false };
     update((d) => {
       const list = d.todos ?? [];
       return { ...d, todos: list.some((x) => x.id === t.id) ? list.map((x) => (x.id === t.id ? t : x)) : [...list, t] };
