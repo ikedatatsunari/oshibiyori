@@ -5,6 +5,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { Button, Chip, Field, Label, s } from '@/components/ui';
 import { DEFAULT_ITEMS } from '@/lib/lives';
+import { deleteFileQuietly } from '@/lib/photos';
 import { newId, useStore } from '@/lib/store';
 import type { Live } from '@/lib/types';
 
@@ -51,6 +52,7 @@ export default function LiveEdit() {
         text: '削除',
         style: 'destructive',
         onPress: () => {
+          deleteFileQuietly(prev.photoUri);
           update((d) => ({ ...d, lives: (d.lives ?? []).filter((l) => l.id !== prev.id) }));
           router.dismissTo('/live');
         },

@@ -7,7 +7,7 @@ import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { yen } from '@/lib/logs';
 import { ME, settle, totalOf } from '@/lib/lives';
-import { pickPhoto, storeLogPhoto } from '@/lib/photos';
+import { deleteFileQuietly, pickPhoto, storeLogPhoto } from '@/lib/photos';
 import { PLUS_EXTRAS } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -214,7 +214,11 @@ export default function LiveDetail() {
             accessibilityRole="button"
             onPress={async () => {
               const uri = await pickPhoto(false);
-              if (uri) set({ photoUri: await storeLogPhoto(live.id, uri) });
+              if (!uri) return;
+              const old = live.photoUri;
+              set({ photoUri: await storeLogPhoto(live.id, uri) });
+              // 前の写真のファイルは残さない
+              deleteFileQuietly(old);
             }}>
             {live.photoUri ? (
               <Image source={{ uri: live.photoUri }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18 }} contentFit="cover" />
