@@ -56,6 +56,16 @@
 - 同じアイコンを審査準備用サイトの icon-256.png・favicon.png にも使っています（2026-12-20）。
 - 以前のアイコン（ピンクのグラデーションにハートのカレンダー、2026-12-09 のコミット 15f6363）は作り方の記録がないまま差し替わりました。
 
+## マイ祭壇・痛バの3Dの文字（自社制作）
+
+| ファイル | 中身 |
+|---|---|
+| assets/gacha3d/*.png（29枚） | 3Dのうちわ・チェキ・レア度の札・タグなどの文字（白い文字と白いフチの透過PNG。色はアプリで付ける） |
+
+- 出所: 自社制作。アプリに同梱している OFL フォント Mochiy Pop One、Hachi Maru Pop、Dela Gothic One、Zen Maru Gothic、Yusei Magic から作成（2026-12-21）。作り方は scripts/gen-gacha3d-text.py（文字の一覧も同じファイル）。
+- 商用利用: できる。SIL Open Font License 1.1 は、フォントで作った文字の画像の利用・配布を制限していない（フォントそのものの販売だけが不可）。
+- 3Dのそのほかの見た目（形・材質・光・きらめき・映り込みの部屋）はコードで作っている。映り込みは three.js 付属の RoomEnvironment（MIT）。
+
 ## そのほか
 
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。

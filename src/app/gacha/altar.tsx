@@ -128,7 +128,7 @@ export default function AltarScreen() {
         <Text style={{ color: '#FFFFFF88', fontSize: 12, lineHeight: 18 }}>
           {tab === 'altar' ? (v3.on ? '下の枠をタップして、持っているアイテムを選んで飾れます。' : '枠をタップして、持っているアイテムを選んで飾れます。') + 'マイホームの「模様替え」から3Dの部屋にも飾れます。' : '持っている缶バッジを、ダブりも含めて全部並べます。ガチャで缶バッジを集めると、カバンがにぎやかになります。'}
         </Text>
-        <View3DSwitch state={v3.state} onChange={v3.set} />
+        <View3DSwitch state={v3.state} error={v3.error} onChange={v3.set} />
       </ScrollView>
 
       <Picker
@@ -151,12 +151,13 @@ export default function AltarScreen() {
 const CHARA_UPPER = require('../../../assets/chara/ryusei_upper.jpg');
 
 /** 立体表示のオン・オフ（重い端末や、前回3Dが開けなかったとき用） */
-function View3DSwitch({ state, onChange }: { state: string; onChange: (on: boolean) => void }) {
+function View3DSwitch({ state, error, onChange }: { state: string; error?: string | null; onChange: (on: boolean) => void }) {
   if (state === 'checking') return null;
   const on = state === 'on';
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
-      {state === 'broken' ? <Text style={{ color: '#FFFFFF99', fontSize: 12, textAlign: 'center' }}>この端末では3Dを開けなかったので、平面で表示しています。</Text> : null}
+      {state === 'broken' ? <Text style={{ color: '#FFFFFF99', fontSize: 12, textAlign: 'center' }}>この端末では前回3Dを開けなかったので、平面で表示しています。下の「3Dをもう一度試す」で開けることがあります。</Text> : null}
+      {state === 'broken' && error ? <Text selectable style={{ color: '#FFFFFF66', fontSize: 10, textAlign: 'center' }}>原因: {error}</Text> : null}
       <Pressable accessibilityRole="button" hitSlop={10} onPress={() => onChange(!on)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF33' }}>
         <Text style={{ color: '#BFE3FF', fontWeight: '800', fontSize: 12 }}>{on ? '平面（2D）で表示する' : state === 'broken' ? '3Dをもう一度試す' : '3Dで表示する'}</Text>
       </Pressable>

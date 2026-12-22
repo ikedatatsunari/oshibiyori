@@ -1,7 +1,8 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // 3D 祭壇・痛バで共通に使う道具（テクスチャ・形・材質・ライト・回せる台）
-import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
-import { View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { AppState, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -359,6 +360,50 @@ function Clock({ lastRef, touchedRef }: { lastRef: { current: number }; touchedR
   return null;
 }
 
+/**
+ * 描く回数の調整。
+ * - 画面を見ていない（ほかの画面に移った・アプリが裏）ときは描かない
+ * - 触っている間と、離してから2秒は毎フレーム（60回/秒）
+ * - 触っていないときは 24回/秒（ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
+ */
+function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; touchAtRef: { current: number }; reduce: boolean }) {
+  const get = useThree((st) => st.get);
+  useEffect(() => {
+    const st = get();
+    if (!active) {
+      st.setFrameloop('never');
+      return;
+    }
+    st.setFrameloop('demand');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    const tick = () => {
+      if (!live) return;
+      get().invalidate();
+      const since = Date.now() - touchAtRef.current;
+      const fps = since < 2000 ? 60 : reduce ? 4 : 24;
+      timer = setTimeout(tick, 1000 / fps);
+    };
+    tick();
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [active, reduce, get, touchAtRef]);
+  return null;
+}
+
+/** 画面が見えているか（この画面を開いていて、アプリが前にある） */
+function useVisible() {
+  const focused = useIsFocused();
+  const [fg, setFg] = useState(AppState.currentState === 'active' || AppState.currentState == null);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setFg(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  return focused && fg;
+}
+
 function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | null } }) {
   const { gl } = useThree();
   useEffect(() => {
@@ -403,6 +448,12 @@ export function Stage({
   const glRef = useRef<THREE.WebGLRenderer | null>(null);
   // 「視差効果を減らす」のときは、触っていない間の自動のゆれをしない
   const reduce = useReduceMotion();
+  const visible = useVisible();
+  // 最後に触った時刻（開いた直後も2秒は毎フレーム描いて、画像の読み込みを待つ）
+  const touchAt = useRef(0);
+  useEffect(() => {
+    touchAt.current = Date.now();
+  }, []);
 
   useImperativeHandle(handle, () => ({
     snapshot: async () => (glRef.current ? snapshotGL(glRef.current) : null),
@@ -416,9 +467,11 @@ export function Stage({
     failOffsetY: [-14, 14],
     onBegin: () => {
       touched.current = true;
+      touchAt.current = Date.now();
       from.current = { ...cam.current };
     },
     onUpdate: (e) => {
+      touchAt.current = Date.now();
       cam.current = {
         ...cam.current,
         yaw: clamp(from.current.yaw - e.translationX / 220, limits.yaw[0], limits.yaw[1]),
@@ -427,25 +480,30 @@ export function Stage({
     },
     onFinalize: () => {
       touched.current = false;
+      touchAt.current = Date.now();
     },
   });
   const pinch = usePinchGesture({
     runOnJS: true,
     onBegin: () => {
       touched.current = true;
+      touchAt.current = Date.now();
       from.current = { ...cam.current };
     },
     onUpdate: (e) => {
+      touchAt.current = Date.now();
       cam.current = { ...cam.current, r: clamp(from.current.r / e.scale, limits.r[0], limits.r[1]) };
     },
     onFinalize: () => {
       touched.current = false;
+      touchAt.current = Date.now();
     },
   });
   const reset = useTapGesture({
     runOnJS: true,
     numberOfTaps: 2,
     onActivate: () => {
+      touchAt.current = Date.now();
       cam.current = { ...start };
     },
   });
@@ -465,6 +523,7 @@ export function Stage({
             }}>
             <color attach="background" args={[bg]} />
             <Grab grabRef={glRef} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
             <Clock lastRef={last} touchedRef={touched} />
             <Rig cam={cam} target={target} idle={!reduce} last={last} />
             {children}

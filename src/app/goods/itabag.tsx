@@ -246,7 +246,8 @@ export default function ItabagScreen() {
       </View>
       {v3.state !== 'checking' ? (
         <View style={{ alignItems: 'center', gap: 6 }}>
-          {v3.state === 'broken' ? <Text style={[s.sub, { fontSize: 12, textAlign: 'center' }]}>この端末では3Dを開けなかったので、平面で表示しています。</Text> : null}
+          {v3.state === 'broken' ? <Text style={[s.sub, { fontSize: 12, textAlign: 'center' }]}>この端末では前回3Dを開けなかったので、平面で表示しています。下の「3Dをもう一度試す」で開けることがあります。</Text> : null}
+          {v3.state === 'broken' && v3.error ? <Text selectable style={[s.sub, { fontSize: 10, textAlign: 'center' }]}>原因: {v3.error}</Text> : null}
           <Pressable accessibilityRole="button" hitSlop={10} onPress={() => v3.set(!v3.on)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#0002' }}>
             <Text style={{ color: T.accent, fontWeight: '800', fontSize: 12 }}>{v3.on ? '平面（2D）で表示する' : v3.state === 'broken' ? '3Dをもう一度試す' : '3Dで表示する'}</Text>
           </Pressable>

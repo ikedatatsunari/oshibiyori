@@ -1,11 +1,35 @@
 // 3D表示を出してよいかの判断（three.js を読み込まない軽いファイル）。
-// 3Dマイホームと同じ記録（gl-guard）を使い、前回3Dで落ちた端末では自動で2Dにする。
+// 前回3Dで落ちた端末では自動で2Dにする。記録は3Dマイホーム（gl-guard）とは別に持つので、
+// どちらかで落ちても、もう片方の3Dは止めない。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 
-import { markBroken, markOk, markProbing, readGlState, saveGlError } from '@/lib/gl-guard';
-
 const PREF = 'gacha3d-pref-v1';
+/** 3Dを出す直前に "probing"、数秒動いたら "ok"。次に開いたとき "probing" のままなら前回落ちた */
+const STATE = 'gacha3d-state-v1';
+const ERR = 'gacha3d-last-error';
+
+let cached: 'ok' | 'broken' | null = null;
+
+async function readState(): Promise<'ok' | 'broken'> {
+  if (cached) return cached;
+  const v = await AsyncStorage.getItem(STATE).catch(() => null);
+  if (v === 'probing' || v === 'broken') {
+    await AsyncStorage.setItem(STATE, 'broken').catch(() => {});
+    cached = 'broken';
+  } else cached = 'ok';
+  return cached;
+}
+const markProbing = () => AsyncStorage.setItem(STATE, 'probing').catch(() => {});
+const markOk = () => {
+  cached = 'ok';
+  return AsyncStorage.setItem(STATE, 'ok').catch(() => {});
+};
+const markBroken = () => {
+  cached = 'broken';
+  return AsyncStorage.setItem(STATE, 'broken').catch(() => {});
+};
+const saveGlError = (msg: string) => AsyncStorage.setItem(ERR, msg.slice(0, 300)).catch(() => {});
 
 export type View3D = 'checking' | 'on' | 'off' | 'broken';
 
@@ -14,6 +38,7 @@ export type View3D = 'checking' | 'on' | 'off' | 'broken';
  */
 export function use3D() {
   const [state, setState] = useState<View3D>('checking');
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -22,9 +47,13 @@ export function use3D() {
         if (live) setState('off');
         return;
       }
-      const gl = await readGlState();
+      const gl = await readState();
       if (gl === 'broken') {
-        if (live) setState('broken');
+        const msg = await AsyncStorage.getItem(ERR).catch(() => null);
+        if (live) {
+          setError(msg);
+          setState('broken');
+        }
         return;
       }
       await markProbing();
@@ -36,6 +65,8 @@ export function use3D() {
   }, []);
   return {
     state,
+    /** 3Dが開けなかった理由（あれば） */
+    error,
     on: state === 'on',
     /** 3Dが数秒問題なく描けた */
     ready: () => {
@@ -45,6 +76,7 @@ export function use3D() {
     fail: (msg: string) => {
       markBroken();
       saveGlError(msg);
+      setError(msg);
       setState('broken');
     },
     /** 利用者が切り替える（もう一度試すときも） */
@@ -52,6 +84,7 @@ export function use3D() {
       AsyncStorage.setItem(PREF, on ? 'on' : 'off').catch(() => {});
       if (on) {
         markOk();
+        setError(null);
         setState('on');
       } else setState('off');
     },
