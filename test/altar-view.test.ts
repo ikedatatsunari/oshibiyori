@@ -40,3 +40,36 @@ test('祭壇の画面: 2Dも3Dも altarView の結果だけを使い、古い共
   assert.match(src, /<Altar3DView[\s\S]*?ids=\{view\.ids\}/);
   assert.match(src, /bg=\{view\.bg\}/);
 });
+
+import { bdayCaptureKey, bdayIdsOfKey } from '../src/lib/gacha/altar-view.ts';
+
+const ryu = { id: 'ryusei', name: '水ノ都 龍青', colors: ['#1E9BFF'], photoUri: 'a.jpg' };
+const altarA = ['bday-stage', 'frame-aurora', 'bday-cake', null, null, null, null, null, null];
+
+test('誕生日カードの写し直し: 中身が同じなら同じ目印（新しい配列でも写し直さない）', () => {
+  const k1 = bdayCaptureKey(ryu, '2026-07-07', altarA);
+  const k2 = bdayCaptureKey({ ...ryu, colors: [...ryu.colors] }, '2026-07-07', [...altarA]);
+  assert.equal(k1, k2);
+  // 並び替え・ほかのアイテムの入れ替え・同じカードを2枚飾っても同じ
+  assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['frame-basic', 'bday-cake', null, 'bday-stage', 'bday-cake', null, null, null, null]), k1);
+  assert.deepEqual(bdayIdsOfKey(k1), ['bday-cake', 'bday-stage']);
+});
+
+test('誕生日カードの写し直し: 写真・名前・色・誕生日・飾るカードが変わったときだけ目印が変わる', () => {
+  const k = bdayCaptureKey(ryu, '2026-07-07', altarA);
+  assert.notEqual(bdayCaptureKey({ ...ryu, photoUri: 'b.jpg' }, '2026-07-07', altarA), k);
+  assert.notEqual(bdayCaptureKey({ ...ryu, name: '龍青' }, '2026-07-07', altarA), k);
+  assert.notEqual(bdayCaptureKey({ ...ryu, colors: ['#FF5C9A'] }, '2026-07-07', altarA), k);
+  assert.notEqual(bdayCaptureKey({ ...ryu, cutoutUri: 'c.png' }, '2026-07-07', altarA), k);
+  assert.notEqual(bdayCaptureKey(ryu, '2026-08-01', altarA), k);
+  assert.notEqual(bdayCaptureKey(ryu, '2026-07-07', ['bday-stage', null, null, null, null, null, null, null, null]), k);
+  // 誕生日カードがなければ写さない
+  assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['frame-aurora', null, null, null, null, null, null, null, null]), '');
+});
+
+test('祭壇の画面: 誕生日カードは目印（capKey）が変わったときだけ写し、古い画像ファイルを消す', () => {
+  const src = readFileSync(new URL('../src/app/gacha/altar.tsx', import.meta.url), 'utf8');
+  assert.match(src, /last\.current\.key === capKey\) return/);
+  assert.match(src, /deleteFileQuietly/);
+  assert.match(src, /<BdayFaces capKey=\{bdayKey\}/);
+});

@@ -2,7 +2,9 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as MediaLibrary from 'expo-media-library';
-import { router, Stack } from 'expo-router';
+import { Asset } from 'expo-asset';
+import { Image as ExpoImage } from 'expo-image';
+import { router, Stack, useIsFocused } from 'expo-router';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image as RNImage, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -10,13 +12,14 @@ import { captureRef } from 'react-native-view-shot';
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
-import { Badge, GACHA_IMAGES, GachaItemView, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
+import { Badge, cutoutSource, GACHA_IMAGES, GachaItemView, oshiMain, photoSource, tone, type GachaOshi } from '@/components/gacha/items';
 import { BirthdayCard } from '@/components/gacha/bday-art';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import type { StageHandle } from '@/components/gacha3d/kit';
 import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
 import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
-import { altarView } from '@/lib/gacha/altar-view';
+import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view';
+import { deleteFileQuietly } from '@/lib/photos';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { useStore } from '@/lib/store';
@@ -33,7 +36,8 @@ const CHARA_UPPER = require('../../../assets/chara/ryusei_upper.jpg');
 
 export default function AltarScreen() {
   const { data, update } = useStore();
-  useGachaFonts();
+  const [fontsLoaded] = useGachaFonts();
+  const focused = useIsFocused();
   // 祭壇・痛バは推しごと（推しを選ぶと、その推しで当てたグッズが並ぶ。ガチャ・図鑑・交換所と同じ選択）
   const [oshi, setSel] = useGachaPick();
   const oshiId = oshi?.id ?? 'ryusei';
@@ -54,7 +58,9 @@ export default function AltarScreen() {
   const layout = gachaBagLayout(view.badges.length, heart);
   // 誕生日カードの絵（2Dの絵を画像にして、3Dのカード面に貼る）
   const [faces, setFaces] = useState<Record<string, string>>({});
-  const bdayIds = [...new Set(altar.filter((id): id is string => !!id && gachaItemById(id)?.type === 'bday'))];
+  // 写し直すのは、飾っている誕生日カード・推しの写真・名前・色・誕生日が変わったときだけ（中身の文字列で比べる）
+  const birthday = data.anniversaries.find((a) => a.oshiId === oshiId && a.kind === 'birthday')?.date;
+  const bdayKey = bdayCaptureKey(oshi, birthday, altar);
 
   const setAltar = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
   const save = async () => {
@@ -119,7 +125,7 @@ export default function AltarScreen() {
         {v3.on ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}
         {v3.on && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
         {tab === 'altar' && v3.on ? <SlotGrid ids={view.ids} oshi={oshi} onSlot={setPick} /> : null}
-        {v3.on && tab === 'altar' && bdayIds.length ? <BdayFaces key={`${oshiId}:${bdayIds.join(',')}`} ids={bdayIds} oshi={oshi} onDone={setFaces} /> : null}
+        {v3.on && tab === 'altar' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsLoaded && focused} onDone={setFaces} /> : null}
 
         {tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -194,32 +200,85 @@ function Loading3D({ h }: { h: number }) {
   );
 }
 
+/** 写す前に、推しの写真・切り抜きを読み込んでおく */
+async function preload(oshi?: GachaOshi) {
+  const srcs = [photoSource(oshi), cutoutSource(oshi)];
+  await Promise.all(
+    srcs.map(async (src) => {
+      if (!src) return;
+      if (typeof src === 'number') await Asset.fromModule(src).downloadAsync();
+      else if (typeof src === 'object' && 'uri' in src && src.uri) await ExpoImage.prefetch(src.uri);
+    }),
+  ).catch(() => {});
+}
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
 /**
- * 誕生日カードの絵を画像にする（画面の外で2Dのカードを描いて写す）。写せないときは3Dでトレカの形になる
+ * 誕生日カードの絵を画像にする（画面の外で2Dのカードを描いて写す）。
+ * - 写すのは capKey（飾っている誕生日カード・推しの写真・名前・色・誕生日）が変わったときだけ
+ * - フォントと写真を読み込んでから写す。失敗したら一度だけ写し直す
+ * - 前の画像ファイルは、新しい画像に替えたときと、この部品が消えるときに消す
+ * - 写せないときは何も渡さず、3Dではトレカの形になる
  */
-function BdayFaces({ ids, oshi, onDone }: { ids: string[]; oshi?: GachaOshi; onDone: (m: Record<string, string>) => void }) {
+function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: GachaOshi; ready: boolean; onDone: (m: Record<string, string>) => void }) {
   const refs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+  const last = useRef<{ key: string; files: Record<string, string> }>({ key: '', files: {} });
+  const ids = bdayIdsOfKey(capKey);
   useEffect(() => {
+    if (!ready || last.current.key === capKey) return;
     let live = true;
-    // フォント・写真の読み込みを少し待ってから写す
-    const t = setTimeout(async () => {
-      const out: Record<string, string> = {};
-      for (const id of ids) {
-        const v = refs.current[id];
-        if (!v) continue;
+    (async () => {
+      await preload(oshi);
+      // 写真・文字が画面の外のカードに描かれるまで待つ
+      await nextFrame();
+      await nextFrame();
+      await new Promise((r) => setTimeout(r, 250));
+      const shoot = async () => {
+        const out: Record<string, string> = {};
+        for (const id of bdayIdsOfKey(capKey)) {
+          const v = refs.current[id];
+          if (!v) continue;
+          const uri = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile' });
+          if (uri) out[id] = uri;
+        }
+        return out;
+      };
+      let out: Record<string, string> = {};
+      try {
+        out = await shoot();
+      } catch {
+        await new Promise((r) => setTimeout(r, 600));
         try {
-          out[id] = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile' });
+          out = await shoot();
         } catch {
-          // 写せない環境では何もしない
+          out = {};
         }
       }
-      if (live) onDone(out);
-    }, 900);
+      if (!live) {
+        Object.values(out).forEach((u) => deleteFileQuietly(u));
+        return;
+      }
+      const old = last.current.files;
+      last.current = { key: capKey, files: out };
+      onDone(out);
+      // 3Dが新しい画像に替えてから、前の画像ファイルを消す
+      setTimeout(() => Object.values(old).forEach((u) => deleteFileQuietly(u)), 3000);
+    })();
     return () => {
       live = false;
-      clearTimeout(t);
     };
-  }, [ids, onDone]);
+  }, [capKey, ready, oshi, onDone]);
+  // この部品が消える（タブを替える・2Dにする・誕生日カードを外す）ときは画像も消す
+  useEffect(() => {
+    const box = last.current;
+    return () => {
+      Object.values(box.files).forEach((u) => deleteFileQuietly(u));
+      box.files = {};
+      box.key = '';
+      onDone({});
+    };
+  }, [onDone]);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: -4000, top: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {ids.map((id) => {
