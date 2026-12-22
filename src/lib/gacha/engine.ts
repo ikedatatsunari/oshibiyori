@@ -63,6 +63,8 @@ export type GachaState = {
   altarBg?: Record<string, string>;
   /** 交換所・ショップを使った回数（バックアップの復元で、どちらの端末が進んでいるかを見る） */
   actions?: number;
+  /** ガチャ・図鑑・交換所・祭壇で選んでいる推し（どの推しのグッズにするか）。なければホームの推し */
+  oshiPick?: string;
 };
 
 export type AgeGroup = 'u16' | 'u18' | 'adult';

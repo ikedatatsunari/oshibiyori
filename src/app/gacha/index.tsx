@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { HoloCard } from '@/components/gacha/holo';
-import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
+import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, ShardIcon, ShopTag } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { holoFor, OpenSequence, Zoom } from '@/components/gacha/open-sequence';
@@ -57,7 +57,8 @@ export default function GachaScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   useGachaFonts();
-  const oshi = useGachaOshi();
+  // 引く推し（どの推しのグッズにするか）。図鑑・交換所・祭壇と同じ選択
+  const [oshi, setPickOshi] = useGachaPick();
   const g = data.gacha ?? newGachaState();
   const today = formatYMD(new Date());
   const todays = useMemo(() => upcoming(all, new Date()).filter((x) => x.days === 0), [all]);
@@ -216,6 +217,14 @@ export default function GachaScreen() {
           </ScrollView>
         ) : null}
 
+        {/* 引く推し（誕生日ガチャはその推しに決まっている） */}
+        {banner.series.kind !== 'birthday' && data.oshis.length > 1 ? (
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: '#BFE3FF', fontSize: 12, fontWeight: '700' }}>だれのグッズを引きますか</Text>
+            <OshiChips oshis={data.oshis} value={oshi?.id} onChange={setPickOshi} />
+          </View>
+        ) : null}
+
         {/* イベントバナー */}
         <LinearGradient colors={isAnniv ? ['#FF7AB6', '#C49CFF', '#6CC4FF'] : banner.series.kind === 'birthday' ? ['#FFB86B', '#FF7AB6', '#C49CFF'] : ['#10306B', '#1E9BFF', '#10306B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
           <View style={{ borderRadius: 15, backgroundColor: '#050913CC', padding: 12, gap: 2 }}>
@@ -317,7 +326,7 @@ export default function GachaScreen() {
       ) : null}
       <OddsSheet visible={sheet === 'odds'} pool={pool} title={banner.series.title} onClose={() => setSheet(null)} />
       <ShopSheet visible={sheet === 'shop'} onClose={() => setSheet(null)} />
-      <BookSheet visible={sheet === 'book'} oshis={data.oshis} first={pullOshiId} ownedOf={(id) => ownedFor(g, id)} onClose={() => setSheet(null)} />
+      <BookSheet visible={sheet === 'book'} oshis={data.oshis} value={oshi?.id} onPick={setPickOshi} ownedOf={(id) => ownedFor(g, id)} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -422,12 +431,11 @@ function OddsBlock({ pool, title, note, floor = 0 }: { pool: GachaItem[]; title:
 const TYPES: GachaType[] = ['frame', 'badge', 'cheki', 'uchiwa', 'sticker'];
 
 /** 図鑑（推しごと・弾ごと） */
-function BookSheet({ visible, oshis, first, ownedOf, onClose }: { visible: boolean; oshis: Oshi[]; first?: string; ownedOf: (oshiId: string | undefined) => Record<string, number>; onClose: () => void }) {
+function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visible: boolean; oshis: Oshi[]; value?: string; onPick: (id: string) => void; ownedOf: (oshiId: string | undefined) => Record<string, number>; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const w = (width - 32 - 8 * 3) / 4;
   const [zoom, setZoom] = useState<PullResult[] | null>(null);
-  const [pick, setPick] = useState<string | undefined>(undefined);
-  const oshiId = pick && oshis.some((o) => o.id === pick) ? pick : first;
+  const oshiId = value;
   const oshi = oshis.find((o) => o.id === oshiId);
   const owned = ownedOf(oshiId);
   const cell = (it: GachaItem) =>
@@ -449,7 +457,7 @@ function BookSheet({ visible, oshis, first, ownedOf, onClose }: { visible: boole
   return (
     <Sheet visible={visible} title={oshi ? `${oshi.name}の図鑑` : '図鑑'} onClose={onClose}>
       <View style={{ paddingHorizontal: 16 }}>
-        <OshiChips oshis={oshis} value={oshiId} onChange={setPick} />
+        <OshiChips oshis={oshis} value={oshiId} onChange={onPick} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 40 }}>
         {GACHA_SERIES.map((sr) => {

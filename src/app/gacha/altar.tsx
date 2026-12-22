@@ -9,7 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
-import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
+import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { Badge, GACHA_IMAGES, GachaItemView, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
@@ -22,10 +22,8 @@ const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as c
 export default function AltarScreen() {
   const { data, update } = useStore();
   useGachaFonts();
-  const home = useGachaOshi();
-  const [sel, setSel] = useState<string | undefined>(undefined);
-  // 祭壇・痛バは推しごと（推しを選ぶと、その推しで当てたグッズが並ぶ）
-  const oshi = data.oshis.find((o) => o.id === sel) ?? home;
+  // 祭壇・痛バは推しごと（推しを選ぶと、その推しで当てたグッズが並ぶ。ガチャ・図鑑・交換所と同じ選択）
+  const [oshi, setSel] = useGachaPick();
   const oshiId = oshi?.id ?? 'ryusei';
   const g = data.gacha ?? newGachaState();
   const bg = altarBgFor(g, oshiId);

@@ -7,7 +7,7 @@ import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'r
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarSwatch } from '@/components/gacha/altar-bg';
-import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
+import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
@@ -32,13 +32,12 @@ import { useStore } from '@/lib/store';
 export default function ExchangeScreen() {
   const { data, update } = useStore();
   useGachaFonts();
-  const home = useGachaOshi();
   const { width } = useWindowDimensions();
   const g = data.gacha ?? newGachaState();
   const [tab, setTab] = useState<'shards' | 'dia'>('shards');
-  const [pick, setPick] = useState<string | undefined>(undefined);
   const [shop, setShop] = useState(false);
-  const oshi = data.oshis.find((o) => o.id === pick) ?? home;
+  // ガチャ・図鑑・祭壇と同じ選択
+  const [oshi, setPick] = useGachaPick();
   const oshiId = oshi?.id ?? 'ryusei';
   const owned = ownedFor(g, oshiId);
   const shards = g.shards ?? 0;
@@ -59,22 +58,31 @@ export default function ExchangeScreen() {
       { text: 'ダイヤを買う', onPress: () => setShop(true) },
     ]);
 
+  // 成功したときだけ振動で知らせる。失敗（直前にかけら・ダイヤが減った等）はお知らせだけ
+  const done = (ok: boolean, title: string, msg: string) => {
+    if (ok) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    else Alert.alert(title, msg);
+  };
+
   const exchange = (it: GachaItem) => {
     const cost = SHARD_COST[it.rarity];
     if (shards < cost) {
       Alert.alert('かけらが足りません', `あと${cost - shards}個です。同じ推しで同じグッズがダブると、かけらがたまります。`);
       return;
     }
-    Alert.alert(`${it.name}と交換しますか？`, `かけら${cost}個を使います。${who}の図鑑に入ります。`, [
+    const dupe = (owned[it.id] ?? 0) > 0;
+    Alert.alert(`${it.name}と交換しますか？`, `かけら${cost}個を使います。${who}の図鑑に入ります。${dupe ? `\n${who}はもう持っているので、ダブりになり、かけらには戻りません。` : ''}`, [
       { text: 'やめる', style: 'cancel' },
       {
         text: '交換する',
         onPress: () => {
+          let ok = false;
           update((d) => {
             const r = exchangeItem(d.gacha ?? newGachaState(), it.id, oshiId, list);
+            ok = typeof r !== 'string';
             return typeof r === 'string' ? d : { ...d, gacha: r };
           });
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          done(ok, '交換できませんでした', 'かけらの数が変わったかもしれません。もう一度お試しください。');
         },
       },
     ]);
@@ -88,11 +96,13 @@ export default function ExchangeScreen() {
       {
         text: '買う',
         onPress: () => {
+          let ok = false;
           update((d) => {
             const r = buyShopItem(d.gacha ?? newGachaState(), it.id, oshiId);
+            ok = typeof r !== 'string';
             return typeof r === 'string' ? d : { ...d, gacha: r };
           });
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          done(ok, '買えませんでした', 'ダイヤの数が変わったか、もう持っているかもしれません。');
         },
       },
     ]);
@@ -106,11 +116,13 @@ export default function ExchangeScreen() {
       {
         text: '買う',
         onPress: () => {
+          let ok = false;
           update((d) => {
             const r = buyAltarBg(d.gacha ?? newGachaState(), bg.id);
+            ok = typeof r !== 'string';
             return typeof r === 'string' ? d : { ...d, gacha: r };
           });
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          done(ok, '買えませんでした', 'ダイヤの数が変わったか、もう持っているかもしれません。');
         },
       },
     ]);
