@@ -97,7 +97,9 @@ export default function GachaScreen() {
   const pay10 = payFor(g, 10, today);
   const free = pay1 === 'free';
   const adLeft = adsLeft(g, today);
-  // 動画の読み込み中（最大15秒）にもう一度押されても、2本目を頼まない
+  // 動画の読み込み中（最大15秒）にもう一度押されても、2本目を頼まない。
+  // 守りは ref（同じ瞬間の二度タップでも止まる）、薄く表示するのは state
+  const adLoading = useRef(false);
   const [adBusy, setAdBusy] = useState(false);
 
   // 推し活パスの毎日分を受け取る
@@ -113,9 +115,13 @@ export default function GachaScreen() {
       Alert.alert('準備中です', '動画を見てダイヤをもらう機能は、次のアップデートで始まります。');
       return;
     }
-    if (adLeft <= 0 || adBusy) return;
+    if (adLeft <= 0 || adLoading.current) return;
+    adLoading.current = true;
     setAdBusy(true);
-    const ok = await showRewardedAd().finally(() => setAdBusy(false));
+    const ok = await showRewardedAd().finally(() => {
+      adLoading.current = false;
+      setAdBusy(false);
+    });
     if (!ok) {
       Alert.alert('ダイヤはもらえませんでした', '動画を最後まで見るともらえます。動画が出ないときは、少し時間をおいてお試しください。');
       return;
