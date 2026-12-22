@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as MediaLibrary from 'expo-media-library';
 import { router, Stack } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image as RNImage, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
@@ -11,13 +11,25 @@ import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { Badge, GACHA_IMAGES, GachaItemView, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
+import { BirthdayCard } from '@/components/gacha/bday-art';
 import { OshiChips } from '@/components/gacha/oshi-chips';
+import type { StageHandle } from '@/components/gacha3d/kit';
+import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
+import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
+import { altarView } from '@/lib/gacha/altar-view';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
-import { altarBgFor, altarFor, autoAltar, bagBadges, hasAltarBg, newGachaState, ownedFor, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
+import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+// 3D（three.js）は開いたときに読み込む
+const Altar3DView = lazy(() => import('@/components/gacha3d/altar3d'));
+const Bag3DView = lazy(() => import('@/components/gacha3d/bag3d'));
+
+const BADGE_RIM3D = { oshi: 'oshi', holo: 'holo', gold: 'gold', aurora: 'aurora' } as const;
+const CHARA_UPPER = require('../../../assets/chara/ryusei_upper.jpg');
 
 export default function AltarScreen() {
   const { data, update } = useStore();
@@ -26,19 +38,31 @@ export default function AltarScreen() {
   const [oshi, setSel] = useGachaPick();
   const oshiId = oshi?.id ?? 'ryusei';
   const g = data.gacha ?? newGachaState();
-  const bg = altarBgFor(g, oshiId);
+  // 2Dも3Dも、この1つの結果だけを見る（推しごとの祭壇・背景・缶バッジ）
+  const view = altarView(g, oshiId);
+  const bg = view.bg;
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<'altar' | 'bag'>('altar');
   const [pick, setPick] = useState<number | null>(null);
   const shot = useRef<ComponentRef<typeof View>>(null);
-  const altar = altarFor(g, oshiId);
+  const stage = useRef<StageHandle | null>(null);
+  const v3 = use3D();
+  const altar = view.ids;
+  const W = width - 28;
+  const c = oshiMain(oshi);
+  const heart = g.bagLayout === 'heart';
+  const layout = gachaBagLayout(view.badges.length, heart);
+  // 誕生日カードの絵（2Dの絵を画像にして、3Dのカード面に貼る）
+  const [faces, setFaces] = useState<Record<string, string>>({});
+  const bdayIds = [...new Set(altar.filter((id): id is string => !!id && gachaItemById(id)?.type === 'bday'))];
 
   const setAltar = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
   const save = async () => {
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) return;
-      const uri = await captureRef(shot, { format: 'png', quality: 1, result: 'tmpfile' });
+      const uri = v3.on ? await stage.current?.snapshot() : await captureRef(shot, { format: 'png', quality: 1, result: 'tmpfile' });
+      if (!uri) throw new Error('no image');
       await MediaLibrary.Asset.create(uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert('保存しました', '写真アプリに保存しました。');
@@ -61,9 +85,41 @@ export default function AltarScreen() {
           ))}
         </View>
 
-        <View ref={shot} collapsable={false} style={{ borderRadius: 18, overflow: 'hidden' }}>
-          {tab === 'altar' ? <Altar ids={altar} oshi={oshi} bg={bg} onSlot={setPick} /> : <Bag badges={bagBadges(g, ALL_ITEMS, oshiId)} oshi={oshi} heart={g.bagLayout === 'heart'} />}
-        </View>
+        {v3.state === 'checking' ? (
+          <Loading3D h={W * 1.15} />
+        ) : v3.on ? (
+          <Load3DBoundary key={tab} onFail={v3.fail}>
+            <Suspense fallback={<Loading3D h={W * 1.15} />}>
+              {tab === 'altar' ? (
+                <Altar3DView ids={view.ids} oshi={oshi} bg={view.bg} faces={faces} height={W * 1.15} onFail={v3.fail} onReady={v3.ready} handle={stage} />
+              ) : (
+                <Bag3DView
+                  height={W * 1.1}
+                  bg="#0A1633"
+                  shape={layout.shape}
+                  color={tone(c, -0.18)}
+                  trim={tone(c, -0.5)}
+                  glow={c}
+                  dark
+                  points={layout.points}
+                  badgeD={badgeFrac(layout.shape, layout.size)}
+                  badges={layout.points.map((_, i) => (view.badges[i] ? { src: oshi?.photoUri ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null))}
+                  onFail={v3.fail}
+                  onReady={v3.ready}
+                  handle={stage}
+                />
+              )}
+            </Suspense>
+          </Load3DBoundary>
+        ) : (
+          <View ref={shot} collapsable={false} style={{ borderRadius: 18, overflow: 'hidden' }}>
+            {tab === 'altar' ? <Altar ids={view.ids} oshi={oshi} bg={view.bg} onSlot={setPick} /> : <Bag badges={view.badges} oshi={oshi} heart={heart} />}
+          </View>
+        )}
+        {v3.on ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}
+        {v3.on && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
+        {tab === 'altar' && v3.on ? <SlotGrid ids={view.ids} oshi={oshi} onSlot={setPick} /> : null}
+        {v3.on && tab === 'altar' && bdayIds.length ? <BdayFaces key={`${oshiId}:${bdayIds.join(',')}`} ids={bdayIds} oshi={oshi} onDone={setFaces} /> : null}
 
         {tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -108,13 +164,14 @@ export default function AltarScreen() {
           </View>
         )}
         <Text style={{ color: '#FFFFFF88', fontSize: 12, lineHeight: 18 }}>
-          {tab === 'altar' ? '枠をタップして、この推しで当てたグッズを選んで飾れます。マイホームの「模様替え」から3Dの部屋にも飾れます。' : 'この推しで当てた缶バッジを、ダブりも含めて全部並べます。ガチャで缶バッジを集めると、カバンがにぎやかになります。'}
+          {tab === 'altar' ? (v3.on ? '下の枠をタップして、' : '枠をタップして、') + 'この推しで当てたグッズを選んで飾れます。マイホームの「模様替え」から3Dの部屋にも飾れます。' : 'この推しで当てた缶バッジを、ダブりも含めて全部並べます。ガチャで缶バッジを集めると、カバンがにぎやかになります。'}
         </Text>
+        <View3DSwitch state={v3.state} error={v3.error} onChange={v3.set} />
       </ScrollView>
 
       <Picker
         visible={pick !== null}
-        owned={ownedFor(g, oshiId)}
+        owned={view.owned}
         oshi={oshi}
         onClose={() => setPick(null)}
         onPick={(id) => {
@@ -125,6 +182,108 @@ export default function AltarScreen() {
           setPick(null);
         }}
       />
+    </View>
+  );
+}
+
+function Loading3D({ h }: { h: number }) {
+  return (
+    <View style={{ height: h, borderRadius: 18, backgroundColor: '#07040C', alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#FFFFFF99', fontWeight: '700' }}>3Dを準備しています…</Text>
+    </View>
+  );
+}
+
+/**
+ * 誕生日カードの絵を画像にする（画面の外で2Dのカードを描いて写す）。写せないときは3Dでトレカの形になる
+ */
+function BdayFaces({ ids, oshi, onDone }: { ids: string[]; oshi?: GachaOshi; onDone: (m: Record<string, string>) => void }) {
+  const refs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+  useEffect(() => {
+    let live = true;
+    // フォント・写真の読み込みを少し待ってから写す
+    const t = setTimeout(async () => {
+      const out: Record<string, string> = {};
+      for (const id of ids) {
+        const v = refs.current[id];
+        if (!v) continue;
+        try {
+          out[id] = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile' });
+        } catch {
+          // 写せない環境では何もしない
+        }
+      }
+      if (live) onDone(out);
+    }, 900);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [ids, onDone]);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: -4000, top: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {ids.map((id) => {
+        const it = gachaItemById(id);
+        return it ? (
+          <View
+            key={id}
+            collapsable={false}
+            ref={(r) => {
+              refs.current[id] = r;
+            }}
+            style={{ width: 360, height: 504 }}>
+            <BirthdayCard item={it} oshi={oshi} w={360} />
+          </View>
+        ) : null;
+      })}
+    </View>
+  );
+}
+
+/** 立体表示のオン・オフ（重い端末や、前回3Dが開けなかったとき用） */
+function View3DSwitch({ state, error, onChange }: { state: string; error?: string | null; onChange: (on: boolean) => void }) {
+  if (state === 'checking') return null;
+  const on = state === 'on';
+  return (
+    <View style={{ alignItems: 'center', gap: 6 }}>
+      {state === 'broken' ? <Text style={{ color: '#FFFFFF99', fontSize: 12, textAlign: 'center' }}>この端末では前回3Dを開けなかったので、平面で表示しています。下の「3Dをもう一度試す」で開けることがあります。</Text> : null}
+      {state === 'broken' && error ? <Text selectable style={{ color: '#FFFFFF66', fontSize: 10, textAlign: 'center' }}>原因: {error}</Text> : null}
+      <Pressable accessibilityRole="button" hitSlop={10} onPress={() => onChange(!on)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF33' }}>
+        <Text style={{ color: '#BFE3FF', fontWeight: '800', fontSize: 12 }}>{on ? '平面（2D）で表示する' : state === 'broken' ? '3Dをもう一度試す' : '3Dで表示する'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** 3Dのときの、飾る枠の一覧（タップで変える） */
+function SlotGrid({ ids, oshi, onSlot }: { ids: (string | null)[]; oshi?: GachaOshi; onSlot: (i: number) => void }) {
+  const { width } = useWindowDimensions();
+  const w = (width - 28 - 8 * 2 - 24 * 2) / 3;
+  const rows = ['上の段', '中の段', '下の段'];
+  return (
+    <View style={{ backgroundColor: '#FFFFFF0D', borderRadius: 16, padding: 12, gap: 10 }}>
+      {rows.map((label, row) => (
+        <View key={row} style={{ gap: 6 }}>
+          <Text style={{ color: '#FFFFFF99', fontSize: 11, fontWeight: '800' }}>{label}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+            {[0, 1, 2].map((col) => {
+              const i = row * 3 + col;
+              const it = gachaItemById(ids[i] ?? undefined);
+              return (
+                <Pressable key={col} accessibilityRole="button" accessibilityLabel={it ? `${label}の${col + 1}番目 ${it.name}（変更）` : `${label}の${col + 1}番目 空いている枠に飾る`} onPress={() => onSlot(i)} style={{ width: w, height: w * 0.8, borderRadius: 12, backgroundColor: '#FFFFFF10', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                  {it ? (
+                    <View style={{ transform: [{ scale: 0.55 }] }}>
+                      <GachaItemView item={it} oshi={oshi} w={w * 0.9} bare={it.type !== 'frame' && it.type !== 'bday'} />
+                    </View>
+                  ) : (
+                    <Text style={{ color: '#FFFFFF66', fontSize: 22 }}>＋</Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

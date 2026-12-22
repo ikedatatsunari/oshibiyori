@@ -1,0 +1,535 @@
+/* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
+// 3D 祭壇・痛バで共通に使う道具（テクスチャ・形・材質・ライト・回せる台）
+import { useIsFocused } from 'expo-router';
+import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { AppState, View } from 'react-native';
+import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+import { useReduceMotion } from '@/components/decor-art';
+
+import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
+
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/* ───────── テクスチャ ───────── */
+
+const texCache = new Map<Src, Promise<THREE.Texture>>();
+
+/** 画像のテクスチャ（Suspense で待つ。同じ画像は1回だけ読む） */
+export function useTex(src: Src) {
+  let p = texCache.get(src);
+  if (!p) {
+    p = loadTexture(src);
+    texCache.set(src, p);
+  }
+  return use(p);
+}
+
+/** くり返し貼る用の複製（iOS版の読み込み方の印もそのまま引き継ぐ） */
+export function repeatTex(tex: THREE.Texture, n: number) {
+  const t = tex.clone();
+  const flag = (tex as unknown as { isDataTexture?: boolean }).isDataTexture;
+  if (flag) (t as unknown as { isDataTexture: boolean }).isDataTexture = true;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(n, n);
+  t.needsUpdate = true;
+  return t;
+}
+
+export function aspectOf(tex: THREE.Texture) {
+  const img = tex.image as { width?: number; height?: number } | undefined;
+  return img?.width && img?.height ? img.width / img.height : 1;
+}
+
+/** 平面の形（0..1 の UV）に、画像を「はみ出して埋める（cover）」ように UV を詰める */
+export function coverUV(geo: THREE.BufferGeometry, texAspect: number, planeAspect: number, focusY = 0.5) {
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  let sx = 1;
+  let sy = 1;
+  if (texAspect > planeAspect) sx = planeAspect / texAspect;
+  else sy = texAspect / planeAspect;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * sx, focusY + (uv.getY(i) - 0.5) * sy);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+/** 中心が明るく外へ消える丸（光・影・きらめきに使う） */
+let glowTex: THREE.Texture | null = null;
+export function radialTex() {
+  if (glowTex) return glowTex;
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2);
+      const a = Math.max(0, 1 - d) ** 2.2;
+      const i = (y * n + x) * 4;
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(a * 255);
+    }
+  glowTex = new THREE.DataTexture(data, n, n);
+  glowTex.needsUpdate = true;
+  glowTex.magFilter = THREE.LinearFilter;
+  glowTex.minFilter = THREE.LinearFilter;
+  return glowTex;
+}
+
+/** 十字に光るきらめき */
+let sparkTex: THREE.Texture | null = null;
+export function sparkleTex() {
+  if (sparkTex) return sparkTex;
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const dx = Math.abs(x - n / 2 + 0.5) / (n / 2);
+      const dy = Math.abs(y - n / 2 + 0.5) / (n / 2);
+      const core = Math.max(0, 1 - Math.hypot(dx, dy) * 2.2) ** 2;
+      const ray = Math.max(0, 1 - dx) ** 6 * Math.max(0, 1 - dy * 9) + Math.max(0, 1 - dy) ** 6 * Math.max(0, 1 - dx * 9);
+      const a = Math.min(1, core + ray * 0.9);
+      const i = (y * n + x) * 4;
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(a * 255);
+    }
+  sparkTex = new THREE.DataTexture(data, n, n);
+  sparkTex.needsUpdate = true;
+  sparkTex.magFilter = THREE.LinearFilter;
+  sparkTex.minFilter = THREE.LinearFilter;
+  return sparkTex;
+}
+
+/** 上下のグラデーションの板（頂点の色で塗る） */
+export function gradientPlane(w: number, h: number, top: string, bottom: string, topAlpha = 1, bottomAlpha = 1) {
+  const g = new THREE.PlaneGeometry(w, h, 1, 8);
+  const pos = g.getAttribute('position');
+  const cols = new Float32Array(pos.count * 4);
+  const a = new THREE.Color(top);
+  const b = new THREE.Color(bottom);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) / h + 0.5;
+    c.copy(b).lerp(a, t);
+    cols.set([c.r, c.g, c.b, bottomAlpha + (topAlpha - bottomAlpha) * t], i * 4);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
+  return g;
+}
+
+/* ───────── 形 ───────── */
+
+export function roundedRectShape(w: number, h: number, r: number) {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  r = Math.min(r, w / 2, h / 2);
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+/** 幅 w のハート（中心が原点、上が +y） */
+export function heartShape(w: number) {
+  const k = w / 2;
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.95 * k);
+  s.bezierCurveTo(-0.32 * k, -0.62 * k, -1.0 * k, -0.22 * k, -1.0 * k, 0.3 * k);
+  s.bezierCurveTo(-1.0 * k, 0.78 * k, -0.56 * k, 0.98 * k, -0.28 * k, 0.98 * k);
+  s.bezierCurveTo(-0.1 * k, 0.98 * k, 0, 0.86 * k, 0, 0.72 * k);
+  s.bezierCurveTo(0, 0.86 * k, 0.1 * k, 0.98 * k, 0.28 * k, 0.98 * k);
+  s.bezierCurveTo(0.56 * k, 0.98 * k, 1.0 * k, 0.78 * k, 1.0 * k, 0.3 * k);
+  s.bezierCurveTo(1.0 * k, -0.22 * k, 0.32 * k, -0.62 * k, 0, -0.95 * k);
+  return s;
+}
+
+export function circleShape(r: number) {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, r, 0, Math.PI * 2, false);
+  return s;
+}
+
+export function starShape(r: number, inner = 0.45, n = 5) {
+  const s = new THREE.Shape();
+  for (let i = 0; i <= n * 2; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / n;
+    const rr = i % 2 ? r * inner : r;
+    if (i === 0) s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  return s;
+}
+
+/** 形の平らな面に 0..1 の UV を付ける（画像を貼る用） */
+export function shapeGeometry(shape: THREE.Shape, segments = 48) {
+  const g = new THREE.ShapeGeometry(shape, segments);
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  const pos = g.getAttribute('position');
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  const w = bb.max.x - bb.min.x;
+  const h = bb.max.y - bb.min.y;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - bb.min.x) / w, (pos.getY(i) - bb.min.y) / h);
+  uv.needsUpdate = true;
+  return g;
+}
+
+/* ───────── 材質 ───────── */
+
+export type MetalKind = 'oshi' | 'silver' | 'gold' | 'holo' | 'aurora' | 'white';
+
+/** 金属のふち・枠。holo と aurora は見る角度で虹色に変わる（薄膜干渉） */
+export function metalMaterial(kind: MetalKind, oshiColor: string) {
+  switch (kind) {
+    case 'gold':
+      return new THREE.MeshPhysicalMaterial({ color: '#F4C95A', metalness: 1, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.1 });
+    case 'silver':
+      return new THREE.MeshPhysicalMaterial({ color: '#E6ECF5', metalness: 1, roughness: 0.18, clearcoat: 0.6 });
+    case 'holo':
+      return new THREE.MeshPhysicalMaterial({ color: '#EEF3FF', metalness: 0.85, roughness: 0.14, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, clearcoat: 1 });
+    case 'aurora':
+      return new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', metalness: 0.75, roughness: 0.12, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessMinimum: 80, iridescenceThicknessMaximum: 1100, clearcoat: 1, emissive: new THREE.Color('#2A1438'), emissiveIntensity: 0.4 });
+    case 'white':
+      return new THREE.MeshPhysicalMaterial({ color: '#FBFAF7', metalness: 0, roughness: 0.55, clearcoat: 0.3 });
+    default:
+      return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(oshiColor).lerp(new THREE.Color('#FFFFFF'), 0.25), metalness: 0.8, roughness: 0.24, clearcoat: 0.8, clearcoatRoughness: 0.1 });
+  }
+}
+
+/** 写真の印刷面（つやのあるフィルム） */
+export function glossyPrint(map: THREE.Texture, opts: { iridescence?: number } = {}) {
+  return new THREE.MeshPhysicalMaterial({
+    map,
+    roughness: 0.42,
+    metalness: 0,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.08,
+    iridescence: opts.iridescence ?? 0,
+    iridescenceIOR: 1.5,
+    iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600,
+    // 映り込みが強いと写真が白っぽくなるので控えめに
+    envMapIntensity: 0.35,
+  });
+}
+
+/* ───────── 環境の映り込み・ライト ───────── */
+
+/** 金属に映り込む部屋（RoomEnvironment）。描けない端末では映り込みなしで続ける */
+export function Env({ intensity = 1 }: { intensity?: number }) {
+  const get = useThree((st) => st.get);
+  useEffect(() => {
+    const { gl, scene } = get();
+    let rt: THREE.WebGLRenderTarget | null = null;
+    try {
+      const pm = new THREE.PMREMGenerator(gl);
+      rt = pm.fromScene(new RoomEnvironment(), 0.04);
+      scene.environment = rt.texture;
+      scene.environmentIntensity = intensity;
+      pm.dispose();
+    } catch (e) {
+      console.warn('3D environment unavailable', e);
+    }
+    return () => {
+      scene.environment = null;
+      rt?.dispose();
+    };
+  }, [get, intensity]);
+  return null;
+}
+
+/** 浮かぶきらめき（ゆっくり上がって消える） */
+export function Sparkles({ still = false, count = 40, area = [4, 3, 2], color = '#FFFFFF', center = [0, 1.5, 0], size = 0.08 }: { still?: boolean; count?: number; area?: [number, number, number]; color?: string; center?: [number, number, number]; size?: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        x: (((i * 37) % 101) / 101 - 0.5) * area[0],
+        y: ((i * 53) % 97) / 97,
+        z: (((i * 71) % 89) / 89 - 0.5) * area[2],
+        s: 0.5 + ((i * 29) % 23) / 23,
+        sp: 0.06 + ((i * 13) % 17) / 170,
+      })),
+    [count, area],
+  );
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  useFrame(({ clock, camera }) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    // 「視差効果を減らす」のときは動かさない（止まったきらめき）
+    const t = still ? 4 : clock.elapsedTime;
+    q.copy(camera.quaternion);
+    seeds.forEach((p, i) => {
+      const y = (p.y + t * p.sp) % 1;
+      const fade = Math.sin(y * Math.PI) * (0.6 + 0.4 * Math.sin(t * 3 + i));
+      const s = size * p.s * Math.max(0.05, fade);
+      m.compose(new THREE.Vector3(center[0] + p.x, center[1] + (y - 0.5) * area[1], center[2] + p.z), q, new THREE.Vector3(s, s, s));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={sparkleTex()} color={color} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+    </instancedMesh>
+  );
+}
+
+/** 床に落ちるやわらかい影 */
+export function SoftShadow({ w, d, pos, opacity = 0.45 }: { w: number; d: number; pos: [number, number, number]; opacity?: number }) {
+  return (
+    <mesh position={pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
+      <planeGeometry args={[w, d]} />
+      <meshBasicMaterial map={radialTex()} color="#000000" transparent opacity={opacity} depthWrite={false} />
+    </mesh>
+  );
+}
+
+/* ───────── 回せる台（キャンバス＋指の操作） ───────── */
+
+/** 3D描画が失敗したら2Dに戻すための囲い */
+export class GLBoundary extends Component<{ onFail?: (message: string) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onFail?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export type Orbit = {
+  /** 左右の回転（ラジアン） */
+  yaw: number;
+  /** 上下の角度（ラジアン、上から見下ろすほど大きい） */
+  pitch: number;
+  /** 見ている点からの距離 */
+  r: number;
+};
+
+export type OrbitLimits = { yaw: [number, number]; pitch: [number, number]; r: [number, number] };
+
+export type StageHandle = { snapshot: () => Promise<string | null> };
+
+function Rig({ cam, target, idle, last }: { cam: { current: Orbit }; target: [number, number, number]; idle: boolean; last: { current: number } }) {
+  const t = useMemo(() => new THREE.Vector3(...target), [target]);
+  const want = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, clock }) => {
+    let { yaw, pitch } = cam.current;
+    const { r } = cam.current;
+    // しばらく触っていないときは、ゆっくり左右にゆれて立体感を見せる
+    if (idle) {
+      const still = clock.elapsedTime - last.current;
+      if (still > 2.5) {
+        const k = Math.min(1, (still - 2.5) / 2);
+        yaw += Math.sin(clock.elapsedTime * 0.35) * 0.16 * k;
+        pitch += Math.sin(clock.elapsedTime * 0.27) * 0.03 * k;
+      }
+    }
+    want.set(t.x + Math.sin(yaw) * Math.cos(pitch) * r, t.y + Math.sin(pitch) * r, t.z + Math.cos(yaw) * Math.cos(pitch) * r);
+    camera.position.lerp(want, 0.15);
+    camera.lookAt(t);
+  });
+  return null;
+}
+
+function Clock({ lastRef, touchedRef }: { lastRef: { current: number }; touchedRef: { current: boolean } }) {
+  useFrame(({ clock }) => {
+    if (touchedRef.current) {
+      lastRef.current = clock.elapsedTime;
+    }
+  });
+  return null;
+}
+
+/**
+ * 描く回数の調整。
+ * - 画面を見ていない（ほかの画面に移った・アプリが裏）ときは描かない
+ * - 触っている間と、離してから2秒は毎フレーム（60回/秒）
+ * - 触っていないときは 24回/秒（ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
+ */
+function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; touchAtRef: { current: number }; reduce: boolean }) {
+  const get = useThree((st) => st.get);
+  useEffect(() => {
+    const st = get();
+    if (!active) {
+      st.setFrameloop('never');
+      return;
+    }
+    st.setFrameloop('demand');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    const tick = () => {
+      if (!live) return;
+      get().invalidate();
+      const since = Date.now() - touchAtRef.current;
+      const fps = since < 2000 ? 60 : reduce ? 4 : 24;
+      timer = setTimeout(tick, 1000 / fps);
+    };
+    tick();
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [active, reduce, get, touchAtRef]);
+  return null;
+}
+
+/** 画面が見えているか（この画面を開いていて、アプリが前にある） */
+function useVisible() {
+  const focused = useIsFocused();
+  const [fg, setFg] = useState(AppState.currentState === 'active' || AppState.currentState == null);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setFg(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  return focused && fg;
+}
+
+function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | null } }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    grabRef.current = gl;
+  }, [gl, grabRef]);
+  return null;
+}
+
+/**
+ * 指で回せる3Dの台。1本指で左右・上下に回し、2本指で拡大、2回タップで元の向き。
+ * 描画に失敗したら onFail を呼ぶ（呼び出し側で2Dに戻す）。
+ */
+export function Stage({
+  height,
+  radius = 24,
+  bg,
+  start,
+  limits,
+  target,
+  fov = 36,
+  onFail,
+  onReady,
+  handle,
+  children,
+}: {
+  height: number;
+  radius?: number;
+  bg: string;
+  start: Orbit;
+  limits: OrbitLimits;
+  target: [number, number, number];
+  fov?: number;
+  onFail?: (message: string) => void;
+  onReady?: () => void;
+  handle?: Ref<StageHandle | null>;
+  children: ReactNode;
+}) {
+  const cam = useRef<Orbit>({ ...start });
+  const from = useRef<Orbit>({ ...start });
+  const touched = useRef(false);
+  const last = useRef(0);
+  const glRef = useRef<THREE.WebGLRenderer | null>(null);
+  // 「視差効果を減らす」のときは、触っていない間の自動のゆれをしない
+  const reduce = useReduceMotion();
+  const visible = useVisible();
+  // 最後に触った時刻（開いた直後も2秒は毎フレーム描いて、画像の読み込みを待つ）
+  const touchAt = useRef(0);
+  useEffect(() => {
+    touchAt.current = Date.now();
+  }, []);
+
+  useImperativeHandle(handle, () => ({
+    snapshot: async () => (glRef.current ? snapshotGL(glRef.current) : null),
+  }));
+
+  const pan = usePanGesture({
+    runOnJS: true,
+    maxPointers: 1,
+    activeOffsetX: [-6, 6],
+    // 縦になぞったときは画面のスクロールに譲る（横に動かし始めたら上下の角度も変えられる）
+    failOffsetY: [-14, 14],
+    onBegin: () => {
+      touched.current = true;
+      touchAt.current = Date.now();
+      from.current = { ...cam.current };
+    },
+    onUpdate: (e) => {
+      touchAt.current = Date.now();
+      cam.current = {
+        ...cam.current,
+        yaw: clamp(from.current.yaw - e.translationX / 220, limits.yaw[0], limits.yaw[1]),
+        pitch: clamp(from.current.pitch + e.translationY / 420, limits.pitch[0], limits.pitch[1]),
+      };
+    },
+    onFinalize: () => {
+      touched.current = false;
+      touchAt.current = Date.now();
+    },
+  });
+  const pinch = usePinchGesture({
+    runOnJS: true,
+    onBegin: () => {
+      touched.current = true;
+      touchAt.current = Date.now();
+      from.current = { ...cam.current };
+    },
+    onUpdate: (e) => {
+      touchAt.current = Date.now();
+      cam.current = { ...cam.current, r: clamp(from.current.r / e.scale, limits.r[0], limits.r[1]) };
+    },
+    onFinalize: () => {
+      touched.current = false;
+      touchAt.current = Date.now();
+    },
+  });
+  const reset = useTapGesture({
+    runOnJS: true,
+    numberOfTaps: 2,
+    onActivate: () => {
+      touchAt.current = Date.now();
+      cam.current = { ...start };
+    },
+  });
+  const gesture = useSimultaneousGestures(pan, pinch, reset);
+
+  return (
+    <GLBoundary onFail={onFail}>
+      <GestureDetector gesture={gesture}>
+        <View style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: bg }}>
+          <Canvas
+            camera={{ position: [0, 2, 6], fov }}
+            gl={GL_PROPS}
+            onCreated={({ gl }) => {
+              gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMappingExposure = 1.05;
+              setTimeout(() => onReady?.(), 3000);
+            }}>
+            <color attach="background" args={[bg]} />
+            <Grab grabRef={glRef} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
+            <Clock lastRef={last} touchedRef={touched} />
+            <Rig cam={cam} target={target} idle={!reduce} last={last} />
+            {children}
+          </Canvas>
+        </View>
+      </GestureDetector>
+    </GLBoundary>
+  );
+}
