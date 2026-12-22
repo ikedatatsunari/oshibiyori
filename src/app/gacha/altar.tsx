@@ -246,12 +246,18 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
       await new Promise((r) => setTimeout(r, 250));
       const shoot = async () => {
         const out: Record<string, string> = {};
-        for (const id of bdayIdsOfKey(capKey)) {
-          const v = refs.current[id];
-          if (!v) continue;
-          // 3Dのカード面には幅512pxで十分（大きく写すと、iPhoneでは1枚約6.5MBになる）
-          const uri = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile', width: 512, height: 717 });
-          if (uri) out[id] = uri;
+        try {
+          for (const id of bdayIdsOfKey(capKey)) {
+            const v = refs.current[id];
+            if (!v) continue;
+            // 3Dのカード面には幅512pxで十分（大きく写すと、iPhoneでは1枚約6.5MBになる）
+            const uri = await captureRef(v, { format: 'png', quality: 1, result: 'tmpfile', width: 512, height: 717 });
+            if (uri) out[id] = uri;
+          }
+        } catch (e) {
+          // 途中まで写した画像は残さない
+          Object.values(out).forEach((u) => deleteFileQuietly(u));
+          throw e;
         }
         return out;
       };
@@ -271,7 +277,9 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
         return;
       }
       const old = last.current.files;
-      last.current = { key: capKey, files: out };
+      // 入れ物は替えずに中身だけ替える（下の片付けが同じ入れ物を見ているため）
+      last.current.key = capKey;
+      last.current.files = out;
       onDone(out);
       // 3Dが新しい画像に替えてから、前の画像ファイルを消す
       setTimeout(() => Object.values(old).forEach((u) => deleteFileQuietly(u)), 3000);
