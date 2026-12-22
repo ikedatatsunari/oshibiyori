@@ -143,7 +143,7 @@ function PlusShop() {
         <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(TERMS)}>
           <Text style={{ color: T.sub, fontSize: 12, textDecorationLine: 'underline' }}>利用規約</Text>
         </Pressable>
-        <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy`)}>
+        <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy.html`)}>
           <Text style={{ color: T.sub, fontSize: 12, textDecorationLine: 'underline' }}>プライバシー</Text>
         </Pressable>
       </View>
