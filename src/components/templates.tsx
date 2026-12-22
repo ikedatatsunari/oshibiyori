@@ -373,7 +373,7 @@ export function TemplateView({ kind, oshi, anniversary, today, font, ref, childr
                   oshi.photoUri ? <Image source={{ uri: oshi.photoUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ color: fg, fontSize: 40 }}>♡</Text>
                 ) : (
                   <Text style={[{ color: readableTextColor(colors[i % colors.length]), fontSize: 15, fontWeight: '900', textAlign: 'center', padding: 6 }, F]} numberOfLines={3} adjustsFontSizeToFit>
-                    {i === 0 ? oshi.name : (anniversary?.title ?? dateText ?? '♡')}
+                    {i === 0 ? oshi.name : anniversary?.title || dateText || '♡'}
                   </Text>
                 )}
               </View>
