@@ -7,6 +7,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image as RNImage, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
 import { Badge, GACHA_IMAGES, GachaItemView, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
@@ -51,6 +52,7 @@ export default function AltarScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#050913' }}>
       <Stack.Screen options={{ title: tab === 'altar' ? 'マイ祭壇' : '痛バ', headerStyle: { backgroundColor: '#050913' }, headerTitleStyle: { color: '#FFF', fontWeight: '800' } }} />
+      <FocusStatusBar light />
       <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 60 }}>
         <OshiChips oshis={data.oshis} value={oshiId} onChange={setSel} />
         <View style={{ flexDirection: 'row', backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 3 }}>

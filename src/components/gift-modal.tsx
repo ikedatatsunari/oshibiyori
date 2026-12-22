@@ -11,9 +11,12 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 import { ItemImg, RarityCard } from './decor';
+import { useReduceMotion } from './decor-art';
 import { FlipFaces, flipAnim } from './gacha/holo';
 
 const BURST = 14;
+/** SSRのときの光の粒の数（ガチャの開封にそろえて多め） */
+const BURST_SSR = 26;
 
 /**
  * ログインでもらえたアイテムの受け取り演出。
@@ -45,10 +48,14 @@ export function GiftModal() {
     burst: new Animated.Value(0),
     panel: new Animated.Value(0),
     spin: new Animated.Value(0),
+    quake: new Animated.Value(0),
     cards: Array.from({ length: 8 }, () => new Animated.Value(0)),
   }));
   const best = gift.some((i) => i.rarity === 'SSR') ? 'SSR' : gift.some((i) => i.rarity === 'SR') ? 'SR' : gift.some((i) => i.rarity === 'R') ? 'R' : 'N';
   const glowColor = RARITY[best].glow;
+  const burstN = best === 'SSR' ? BURST_SSR : BURST;
+  // 「視差効果を減らす」がオンなら、ゆれなし・閃光は弱く
+  const reduce = useReduceMotion();
 
   // 箱の待機: ぷるぷる揺れて、レア度の色で光る
   useEffect(() => {
@@ -73,7 +80,7 @@ export function GiftModal() {
       ]),
     );
     const spin = Animated.loop(Animated.timing(a.spin, { toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true }));
-    shake.start();
+    if (!reduce) shake.start();
     glow.start();
     spin.start();
     return () => {
@@ -81,12 +88,18 @@ export function GiftModal() {
       glow.stop();
       spin.stop();
     };
-  }, [visible, a, best]);
+  }, [visible, a, best, reduce]);
 
   const open = () => {
     if (phase !== 'box') return;
     setPhase('open');
     Haptics.impactAsync(best === 'SSR' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    // SSRはガチャのSSRと同じく、はじける瞬間に画面がゆれて、続けて成功の振動
+    if (best === 'SSR' && !reduce) {
+      a.quake.setValue(0);
+      Animated.sequence([9, -9, 6, -5, 3, -2, 0].map((toValue) => Animated.timing(a.quake, { toValue, duration: 45, easing: Easing.linear, useNativeDriver: true }))).start();
+    }
+    if (best === 'SSR') setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 160);
   };
 
   // 開ける演出は「開けた画面が描かれてから」動かす。
@@ -98,7 +111,7 @@ export function GiftModal() {
     const n = Math.min(gift.length, a.cards.length);
     const anim = Animated.parallel([
       Animated.sequence([
-        Animated.timing(a.flash, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(a.flash, { toValue: reduce ? 0.3 : 1, duration: 160, useNativeDriver: true }),
         Animated.timing(a.flash, { toValue: 0, duration: 420, useNativeDriver: true }),
       ]),
       Animated.timing(a.burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
@@ -118,7 +131,7 @@ export function GiftModal() {
       clearTimeout(safety);
       anim.stop();
     };
-  }, [phase, a, gift.length]);
+  }, [phase, a, gift.length, reduce]);
 
   const done = (go?: boolean) => {
     setShown(false);
@@ -131,7 +144,7 @@ export function GiftModal() {
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => done()}>
-      <View style={{ flex: 1, backgroundColor: '#0B0718E6', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Animated.View style={{ flex: 1, backgroundColor: '#0B0718E6', alignItems: 'center', justifyContent: 'center', padding: 24, transform: [{ translateX: a.quake }] }}>
         {/* 後光: 回る光の筋 */}
         <Animated.View
           pointerEvents="none"
@@ -141,7 +154,7 @@ export function GiftModal() {
             height: 560,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.55] }),
+            opacity: a.glow.interpolate({ inputRange: [0, 1], outputRange: best === 'SSR' ? [0.4, 0.8] : [0.25, 0.55] }),
             transform: [{ rotate: a.spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
           }}>
           {Array.from({ length: 12 }, (_, k) => (
@@ -161,9 +174,9 @@ export function GiftModal() {
         </Animated.View>
 
         {/* 光の粒が弾ける */}
-        {Array.from({ length: BURST }, (_, k) => {
-          const ang = (k / BURST) * Math.PI * 2;
-          const dist = 150 + (k % 3) * 40;
+        {Array.from({ length: burstN }, (_, k) => {
+          const ang = (k / burstN) * Math.PI * 2;
+          const dist = (best === 'SSR' ? 170 : 150) + (k % 3) * 40;
           return (
             <Animated.View
               key={k}
@@ -210,7 +223,7 @@ export function GiftModal() {
             <Text style={{ color: '#FFFFFFAA', fontSize: 13 }}>タップして開ける</Text>
           </Pressable>
         ) : (
-          <Animated.View style={{ backgroundColor: T.card, borderRadius: 28, padding: 22, gap: 14, width: '100%', alignItems: 'center', opacity: a.panel, transform: [{ scale: a.panel.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+          <Animated.View style={{ backgroundColor: T.card, borderRadius: 28, padding: 22, gap: 14, width: '100%', alignItems: 'center', shadowColor: glowColor, shadowOpacity: best === 'SSR' || best === 'SR' ? 0.9 : 0, shadowRadius: best === 'SSR' ? 28 : 16, opacity: a.panel, transform: [{ scale: a.panel.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
             <Text style={{ fontSize: 13, fontWeight: '800', color: glowColor === RARITY.N.glow ? T.accent : glowColor, letterSpacing: 2 }}>{best === 'SSR' || best === 'SR' ? `${best} GET!!` : 'PRESENT'}</Text>
             <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>ログイン{data.login?.total ?? 1}日目のプレゼント</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
@@ -225,8 +238,8 @@ export function GiftModal() {
         )}
 
         {/* 開けた瞬間の白い光 */}
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', opacity: a.flash }} />
-      </View>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: best === 'SSR' ? '#FFF3C4' : '#FFFFFF', opacity: a.flash }} />
+      </Animated.View>
     </Modal>
   );
 }

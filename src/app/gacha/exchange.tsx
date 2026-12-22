@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
+import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarSwatch } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaOshi } from '@/components/gacha/hooks';
 import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gacha/items';
@@ -117,6 +118,7 @@ export default function ExchangeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#050913' }}>
+      <FocusStatusBar light />
       <Stack.Screen options={{ title: '交換所', headerStyle: { backgroundColor: '#050913' }, headerTitleStyle: { color: '#FFF', fontWeight: '800' } }} />
       <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 60 }}>
         {/* 持っているかけら・ダイヤ */}

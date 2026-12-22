@@ -16,6 +16,7 @@ import { EXTRA_FONTS } from '@/lib/fonts';
 import { ITEMS, itemImage } from '@/lib/items';
 import { deleteFileQuietly, storeHeroImage } from '@/lib/photos';
 import { ItemIcon, ItemImg } from '@/components/decor';
+import { ART_BACKGROUNDS, ART_EFFECTS } from '@/components/decor-art';
 import { useOshi, useStore } from '@/lib/store';
 
 let stampSeq = 0;
@@ -54,14 +55,21 @@ export default function Create() {
   const [editing, setEditing] = useState<string | null>(null);
   // 飾り付け: フレームとスタンプ（持っているアイテムから）
   const [frame, setFrame] = useState<string | undefined>(undefined);
+  // 背景・エフェクト（持っているアイテムから。'' はなし）
+  const [bgPick, setBgPick] = useState<string | undefined>(undefined);
+  const [fxPick, setFxPick] = useState<string | undefined>(undefined);
   const owned = new Set(data.login?.owned ?? []);
   const frames = ITEMS.filter((i) => i.type === 'frame' && owned.has(i.id));
+  const bgs = ITEMS.filter((i) => i.type === 'background' && owned.has(i.id) && (ART_BACKGROUNDS as readonly string[]).includes(i.id));
+  const fxs = ITEMS.filter((i) => i.type === 'effect' && owned.has(i.id) && (ART_EFFECTS as readonly string[]).includes(i.id));
   const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
   const { width } = useWindowDimensions();
 
   if (!oshi) return null;
   const frameId = frame ?? oshi.decor?.frame;
-  const shown = frameId === oshi.decor?.frame ? oshi : { ...oshi, decor: { ...oshi.decor, frame: frameId } };
+  const bgId = bgPick ?? oshi.decor?.background;
+  const fxId = fxPick ?? oshi.decor?.effect;
+  const shown = frameId === oshi.decor?.frame && bgId === oshi.decor?.background && fxId === oshi.decor?.effect ? oshi : { ...oshi, decor: { ...oshi.decor, frame: frameId, background: bgId || undefined, effect: fxId || undefined } };
   const cur = texts.find((x) => x.id === sel);
   const addStamp = (img: string) => {
     const l = nextStamp(img, size.w);
@@ -175,6 +183,34 @@ export default function Create() {
           </Pressable>
         ))}
       </ScrollView>
+      {bgs.length ? (
+        <>
+          <Label>背景</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+            <Chip label="推しカラー" selected={!bgId} onPress={() => setBgPick('')} />
+            {bgs.map((b) => (
+              <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`背景 ${b.name}`} accessibilityState={{ selected: bgId === b.id }} onPress={() => setBgPick(b.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: bgId === b.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
+                <ItemIcon item={b} size={40} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+      {fxs.length ? (
+        <>
+          <Label>エフェクト</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+            {/* おまかせ: テンプレートに合わせた小さなキラキラ飾り / なし: 何も入れない */}
+            <Chip label="おまかせ" selected={!fxId} onPress={() => setFxPick('')} />
+            <Chip label="なし" selected={fxId === 'none'} onPress={() => setFxPick('none')} />
+            {fxs.map((f) => (
+              <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`エフェクト ${f.name}`} accessibilityState={{ selected: fxId === f.id }} onPress={() => setFxPick(f.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: fxId === f.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
+                <ItemIcon item={f} size={40} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
       <Label>スタンプ（タップで追加・ドラッグで移動）</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {stamps.map((st) => (

@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GACHA_RARITIES, GACHA_TYPE_LABELS, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
+import { useReduceMotion } from '../decor-art';
+
 import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
 
@@ -37,6 +39,13 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   const [zoom, setZoom] = useState<number | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const best: GachaRarity = bestRarity(results);
+  // 「視差効果を減らす」がオンなら、画面のゆれなし・閃光は弱く（ログインボーナスと同じ）
+  const reduce = useReduceMotion();
+  // 開封の動きは最初の描画で決めたタイマーから呼ぶので、設定は最新の値を ref で読む（設定の読み込みは少し遅れて届く）
+  const reduceRef = useRef(reduce);
+  useEffect(() => {
+    reduceRef.current = reduce;
+  }, [reduce]);
   const many = results.length > 1;
 
   const [charge] = useState(() => new Animated.Value(0));
@@ -71,8 +80,8 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     sfx('burst');
     if (best === 3) sfx('ur', 0.9);
     Haptics.notificationAsync(best >= 2 ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    if (best >= 2) doShake(best === 3);
-    flash.setValue(best >= 2 ? 0.75 : 0.55);
+    if (best >= 2 && !reduceRef.current) doShake(best === 3);
+    flash.setValue(reduceRef.current ? 0.25 : best >= 2 ? 0.75 : 0.55);
     Animated.parallel([
       Animated.timing(flash, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.timing(backOut, { toValue: 1, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),

@@ -1,7 +1,7 @@
 // 背景アイテムとエフェクトアイテムの絵。画像ファイルを増やさず、グラデーションと図形（と同梱の Fluent 絵文字）で描く
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { ItemImg } from './decor';
 
@@ -12,6 +12,23 @@ const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as c
 function rnd(i: number, k = 1) {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return x - Math.floor(x);
+}
+
+/** 端末の「視差効果を減らす」がオンか（オンならエフェクトは止めた絵にする） */
+export function useReduceMotion() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((v) => alive && setOn(v))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  return on;
 }
 
 /** 自分の大きさを測ってから描く */
@@ -171,17 +188,18 @@ const FIRE = ['#FFD36B', '#FF7AB6', '#7FE3FF', '#C49CFF'];
  */
 export function EffectArt({ id, animated = true }: { id?: string; animated?: boolean }) {
   const { size, onLayout } = useSize();
+  const reduce = useReduceMotion();
   if (!id || !(ART_EFFECTS as readonly string[]).includes(id)) return null;
   return (
     <View pointerEvents="none" onLayout={onLayout} style={[fill, { overflow: 'hidden' }]}>
-      {size ? <EffectBody id={id} w={size.w} h={size.h} animated={animated} /> : null}
+      {size ? <EffectBody key={animated && !reduce ? 'a' : 's'} id={id} w={size.w} h={size.h} animated={animated && !reduce} /> : null}
     </View>
   );
 }
 
 /** 0→1 を繰り返す値（止めた絵では決まった位置で止める） */
-function useLoop(n: number, duration: number, animated: boolean) {
-  const [vals] = useState(() => Array.from({ length: n }, (_, i) => new Animated.Value(animated ? 0 : (i * 0.37) % 1)));
+function useLoop(n: number, duration: number, animated: boolean, still?: number) {
+  const [vals] = useState(() => Array.from({ length: n }, (_, i) => new Animated.Value(animated ? 0 : (still ?? (i * 0.37) % 1))));
   useEffect(() => {
     if (!animated) return;
     const loops = vals.map((v, i) => {
@@ -203,9 +221,10 @@ function useLoop(n: number, duration: number, animated: boolean) {
 
 function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; animated: boolean }) {
   const m = Math.min(w, h);
-  const N = id === 'fx-snow' ? 26 : id === 'fx-confetti' ? 20 : id === 'fx-fireworks' ? 3 : id === 'fx-hearts' ? 10 : 14;
+  const N = id === 'fx-snow' ? 22 : id === 'fx-confetti' ? 20 : id === 'fx-fireworks' ? 3 : id === 'fx-hearts' ? 10 : 14;
   const dur = id === 'fx-sparkle' ? 2600 : id === 'fx-fireworks' ? 2400 : id === 'fx-snow' ? 9000 : id === 'fx-confetti' ? 6000 : 7000;
-  const vals = useLoop(N, dur, animated);
+  // 止めた絵: 花火は全部開いた形で止める
+  const vals = useLoop(N, dur, animated, id === 'fx-fireworks' ? 0.5 : undefined);
 
   if (id === 'fx-sparkle') {
     // キラキラ: 星が順にまたたく
@@ -300,9 +319,9 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
           const col = FIRE[k % FIRE.length];
           return (
             <View key={k} style={{ position: 'absolute', left: c.x * w, top: c.y * h }}>
-              {Array.from({ length: 16 }, (_, j) => {
-                const a = (j / 16) * Math.PI * 2;
-                const d = j % 2 ? 6 : 4;
+              {Array.from({ length: 12 }, (_, j) => {
+                const a = (j / 12) * Math.PI * 2;
+                const d = j % 2 ? 7 : 5;
                 return (
                   <Animated.View
                     key={j}
@@ -313,10 +332,10 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
                       width: d,
                       height: d,
                       borderRadius: d,
+                      // 影（ぼかし）は重いので使わず、色の濃い芯と薄いふちで光って見せる
                       backgroundColor: j % 4 ? col : '#FFFFFF',
-                      shadowColor: col,
-                      shadowOpacity: 1,
-                      shadowRadius: 4,
+                      borderWidth: 1.5,
+                      borderColor: `${col}66`,
                       opacity: v.interpolate({ inputRange: [0, 0.05, 0.55, 0.8, 1], outputRange: [0, 1, 0.9, 0, 0] }),
                       transform: [
                         { translateX: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, Math.cos(a) * r, Math.cos(a) * r * 1.05] }) },
@@ -350,7 +369,7 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
     <>
       {vals.map((v, i) => {
         const big = i % 7 === 0;
-        const d = big ? m * 0.07 : m * (0.012 + rnd(i, 51) * 0.02);
+        const d = big ? Math.max(6, m * 0.07) : Math.max(2, m * (0.012 + rnd(i, 51) * 0.02));
         return (
           <Animated.View
             key={i}
@@ -365,7 +384,7 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
                 { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) },
               ],
             }}>
-            {big ? <ItemImg name="snowflake" size={d} /> : <View style={{ width: d, height: d, borderRadius: d, backgroundColor: '#FFFFFF', borderWidth: 0.5, borderColor: '#BFD8F2', shadowColor: '#6CA8E8', shadowOpacity: 0.9, shadowRadius: 3 }} />}
+            {big ? <ItemImg name="snowflake" size={d} /> : <View style={{ width: d, height: d, borderRadius: d, backgroundColor: '#FFFFFF', borderWidth: d > 3 ? 1 : 0.5, borderColor: '#9CC4EC' }} />}
           </Animated.View>
         );
       })}

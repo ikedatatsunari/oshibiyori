@@ -1,12 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { ART_BACKGROUNDS, ArtTile } from '@/components/decor-art';
 import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
 import { FONTS } from '@/components/templates';
 import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
+import { ITEMS } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
@@ -28,6 +30,9 @@ export default function Kisekae() {
     { id: 'ryusei', label: '龍青コラボ' },
   ];
   const loginDays = data.login?.total ?? 0;
+  // ログインでもらった背景アイテム（絵のあるもの）
+  const ownedIds = new Set(data.login?.owned ?? []);
+  const bgItems = ITEMS.filter((i) => i.type === 'background' && ownedIds.has(i.id) && (ART_BACKGROUNDS as readonly string[]).includes(i.id));
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]}>
@@ -35,16 +40,34 @@ export default function Kisekae() {
       <Label>背景</Label>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {BGS.map((b) => {
-          const c = themeColors({ ...ht, bg: b.id }, homeOshi).bg;
-          const sel = ht.bg === b.id;
+          const c = themeColors({ ...ht, bg: b.id, bgItem: undefined }, homeOshi).bg;
+          const sel = !ht.bgItem && ht.bg === b.id;
           return (
-            <Pressable key={b.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={b.label} onPress={() => setHt({ bg: b.id })} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+            <Pressable key={b.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={b.label} onPress={() => setHt({ bg: b.id, bgItem: undefined })} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
               <LinearGradient colors={c} style={{ width: '100%', aspectRatio: 0.7, borderRadius: 14, borderWidth: 3, borderColor: sel ? T.accent : 'transparent' }} />
               <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{b.label}</Text>
             </Pressable>
           );
         })}
       </View>
+      <Label>アイテムの背景</Label>
+      {bgItems.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {bgItems.map((i) => {
+            const sel = ht.bgItem === i.id;
+            return (
+              <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`背景 ${i.name}`} onPress={() => setHt({ bgItem: i.id })} style={{ alignItems: 'center', gap: 4 }}>
+                <View style={{ borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : 'transparent', padding: 1 }}>
+                  <ArtTile id={i.id} kind="background" size={64} colors={i.colors} />
+                </View>
+                <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{i.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <Text style={{ color: T.sub, fontSize: 12 }}>ログインボーナスで背景がもらえると、ここで選べます</Text>
+      )}
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {HOME_EFFECTS.map((e) =>
