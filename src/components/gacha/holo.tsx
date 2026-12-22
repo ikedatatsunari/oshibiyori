@@ -197,7 +197,10 @@ export function HoloCard({
       Animated.parallel([
         Animated.spring(tx, { toValue: 0, friction: 5, useNativeDriver: true }),
         Animated.spring(ty, { toValue: 0, friction: 5, useNativeDriver: true }),
-      ]).start(() => startIdle());
+      ]).start(({ finished }) => {
+        // カードが閉じて途中で止まったときは、ゆれを再開しない（閉じたあとも動き続けるため）
+        if (finished) startIdle();
+      });
     },
   });
 
