@@ -197,13 +197,19 @@ export function FallingEffect({ kind, oshi, front = false }: { kind: HomeTheme['
   const N = front ? Math.ceil(base * 0.6) : base;
   const fade = front ? 0.55 : 1;
   const rising = kind === 'uchiwa' || kind === 'bubble' || kind === 'notes';
+  const sizeOf = (i: number) => (kind === 'uchiwa' ? 64 + (i % 3) * 12 : kind === 'bubble' ? 30 + (i % 3) * 6 : 26 + ((i * 7) % 4) * 10);
   const [anims] = useState(() => Array.from({ length: 22 }, () => new Animated.Value(0)));
   // 「視差効果を減らす」がオンなら動かさず、画面に散らばった形で止める
   const reduce = useReduceMotion();
   useEffect(() => {
     if (kind === 'none') return;
     if (reduce) {
-      anims.slice(0, N).forEach((a, i) => a.setValue(0.4 + ((i * 0.618) % 1) * 0.9));
+      // 画面の上から下までに散らして止める（y の式を逆に解いて、目標の高さになる値を入れる）
+      anims.slice(0, N).forEach((a, i) => {
+        const size = sizeOf(i);
+        const yT = (0.06 + ((i * 0.618) % 1) * 0.82) * height;
+        a.setValue(rising ? ((height + size * 1.5 - yT) * 2) / (2 * height + size * 3.5) : ((yT + size + 20) * 2) / (height * 2 + size * 2 + 20));
+      });
       return;
     }
     const loops = anims.slice(0, N).map((a, i) => {
@@ -213,13 +219,14 @@ export function FallingEffect({ kind, oshi, front = false }: { kind: HomeTheme['
     });
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [kind, anims, N, rain, reduce]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, anims, N, rain, reduce, height]);
   if (kind === 'none') return null;
   const accent = oshi?.colors[0] ?? '#FF5C9A';
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, width, height, overflow: 'hidden' }}>
       {anims.slice(0, N).map((a, i) => {
-        const size = kind === 'uchiwa' ? 64 + (i % 3) * 12 : kind === 'bubble' ? 30 + (i % 3) * 6 : 26 + ((i * 7) % 4) * 10;
+        const size = sizeOf(i);
         const x = (((i * 37) % 100) / 100) * (width - size);
         const y = rising
           ? a.interpolate({ inputRange: [0, 2], outputRange: [height + size * 1.5, -height - size * 2] })

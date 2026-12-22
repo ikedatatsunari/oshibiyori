@@ -11,6 +11,7 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
 import { ItemImg, RarityCard } from './decor';
+import { useReduceMotion } from './decor-art';
 import { FlipFaces, flipAnim } from './gacha/holo';
 
 const BURST = 14;
@@ -53,6 +54,8 @@ export function GiftModal() {
   const best = gift.some((i) => i.rarity === 'SSR') ? 'SSR' : gift.some((i) => i.rarity === 'SR') ? 'SR' : gift.some((i) => i.rarity === 'R') ? 'R' : 'N';
   const glowColor = RARITY[best].glow;
   const burstN = best === 'SSR' ? BURST_SSR : BURST;
+  // 「視差効果を減らす」がオンなら、ゆれなし・閃光は弱く
+  const reduce = useReduceMotion();
 
   // 箱の待機: ぷるぷる揺れて、レア度の色で光る
   useEffect(() => {
@@ -77,7 +80,7 @@ export function GiftModal() {
       ]),
     );
     const spin = Animated.loop(Animated.timing(a.spin, { toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true }));
-    shake.start();
+    if (!reduce) shake.start();
     glow.start();
     spin.start();
     return () => {
@@ -85,18 +88,18 @@ export function GiftModal() {
       glow.stop();
       spin.stop();
     };
-  }, [visible, a, best]);
+  }, [visible, a, best, reduce]);
 
   const open = () => {
     if (phase !== 'box') return;
     setPhase('open');
     Haptics.impactAsync(best === 'SSR' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     // SSRはガチャのSSRと同じく、はじける瞬間に画面がゆれて、続けて成功の振動
-    if (best === 'SSR') {
+    if (best === 'SSR' && !reduce) {
       a.quake.setValue(0);
       Animated.sequence([9, -9, 6, -5, 3, -2, 0].map((toValue) => Animated.timing(a.quake, { toValue, duration: 45, easing: Easing.linear, useNativeDriver: true }))).start();
-      setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 160);
     }
+    if (best === 'SSR') setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 160);
   };
 
   // 開ける演出は「開けた画面が描かれてから」動かす。
@@ -108,7 +111,7 @@ export function GiftModal() {
     const n = Math.min(gift.length, a.cards.length);
     const anim = Animated.parallel([
       Animated.sequence([
-        Animated.timing(a.flash, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(a.flash, { toValue: reduce ? 0.3 : 1, duration: 160, useNativeDriver: true }),
         Animated.timing(a.flash, { toValue: 0, duration: 420, useNativeDriver: true }),
       ]),
       Animated.timing(a.burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
@@ -128,7 +131,7 @@ export function GiftModal() {
       clearTimeout(safety);
       anim.stop();
     };
-  }, [phase, a, gift.length]);
+  }, [phase, a, gift.length, reduce]);
 
   const done = (go?: boolean) => {
     setShown(false);

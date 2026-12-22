@@ -200,7 +200,9 @@ export default function Create() {
         <>
           <Label>エフェクト</Label>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
-            <Chip label="なし" selected={!fxId} onPress={() => setFxPick('')} />
+            {/* おまかせ: テンプレートに合わせた小さなキラキラ飾り / なし: 何も入れない */}
+            <Chip label="おまかせ" selected={!fxId} onPress={() => setFxPick('')} />
+            <Chip label="なし" selected={fxId === 'none'} onPress={() => setFxPick('none')} />
             {fxs.map((f) => (
               <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`エフェクト ${f.name}`} accessibilityState={{ selected: fxId === f.id }} onPress={() => setFxPick(f.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: fxId === f.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
                 <ItemIcon item={f} size={40} />

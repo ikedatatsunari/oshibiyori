@@ -171,7 +171,7 @@ export function TemplateView({ kind, oshi, anniversary, today, font, ref, childr
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       />
       {bgArt ? <BackgroundArt id={bgId} /> : null}
-      {fxId && (ART_EFFECTS as readonly string[]).includes(fxId) ? (
+      {fxId === 'none' ? null : fxId && (ART_EFFECTS as readonly string[]).includes(fxId) ? (
         <EffectArt id={fxId} animated={false} />
       ) : fx.length ? (
         <Scatter icons={fx} size={kind === 'header' ? 12 : 18} />
