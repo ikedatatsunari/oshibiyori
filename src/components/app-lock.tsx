@@ -1,7 +1,8 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -42,17 +43,19 @@ export function AppLock() {
     if (!on) return;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') setLocked(true);
-      if (s === 'active') unlock();
+      // 開いているときに戻ってきた（Face ID の画面が閉じたときなど）なら聞き直さない
+      if (s === 'active' && locked) unlock();
     });
     return () => sub.remove();
-  }, [on, unlock]);
+  }, [on, locked, unlock]);
 
   useEffect(() => {
-    if (on && locked) unlock();
+    // バックグラウンドに入ったときは聞かない（戻ってきたときに聞く）
+    if (on && locked && AppState.currentState === 'active') unlock();
   }, [on, locked, unlock]);
 
   if (!on || !locked) return null;
-  return (
+  const cover = (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 }}>
       <LinearGradient colors={['#FFD6E8', '#E3D9FF']} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <ItemImg name="heart_with_ribbon" size={96} />
@@ -63,6 +66,8 @@ export function AppLock() {
       </LinearGradient>
     </View>
   );
+  // iOS ではモーダルで開いた画面（ストーリーの編集など）の上にも出す
+  return Platform.OS === 'ios' ? <FullWindowOverlay>{cover}</FullWindowOverlay> : cover;
 }
 
 /** ロックをオンにする前に、この端末で使えるか確認して一度認証する */
