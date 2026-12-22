@@ -8,7 +8,14 @@ import {
   yearsAt,
   formatYMD,
   countdownLabel,
-} from '../src/lib/dates.ts';
+ milestonesOf, withMilestones, occurrencesInMonth } from '../src/lib/dates.ts';
+
+
+import { recordLogin, nextReward, ITEMS } from '../src/lib/items.ts';
+
+import { monthSummary } from '../src/lib/logs.ts';
+
+import { dueLabel, todoAlerts, openTodos } from '../src/lib/todos.ts';
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 
@@ -56,8 +63,6 @@ test('countdown labels', () => {
   assert.equal(countdownLabel(5), 'あと5日');
 });
 
-import { milestonesOf, withMilestones, occurrencesInMonth } from '../src/lib/dates.ts';
-
 const start = { id: 's', oshiId: 'o', kind: 'oshi-start' as const, title: '推し始めた日', date: '2026-01-01', repeatYearly: true };
 
 test('milestones: day 1 is the start date, so day 100 is +99', () => {
@@ -86,8 +91,6 @@ test('occurrencesInMonth: yearly and one-off, not before base year', () => {
   assert.equal(occurrencesInMonth(list, 1999, 12).size, 0);
 });
 
-import { recordLogin, nextReward, ITEMS } from '../src/lib/items.ts';
-
 test('login: first day grants starter items, same day twice does nothing', () => {
   const r1 = recordLogin(undefined, d(2026, 12, 1));
   assert.equal(r1.state.total, 1);
@@ -113,8 +116,6 @@ test('items: ids are unique', () => {
   assert.equal(new Set(ITEMS.map((i) => i.id)).size, ITEMS.length);
 });
 
-import { monthSummary } from '../src/lib/logs.ts';
-
 test('logs: month summary splits shared spending between oshis', () => {
   const logs = [
     { id: '1', oshiIds: ['a', 'b'], kind: 'live' as const, title: 'ライブ', date: '2026-12-05', amount: 10000 },
@@ -128,8 +129,6 @@ test('logs: month summary splits shared spending between oshis', () => {
   assert.equal(s.byOshi.get('a'), 6500);
   assert.equal(s.byOshi.get('b'), 5000);
 });
-
-import { dueLabel, todoAlerts, openTodos } from '../src/lib/todos.ts';
 
 test('todos: labels and alerts', () => {
   const now = new Date(2026, 11, 11, 10, 0);

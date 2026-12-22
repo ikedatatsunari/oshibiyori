@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { altarView } from '../src/lib/gacha/altar-view.ts';
+import { altarView , bdayCaptureKey, bdayIdsOfKey } from '../src/lib/gacha/altar-view.ts';
 import { newGachaState, setAltarBg, setAltarFor, type GachaState } from '../src/lib/gacha/engine.ts';
+
 
 function twoOshi(): GachaState {
   let s: GachaState = { ...newGachaState(), owned: { 'badge-gold': 3, 'frame-aurora': 1 }, altar: ['frame-aurora', null, null, null, null, null, null, null, null] };
@@ -40,8 +41,6 @@ test('祭壇の画面: 2Dも3Dも altarView の結果だけを使い、古い共
   assert.match(src, /<Altar3DView[\s\S]*?ids=\{view\.ids\}/);
   assert.match(src, /bg=\{view\.bg\}/);
 });
-
-import { bdayCaptureKey, bdayIdsOfKey } from '../src/lib/gacha/altar-view.ts';
 
 const ryu = { id: 'ryusei', name: '水ノ都 龍青', colors: ['#1E9BFF'], photoUri: 'a.jpg' };
 const altarA = ['bday-stage', 'frame-aurora', 'bday-cake', null, null, null, null, null, null];

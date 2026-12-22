@@ -3,6 +3,14 @@ import { test } from 'node:test';
 
 import { channelIdFromHtml, channelIdFromUrl, discoverFeed, isFeedXml, normalizeLink, parseFeed, sortFeed } from '../src/lib/feeds.ts';
 
+import { itunesSearchUrl, listenLinks, parseItunes } from '../src/lib/songs.ts';
+
+import { defaultRoom, pruneRoom, SLOTS } from '../src/lib/room3d.ts';
+
+import { autoFill, slotPoints, usage } from '../src/lib/itabag.ts';
+
+import { balances, settle } from '../src/lib/lives.ts';
+
 const CID = 'UC1234567890abcdefghijkl'.slice(0, 24);
 
 test('YouTube Atom feed', () => {
@@ -45,8 +53,6 @@ test('normalize links', () => {
   assert.equal(normalizeLink('x', ' '), undefined);
 });
 
-import { itunesSearchUrl, listenLinks, parseItunes } from '../src/lib/songs.ts';
-
 test('itunes parse', () => {
   const hits = parseItunes({ results: [{ trackId: 1, kind: 'song', trackName: '曲', artistName: '推し', artworkUrl100: 'https://a/100x100bb.jpg', previewUrl: 'https://p.m4a', trackViewUrl: 'https://music.apple.com/x' }, { trackId: 2, kind: 'music-video', trackName: 'MV', previewUrl: 'x' }] });
   assert.equal(hits.length, 1);
@@ -54,8 +60,6 @@ test('itunes parse', () => {
   assert.ok(itunesSearchUrl('推し 曲').includes('country=JP'));
   assert.equal(listenLinks({ title: 'A', artist: 'B' })[1].url, 'https://open.spotify.com/search/A%20B');
 });
-
-import { defaultRoom, pruneRoom, SLOTS } from '../src/lib/room3d.ts';
 
 test('room3d default + prune', () => {
   const o = { id: 'a', name: 'A', colors: ['#f00'], createdAt: '', cutoutUri: 'file:///c.png' };
@@ -69,8 +73,6 @@ test('room3d default + prune', () => {
   assert.equal(new Set(SLOTS.map((s) => s.id)).size, SLOTS.length);
 });
 
-import { autoFill, slotPoints, usage } from '../src/lib/itabag.ts';
-
 test('itabag', () => {
   assert.equal(slotPoints('square', 4).length, 16);
   const heart = slotPoints('heart', 5);
@@ -83,8 +85,6 @@ test('itabag', () => {
   assert.equal(s[8], null);
   assert.equal(usage(s).get('b'), 5);
 });
-
-import { balances, settle } from '../src/lib/lives.ts';
 
 test('warikan', () => {
   const m = ['わたし', 'A', 'B'];
