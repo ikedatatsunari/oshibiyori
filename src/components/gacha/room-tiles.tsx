@@ -11,7 +11,7 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { SlotItem } from '@/lib/types';
 
-import { useGachaFonts, useGachaOshi } from './hooks';
+import { useGachaFonts, useGachaPick } from './hooks';
 import { CARD_RATIO, GachaItemView } from './items';
 
 const ART_W = 300;
@@ -19,7 +19,8 @@ const ART_W = 300;
 export function GachaRoomTiles({ put, isSel }: { put: (it: SlotItem) => void; isSel: (it: SlotItem) => boolean }) {
   const { data, update } = useStore();
   useGachaFonts();
-  const oshi = useGachaOshi();
+  // ガチャ・図鑑・交換所・祭壇と同じ「選んでいる推し」のグッズを出す
+  const [oshi] = useGachaPick();
   const g = data.gacha ?? newGachaState();
   // その推しで当てたグッズだけ（推しごと）
   const owned = ownedFor(g, oshi?.id ?? 'ryusei');
@@ -51,6 +52,13 @@ export function GachaRoomTiles({ put, isSel }: { put: (it: SlotItem) => void; is
   if (mine.length === 0) return null;
   return (
     <>
+      {/* どの推しのグッズか（ガチャ・図鑑で選んでいる推し） */}
+      <View accessibilityLabel={`${oshi?.name ?? '推し'}のグッズ`} style={{ width: 68, height: 62, borderRadius: 16, backgroundColor: `${T.accent}18`, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+        <Text numberOfLines={2} style={{ fontSize: 10, fontWeight: '800', color: T.text, textAlign: 'center' }}>
+          {oshi?.name ?? '推し'}
+        </Text>
+        <Text style={{ fontSize: 9, color: T.sub }}>のグッズ</Text>
+      </View>
       {mine.map((it) => {
         const art = g.art?.[key(it)];
         const slot: SlotItem | null = art ? { kind: 'gacha', ref: art } : null;

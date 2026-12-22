@@ -245,3 +245,14 @@ test('ショップのアイテムは id がほかと重ならず、すべてど�
   assert.equal(new Set(ids).size, ids.length);
   for (const it of ALL_ITEMS) assert.ok(seriesById(it.series), it.id);
 });
+
+test('誕生日カードの帯: 長い名前（30文字まで）は文字を小さくして1行に収める', async () => {
+  const { bdayNameSize, textUnits } = await import('../src/lib/gacha/text-fit.ts');
+  const w = 300;
+  assert.equal(bdayNameSize('水ノ都 龍青', w), w * 0.075);
+  for (const name of ['あ'.repeat(12), 'あ'.repeat(30), 'A'.repeat(30), '星野ミカ（Hoshino Mika）オフィシャル推し']) {
+    const size = bdayNameSize(name, w);
+    assert.ok(size <= w * 0.075);
+    assert.ok(size * textUnits(name) <= w * 0.8 + 1e-9, name);
+  }
+});

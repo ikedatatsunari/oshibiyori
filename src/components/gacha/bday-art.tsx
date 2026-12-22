@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text, View } from 'react-native';
 
 import type { GachaItem } from '@/lib/gacha/catalog';
+import { bdayNameSize } from '@/lib/gacha/text-fit';
 import { useStore } from '@/lib/store';
 
 import { cutoutSource, GACHA_IMAGES, oshiMain, OutlinedText, photoSource, RarityTag, tone, type GachaOshi } from './items';
@@ -134,6 +135,8 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
   const pad = w * 0.06;
   const cut = cutoutSource(oshi);
   const dark = item.rarity === 3;
+  const name = oshi?.name ?? '水ノ都 龍青';
+  const nameSize = bdayNameSize(name, w);
   return (
     <LinearGradient colors={look.ribbon} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: w, height: h, borderRadius: w * 0.05, padding: pad }}>
       {/* リボンのふちのステッチ */}
@@ -184,8 +187,9 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
           <Text style={{ fontFamily: 'MochiyPopOne', fontSize: w * 0.045, color: look.edge, letterSpacing: 1 }} numberOfLines={1}>
             HAPPY BIRTHDAY{date ? `  ${date}` : ''}
           </Text>
-          <OutlinedText outline={w * 0.008} outlineColor="#FFFFFF" style={{ fontFamily: 'MochiyPopOne', fontSize: w * 0.075, color: dark ? '#7A3DB8' : look.edge }}>
-            {oshi?.name ?? '水ノ都 龍青'}
+          {/* 長い名前は帯に収まるように小さく（ふち取りも同じ大きさに合わせる） */}
+          <OutlinedText outline={nameSize * 0.11} outlineColor="#FFFFFF" style={{ fontFamily: 'MochiyPopOne', fontSize: nameSize, color: dark ? '#7A3DB8' : look.edge }}>
+            {name}
           </OutlinedText>
         </LinearGradient>
       </View>
