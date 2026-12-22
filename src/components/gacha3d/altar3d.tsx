@@ -9,8 +9,8 @@ import { tone } from '@/components/gacha/items';
 import { gachaItemById } from '@/lib/gacha/catalog';
 
 import { useFrame } from './gl';
-import { Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, useTex, type StageHandle } from './kit';
+import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
+import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useTex, type StageHandle } from './kit';
 
 const W = 3.3;
 const D = 0.72;
@@ -316,6 +316,14 @@ export function altar3DLook(bg: string | undefined, c: string): Altar3DLook {
 export function AltarScene({ ids, oshi, selected, still = false, bg, faces }: { ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean; bg?: string; faces?: Record<string, string> }) {
   const c = oshiColor3D(oshi);
   const look = altar3DLook(bg, c);
+  // この推しの写真・切り抜きを「最近使った」にする（前の推しの分はここで片付く）
+  const oshiKey = oshi?.id ?? 'ryusei';
+  const photo = photoSrc3D(oshi);
+  const cut = cutoutSrc3D(oshi);
+  const sticker = cutoutSrc3D(oshi, true);
+  useEffect(() => {
+    retainOshiTextures(oshiKey, [photo, cut, sticker]);
+  }, [oshiKey, photo, cut, sticker]);
   return (
     <>
       <Env intensity={0.6} />

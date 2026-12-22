@@ -1,7 +1,7 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // 痛バ（痛いバッグ）の3D。ふっくらした布のトート、透明窓（PVC）、フェルトの台紙、立体の缶バッジ、
 // 持ち手・Dカン・ファスナー・タグ。指で回すと、窓の反射と缶バッジのつやが動く。
-import { Suspense, useMemo, useRef, type Ref } from 'react';
+import { Suspense, useEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 
 import { useReduceMotion } from '@/components/decor-art';
@@ -11,7 +11,7 @@ import type { Itabag } from '@/lib/types';
 
 import { useFrame } from './gl';
 import { Badge3D, TextPlane } from './items3d';
-import { Env, metalMaterial, radialTex, repeatTex, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useTex, type MetalKind, type StageHandle } from './kit';
+import { Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useTex, type MetalKind, type StageHandle } from './kit';
 import type { Src } from './gl';
 
 export type Badge3DSpec = { src: Src; rim: MetalKind } | null;
@@ -272,6 +272,7 @@ export function BagScene({
   glow,
   dark,
   still = false,
+  oshiKey,
 }: {
   shape: Itabag['shape'];
   color: string;
@@ -286,9 +287,15 @@ export function BagScene({
   dark: boolean;
   /** 「視差効果を減らす」のとき true */
   still?: boolean;
+  /** ガチャの痛バ: 缶バッジの推し（その推しの写真を「最近使った」にする）。グッズの痛バでは渡さない */
+  oshiKey?: string;
 }) {
   const WW = winWidth(shape);
   const d = badgeD * WW;
+  const badgeSrcKey = [...new Set(badges.map((b) => (b && typeof b.src === 'string' ? b.src : '')).filter(Boolean))].join('\n');
+  useEffect(() => {
+    if (oshiKey) retainOshiTextures(oshiKey, badgeSrcKey ? badgeSrcKey.split('\n') : []);
+  }, [oshiKey, badgeSrcKey]);
   return (
     <>
       <Env intensity={dark ? 0.9 : 0.7} />

@@ -83,3 +83,15 @@ test('誕生日カードの画像: 幅512pxで写し、替えたら前のテク�
   assert.doesNotMatch(screen, /tab === 'altar' && bdayKey/);
   assert.match(altar3d, /releaseTexture/);
 });
+
+test('3D: 見ていない推しの写真は片付け、誕生日カードは3Dのときだけ写す', () => {
+  const kit = readFileSync(new URL('../src/components/gacha3d/kit.tsx', import.meta.url), 'utf8');
+  const altar3d = readFileSync(new URL('../src/components/gacha3d/altar3d.tsx', import.meta.url), 'utf8');
+  const bag3d = readFileSync(new URL('../src/components/gacha3d/bag3d.tsx', import.meta.url), 'utf8');
+  const screen = readFileSync(new URL('../src/app/gacha/altar.tsx', import.meta.url), 'utf8');
+  assert.match(kit, /OSHI_TEXTURE_KEEP = 3/);
+  assert.match(altar3d, /retainOshiTextures\(oshiKey/);
+  assert.match(bag3d, /retainOshiTextures\(oshiKey/);
+  assert.match(screen, /oshiKey=\{oshiId\}/);
+  assert.match(screen, /ready=\{fontsReady && focused && v3\.on\}/);
+});

@@ -28,6 +28,28 @@ export function releaseTexture(src: Src) {
   p.then((t) => t.dispose()).catch(() => {});
 }
 
+/** 推しの写真・切り抜きのテクスチャを残しておく推しの人数（いま見ている推し＋直前の2人） */
+export const OSHI_TEXTURE_KEEP = 3;
+const oshiLru: { key: string; srcs: string[] }[] = [];
+
+/**
+ * いま見ている推しの写真・切り抜きのテクスチャを「最近使った」にする。
+ * 最近使った3人より前の推しの写真・切り抜きは片付ける（Plusで30人まで登録でき、写真1枚で約7.7MBあるため）。
+ * 同じ写真を残す推しが使っていれば片付けない。アプリ同梱の画像（数字で指す画像）は小さく共有なので対象外。
+ */
+export function retainOshiTextures(key: string, srcs: (Src | undefined)[]) {
+  const i = oshiLru.findIndex((e) => e.key === key);
+  // 祭壇（写真・切り抜き）と痛バ（写真）で同じ推しを呼ぶので、その推しの分はまとめて持つ
+  const before = i >= 0 ? oshiLru.splice(i, 1)[0].srcs : [];
+  const own = [...new Set([...before, ...srcs.filter((x): x is string => typeof x === 'string')])];
+  oshiLru.unshift({ key, srcs: own });
+  while (oshiLru.length > OSHI_TEXTURE_KEEP) {
+    const old = oshiLru.pop()!;
+    const keep = new Set(oshiLru.flatMap((e) => e.srcs));
+    old.srcs.filter((x) => !keep.has(x)).forEach(releaseTexture);
+  }
+}
+
 // 品質管理の確認用（ブラウザ版だけ）: いま持っているテクスチャの数
 if (Platform.OS === 'web') (globalThis as { __gacha3dTextures?: () => number }).__gacha3dTextures = () => texCache.size;
 

@@ -114,6 +114,7 @@ export default function AltarScreen() {
                   trim={tone(c, -0.5)}
                   glow={c}
                   dark
+                  oshiKey={oshiId}
                   points={layout.points}
                   badgeD={badgeFrac(layout.shape, layout.size)}
                   badges={layout.points.map((_, i) => (view.badges[i] ? { src: oshi?.photoUri ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null))}
@@ -132,8 +133,9 @@ export default function AltarScreen() {
         {v3.on ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}
         {v3.on && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
         {tab === 'altar' && v3.on ? <SlotGrid ids={view.ids} oshi={oshi} onSlot={setPick} /> : null}
-        {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す */}
-        {v3.state !== 'checking' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsReady && focused} onDone={setFaces} /> : null}
+        {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す。
+            写すのは3Dを表示しているときだけ（2D表示・平面になった端末では写さない） */}
+        {v3.state !== 'checking' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsReady && focused && v3.on} onDone={setFaces} /> : null}
 
         {tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
