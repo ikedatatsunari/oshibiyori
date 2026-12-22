@@ -8,6 +8,7 @@ import { CHARA } from './chara';
 import { recordLogin, type Item } from './items';
 import { attachCharaPhoto, charaSeed } from './seed';
 import { rescheduleNotifications } from './notifications';
+import { removeOshi } from './oshi-ops';
 import { deleteFileQuietly } from './photos';
 import type { Anniversary, AppData, LogEntry, Oshi } from './types';
 import { syncWidget } from './widget-sync';
@@ -102,6 +103,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (raw) {
           const parsed: AppData = { ...EMPTY, ...JSON.parse(raw) };
+          // 以前の版で消した推しを指したままのホームの推しは外す
+          if (parsed.homeOshiId && !parsed.oshis.some((o) => o.id === parsed.homeOshiId)) parsed.homeOshiId = undefined;
           // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える。
           // 推しごとに分ける前の景品は、いまのホームの推しのものにする
           if (parsed.gacha != null) parsed.gacha = assignLegacyOwned(parsed.gacha, parsed.homeOshiId ?? parsed.oshis[0]?.id ?? CHARA.id);
@@ -148,19 +151,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   const deleteOshi = useCallback((id: string) => {
+    let files: string[] = [];
     commit((d) => {
-      const target = d.oshis.find((x) => x.id === id);
-      deleteFileQuietly(target?.photoUri);
-      deleteFileQuietly(target?.widgetPhotoUri);
-      return {
-        ...d,
-        oshis: d.oshis.filter((x) => x.id !== id).map((x) => (x.memberIds?.includes(id) ? { ...x, memberIds: x.memberIds.filter((m) => m !== id) } : x)),
-        logs: d.logs?.map((l) => ({ ...l, oshiIds: l.oshiIds.filter((o) => o !== id) })),
-        home: d.home ? { ...d.home, oshiIds: d.home.oshiIds.filter((o) => o !== id) } : d.home,
-        anniversaries: d.anniversaries.filter((a) => a.oshiId !== id),
-        widgetOshiId: d.widgetOshiId === id ? undefined : d.widgetOshiId,
-      };
+      const r = removeOshi(d, id);
+      files = r.files;
+      return r.data;
     });
+    files.forEach(deleteFileQuietly);
   }, [commit]);
 
   const saveAnniversary = useCallback((a: Anniversary) => {
