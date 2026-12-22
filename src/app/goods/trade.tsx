@@ -54,7 +54,7 @@ export default function TradeScreen() {
   const { width } = useWindowDimensions();
   const goods = data.goods ?? [];
   const t: TradeList = data.trade ?? { give: [], want: [], note: '郵送のみ', title: '' };
-  const set = (p: Partial<TradeList>) => update((d) => ({ ...d, trade: { ...t, ...p } }));
+  const set = (p: Partial<TradeList>) => update((d) => ({ ...d, trade: { ...(d.trade ?? t), ...p } }));
   const [wantName, setWantName] = useState('');
   const ref = useRef<ComponentRef<typeof View>>(null);
   const W = width - 32;

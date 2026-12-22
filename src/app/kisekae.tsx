@@ -22,7 +22,7 @@ export default function Kisekae() {
 
   const homeOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const ht: HomeTheme = data.homeTheme ?? { bg: homeOshi?.id === CHARA.id ? 'ryusei' : 'oshi', effect: 'hearts' };
-  const setHt = (p: Partial<HomeTheme>) => update((d) => ({ ...d, homeTheme: { ...ht, ...p } }));
+  const setHt = (p: Partial<HomeTheme>) => update((d) => ({ ...d, homeTheme: { ...(d.homeTheme ?? ht), ...p } }));
   const BGS: { id: HomeTheme['bg']; label: string }[] = [
     { id: 'oshi', label: '推しカラー' },
     { id: 'pastel', label: 'パステル' },

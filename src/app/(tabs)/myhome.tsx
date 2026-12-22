@@ -40,7 +40,7 @@ export default function MyHome() {
   const [editing, setEditing] = useState(false);
   const owned = data.login?.owned ?? [];
   const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: [], props: [] };
-  const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...home, ...patch } }));
+  const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...(d.home ?? home), ...patch } }));
   const next = nextReward(data.login);
   // 前回3Dの準備中にアプリごと落ちた端末では、自動では開かず「もう一度試す」を出す
   const [gl, setGl] = useState<'checking' | 'ready' | 'broken'>('checking');
