@@ -5,7 +5,6 @@ import { GLView } from 'expo-gl';
 import { Image as ExpoImage } from 'expo-image';
 import * as THREE from 'three';
 
-import { livePhotoUri } from '@/lib/photos';
 
 export { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 
@@ -29,7 +28,7 @@ export async function loadTexture(src: Src): Promise<THREE.Texture> {
       const a = await Asset.fromModule(src).downloadAsync();
       uri = a.localUri ?? a.uri;
     } else {
-      uri = livePhotoUri(src);
+      uri = src;
     }
     const ref = await ExpoImage.loadAsync(uri);
     const width = Math.round(ref.width * (ref.scale || 1));

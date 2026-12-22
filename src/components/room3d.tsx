@@ -26,7 +26,6 @@ import * as THREE from "three";
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
 import { itemById } from "@/lib/items";
-import { livePhotoUri } from "@/lib/photos";
 import { FLOORS, SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 
@@ -71,7 +70,7 @@ async function loadTex(src: Src): Promise<THREE.Texture> {
       const a = await Asset.fromModule(src).downloadAsync();
       uri = a.localUri ?? a.uri;
     } else {
-      uri = livePhotoUri(src);
+      uri = src;
     }
     const ref = await ExpoImage.loadAsync(uri);
     const width = Math.round(ref.width * (ref.scale || 1));

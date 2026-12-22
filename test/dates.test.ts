@@ -171,3 +171,11 @@ test('yearly: a date set in a future year does not show up a year early', () => 
   // その年に入ってからは今まで通り
   assert.equal(formatYMD(nextOccurrence({ date: '2027-12-30', repeatYearly: true }, d(2028, 1, 5))!), '2028-12-30');
 });
+
+test('rebaseFileUris moves only the paths that fix changes', async () => {
+  const { rebaseFileUris } = await import('../src/lib/backup-uris.ts');
+  const json = JSON.stringify({ a: 'file:///old/Documents/photos/a.jpg', b: ['file:///old/Documents/photos/a.jpg', 'file:///ok/b.png'], c: 'https://x/y.jpg' });
+  const out = JSON.parse(rebaseFileUris(json, (u) => u.replace('/old/', '/new/')));
+  assert.deepEqual(out, { a: 'file:///new/Documents/photos/a.jpg', b: ['file:///new/Documents/photos/a.jpg', 'file:///ok/b.png'], c: 'https://x/y.jpg' });
+  assert.equal(rebaseFileUris(json, (u) => u), json);
+});

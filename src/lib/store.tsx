@@ -9,7 +9,8 @@ import { recordLogin, type Item } from './items';
 import { attachCharaPhoto, charaSeed } from './seed';
 import { rescheduleNotifications } from './notifications';
 import { removeOshi } from './oshi-ops';
-import { deleteFileQuietly } from './photos';
+import { rebaseFileUris } from './backup-uris';
+import { deleteFileQuietly, livePhotoUri } from './photos';
 import type { Anniversary, AppData, LogEntry, Oshi } from './types';
 import { syncWidget } from './widget-sync';
 
@@ -102,7 +103,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         if (raw) {
-          const parsed: AppData = { ...EMPTY, ...JSON.parse(raw) };
+          // iOS はアップデートや復元でアプリのフォルダ名が変わることがある。保存した写真のパスを今のフォルダに合わせる
+          const parsed: AppData = { ...EMPTY, ...JSON.parse(rebaseFileUris(raw, livePhotoUri)) };
           // 以前の版で消した推しを指したままのホームの推しは外す
           if (parsed.homeOshiId && !parsed.oshis.some((o) => o.id === parsed.homeOshiId)) parsed.homeOshiId = undefined;
           // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える。

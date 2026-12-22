@@ -130,7 +130,7 @@ export async function storeHeroImage(oshiId: string, uri: string): Promise<strin
 /**
  * 保存済みの写真 URI を今のアプリのフォルダに合わせ直す。
  * iOS はアップデートや復元でアプリのフォルダ名（UUID）が変わることがあり、
- * 古い絶対パスのままだと読めない。ファイル名から今の photos / widget フォルダを探す。
+ * 古い絶対パスのままだと読めない。今の Documents・photos・widget フォルダで同じファイルを探す。
  */
 export function livePhotoUri(uri: string): string {
   if (!uri.startsWith('file:')) return uri;
@@ -138,6 +138,12 @@ export function livePhotoUri(uri: string): string {
     if (new File(uri).exists) return uri;
     const name = uri.split('/').pop();
     if (!name) return uri;
+    // Documents の下のファイル（写真・テーマソングなど）は、同じ場所を今のフォルダで探す
+    const rel = uri.split('/Documents/')[1];
+    if (rel) {
+      const inDocs = new File(Paths.document, ...rel.split('/').map(decodeURIComponent));
+      if (inDocs.exists) return inDocs.uri;
+    }
     const inPhotos = new File(new Directory(Paths.document, 'photos'), name);
     if (inPhotos.exists) return inPhotos.uri;
     const wdir = widgetDir();
