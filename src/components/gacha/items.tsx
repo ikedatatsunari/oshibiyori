@@ -1,13 +1,14 @@
 // 推しカードガチャのアイテム描画。画像ファイルを増やさず、推しの写真と推し色から作る
 import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, View, type TextStyle } from 'react-native';
 
 import { ItemImg } from '@/components/decor';
 import { BirthdayCard } from '@/components/gacha/bday-art';
 import { lighten, readableTextColor } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
+import { nameInitial } from '@/lib/oshi-photo';
 import { GACHA_RARITIES, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import type { Oshi } from '@/lib/types';
 
@@ -44,9 +45,39 @@ function oshiMetal(oshi?: GachaOshi): G {
   return [tone(c, 0.6), c, tone(c, 0.25), tone(c, -0.25), tone(c, 0.5)] as G;
 }
 
-export function photoSource(oshi?: GachaOshi): ImageSource | number {
+/** 推しの写真。写真のない推し（龍青以外）は undefined（ほかの人の写真は出さない。OshiPhoto が色と頭文字のカードにする） */
+export function photoSource(oshi?: GachaOshi): ImageSource | number | undefined {
   if (oshi?.photoUri) return { uri: oshi.photoUri };
-  return CHARA_IMAGES.ryusei_upper;
+  if (!oshi || oshi.id === 'ryusei') return CHARA_IMAGES.ryusei_upper;
+  return undefined;
+}
+
+/** 推しの写真を枠いっぱいに。写真のない推しは、推しの色と名前の頭文字のカード */
+export function OshiPhoto({ oshi }: { oshi?: GachaOshi }) {
+  const src = photoSource(oshi);
+  if (src || !oshi) return <Image source={src ?? CHARA_IMAGES.ryusei_upper} style={fill} contentFit="cover" />;
+  return <NoPhotoCard oshi={oshi} />;
+}
+
+/** size: 大きさが決まっているとき（画像に写すとき）。なければ枠の幅に合わせる */
+export function NoPhotoCard({ oshi, size }: { oshi: GachaOshi; size?: number }) {
+  const [measured, setW] = useState(0);
+  const w = size ?? measured;
+  const c = oshiMain(oshi);
+  return (
+    <LinearGradient
+      colors={[tone(c, 0.45), c, tone(c, -0.3)]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[fill, { alignItems: 'center', justifyContent: 'center' }]}
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w ? (
+        <Text style={{ color: '#FFFFFF', fontSize: w * 0.5, fontWeight: '900', textShadowColor: '#0006', textShadowRadius: w * 0.03 }} allowFontScaling={false}>
+          {nameInitial(oshi.name)}
+        </Text>
+      ) : null}
+    </LinearGradient>
+  );
 }
 
 /** 切り抜き（あれば）。龍青はちびキャラ */
@@ -188,7 +219,7 @@ function FrameCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: nu
             <Image source={cut} style={{ position: 'absolute', left: '-6%', right: '-6%', bottom: 0, height: '96%' }} contentFit="contain" contentPosition="bottom" />
           </>
         ) : (
-          <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
+          <OshiPhoto oshi={oshi} />
         )}
         {/* 名前の帯 */}
         <LinearGradient colors={['#00000000', '#000000AA']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.2, justifyContent: 'flex-end', padding: w * 0.04 }}>
@@ -216,7 +247,7 @@ export function Badge({ item, oshi, d }: { item: GachaItem; oshi?: GachaOshi; d:
       {/* ふちの外側の明るい線 */}
       <View style={{ ...fill, borderRadius: d / 2, borderWidth: Math.max(1, d * 0.012), borderColor: '#FFFFFFD0' }} />
       <View style={{ ...fill, margin: d * (small ? 0.075 : 0.035), borderRadius: d / 2, overflow: 'hidden', backgroundColor: '#FFF' }}>
-        <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
+        <OshiPhoto oshi={oshi} />
         {/* ふちに向かって丸く落ちる陰 */}
         <View style={{ ...fill, borderRadius: d / 2, borderWidth: d * 0.03, borderColor: '#00000022' }} />
         <LinearGradient colors={['#FFFFFF00', '#FFFFFF00', '#00000040']} start={{ x: 0.3, y: 0.2 }} end={{ x: 0.9, y: 1 }} style={fill} />
@@ -252,7 +283,7 @@ function Cheki({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: number
         : null}
       {/* 写真 */}
       <View style={{ position: 'absolute', left: cw * 0.075, right: cw * 0.075, top: cw * 0.09, height: cw * 0.85 * (62 / 46), backgroundColor: '#222', overflow: 'hidden' }}>
-        <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
+        <OshiPhoto oshi={oshi} />
         <LinearGradient colors={['#FFFFFF18', '#FFFFFF00', '#FFFFFF10']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
         {style === 'sign' ? (
           <Text style={{ position: 'absolute', right: cw * 0.05, bottom: cw * 0.05, fontFamily: 'YuseiMagic', fontSize: cw * 0.16, color: '#FFE27A', textShadowColor: '#7A4A00', textShadowRadius: 2, transform: [{ rotate: '-12deg' }] }}>
@@ -336,7 +367,7 @@ export function Uchiwa({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w
         </View>
         {/* 推しの写真 */}
         <View style={{ position: 'absolute', left: D * 0.3, top: D * 0.3, width: D * 0.4, height: D * 0.4, borderRadius: D, borderWidth: D * 0.018, borderColor: '#FFFFFF', overflow: 'hidden', backgroundColor: '#FFF' }}>
-          <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
+          <OshiPhoto oshi={oshi} />
         </View>
         {/* ファンサ文字 */}
         <View style={{ position: 'absolute', top: D * 0.06, left: 0, right: 0, alignItems: 'center' }}>
@@ -385,7 +416,7 @@ function StickerSheet({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w:
           <Image source={cut} style={{ flex: 1 }} contentFit="contain" />
         ) : (
           <View style={{ flex: 1, borderRadius: sw, borderWidth: sw * 0.025, borderColor: '#FFFFFF', overflow: 'hidden' }}>
-            <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
+            <OshiPhoto oshi={oshi} />
           </View>
         )}
       </View>

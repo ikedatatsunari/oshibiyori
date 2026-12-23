@@ -9,6 +9,7 @@ import { tone } from '@/components/gacha/items';
 import { CHARA_IMAGES } from '@/lib/chara';
 import type { GachaItem } from '@/lib/gacha/catalog';
 import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
+import { noPhotoSrc } from '@/lib/oshi-photo';
 import { TEXT3D, type Text3DKey } from '@/lib/text3d';
 import type { Oshi } from '@/lib/types';
 
@@ -18,7 +19,8 @@ import { aspectOf, coverUV, glossyPrint, metalMaterial, radialTex, roundedRectSh
 export type Oshi3D = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
 
 export const oshiColor3D = (o?: Oshi3D) => o?.colors[0] ?? '#1E9BFF';
-export const photoSrc3D = (o?: Oshi3D): Src => o?.photoUri ?? CHARA_IMAGES.ryusei_upper;
+/** 推しの写真。写真のない推し（龍青以外）は推しの色の板（ほかの人の写真は出さない） */
+export const photoSrc3D = (o?: Oshi3D): Src => o?.photoUri ?? noPhotoSrc(o) ?? CHARA_IMAGES.ryusei_upper;
 /** 切り抜き（あれば）。龍青はちびキャラ */
 export const cutoutSrc3D = (o?: Oshi3D, sticker = false): Src | undefined => {
   if (o?.cutoutUri) return o.cutoutUri;

@@ -8,7 +8,7 @@ import type { GachaItem } from '@/lib/gacha/catalog';
 import { bdayNameLayout } from '@/lib/gacha/text-fit';
 import { useStore } from '@/lib/store';
 
-import { cutoutSource, GACHA_IMAGES, oshiMain, OutlinedText, photoSource, RarityTag, tone, type GachaOshi } from './items';
+import { cutoutSource, GACHA_IMAGES, oshiMain, OshiPhoto, OutlinedText, RarityTag, tone, type GachaOshi } from './items';
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -152,7 +152,7 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
             <Image source={cut} style={{ width: '92%', height: '96%' }} contentFit="contain" contentPosition="bottom" />
           ) : (
             <View style={{ width: w * 0.62, height: w * 0.62, borderRadius: w, overflow: 'hidden', borderWidth: w * 0.015, borderColor: '#FFFFFF', marginBottom: w * 0.04 }}>
-              <Image source={photoSource(oshi)} style={fill} contentFit="cover" />
+              <OshiPhoto oshi={oshi} />
             </View>
           )}
         </View>

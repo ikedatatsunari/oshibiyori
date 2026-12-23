@@ -12,13 +12,14 @@ import { captureRef } from 'react-native-view-shot';
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
-import { Badge, cutoutSource, GACHA_IMAGES, GachaItemView, oshiMain, photoSource, tone, type GachaOshi } from '@/components/gacha/items';
+import { Badge, cutoutSource, GACHA_IMAGES, GachaItemView, NoPhotoCard, oshiMain, photoSource, tone, type GachaOshi } from '@/components/gacha/items';
 import { BirthdayCard } from '@/components/gacha/bday-art';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import type { StageHandle } from '@/components/gacha3d/kit';
 import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
 import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
 import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view';
+import { noPhotoSrc } from '@/lib/oshi-photo';
 import { deleteFileQuietly } from '@/lib/photos';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
@@ -68,6 +69,10 @@ export default function AltarScreen() {
   // 写し直すのは、飾っている誕生日カード・推しの写真・名前・色・誕生日が変わったときだけ（中身の文字列で比べる）
   const birthday = data.anniversaries.find((a) => a.oshiId === oshiId && a.kind === 'birthday')?.date;
   const bdayKey = bdayCaptureKey(oshi, birthday, altar);
+  // 写真のない推しは、2Dと同じ「推しの色と頭文字」のカードを画像にして3Dの写真の代わりにする（写すまでは色の板）
+  const [noPhotoFace, setNoPhotoFace] = useState<{ key: string; uri: string } | null>(null);
+  const faceKey = noPhotoSrc(oshi) && oshi ? `${oshi.id}|${oshi.name}|${oshi.colors[0] ?? ''}` : '';
+  const oshi3D = oshi && faceKey && noPhotoFace?.key === faceKey ? { ...oshi, photoUri: noPhotoFace.uri } : oshi;
 
   const setAltar = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
   const save = async () => {
@@ -104,7 +109,7 @@ export default function AltarScreen() {
           <Load3DBoundary key={tab} onFail={v3.fail}>
             <Suspense fallback={<Loading3D h={W * 1.15} />}>
               {tab === 'altar' ? (
-                <Altar3DView ids={view.ids} oshi={oshi} bg={view.bg} faces={faces} height={W * 1.15} onFail={v3.fail} onReady={v3.ready} handle={stage} />
+                <Altar3DView ids={view.ids} oshi={oshi3D} bg={view.bg} faces={faces} height={W * 1.15} onFail={v3.fail} onReady={v3.ready} handle={stage} />
               ) : (
                 <Bag3DView
                   height={W * 1.1}
@@ -117,7 +122,7 @@ export default function AltarScreen() {
                   oshiKey={oshiId}
                   points={layout.points}
                   badgeD={badgeFrac(layout.shape, layout.size)}
-                  badges={layout.points.map((_, i) => (view.badges[i] ? { src: oshi?.photoUri ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null))}
+                  badges={layout.points.map((_, i) => (view.badges[i] ? { src: oshi3D?.photoUri ?? noPhotoSrc(oshi3D) ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null))}
                   onFail={v3.fail}
                   onReady={v3.ready}
                   handle={stage}
@@ -136,6 +141,7 @@ export default function AltarScreen() {
         {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す。
             写すのは3Dを表示しているときだけ（2D表示・平面になった端末では写さない） */}
         {v3.state !== 'checking' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsReady && focused && v3.on} onDone={setFaces} /> : null}
+        {v3.on && faceKey && oshi ? <NoPhotoFace capKey={faceKey} oshi={oshi} onDone={setNoPhotoFace} /> : null}
 
         {tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -223,6 +229,40 @@ async function preload(oshi?: GachaOshi) {
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/**
+ * 写真のない推しの「推しの色と頭文字」のカードを画像にする（3Dの写真の代わり）。
+ * 推し・名前・色が変わったら写し直し、前の画像と、この部品が消えるときの画像は消す。写せなければ色の板のまま。
+ */
+function NoPhotoFace({ capKey, oshi, onDone }: { capKey: string; oshi: GachaOshi; onDone: (f: { key: string; uri: string } | null) => void }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    let live = true;
+    let uri: string | null = null;
+    (async () => {
+      await nextFrame();
+      await nextFrame();
+      if (!live || !ref.current) return;
+      uri = await captureRef(ref.current, { format: 'png', quality: 1, result: 'tmpfile', width: 512, height: 512 }).catch(() => null);
+      if (!live) return;
+      if (uri) onDone({ key: capKey, uri });
+    })();
+    return () => {
+      live = false;
+      onDone(null);
+      // 3Dが次の画像（または色の板）に替えてから消す
+      const old = uri;
+      if (old) setTimeout(() => deleteFileQuietly(old), 3000);
+    };
+  }, [capKey, onDone]);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: -4000, top: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View ref={ref} collapsable={false} style={{ width: 256, height: 256 }}>
+        <NoPhotoCard oshi={oshi} size={256} />
+      </View>
+    </View>
+  );
+}
 
 /**
  * 誕生日カードの絵を画像にする（画面の外で2Dのカードを描いて写す）。

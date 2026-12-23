@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { useReduceMotion } from '@/components/decor-art';
+import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 
 import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
 
@@ -53,11 +54,33 @@ export function retainOshiTextures(key: string, srcs: (Src | undefined)[]) {
 // 品質管理の確認用（ブラウザ版だけ）: いま持っているテクスチャの数
 if (Platform.OS === 'web') (globalThis as { __gacha3dTextures?: () => number }).__gacha3dTextures = () => texCache.size;
 
+/** 写真のない推しの代わりの板（推しの色のななめのグラデーション）。noPhotoSrc の印から作る */
+function colorTexture(hex: string): THREE.Texture {
+  const base = new THREE.Color(hex);
+  const light = base.clone().lerp(new THREE.Color('#FFFFFF'), 0.45);
+  const dark = base.clone().lerp(new THREE.Color('#000000'), 0.3);
+  const n = 32;
+  const data = new Uint8Array(n * n * 4);
+  const k = new THREE.Color();
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const t = (x + (n - 1 - y)) / (2 * (n - 1));
+      if (t < 0.5) k.copy(light).lerp(base, t * 2);
+      else k.copy(base).lerp(dark, (t - 0.5) * 2);
+      data.set([k.r * 255, k.g * 255, k.b * 255, 255], (y * n + x) * 4);
+    }
+  const tex = new THREE.DataTexture(data, n, n);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** 画像のテクスチャ（Suspense で待つ。同じ画像は1回だけ読む） */
 export function useTex(src: Src) {
   let p = texCache.get(src);
   if (!p) {
-    p = loadTexture(src);
+    p = typeof src === 'string' && src.startsWith(NO_PHOTO_PREFIX) ? Promise.resolve(colorTexture(src.slice(NO_PHOTO_PREFIX.length))) : loadTexture(src);
     texCache.set(src, p);
   }
   return use(p);
