@@ -52,7 +52,7 @@ export default function ExchangeScreen() {
   );
   // 誕生日ガチャのグッズは、その推しの誕生日のあいだ、その推しにだけ交換できる
   const yearlyAnnivs = useMemo(
-    () => data.anniversaries.filter((a) => a.kind !== 'birthday' && a.repeatYearly && !a.milestone).map((a) => ({ oshiId: a.oshiId, date: a.date })),
+    () => data.anniversaries.filter((a) => a.kind !== 'birthday' && a.repeatYearly && !a.milestone).map((a) => ({ oshiId: a.oshiId, date: a.date, dateSetAt: a.dateSetAt })),
     [data.anniversaries],
   );
   const list = exchangeable(activeBanners(today, birthdays, undefined, yearlyAnnivs), oshiId);

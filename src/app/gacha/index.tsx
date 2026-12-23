@@ -77,7 +77,7 @@ export default function GachaScreen() {
   );
   // 記念日ガチャ（誕生日以外の毎年の記念日の当日）
   const yearlyAnnivs = useMemo(
-    () => data.anniversaries.filter((a) => a.kind !== 'birthday' && a.repeatYearly && !a.milestone && data.oshis.some((o) => o.id === a.oshiId)).map((a) => ({ oshiId: a.oshiId, date: a.date })),
+    () => data.anniversaries.filter((a) => a.kind !== 'birthday' && a.repeatYearly && !a.milestone && data.oshis.some((o) => o.id === a.oshiId)).map((a) => ({ oshiId: a.oshiId, date: a.date, dateSetAt: a.dateSetAt })),
     [data.anniversaries, data.oshis],
   );
   const banners = activeBanners(today, birthdays, undefined, yearlyAnnivs);

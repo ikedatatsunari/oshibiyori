@@ -408,3 +408,49 @@ test('記念日: 以前にUR確定でURをもらった人のデータはその�
   assert.equal(ownedFor(r.state, 'a')['frame-aurora'], 1);
   assert.equal(r.state.annivDate, '2026-12-20');
 });
+
+test('無料ガチャ: 時計を戻しても、同じ日・前の日ではもう引けない（次の日からまた引ける）', async () => {
+  const { canFree } = await import('../src/lib/gacha/engine.ts');
+  const s = { ...newGachaState(), freeDate: '2027-03-10' };
+  assert.equal(canFree(s, '2027-03-10'), false);
+  assert.equal(canFree(s, '2027-03-09'), false);
+  assert.equal(canFree(s, '2026-12-31'), false);
+  assert.equal(canFree(s, '2027-03-11'), true);
+  assert.equal(canFree(newGachaState(), '2027-03-10'), true);
+});
+
+test('記念日ガチャ: 記念日を追加・日付変更してから7日間は開かない（8日目の当日なら開く）', () => {
+  const opened = (today: string, dateSetAt?: string) =>
+    activeBanners(today, [], GACHA_SERIES, [{ oshiId: 'a', date: '2020-08-10', dateSetAt }]).some((b) => b.series.id === 'anniv');
+  // 当日に日付を入れた・6日前に入れた → 開かない
+  assert.equal(opened('2027-08-10', '2027-08-10'), false);
+  assert.equal(opened('2027-08-10', '2027-08-04'), false);
+  // 7日前に入れた → 開く。昔からある記念日（dateSetAt なし）も開く
+  assert.equal(opened('2027-08-10', '2027-08-03'), true);
+  assert.equal(opened('2027-08-10'), true);
+  // 前の年に入れた記念日は開く
+  assert.equal(opened('2027-08-10', '2026-12-01'), true);
+});
+
+test('記念日カードの文字: 記念日の名前と「◯周年」（今日の記念日を優先、年なしは名前だけ）', async () => {
+  const { annivLabel } = await import('../src/lib/gacha/anniv-label.ts');
+  const base = { oshiId: 'a', repeatYearly: true };
+  const anns = [
+    { ...base, kind: 'event', title: '初ライブ', date: '2022-05-05' },
+    { ...base, kind: 'oshi-start', title: '推し始めた日', date: '2023-08-10' },
+    { ...base, kind: 'birthday', title: '誕生日', date: '2000-01-01' },
+    { ...base, oshiId: 'b', kind: 'debut', title: 'デビュー', date: '2010-01-01' },
+  ];
+  // 今日の記念日（推し始めた日）→ 3周年
+  assert.equal(annivLabel(anns, 'a', '2026-08-10'), '推し始めた日 3周年');
+  // 今日の記念日（初ライブ）が優先される
+  assert.equal(annivLabel(anns, 'a', '2026-05-05'), '初ライブ 4周年');
+  // 当日でなければ推し始めた日。まだ迎えていない年は数えない
+  assert.equal(annivLabel(anns, 'a', '2026-08-09'), '推し始めた日 2周年');
+  // 年なし・まだ1年たっていない → 名前だけ
+  assert.equal(annivLabel([{ ...base, kind: 'event', title: '出会った日', date: '2000-04-01', noYear: true }], 'a', '2026-04-01'), '出会った日');
+  assert.equal(annivLabel([{ ...base, kind: 'oshi-start', title: '推し始めた日', date: '2026-04-01' }], 'a', '2026-04-01'), '推し始めた日');
+  // 誕生日だけ・ほかの推し → なし
+  assert.equal(annivLabel(anns, 'c', '2026-08-10'), undefined);
+  assert.equal(annivLabel([anns[2]], 'a', '2026-01-01'), undefined);
+});

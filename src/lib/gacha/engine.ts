@@ -485,7 +485,7 @@ export type Banner = {
 };
 
 /** 推しの誕生日（YYYY-MM-DD。年は使わない） */
-export type OshiBirthday = { oshiId: string; date: string };
+export type OshiBirthday = { oshiId: string; date: string; /** 追加・日付変更した日（記念日ガチャは7日間開かない） */ dateSetAt?: string };
 
 function ymdAdd(ymd: string, n: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -511,6 +511,8 @@ export function activeBanners(today: string, birthdays: OshiBirthday[] = [], ser
       const seen = new Set<string>();
       for (const a of anniversaries) {
         if (!isYMD(a.date) || seen.has(a.oshiId) || birthdayIn(y, a.date) !== today) continue;
+        // 記念日を追加・日付変更した日から7日間は開かない（記念日チケットと同じ。日付を今日に変えて開くのを防ぐ）
+        if (isYMD(a.dateSetAt) && daysBetween(a.dateSetAt, today) < ANNIV_COOLDOWN_DAYS) continue;
         out.push({ series: sr, oshiId: a.oshiId, until: today });
         seen.add(a.oshiId);
       }
@@ -651,7 +653,8 @@ export type PullOptions = {
 };
 
 export function canFree(s: GachaState, today: string): boolean {
-  return s.freeDate !== today;
+  // 同じ日、または前に無料で引いた日より前の日付（端末の時計を戻したとき）は無料にしない（ログインボーナス・パスと同じ）
+  return !s.freeDate || today > s.freeDate;
 }
 
 /* ───────── 記念日特典（チケット10枚）のルール（2026-12-19 ユーザー決定） ─────────
