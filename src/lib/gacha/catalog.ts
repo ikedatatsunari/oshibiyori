@@ -168,7 +168,7 @@ export function seriesPool(series: GachaSeries): GachaItem[] {
   return series.withBase ? [...GACHA_ITEMS, ...own] : own;
 }
 
-/** 祭壇の背景。dia=0 は最初から使える。値段は案（ユーザー確認待ち） */
+/** 祭壇の背景。dia=0 は最初から使える。値段は 2026-12-23 決定（品質管理の案） */
 export const ALTAR_BGS: { id: string; name: string; dia: number }[] = [
   { id: 'wood', name: '木の棚', dia: 0 },
   { id: 'night', name: '星空ステージ', dia: 500 },

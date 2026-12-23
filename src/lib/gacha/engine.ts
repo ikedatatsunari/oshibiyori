@@ -382,9 +382,9 @@ function giveItem(s: GachaState, oshiId: string | undefined, id: string): GachaS
 
 /* ───────── かけら・交換所 ───────── */
 
-/** ダブり1枚でもらえるかけら（R / SR / SSR / UR）。値は案（ユーザー確認待ち） */
+/** ダブり1枚でもらえるかけら（R / SR / SSR / UR）。2026-12-23 決定（品質管理の案） */
 export const SHARD_GAIN: Record<GachaRarity, number> = { 0: 1, 1: 3, 2: 10, 3: 40 };
-/** 交換所で1つもらうのに使うかけら（R / SR / SSR / UR）。値は案（ユーザー確認待ち） */
+/** 交換所で1つもらうのに使うかけら（R / SR / SSR / UR）。2026-12-23 決定（品質管理の案） */
 export const SHARD_COST: Record<GachaRarity, number> = { 0: 10, 1: 30, 2: 100, 3: 300 };
 
 export type ExchangeError = 'not-exchangeable' | 'no-shards';
@@ -402,7 +402,7 @@ export function exchangeItem(s: GachaState, itemId: string, oshiId: string, allo
 
 /* ───────── ダイヤで直接買う ───────── */
 
-/** ふち色違いトレカの値段（ダイヤ）。品質管理のおすすめ💎200（ユーザー確認待ち。元の案は💎300） */
+/** ふち色違いトレカの値段（ダイヤ）。2026-12-23 決定（品質管理の案。元の案は💎300） */
 export const SHOP_ITEM_DIA = 200;
 
 /** まとめ買いのセット。足りない色だけを、1枚ずつ（SHOP_ITEM_DIA）とセット価格の安いほうで買う */
