@@ -52,7 +52,7 @@ export const GACHA_TYPE_LABELS: Record<GachaType, string> = {
   cheki: 'チェキ',
   uchiwa: 'うちわ',
   sticker: 'デコシール',
-  bday: 'バースデーカード',
+  bday: 'お祝いカード',
 };
 
 /**
