@@ -537,9 +537,10 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
   if (current == null) return b;
   const c = normalizeGachaState(current);
   const key = (p: PurchaseRecord) => p.tx ?? `${p.at}|${p.sku}`;
-  const inBackup = new Set((b.purchases ?? []).map(key));
-  // 交換所・ショップで使った回数も見る（交換してから古いバックアップを戻して、かけら・ダイヤを取り戻すのを防ぐ）
-  const deviceAhead = c.total > b.total || (c.actions ?? 0) > (b.actions ?? 0) || (c.purchases ?? []).some((p) => !inBackup.has(key(p)));
+  // 交換所・ショップで使った回数も見る（交換してから古いバックアップを戻して、かけら・ダイヤを取り戻すのを防ぐ）。
+  // この端末だけの購入があるだけでは端末を土台にしない（新しい端末で先に買ってから戻すと、バックアップの
+  // チケット・かけら・無償ダイヤが消えるため）。端末だけの購入のダイヤは下で足す
+  const deviceAhead = c.total > b.total || (c.actions ?? 0) > (b.actions ?? 0);
   const base = deviceAhead ? c : b;
   const other = deviceAhead ? b : c;
   // 土台にない購入（相手側だけにある購入）のダイヤと履歴を足す
