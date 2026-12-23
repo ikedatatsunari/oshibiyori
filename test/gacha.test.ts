@@ -98,10 +98,12 @@ test('pity: 10th single pull without SSR is SSR or better', () => {
   assert.equal(r.state.pity, 0);
 });
 
-test('anniversary: first pull of the day is UR, tickets once a day', () => {
+test('anniversary: no UR guarantee any more (2026-12-23), tickets once a day', () => {
   const s = newGachaState();
+  // 以前の版の印（anniversary: true）を渡しても、UR確定にはならない
   const r = ok(pull(s, 1, { today: '2027-07-07', anniversary: true, rng: () => 0 }));
-  assert.equal(r.results[0].item.rarity, 3);
+  assert.equal(r.results[0].item.rarity, 0);
+  assert.equal(r.state.annivDate, undefined);
   const r2 = ok(pull({ ...r.state, tickets: 5 }, 1, { today: '2027-07-07', anniversary: true, rng: () => 0 }));
   assert.equal(r2.results[0].item.rarity, 0);
   const c = claimAnnivTickets(s, '2027-07-07', true);
@@ -203,7 +205,7 @@ test('提供割合: 確定枠の割合も出せて、抽選と同じ計算にな
   assert.deepEqual(ssr.map((r) => r.label), ['SSR', 'UR']);
   assert.deepEqual(ssr.map((r) => formatRate(r.rate)), ['80%', '20%']);
   assert.ok(Math.abs(ssr.flatMap((r) => r.items).reduce((a, x) => a + x.rate, 0) - 100) < 1e-9);
-  // 記念日のUR確定の枠: UR 100%、UR5種で各20%
+  // UR だけの割合（以前の記念日のUR確定の枠。計算の確かめとして残す）: UR 100%、UR5種で各20%
   const ur = oddsTable(GACHA_ITEMS, 3);
   assert.deepEqual(ur.map((r) => formatRate(r.rate)), ['100%']);
   assert.equal(ur[0].items.length, 5);

@@ -361,3 +361,50 @@ test('推し活パス: 端末の時計を戻しても、毎日分を二度受け
   const later = grantPurchase({ ...next, passUntil: '2026-12-20' }, pass.sku, '2027-01-05', '2027-01-05T01:00:00Z', 'tx2');
   assert.equal(later.passClaimed, '2027-01-05');
 });
+
+test('記念日: UR確定の配布はやめ、記念日の当日だけ「記念日ガチャ」が開き、URのアニバーサリーカードが景品になる', async () => {
+  const { ANNIV_ITEMS } = await import('../src/lib/gacha/catalog.ts');
+  const ann = [{ oshiId: 'a', date: '2020-08-10' }, { oshiId: 'b', date: '2019-02-29' }];
+  // 当日だけ（前の日・次の日は出ない）
+  assert.deepEqual(activeBanners('2027-08-10', [], GACHA_SERIES, ann).map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['anniv', 'a', '2027-08-10']]);
+  assert.equal(activeBanners('2027-08-09', [], GACHA_SERIES, ann).length, 1);
+  assert.equal(activeBanners('2027-08-11', [], GACHA_SERIES, ann).length, 1);
+  // 2/29 の記念日は、うるう年でない年は 2/28
+  assert.equal(activeBanners('2027-02-28', [], GACHA_SERIES, ann).some((b) => b.series.id === 'anniv' && b.oshiId === 'b'), true);
+  // 誕生日ガチャと同じ日なら、誕生日 → 記念日の順
+  const both = activeBanners('2027-08-10', [{ oshiId: 'a', date: '2000-08-08' }], GACHA_SERIES, ann);
+  assert.deepEqual(both.map((b) => b.series.id), ['vol1', 'bday', 'anniv']);
+  // 景品: 第1弾＋アニバーサリーカード（UR）。提供割合ではURが6種に
+  const banner = activeBanners('2027-08-10', [], GACHA_SERIES, ann).find((b) => b.series.id === 'anniv')!;
+  const pool = seriesPool(banner.series);
+  assert.equal(pool.length, GACHA_ITEMS.length + ANNIV_ITEMS.length);
+  assert.equal(ANNIV_ITEMS[0].rarity, 3);
+  const { oddsTable } = await import('../src/lib/gacha/engine.ts');
+  const ur = oddsTable(pool).find((r) => r.label === 'UR')!;
+  assert.equal(ur.items.length, 6);
+  assert.ok(Math.abs(ur.rate - 3) < 1e-9);
+  // 確定はない: いちばん低い乱数ならR
+  const low = pull({ ...newGachaState(), tickets: 1 }, 1, { today: '2027-08-10', anniversary: true, rng: () => 0, pool, oshiId: 'a' });
+  assert.ok(!isErr(low));
+  assert.equal(low.results[0].item.rarity, 0);
+  // URが出ればアニバーサリーカードもありうる（URの最後）
+  const hi = pull({ ...newGachaState(), tickets: 1 }, 1, { today: '2027-08-10', rng: seq([0.99, 0.99]), pool, oshiId: 'a' });
+  assert.ok(!isErr(hi));
+  assert.equal(hi.results[0].item.id, 'anniv-card');
+  // 交換所: 記念日の当日、その推しにだけ
+  assert.ok(exchangeable([banner], 'a').some((i) => i.id === 'anniv-card'));
+  assert.ok(!exchangeable([banner], 'b').some((i) => i.id === 'anniv-card'));
+  assert.ok(!exchangeable(activeBanners('2027-08-11', [], GACHA_SERIES, ann), 'a').some((i) => i.id === 'anniv-card'));
+});
+
+test('記念日: 以前にUR確定でURをもらった人のデータはそのまま（URも使った日の記録も消えない）', () => {
+  const old = { tickets: 0, owned: { 'frame-aurora': 1 }, pity: 0, total: 1, annivDate: '2026-12-20', annivUsed: { x: '2026-12-20' }, annivDays: ['2026-12-20'], paid: 0, free: 0 };
+  const s = assignLegacyOwned(old, 'a');
+  assert.equal(ownedFor(s, 'a')['frame-aurora'], 1);
+  assert.equal(s.annivDate, '2026-12-20');
+  assert.deepEqual(s.annivDays, ['2026-12-20']);
+  const r = pull({ ...s, tickets: 1 }, 1, { today: '2026-12-21', rng: () => 0, oshiId: 'a' });
+  assert.ok(!isErr(r));
+  assert.equal(ownedFor(r.state, 'a')['frame-aurora'], 1);
+  assert.equal(r.state.annivDate, '2026-12-20');
+});

@@ -1,4 +1,4 @@
-// お誕生日ガチャのカード（リボンのふち・ろうそく・ケーキに、推しの名前と誕生日）。
+// お誕生日ガチャ・記念日ガチャのカード（リボンのふち・ろうそく・ケーキに、推しの名前と誕生日）。
 // 画像ファイルを使わずコードで描く。見た目はこのファイルと BDAY_LOOK だけで決まるので、絵柄を差し替えるときはここを直す
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -131,7 +131,10 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
   const h = w * 1.4;
   const look = BDAY_LOOK[item.rarity];
   const c = oshiMain(oshi);
-  const date = useBirthday(oshi?.id);
+  // 記念日ガチャのカード（text: 'anniversary'）は「HAPPY ANNIVERSARY」。どの記念日かはカードでは決まらないので日付は出さない
+  const anniv = item.text === 'anniversary';
+  const bday = useBirthday(oshi?.id);
+  const date = anniv ? undefined : bday;
   const pad = w * 0.06;
   const cut = cutoutSource(oshi);
   const dark = item.rarity === 3;
@@ -187,7 +190,7 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
         {/* 名前と誕生日の帯 */}
         <LinearGradient colors={look.ribbon} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: -2, right: -2, bottom: h * 0.035, paddingVertical: w * 0.02, alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: look.edge }}>
           <Text style={{ fontFamily: 'MochiyPopOne', fontSize: w * 0.045, color: look.edge, letterSpacing: 1 }} numberOfLines={1}>
-            HAPPY BIRTHDAY{date ? `  ${date}` : ''}
+            {anniv ? 'HAPPY ANNIVERSARY' : 'HAPPY BIRTHDAY'}{date ? `  ${date}` : ''}
           </Text>
           {/* 長い名前は2行に。ふち取りも文字の大きさに合わせる */}
           {nameLines.map((line, i) => (

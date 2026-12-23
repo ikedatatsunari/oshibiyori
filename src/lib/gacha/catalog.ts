@@ -57,9 +57,9 @@ export const GACHA_TYPE_LABELS: Record<GachaType, string> = {
 
 /**
  * 弾（シリーズ）の種類。
- * regular=常設 / limited=期間限定 / birthday=推しの誕生日 / revival=復刻 / shop=ダイヤで直接買う（ガチャには出ない）
+ * regular=常設 / limited=期間限定 / birthday=推しの誕生日 / anniversary=推しの記念日（当日だけ）/ revival=復刻 / shop=ダイヤで直接買う（ガチャには出ない）
  */
-export type SeriesKind = 'regular' | 'limited' | 'birthday' | 'revival' | 'shop';
+export type SeriesKind = 'regular' | 'limited' | 'birthday' | 'anniversary' | 'revival' | 'shop';
 
 export type GachaSeries = {
   id: string;
@@ -92,6 +92,15 @@ export const GACHA_SERIES: GachaSeries[] = [
     sub: '誕生日から7日間だけ。お祝いグッズ4種＋第1弾',
     featured: 'bday-stage',
     birthdayDays: 7,
+    withBase: true,
+  },
+  {
+    // 2026-12-23: 記念日の「UR確定」の配布をやめ、記念日のURはこのガチャの景品にした（オーナーの決定）
+    id: 'anniv',
+    kind: 'anniversary',
+    title: '記念日ガチャ',
+    sub: '記念日の当日だけ。アニバーサリーカード（UR）＋第1弾',
+    featured: 'anniv-card',
     withBase: true,
   },
   { id: 'shop', kind: 'shop', title: 'ショップ限定', sub: 'ダイヤで直接買えるグッズ', featured: 'shop-frame-pearl' },
@@ -135,6 +144,9 @@ export const BDAY_ITEMS: GachaItem[] = [
   { id: 'bday-stage', series: 'bday', type: 'bday', rarity: 3, name: 'バースデーステージカード' },
 ];
 
+/** 記念日ガチャのカード（URだけ。絵は bday-art.tsx の記念日版） */
+export const ANNIV_ITEMS: GachaItem[] = [{ id: 'anniv-card', series: 'anniv', type: 'bday', rarity: 3, name: 'アニバーサリーカード', text: 'anniversary' }];
+
 /** ダイヤで直接買える、トレカのふちの色違い（確率なし。推しごとに持つ） */
 export const SHOP_ITEMS: GachaItem[] = [
   { id: 'shop-frame-pearl', series: 'shop', type: 'frame', rarity: 1, name: 'パールふちトレカ', pattern: 'basic', tint: ['#FFFFFF', '#F3EEF8', '#D9D2E6', '#FFFFFF', '#E8E2F0'] },
@@ -145,7 +157,7 @@ export const SHOP_ITEMS: GachaItem[] = [
 ];
 
 /** 図鑑・所持・飾るときに使う、すべてのアイテム（ガチャに出ないショップのものも含む） */
-export const ALL_ITEMS: GachaItem[] = [...GACHA_ITEMS, ...BDAY_ITEMS, ...SHOP_ITEMS];
+export const ALL_ITEMS: GachaItem[] = [...GACHA_ITEMS, ...BDAY_ITEMS, ...ANNIV_ITEMS, ...SHOP_ITEMS];
 
 export function gachaItemById(id: string | undefined): GachaItem | undefined {
   return id ? ALL_ITEMS.find((i) => i.id === id) : undefined;

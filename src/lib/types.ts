@@ -191,7 +191,7 @@ export type Anniversary = {
   sourceId?: string;
   /** 生まれ年が不明（年齢・周年を出さない） */
   noYear?: boolean;
-  /** 追加した日・日付（またはくり返し）を変えた日（YYYY-MM-DD）。ガチャの記念日特典は、この日から7日間は対象外 */
+  /** 追加した日・日付（またはくり返し）を変えた日（YYYY-MM-DD）。ガチャの記念日チケットは、この日から7日間は対象外 */
   dateSetAt?: string;
 };
 

@@ -21,7 +21,6 @@ import {
   activeBanners,
   AD_REWARD,
   adsLeft,
-  annivBonusAvailable,
   annivBonusDay,
   annivNoBonusReason,
   claimAnnivTickets,
@@ -76,7 +75,12 @@ export default function GachaScreen() {
     () => data.anniversaries.filter((a) => a.kind === 'birthday' && a.repeatYearly && !a.milestone && data.oshis.some((o) => o.id === a.oshiId)).map((a) => ({ oshiId: a.oshiId, date: a.date })),
     [data.anniversaries, data.oshis],
   );
-  const banners = activeBanners(today, birthdays);
+  // 記念日ガチャ（誕生日以外の毎年の記念日の当日）
+  const yearlyAnnivs = useMemo(
+    () => data.anniversaries.filter((a) => a.kind !== 'birthday' && a.repeatYearly && !a.milestone && data.oshis.some((o) => o.id === a.oshiId)).map((a) => ({ oshiId: a.oshiId, date: a.date })),
+    [data.anniversaries, data.oshis],
+  );
+  const banners = activeBanners(today, birthdays, undefined, yearlyAnnivs);
   const [bannerKey, setBannerKey] = useState<string | null>(null);
   const keyOf = (b: (typeof banners)[number]) => `${b.series.id}:${b.oshiId ?? ''}`;
   const banner = banners.find((b) => keyOf(b) === bannerKey) ?? banners[0];
@@ -86,7 +90,7 @@ export default function GachaScreen() {
   // 推しがいないときは、交換所・祭壇と同じく龍青のものにする（図鑑が分かれないように）
   const pullOshiId = bannerOshi?.id ?? 'ryusei';
   // 記念日の案内は第1弾の画面に出す（誕生日ガチャの画面ではその案内を優先）
-  const isAnniv = isAnnivDay && banner.series.kind !== 'birthday';
+  const isAnniv = isAnnivDay && banner.series.kind !== 'birthday' && banner.series.kind !== 'anniversary';
   const [results, setResults] = useState<PullResult[] | null>(null);
   const [lastShards, setLastShards] = useState<{ dupes: number; shards: number } | null>(null);
   const [run, setRun] = useState(0);
@@ -131,7 +135,6 @@ export default function GachaScreen() {
       return n ? { ...d, gacha: n } : d;
     });
   };
-  const urBonus = annivBonusAvailable(g, today, isBonus);
   const annivTickets = isBonus && g.annivTicketDate !== today;
   const { have, all: total } = collectionProgress(g, pool, pullOshiId);
 
@@ -156,7 +159,7 @@ export default function GachaScreen() {
       const b = annivBonusDay(base, day, annivCands);
       if (b.day && b.id) base = startAnnivDay(base, day, b.id);
       base = claimAnnivTickets(base, day, b.day) ?? base;
-      const r = pull(base, count, { today: day, anniversary: b.day, oshiId: pullOshiId, pool });
+      const r = pull(base, count, { today: day, oshiId: pullOshiId, pool });
       out = r;
       return r === 'no-tickets' ? d : { ...d, gacha: r.state };
     });
@@ -219,7 +222,7 @@ export default function GachaScreen() {
               return (
                 <Pressable key={keyOf(b)} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setBannerKey(keyOf(b))} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? '#FFFFFF' : '#FFFFFF1A', borderWidth: 1, borderColor: on ? '#FFFFFF' : '#FFFFFF33' }}>
                   <Text style={{ color: on ? '#0A1633' : '#FFFFFFCC', fontWeight: '800', fontSize: 13 }} numberOfLines={1}>
-                    {b.series.kind === 'birthday' && who ? `🎂 ${who}` : b.series.kind === 'regular' ? b.series.title.replace('推し活グッズ ', '') : b.series.title}
+                    {b.series.kind === 'birthday' && who ? `🎂 ${who}` : b.series.kind === 'anniversary' && who ? `💐 ${who}` : b.series.kind === 'regular' ? b.series.title.replace('推し活グッズ ', '') : b.series.title}
                   </Text>
                 </Pressable>
               );
@@ -228,7 +231,7 @@ export default function GachaScreen() {
         ) : null}
 
         {/* 引く推し（誕生日ガチャはその推しに決まっている） */}
-        {banner.series.kind !== 'birthday' && data.oshis.length > 1 ? (
+        {banner.series.kind !== 'birthday' && banner.series.kind !== 'anniversary' && data.oshis.length > 1 ? (
           <View style={{ gap: 6 }}>
             <Text style={{ color: '#BFE3FF', fontSize: 12, fontWeight: '700' }}>だれのグッズを引きますか</Text>
             <OshiChips oshis={data.oshis} value={oshi?.id} onChange={setPickOshi} />
@@ -236,16 +239,18 @@ export default function GachaScreen() {
         ) : null}
 
         {/* イベントバナー */}
-        <LinearGradient colors={isAnniv ? ['#FF7AB6', '#C49CFF', '#6CC4FF'] : banner.series.kind === 'birthday' ? ['#FFB86B', '#FF7AB6', '#C49CFF'] : ['#10306B', '#1E9BFF', '#10306B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
+        <LinearGradient colors={isAnniv || banner.series.kind === 'anniversary' ? ['#FF7AB6', '#C49CFF', '#6CC4FF'] : banner.series.kind === 'birthday' ? ['#FFB86B', '#FF7AB6', '#C49CFF'] : ['#10306B', '#1E9BFF', '#10306B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 1.5 }}>
           <View style={{ borderRadius: 15, backgroundColor: '#050913CC', padding: 12, gap: 2 }}>
             <Text style={{ color: '#BFE3FF', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{isAnniv ? '記念日スペシャル' : banner.until ? `${Number(banner.until.slice(5, 7))}/${Number(banner.until.slice(8, 10))}まで開催` : '開催中'}</Text>
             <Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>
-              {isAnniv ? `今日は${annivOshi?.name ?? '推し'}の${anniv?.anniversary.title ?? '記念日'}` : banner.series.kind === 'birthday' ? `${bannerOshi?.name ?? '推し'}の${banner.series.title}` : banner.series.title}
+              {isAnniv ? `今日は${annivOshi?.name ?? '推し'}の${anniv?.anniversary.title ?? '記念日'}` : banner.series.kind === 'birthday' || banner.series.kind === 'anniversary' ? `${bannerOshi?.name ?? '推し'}の${banner.series.title}` : banner.series.title}
             </Text>
             <Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>
               {isAnniv
                 ? isBonus
-                  ? `${urBonus ? '最初の1回はUR確定' : 'UR確定は使用済み'}${annivTickets ? '・チケット10枚プレゼント' : ''}`
+                  ? annivTickets
+                    ? 'チケット10枚プレゼント（引くと受け取れます）'
+                    : '記念日のチケットは受け取り済み'
                   : NO_BONUS_TEXT[noBonus ?? 'used']
                 : banner.series.sub}
             </Text>
@@ -311,7 +316,7 @@ export default function GachaScreen() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <PullBtn
             title="1回開封"
-            sub={urBonus ? 'UR確定' : free ? '今日は無料' : pay1 === 'ticket' ? '🎫 1' : `💎 ${DIA_ONE}`}
+            sub={free ? '今日は無料' : pay1 === 'ticket' ? '🎫 1' : `💎 ${DIA_ONE}`}
             colors={['#BFE3FF', '#3FB4FF', '#1E6FD9']}
             ink="#05264F"
             badge={free ? 'FREE' : undefined}
@@ -398,12 +403,6 @@ function OddsSheet({ visible, pool, title, onClose }: { visible: boolean; pool: 
           title="SSR以上確定の枠"
           note="10回開封の10枚目（それまでの9枚にSSR以上がないとき）と、SSR以上が9回続けて出なかった次の1回（天井）はこの割合です。"
           floor={2}
-        />
-        <OddsBlock
-          pool={pool}
-          title="記念日のUR確定の枠"
-          note="推しの記念日は、その日の最初の1回がこの割合です（10回開封なら1枚目）。記念日を追加・日付変更した日から7日間は対象外、同じ記念日は1年に1回、特典の日は1か月に2日までです。"
-          floor={3}
         />
       </ScrollView>
     </Sheet>
@@ -498,6 +497,7 @@ function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visibl
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...items].sort((a, b) => a.rarity - b.rarity).map(cell)}</View>
               )}
               {sr.kind === 'birthday' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの誕生日から7日間のガチャで出ます。</Text> : null}
+              {sr.kind === 'anniversary' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの記念日（誕生日以外）の当日だけのガチャで出ます。</Text> : null}
               {sr.kind === 'shop' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>交換所の「ダイヤで買う」で、確率なしで買えます。</Text> : null}
             </View>
           );

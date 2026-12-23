@@ -21,7 +21,7 @@ export type GachaState = {
   pity: number;
   /** 無料の1回を使った日（YYYY-MM-DD） */
   freeDate?: string;
-  /** 記念日のUR確定を使った日 */
+  /** 以前の版で、記念日のUR確定を使った日（2026-12-23 にUR確定をやめたので、読むだけで使わない） */
   annivDate?: string;
   /** 記念日のチケットをもらった日 */
   annivTicketDate?: string;
@@ -500,11 +500,22 @@ function birthdayIn(year: number, date: string): string {
   return `${year}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
 
-/** 今日ひける弾（常設 → 誕生日 → 期間限定・復刻の順） */
-export function activeBanners(today: string, birthdays: OshiBirthday[] = [], series: GachaSeries[] = GACHA_SERIES): Banner[] {
+/** 今日ひける弾（常設 → 誕生日 → 記念日 → 期間限定・復刻の順）。anniversaries は誕生日以外の毎年の記念日 */
+export function activeBanners(today: string, birthdays: OshiBirthday[] = [], series: GachaSeries[] = GACHA_SERIES, anniversaries: OshiBirthday[] = []): Banner[] {
   const out: Banner[] = [];
   for (const sr of series) {
     if (sr.kind === 'shop') continue;
+    if (sr.kind === 'anniversary') {
+      // 記念日の当日だけ（推しごとに1つ）。2/29 の記念日は、うるう年でない年は 2/28
+      const y = Number(today.slice(0, 4));
+      const seen = new Set<string>();
+      for (const a of anniversaries) {
+        if (!isYMD(a.date) || seen.has(a.oshiId) || birthdayIn(y, a.date) !== today) continue;
+        out.push({ series: sr, oshiId: a.oshiId, until: today });
+        seen.add(a.oshiId);
+      }
+      continue;
+    }
     if (sr.kind === 'birthday') {
       const days = sr.birthdayDays ?? 7;
       const seen = new Set<string>();
@@ -529,7 +540,7 @@ export function activeBanners(today: string, birthdays: OshiBirthday[] = [], ser
     const w = sr.windows.find((x) => x.start <= today && today <= x.end);
     if (w) out.push({ series: sr, until: w.end });
   }
-  const order = { regular: 0, birthday: 1, limited: 2, revival: 2, shop: 3 } as const;
+  const order = { regular: 0, birthday: 1, anniversary: 2, limited: 3, revival: 3, shop: 4 } as const;
   return out.sort((a, b) => order[a.series.kind] - order[b.series.kind]);
 }
 
@@ -628,7 +639,10 @@ export type PullPay = 'free' | 'ticket' | 'diamond';
 export type PullOptions = {
   rng?: Rng;
   today: string;
-  /** 今日が推しの記念日なら最初の1回はUR確定 */
+  /**
+   * 以前の版の「記念日の最初の1回はUR確定」の印。2026-12-23 にUR確定の配布をやめた（端末の年を進めると何度ももらえたため）。
+   * 渡されても確定にはしない。記念日のURは「記念日ガチャ」の景品にした
+   */
   anniversary?: boolean;
   /** 引いたアイテムを持たせる推し（なければ推しごとに分けない） */
   oshiId?: string;
@@ -640,7 +654,8 @@ export function canFree(s: GachaState, today: string): boolean {
   return s.freeDate !== today;
 }
 
-/* ───────── 記念日特典のルール（2026-12-19 ユーザー決定） ─────────
+/* ───────── 記念日特典（チケット10枚）のルール（2026-12-19 ユーザー決定） ─────────
+ * ※ 記念日の「UR確定」は 2026-12-23 に配布をやめた（オーナーの決定）。記念日のURは「記念日ガチャ」の景品
  * ・記念日を追加した日・日付を変えた日から7日間は対象外（日付を今日に変えて毎日もらうのを防ぐ）
  * ・同じ記念日は1年（暦年）に1回
  * ・特典がある日は1か月に2日まで（記念日をたくさん登録してもらうのを防ぐ）
@@ -696,9 +711,6 @@ export function startAnnivDay(s: GachaState, today: string, id: string): GachaSt
   return { ...s, annivUsed: { ...(s.annivUsed ?? {}), [id]: today }, annivDays: [today, ...(s.annivDays ?? [])].slice(0, 40) };
 }
 
-export function annivBonusAvailable(s: GachaState, today: string, anniversary: boolean): boolean {
-  return anniversary && s.annivDate !== today;
-}
 
 /** 記念日のチケット（1日1回）。もらえたら新しい state */
 export function claimAnnivTickets(s: GachaState, today: string, anniversary: boolean): GachaState | null {
@@ -735,10 +747,7 @@ export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: G
   const results: PullResult[] = [];
   for (let k = 0; k < count; k++) {
     let floor: GachaRarity = 0;
-    if (annivBonusAvailable(next, opt.today, !!opt.anniversary)) {
-      floor = 3;
-      next.annivDate = opt.today;
-    } else if (next.pity >= PITY_MAX - 1) {
+    if (next.pity >= PITY_MAX - 1) {
       floor = 2;
     } else if (count === 10 && k === count - 1 && !results.some((r) => r.item.rarity >= 2)) {
       floor = 2;

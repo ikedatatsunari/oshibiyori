@@ -51,7 +51,11 @@ export default function ExchangeScreen() {
     [data.anniversaries],
   );
   // 誕生日ガチャのグッズは、その推しの誕生日のあいだ、その推しにだけ交換できる
-  const list = exchangeable(activeBanners(today, birthdays), oshiId);
+  const yearlyAnnivs = useMemo(
+    () => data.anniversaries.filter((a) => a.kind !== 'birthday' && a.repeatYearly && !a.milestone).map((a) => ({ oshiId: a.oshiId, date: a.date })),
+    [data.anniversaries],
+  );
+  const list = exchangeable(activeBanners(today, birthdays, undefined, yearlyAnnivs), oshiId);
   const w = (width - 28 - 8 * 2) / 3;
   const who = oshi?.name ?? '推し';
 
@@ -184,7 +188,7 @@ export default function ExchangeScreen() {
             <View style={{ backgroundColor: '#FFFFFF10', borderRadius: 12, padding: 10, gap: 4 }}>
               <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>同じ推しで同じグッズがダブると、かけらになります</Text>
               <Text style={{ color: '#FFFFFFAA', fontSize: 11, lineHeight: 16 }}>
-                ダブり1枚で R {SHARD_GAIN[0]}・SR {SHARD_GAIN[1]}・SSR {SHARD_GAIN[2]}・UR {SHARD_GAIN[3]}個。ダブったグッズもそのまま残ります（痛バに並びます）。期間限定のグッズは開催中だけ、誕生日のグッズはその推しの誕生日ガチャのあいだだけ交換できます。
+                ダブり1枚で R {SHARD_GAIN[0]}・SR {SHARD_GAIN[1]}・SSR {SHARD_GAIN[2]}・UR {SHARD_GAIN[3]}個。ダブったグッズもそのまま残ります（痛バに並びます）。期間限定のグッズは開催中だけ、誕生日・記念日のグッズはその推しの誕生日ガチャ・記念日ガチャのあいだだけ交換できます。
               </Text>
             </View>
             {([3, 2, 1, 0] as GachaRarity[]).map((r) => {

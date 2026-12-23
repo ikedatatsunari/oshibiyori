@@ -15,7 +15,7 @@ export function charaSeed(today: Date): Pick<AppData, 'oshis' | 'anniversaries' 
     decor: { frame: 'frame-ryusei', effect: 'fx-sparkle' },
   };
   const anniversaries: Anniversary[] = [
-    // どちらも追加した日として記録する（ガチャの記念日特典は追加から7日間は対象外。初回起動ですぐUR確定にならないように）
+    // どちらも追加した日として記録する（ガチャの記念日チケットは追加から7日間は対象外。初回起動ですぐもらえないように）
     { id: `${CHARA.id}-bday`, oshiId: CHARA.id, kind: 'birthday', title: '誕生日', date: `2000-${CHARA.birthday}`, repeatYearly: true, noYear: true, dateSetAt: formatYMD(today) },
     { id: `${CHARA.id}-start`, oshiId: CHARA.id, kind: 'oshi-start', title: '推し始めた日', date: formatYMD(today), repeatYearly: true, dateSetAt: formatYMD(today) },
   ];
