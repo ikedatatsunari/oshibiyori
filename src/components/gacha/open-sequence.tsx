@@ -43,8 +43,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   const reduce = useReduceMotion();
   // 開封の動きは最初の描画で決めたタイマーから呼ぶので、設定は最新の値を ref で読む（設定の読み込みは少し遅れて届く）
   const reduceRef = useRef(reduce);
+  const raysLoop = useRef<Animated.CompositeAnimation | null>(null);
   useEffect(() => {
     reduceRef.current = reduce;
+    // 設定が開封の途中で届いたときも、光の筋はそこで止める
+    if (reduce) raysLoop.current?.stop();
   }, [reduce]);
   const many = results.length > 1;
 
@@ -115,9 +118,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     sfx('charge', 0.6);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     Animated.timing(charge, { toValue: 1, duration: 1400, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
-    // くり返しのアニメは、閉じたら止める（光の筋や背後の光が出ないままのときは、自然には止まらない）
+    // くり返しのアニメは、閉じたら止める（光の筋や背後の光が出ないままのときは、自然には止まらない）。
+    // 「視差効果を減らす」のときは光の筋を回さない（止まった筋のまま）
+    raysLoop.current = reduceRef.current ? null : Animated.loop(Animated.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
     const loops = [
-      Animated.loop(Animated.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true })),
+      ...(raysLoop.current ? [raysLoop.current] : []),
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulse, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),

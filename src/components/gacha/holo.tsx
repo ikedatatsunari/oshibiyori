@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
+import { useReduceMotion } from '@/components/decor-art';
 import type { GachaRarity } from '@/lib/gacha/catalog';
 
 const SFX = {
@@ -74,11 +75,14 @@ const RIM: [string, string, ...string[]] = ['#FF7AB6', '#FFD36B', '#8EF0C4', '#6
  */
 export function UrRim({ w, h, r }: { w: number; h: number; r?: number }) {
   const [spin] = useState(() => new Animated.Value(0));
+  // 「視差効果を減らす」のときは回さない（虹色のふちは止まったまま出す）
+  const reduce = useReduceMotion();
   useEffect(() => {
+    if (reduce) return;
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3600, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [spin]);
+  }, [spin, reduce]);
   const t = Math.max(2, Math.round(w * 0.016));
   const rr = (r ?? w * 0.05) + t;
   const d = Math.hypot(w, h) + t * 2;
@@ -155,9 +159,11 @@ export function HoloCard({
   // 指で触っている間は1、離すと0。ホロと光の帯は触って傾けている間だけ強くする
   const [touch] = useState(() => new Animated.Value(0));
   const loop = useRef<Animated.CompositeAnimation | null>(null);
+  // 「視差効果を減らす」のときは、触っていない間のゆれをしない（指で傾けるのはそのまま）
+  const reduce = useReduceMotion();
 
   const startIdle = () => {
-    if (!idle) return;
+    if (!idle || reduce) return;
     loop.current?.stop();
     loop.current = Animated.loop(
       Animated.sequence([
@@ -175,10 +181,14 @@ export function HoloCard({
   };
 
   useEffect(() => {
+    if (reduce) {
+      tx.setValue(0);
+      ty.setValue(0);
+    }
     startIdle();
     return () => loop.current?.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idle]);
+  }, [idle, reduce]);
 
   const pan = usePanGesture({
     runOnJS: true,
