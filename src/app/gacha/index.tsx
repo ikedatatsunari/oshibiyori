@@ -1,4 +1,5 @@
 // 推しカードガチャ（毎日1回無料・チケット・ダイヤ）
+import { annivLabel } from '@/lib/gacha/anniv-label';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -159,7 +160,9 @@ export default function GachaScreen() {
       const b = annivBonusDay(base, day, annivCands);
       if (b.day && b.id) base = startAnnivDay(base, day, b.id);
       base = claimAnnivTickets(base, day, b.day) ?? base;
-      const r = pull(base, count, { today: day, oshiId: pullOshiId, pool });
+      // 記念日ガチャのカードには、引いた日の記念日の名前と◯周年を残す（あとで見る日で変わらないように）
+      const cardText = banner.series.kind === 'anniversary' ? annivLabel(d.anniversaries, pullOshiId, day) : undefined;
+      const r = pull(base, count, { today: day, oshiId: pullOshiId, pool, cardText });
       out = r;
       return r === 'no-tickets' ? d : { ...d, gacha: r.state };
     });

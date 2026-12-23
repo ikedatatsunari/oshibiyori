@@ -5,9 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text, View } from 'react-native';
 
 import type { GachaItem } from '@/lib/gacha/catalog';
-import { annivLabel } from '@/lib/gacha/anniv-label';
+import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import { bdayNameLayout } from '@/lib/gacha/text-fit';
-import { formatYMD } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 
 import { cutoutSource, GACHA_IMAGES, oshiMain, OshiPhoto, OutlinedText, RarityTag, tone, type GachaOshi } from './items';
@@ -269,7 +268,8 @@ export function AnniversaryCard({ item, oshi, w }: { item: GachaItem; oshi?: Gac
   const h = w * 1.4;
   const c = oshiMain(oshi);
   const { data } = useStore();
-  const label = annivLabel(data.anniversaries, oshi?.id, formatYMD(new Date()));
+  // 当てたときに残した文字（見る日で変わらない）。前の版のカードは記念日の名前だけ
+  const label = annivCardLabel(data.gacha?.annivCardText, data.anniversaries, oshi?.id);
   const pad = w * 0.06;
   const cut = cutoutSource(oshi);
   const name = oshi?.name ?? '水ノ都 龍青';

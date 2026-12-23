@@ -454,3 +454,53 @@ test('記念日カードの文字: 記念日の名前と「◯周年」（今日
   assert.equal(annivLabel(anns, 'c', '2026-08-10'), undefined);
   assert.equal(annivLabel([anns[2]], 'a', '2026-01-01'), undefined);
 });
+
+test('記念日カードの文字: 2/29 の記念日は、うるう年でない年の 2/28 にその記念日として数える', async () => {
+  const { annivLabel } = await import('../src/lib/gacha/anniv-label.ts');
+  const base = { oshiId: 'a', repeatYearly: true };
+  const anns = [
+    { ...base, kind: 'oshi-start', title: '推し始めた日', date: '2024-08-10' },
+    { ...base, kind: 'event', title: '結婚記念日', date: '2020-02-29' },
+  ];
+  assert.equal(annivLabel(anns, 'a', '2027-02-28'), '結婚記念日 7周年');
+  assert.equal(annivLabel(anns, 'a', '2028-02-29'), '結婚記念日 8周年');
+  // うるう年の 2/28 はまだ当日ではない
+  assert.equal(annivLabel(anns, 'a', '2028-02-28'), '推し始めた日 3周年');
+});
+
+test('記念日カードの文字: 当てた日の文字を残し、あとで見る日・2枚目では変わらない（前の版のカードは名前だけ）', async () => {
+  const { annivLabel, annivCardLabel } = await import('../src/lib/gacha/anniv-label.ts');
+  const { ANNIV_ITEMS } = await import('../src/lib/gacha/catalog.ts');
+  const base = { oshiId: 'a', repeatYearly: true };
+  const anns = [
+    { ...base, kind: 'oshi-start', title: '推し始めた日', date: '2023-08-10' },
+    { ...base, kind: 'event', title: '結婚記念日', date: '2020-05-05' },
+  ];
+  const pool = ANNIV_ITEMS;
+  // 結婚記念日に当てる
+  const r = pull({ ...newGachaState(), tickets: 2 }, 1, { today: '2027-05-05', oshiId: 'a', pool, cardText: annivLabel(anns, 'a', '2027-05-05') });
+  assert.ok(typeof r !== 'string');
+  assert.equal(r.state.annivCardText?.a, '結婚記念日 7周年');
+  // 別の日・何年たっても同じ文字
+  assert.equal(annivCardLabel(r.state.annivCardText, anns, 'a'), '結婚記念日 7周年');
+  // 次の年に2枚目（ダブり）を当てても最初の文字のまま
+  const r2 = pull(r.state, 1, { today: '2028-05-05', oshiId: 'a', pool, cardText: annivLabel(anns, 'a', '2028-05-05') });
+  assert.ok(typeof r2 !== 'string');
+  assert.equal(r2.state.annivCardText?.a, '結婚記念日 7周年');
+  // ほかのグッズでは残さない
+  const r3 = pull({ ...newGachaState(), tickets: 1 }, 1, { today: '2027-05-05', oshiId: 'a', cardText: 'x' });
+  assert.ok(typeof r3 !== 'string');
+  assert.equal(r3.state.annivCardText, undefined);
+  // 交換所で交換しても残す
+  const ex = exchangeItem({ ...newGachaState(), shards: 300 }, 'anniv-card', 'a', pool, annivLabel(anns, 'a', '2027-08-10'));
+  assert.ok(typeof ex !== 'string');
+  assert.equal(ex.annivCardText?.a, '推し始めた日 4周年');
+  // 前の版のカード（文字を残していない）: 見る日で変わらない、優先順の記念日の名前だけ
+  assert.equal(annivCardLabel(undefined, anns, 'a'), '推し始めた日');
+  assert.equal(annivCardLabel({ b: 'x' }, anns, 'a'), '推し始めた日');
+  // バックアップから戻しても残る
+  const back = restoreGacha(newGachaState(), r.state);
+  assert.equal(back?.annivCardText?.a, '結婚記念日 7周年');
+  const merged = restoreGacha(ex, r.state);
+  assert.ok(merged?.annivCardText?.a);
+});

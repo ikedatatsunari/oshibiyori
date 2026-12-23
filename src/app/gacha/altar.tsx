@@ -19,8 +19,7 @@ import type { StageHandle } from '@/components/gacha3d/kit';
 import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
 import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
 import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view';
-import { annivLabel } from '@/lib/gacha/anniv-label';
-import { formatYMD } from '@/lib/dates';
+import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import { noPhotoSrc } from '@/lib/oshi-photo';
 import { deleteFileQuietly } from '@/lib/photos';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
@@ -71,7 +70,7 @@ export default function AltarScreen() {
   // 写し直すのは、飾っている誕生日カード・推しの写真・名前・色・誕生日が変わったときだけ（中身の文字列で比べる）
   const birthday = data.anniversaries.find((a) => a.oshiId === oshiId && a.kind === 'birthday')?.date;
   // 記念日カードの文字（記念日の名前・◯周年）が変わったときも写し直す
-  const bdayKey = bdayCaptureKey(oshi, `${birthday ?? ''}|${annivLabel(data.anniversaries, oshiId, formatYMD(new Date())) ?? ''}`, altar);
+  const bdayKey = bdayCaptureKey(oshi, `${birthday ?? ''}|${annivCardLabel(data.gacha?.annivCardText, data.anniversaries, oshiId) ?? ''}`, altar);
   // 写真のない推しは、2Dと同じ「推しの色と頭文字」のカードを画像にして3Dの写真の代わりにする（写すまでは色の板）
   const [noPhotoFace, setNoPhotoFace] = useState<{ key: string; uri: string } | null>(null);
   const faceKey = noPhotoSrc(oshi) && oshi ? `${oshi.id}|${oshi.name}|${oshi.colors[0] ?? ''}` : '';

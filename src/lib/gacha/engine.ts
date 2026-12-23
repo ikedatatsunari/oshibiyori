@@ -55,6 +55,8 @@ export type GachaState = {
   shards?: number;
   /** 推しごとの持っている数（推しID → アイテムID → 数）。owned はすべての推しの合計 */
   oshiOwned?: Record<string, Record<string, number>>;
+  /** 記念日ガチャのカードの文字（推しID → 当てた日の「記念日の名前 ◯周年」）。見る日で変わらないよう当てたときに残す */
+  annivCardText?: Record<string, string>;
   /** 推しごとの祭壇（9枠） */
   oshiAltar?: Record<string, (string | null)[]>;
   /** ダイヤで買った祭壇の背景（すべての推しで使える） */
@@ -392,13 +394,23 @@ export const SHARD_COST: Record<GachaRarity, number> = { 0: 10, 1: 30, 2: 100, 3
 export type ExchangeError = 'not-exchangeable' | 'no-shards';
 
 /** 交換所でアイテムと交換する。allowed は、いま交換できるアイテム（開催中の弾） */
-export function exchangeItem(s: GachaState, itemId: string, oshiId: string, allowed: GachaItem[]): GachaState | ExchangeError {
+/** 記念日ガチャのカードの文字を残す（まだ残していない推しだけ。2枚目以降のダブりでは最初の文字のまま） */
+function keepCardText(s: GachaState, oshiId: string | undefined, itemId: string, text: string | undefined): GachaState {
+  if (!oshiId || !text || itemId !== ANNIV_CARD_ID || s.annivCardText?.[oshiId]) return s;
+  return { ...s, annivCardText: { ...(s.annivCardText ?? {}), [oshiId]: text } };
+}
+
+/** 記念日ガチャのカード */
+export const ANNIV_CARD_ID = 'anniv-card';
+
+/** cardText: 記念日ガチャのカードに残す文字（その日の記念日の名前と◯周年） */
+export function exchangeItem(s: GachaState, itemId: string, oshiId: string, allowed: GachaItem[], cardText?: string): GachaState | ExchangeError {
   const item = allowed.find((i) => i.id === itemId);
   if (!item || itemSeries(item) === 'shop') return 'not-exchangeable';
   const base = assignLegacyOwned(s, oshiId);
   const cost = SHARD_COST[item.rarity];
   if ((base.shards ?? 0) < cost) return 'no-shards';
-  const next = giveItem(base, oshiId, item.id);
+  const next = keepCardText(giveItem(base, oshiId, item.id), oshiId, item.id, cardText);
   return { ...next, shards: (base.shards ?? 0) - cost, actions: (base.actions ?? 0) + 1 };
 }
 
@@ -622,6 +634,7 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
     ...(oshiOwned ? { oshiOwned } : {}),
     ...(c.oshiAltar || b.oshiAltar ? { oshiAltar: { ...(other.oshiAltar ?? {}), ...(base.oshiAltar ?? {}) } } : {}),
     ...(cosmetics.length ? { cosmetics } : {}),
+    ...(c.annivCardText || b.annivCardText ? { annivCardText: { ...(other.annivCardText ?? {}), ...(base.annivCardText ?? {}) } } : {}),
     ...(c.altarBg || b.altarBg ? { altarBg: { ...(other.altarBg ?? {}), ...(base.altarBg ?? {}) } } : {}),
   };
 }
@@ -650,6 +663,8 @@ export type PullOptions = {
   oshiId?: string;
   /** 出るアイテム（弾）。なければ第1弾 */
   pool?: GachaItem[];
+  /** 記念日ガチャのカードに残す文字（その日の記念日の名前と◯周年） */
+  cardText?: string;
 };
 
 export function canFree(s: GachaState, today: string): boolean {
@@ -758,7 +773,7 @@ export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: G
     const rarity = rollRarity(rng, floor);
     const item = pickItem(rng, rarity, pool);
     const isNew = !(ownedFor(next, opt.oshiId)[item.id] ?? 0);
-    next = giveItem(next, opt.oshiId, item.id);
+    next = keepCardText(giveItem(next, opt.oshiId, item.id), opt.oshiId, item.id, opt.cardText);
     const gain = isNew ? 0 : SHARD_GAIN[item.rarity];
     next.shards = (next.shards ?? 0) + gain;
     next.pity = rarity >= 2 ? 0 : next.pity + 1;

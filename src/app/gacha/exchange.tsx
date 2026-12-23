@@ -1,5 +1,6 @@
 // 交換所：ダブりでたまった「かけら」で好きなグッズと交換する／ダイヤで確率なしに直接買う
 import * as Haptics from 'expo-haptics';
+import { annivLabel } from '@/lib/gacha/anniv-label';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -85,7 +86,7 @@ export default function ExchangeScreen() {
         onPress: () => {
           let ok = false;
           update((d) => {
-            const r = exchangeItem(d.gacha ?? newGachaState(), it.id, oshiId, list);
+            const r = exchangeItem(d.gacha ?? newGachaState(), it.id, oshiId, list, annivLabel(d.anniversaries, oshiId, today));
             ok = typeof r !== 'string';
             return typeof r === 'string' ? d : { ...d, gacha: r };
           });
