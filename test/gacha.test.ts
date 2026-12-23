@@ -1,15 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GACHA_ITEMS, GACHA_RARITIES } from '../src/lib/gacha/catalog.ts';
+import { GACHA_ITEMS, GACHA_RARITIES, GACHA_SERIES } from '../src/lib/gacha/catalog.ts';
 import {
+  activeBanners,
   DIA_PRODUCTS,
   adsLeft,
-  annivBonusDay,
-  annivNoBonusReason,
   autoAltar,
   bagBadges,
   canBuy,
-  claimAnnivTickets,
   claimPass,
   diamonds,
   grantAd,
@@ -26,7 +24,6 @@ import {
   purchaseDay,
   restoreGacha,
   rollRarity,
-  startAnnivDay,
   type GachaState,
 } from '../src/lib/gacha/engine.ts';
 
@@ -98,7 +95,7 @@ test('pity: 10th single pull without SSR is SSR or better', () => {
   assert.equal(r.state.pity, 0);
 });
 
-test('anniversary: no UR guarantee any more (2026-12-23), tickets once a day', () => {
+test('anniversary: no UR guarantee and no tickets any more (2026-12-23)', () => {
   const s = newGachaState();
   // 以前の版の印（anniversary: true）を渡しても、UR確定にはならない
   const r = ok(pull(s, 1, { today: '2027-07-07', anniversary: true, rng: () => 0 }));
@@ -106,9 +103,12 @@ test('anniversary: no UR guarantee any more (2026-12-23), tickets once a day', (
   assert.equal(r.state.annivDate, undefined);
   const r2 = ok(pull({ ...r.state, tickets: 5 }, 1, { today: '2027-07-07', anniversary: true, rng: () => 0 }));
   assert.equal(r2.results[0].item.rarity, 0);
-  const c = claimAnnivTickets(s, '2027-07-07', true);
-  assert.equal(c?.tickets, s.tickets + 10);
-  assert.equal(claimAnnivTickets(c!, '2027-07-07', true), null);
+  // 記念日に引いてもチケットは増えない（使った1枚が減るだけ）
+  assert.equal(r2.state.tickets, 4);
+  // 前の版でもらったチケットと記録は残る
+  const old = normalizeGachaState({ ...newGachaState(), tickets: 12, annivTicketDate: '2026-12-20', annivUsed: { a: '2026-12-20' }, annivDays: ['2026-12-20'] });
+  assert.equal(old.tickets, 12);
+  assert.equal(old.annivTicketDate, '2026-12-20');
 });
 
 test('new flag, altar and bag', () => {
@@ -251,51 +251,21 @@ test('保存データの整え: 数の項目を直し、ほかはそのまま', 
   assert.deepEqual(normalizeGachaState('garbage'), newGachaState());
 });
 
-test('記念日特典: 追加・日付変更から7日は対象外', () => {
-  const s = newGachaState();
-  assert.equal(annivBonusDay(s, '2027-03-10', [{ id: 'a', dateSetAt: '2027-03-10' }]).day, false);
-  assert.equal(annivBonusDay(s, '2027-03-10', [{ id: 'a', dateSetAt: '2027-03-04' }]).day, false); // 6日目
-  assert.deepEqual(annivBonusDay(s, '2027-03-10', [{ id: 'a', dateSetAt: '2027-03-03' }]), { day: true, id: 'a' }); // 7日目
-  assert.deepEqual(annivBonusDay(s, '2027-03-10', [{ id: 'old' }]), { day: true, id: 'old' }); // 記録のない昔の記念日
-  assert.equal(annivNoBonusReason(s, '2027-03-10', [{ id: 'a', dateSetAt: '2027-03-09' }]), 'new');
-});
-
-test('記念日特典: 同じ記念日は年1回、その日のうちは続けて使える', () => {
-  let s = startAnnivDay(newGachaState(), '2027-03-10', 'a');
-  assert.deepEqual(annivBonusDay(s, '2027-03-10', [{ id: 'a' }]), { day: true }); // 今日はもう始めている
-  assert.equal(annivBonusDay(s, '2027-08-10', [{ id: 'a' }]).day, false); // 同じ年にもう一度は不可
-  assert.equal(annivNoBonusReason(s, '2027-08-10', [{ id: 'a' }]), 'used');
-  assert.equal(annivBonusDay(s, '2028-03-10', [{ id: 'a' }]).day, true); // 次の年はOK
-  // 別の記念日なら同じ年でもOK
-  assert.deepEqual(annivBonusDay(s, '2027-08-10', [{ id: 'a' }, { id: 'b' }]), { day: true, id: 'b' });
-  s = startAnnivDay(s, '2027-03-10', 'b'); // 同じ日に2回始めても記録は1回
-  assert.equal(s.annivDays?.length, 1);
-});
-
-test('記念日特典: 特典の日は月2日まで', () => {
-  let s = startAnnivDay(newGachaState(), '2027-05-01', 'a');
-  s = startAnnivDay(s, '2027-05-02', 'b');
-  assert.equal(annivBonusDay(s, '2027-05-20', [{ id: 'c' }]).day, false);
-  assert.equal(annivNoBonusReason(s, '2027-05-20', [{ id: 'c' }]), 'monthly');
-  assert.equal(annivBonusDay(s, '2027-06-01', [{ id: 'c' }]).day, true);
-});
-
-test('記念日特典: 日付を今日に変え続けても毎日はもらえない（画面と同じ流れ）', () => {
+test('記念日: 日付を今日に変え続けても、チケットもURももらえない（記念日ガチャも開かない）', () => {
   let s: GachaState = { ...newGachaState(), tickets: 0, free: 0 };
   let urDays = 0;
   for (let d = 1; d <= 28; d++) {
     const today = `2027-02-${String(d).padStart(2, '0')}`;
     // 毎日、同じ記念日の日付を今日に書き換える → dateSetAt は毎日今日
-    const bonus = annivBonusDay(s, today, [{ id: 'a', dateSetAt: today }]);
-    let base = s;
-    if (bonus.day && bonus.id) base = startAnnivDay(base, today, bonus.id);
-    base = claimAnnivTickets(base, today, bonus.day) ?? base;
-    const r = pull(base, 1, { today, anniversary: bonus.day, rng: () => 0 });
+    const opened = activeBanners(today, [], GACHA_SERIES, [{ oshiId: 'a', date: `2020-02-${String(d).padStart(2, '0')}`, dateSetAt: today }]).some((b) => b.series.kind === 'anniversary');
+    assert.equal(opened, false);
+    const r = pull(s, 1, { today, anniversary: true, rng: () => 0 });
     if (r === 'no-tickets') continue;
     if (r.results[0].item.rarity === 3) urDays++;
     s = r.state;
   }
   assert.equal(urDays, 0);
+  assert.equal(s.tickets, 0);
   assert.equal(s.annivDays, undefined);
 });
 

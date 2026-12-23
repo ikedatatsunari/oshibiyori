@@ -23,11 +23,11 @@ export type GachaState = {
   freeDate?: string;
   /** 以前の版で、記念日のUR確定を使った日（2026-12-23 にUR確定をやめたので、読むだけで使わない） */
   annivDate?: string;
-  /** 記念日のチケットをもらった日 */
+  /** 以前の版で、記念日のチケットをもらった日（2026-12-23 にチケットをやめたので、読むだけで使わない） */
   annivTicketDate?: string;
-  /** 記念日特典を使った記念日（記念日ID → 使った日）。同じ記念日は年1回 */
+  /** 以前の版の記念日特典の記録（記念日ID → 使った日）。読むだけで使わない */
   annivUsed?: Record<string, string>;
-  /** 記念日特典を使った日（新しい順）。1か月に ANNIV_MONTHLY_MAX 日まで */
+  /** 以前の版の記念日特典を使った日（新しい順）。読むだけで使わない */
   annivDays?: string[];
   /** これまでに引いた数 */
   total: number;
@@ -87,7 +87,6 @@ export const PITY_MAX = 10;
 /** はじめてのプレゼント：チケット10枚（＝10回1回分）＋ダイヤ500 */
 export const WELCOME_TICKETS = 10;
 export const WELCOME_DIA = 500;
-export const ANNIV_TICKETS = 10;
 /** 10回開封に使うチケット */
 export const TEN_COST = 10;
 /** ダイヤの値段 */
@@ -523,8 +522,8 @@ export function activeBanners(today: string, birthdays: OshiBirthday[] = [], ser
       const seen = new Set<string>();
       for (const a of anniversaries) {
         if (!isYMD(a.date) || seen.has(a.oshiId) || birthdayIn(y, a.date) !== today) continue;
-        // 記念日を追加・日付変更した日から7日間は開かない（記念日チケットと同じ。日付を今日に変えて開くのを防ぐ）
-        if (isYMD(a.dateSetAt) && daysBetween(a.dateSetAt, today) < ANNIV_COOLDOWN_DAYS) continue;
+        // 記念日を追加・日付変更した日から7日間は開かない（日付を今日に変えて開くのを防ぐ）
+        if (annivCooling(a.dateSetAt, today)) continue;
         out.push({ series: sr, oshiId: a.oshiId, until: today });
         seen.add(a.oshiId);
       }
@@ -672,17 +671,12 @@ export function canFree(s: GachaState, today: string): boolean {
   return !s.freeDate || today > s.freeDate;
 }
 
-/* ───────── 記念日特典（チケット10枚）のルール（2026-12-19 ユーザー決定） ─────────
- * ※ 記念日の「UR確定」は 2026-12-23 に配布をやめた（オーナーの決定）。記念日のURは「記念日ガチャ」の景品
- * ・記念日を追加した日・日付を変えた日から7日間は対象外（日付を今日に変えて毎日もらうのを防ぐ）
- * ・同じ記念日は1年（暦年）に1回
- * ・特典がある日は1か月に2日まで（記念日をたくさん登録してもらうのを防ぐ）
+/* ───────── 記念日（2026-12-23 オーナー決定） ─────────
+ * 記念日の「UR確定」と「チケット10枚」の配布はやめた（端末の時計を進めると何度ももらえたため）。
+ * 記念日は当日だけ「記念日ガチャ」が開く（activeBanners）。記念日を追加・日付変更した日から7日間は開かない。
+ * 前の版でもらったチケットはそのまま使える。annivUsed・annivDays・annivTicketDate は前の版の記録で、もう使わない
  */
 export const ANNIV_COOLDOWN_DAYS = 7;
-export const ANNIV_MONTHLY_MAX = 2;
-
-/** 今日が当日の記念日。dateSetAt は追加・日付変更した日（なければ昔からある記念日として扱う） */
-export type AnnivCandidate = { id: string; dateSetAt?: string };
 
 function daysBetween(from: string, to: string): number {
   const t = (ymd: string) => {
@@ -694,46 +688,9 @@ function daysBetween(from: string, to: string): number {
 
 const isYMD = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-/** その記念日が今日の特典の対象になるか（月の上限は見ない） */
-export function annivEligible(s: GachaState, today: string, c: AnnivCandidate): boolean {
-  if (isYMD(c.dateSetAt) && daysBetween(c.dateSetAt, today) < ANNIV_COOLDOWN_DAYS) return false;
-  const used = s.annivUsed?.[c.id];
-  if (used && used.slice(0, 4) === today.slice(0, 4)) return false;
-  return true;
-}
-
-/**
- * 今日は記念日特典の日か。すでに今日始めていれば true（id なし）。
- * まだなら、対象になる記念日があり、今月の上限に達していなければ true（始めるときに使う id つき）。
- */
-export function annivBonusDay(s: GachaState, today: string, candidates: AnnivCandidate[]): { day: boolean; id?: string } {
-  const days = s.annivDays ?? [];
-  if (days.includes(today)) return { day: true };
-  if (days.filter((d) => d.slice(0, 7) === today.slice(0, 7)).length >= ANNIV_MONTHLY_MAX) return { day: false };
-  const c = candidates.find((x) => annivEligible(s, today, x));
-  return c ? { day: true, id: c.id } : { day: false };
-}
-
-/** 今日の記念日があるのに特典がない理由（画面の説明用） */
-export function annivNoBonusReason(s: GachaState, today: string, candidates: AnnivCandidate[]): 'monthly' | 'new' | 'used' | null {
-  if (!candidates.length || annivBonusDay(s, today, candidates).day) return null;
-  const days = s.annivDays ?? [];
-  if (days.filter((d) => d.slice(0, 7) === today.slice(0, 7)).length >= ANNIV_MONTHLY_MAX) return 'monthly';
-  if (candidates.every((c) => isYMD(c.dateSetAt) && daysBetween(c.dateSetAt, today) < ANNIV_COOLDOWN_DAYS)) return 'new';
-  return 'used';
-}
-
-/** 記念日特典の日を始める（使った記念日と日を記録する） */
-export function startAnnivDay(s: GachaState, today: string, id: string): GachaState {
-  if ((s.annivDays ?? []).includes(today)) return s;
-  return { ...s, annivUsed: { ...(s.annivUsed ?? {}), [id]: today }, annivDays: [today, ...(s.annivDays ?? [])].slice(0, 40) };
-}
-
-
-/** 記念日のチケット（1日1回）。もらえたら新しい state */
-export function claimAnnivTickets(s: GachaState, today: string, anniversary: boolean): GachaState | null {
-  if (!anniversary || s.annivTicketDate === today) return null;
-  return { ...s, tickets: s.tickets + ANNIV_TICKETS, annivTicketDate: today };
+/** 記念日を追加・日付変更してから7日たっていない（記念日ガチャが開かない） */
+export function annivCooling(dateSetAt: string | undefined, today: string): boolean {
+  return isYMD(dateSetAt) && daysBetween(dateSetAt, today) < ANNIV_COOLDOWN_DAYS;
 }
 
 /**

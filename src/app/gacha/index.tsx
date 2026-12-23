@@ -20,11 +20,9 @@ import { formatYMD, upcoming } from '@/lib/dates';
 import { ALL_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
 import {
   activeBanners,
+  annivCooling,
   AD_REWARD,
   adsLeft,
-  annivBonusDay,
-  annivNoBonusReason,
-  claimAnnivTickets,
   claimPass,
   collectionProgress,
   DIA_ONE,
@@ -38,7 +36,6 @@ import {
   payFor,
   PITY_MAX,
   pull,
-  startAnnivDay,
   TEN_COST,
   type PullResult,
 } from '@/lib/gacha/engine';
@@ -46,11 +43,6 @@ import { useStore } from '@/lib/store';
 import type { Oshi } from '@/lib/types';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
-const NO_BONUS_TEXT = {
-  new: '記念日特典は、追加・日付変更から7日後から',
-  used: 'この記念日の特典は今年もらいました',
-  monthly: '記念日特典は今月2日分もらいました',
-} as const;
 
 export default function GachaScreen() {
   const { data, all, update } = useStore();
@@ -62,15 +54,10 @@ export default function GachaScreen() {
   const g = data.gacha ?? newGachaState();
   const today = formatYMD(new Date());
   const todays = useMemo(() => upcoming(all, new Date()).filter((x) => x.days === 0), [all]);
-  const annivCands = useMemo(() => todays.map((x) => ({ id: x.anniversary.id, dateSetAt: x.anniversary.dateSetAt })), [todays]);
-  // 記念日特典（追加・日付変更から7日は対象外、同じ記念日は年1回、月2日まで）
-  const bonus = annivBonusDay(g, today, annivCands);
-  const noBonus = annivNoBonusReason(g, today, annivCands);
-  const usedTodayId = Object.entries(g.annivUsed ?? {}).find(([, d]) => d === today)?.[0];
-  const anniv = todays.find((x) => x.anniversary.id === (bonus.id ?? usedTodayId)) ?? todays[0];
+  // 今日の記念日（第1弾の画面で案内する。記念日のチケット・UR確定は 2026-12-23 にやめ、記念日ガチャだけが開く）
+  const anniv = todays[0];
   const annivOshi = anniv ? data.oshis.find((o) => o.id === anniv.anniversary.oshiId) : undefined;
   const isAnnivDay = !!anniv;
-  const isBonus = bonus.day;
   // 開催中の弾（常設・推しの誕生日・期間限定・復刻）
   const birthdays = useMemo(
     () => data.anniversaries.filter((a) => a.kind === 'birthday' && a.repeatYearly && !a.milestone && data.oshis.some((o) => o.id === a.oshiId)).map((a) => ({ oshiId: a.oshiId, date: a.date })),
@@ -136,7 +123,6 @@ export default function GachaScreen() {
       return n ? { ...d, gacha: n } : d;
     });
   };
-  const annivTickets = isBonus && g.annivTicketDate !== today;
   const { have, all: total } = collectionProgress(g, pool, pullOshiId);
 
   // 開封演出のあいだは次を引けない（二度押しで2回分の演出が出て、1回分しか残らないのを防ぐ）
@@ -156,10 +142,7 @@ export default function GachaScreen() {
     // 画面の古い状態ではなく、いまのデータから引く（直前に届いた購入や広告のダイヤを消さない）
     let out = null as ReturnType<typeof pull> | null;
     update((d) => {
-      let base = d.gacha ?? newGachaState();
-      const b = annivBonusDay(base, day, annivCands);
-      if (b.day && b.id) base = startAnnivDay(base, day, b.id);
-      base = claimAnnivTickets(base, day, b.day) ?? base;
+      const base = d.gacha ?? newGachaState();
       // 記念日ガチャのカードには、引いた日の記念日の名前と◯周年を残す（あとで見る日で変わらないように）
       const cardText = banner.series.kind === 'anniversary' ? annivLabel(d.anniversaries, pullOshiId, day) : undefined;
       const r = pull(base, count, { today: day, oshiId: pullOshiId, pool, cardText });
@@ -250,11 +233,13 @@ export default function GachaScreen() {
             </Text>
             <Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>
               {isAnniv
-                ? isBonus
-                  ? annivTickets
-                    ? 'チケット10枚プレゼント（引くと受け取れます）'
-                    : '記念日のチケットは受け取り済み'
-                  : NO_BONUS_TEXT[noBonus ?? 'used']
+                ? banners.some((b) => b.series.kind === 'anniversary')
+                  ? '今日だけの記念日ガチャを開催中（上の💐から）'
+                  : banners.some((b) => b.series.kind === 'birthday')
+                    ? banner.series.sub
+                    : todays.some((x) => x.anniversary.kind !== 'birthday' && x.anniversary.repeatYearly && !x.anniversary.milestone && annivCooling(x.anniversary.dateSetAt, today))
+                      ? '記念日ガチャは、記念日の追加・日付変更から7日後から開きます'
+                      : banner.series.sub
                 : banner.series.sub}
             </Text>
           </View>
@@ -310,7 +295,7 @@ export default function GachaScreen() {
           </Text>
         ) : null}
         <Text style={{ color: '#FFFFFF88', fontSize: 11, lineHeight: 16 }}>
-          毎日1回は無料。チケット → ダイヤの順に使います。ダイヤはログインボーナス・動画・推しの記念日でももらえます。同じ推しで同じグッズがダブると「かけら」になり、交換所で好きなグッズと交換できます。
+          毎日1回は無料。チケット → ダイヤの順に使います。ダイヤはログインボーナス・動画でももらえます。推しの記念日の当日は記念日ガチャが開きます。同じ推しで同じグッズがダブると「かけら」になり、交換所で好きなグッズと交換できます。
         </Text>
       </ScrollView>
 

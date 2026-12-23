@@ -205,7 +205,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const saveAnniversary = useCallback((a: Anniversary) => {
     commit((d) => {
       const prev = d.anniversaries.find((x) => x.id === a.id);
-      // 追加・日付やくり返しの変更をした日を残す（ガチャの記念日チケットは7日間対象外）
+      // 追加・日付やくり返しの変更をした日を残す（記念日ガチャは7日間開かない）
       const changed = !prev || prev.date !== a.date || prev.repeatYearly !== a.repeatYearly;
       const saved: Anniversary = { ...a, dateSetAt: changed ? formatYMD(new Date()) : prev.dateSetAt };
       return {
