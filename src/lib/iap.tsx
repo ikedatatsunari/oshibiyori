@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { PLUS_SKUS, oshisFromSkus, planChangeMessage, tierOshis, trialLabel } from './plus';
+import { purchaseErrorMessage } from './purchase-errors';
 import { useStore } from './store';
 import type { AppData } from './types';
 
@@ -96,8 +97,8 @@ export function usePlusShop() {
     },
     onPurchaseError: (e) => {
       setBusy(false);
-      if (String(e.code) === 'user-cancelled') return;
-      setMessage('購入を完了できませんでした。時間をおいてもう一度お試しください。');
+      const msg = purchaseErrorMessage(e.code, 'plus');
+      if (msg) setMessage(msg);
     },
   });
 

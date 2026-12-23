@@ -4,6 +4,7 @@ import { useIAP } from 'expo-iap';
 import { useCallback, useEffect, useState } from 'react';
 
 import { formatYMD } from '../dates';
+import { purchaseErrorMessage } from '../purchase-errors';
 import { useStore } from '../store';
 
 import { DIA_PRODUCTS, grantPurchase, newGachaState } from './engine';
@@ -44,8 +45,8 @@ export function useDiaShop() {
     },
     onPurchaseError: (e) => {
       setBusy(false);
-      if (String(e.code) === 'user-cancelled') return;
-      setError('購入を完了できませんでした。時間をおいてもう一度お試しください。');
+      const msg = purchaseErrorMessage(e.code, 'dia');
+      if (msg) setError(msg);
     },
   });
   const [busy, setBusy] = useState(false);
