@@ -121,7 +121,8 @@ function earned(total: number, streak: number, owned: Set<string>): Item[] {
 export function recordLogin(state: LoginState | undefined, today: Date): { state: LoginState; gained: Item[]; counted: boolean } {
   const cur = state ?? EMPTY_LOGIN;
   const t = formatYMD(today);
-  if (cur.last === t) return { state: cur, gained: [], counted: false };
+  // 同じ日、または前にもらった日より前の日付（端末の時計を戻したとき）は数えない
+  if (cur.last && t <= cur.last) return { state: cur, gained: [], counted: false };
   const gap = cur.last ? diffDays(toLocalDate(parseYMD(cur.last)), today) : 0;
   const total = cur.total + 1;
   const streak = gap === 1 ? cur.streak + 1 : 1;
