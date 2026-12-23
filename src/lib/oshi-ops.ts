@@ -29,3 +29,20 @@ export function removeOshi(d: AppData, id: string): { data: AppData; files: stri
     },
   };
 }
+
+/** 推しを消したあと見られなくなるもの（データは残す）。消す前の確認に出す */
+export function hiddenOnRemove(d: AppData, id: string): { gacha: number; stories: number } {
+  const owned = d.gacha?.oshiOwned?.[id] ?? {};
+  return {
+    gacha: Object.values(owned).reduce((a, n) => a + n, 0),
+    stories: (d.stories ?? []).filter((c) => c.oshiId === id).length,
+  };
+}
+
+/** 推しを消す前の確認の文 */
+export function removeOshiMessage(d: AppData, id: string): string {
+  const { gacha, stories } = hiddenOnRemove(d, id);
+  const parts = [gacha ? `ガチャのグッズ${gacha}個` : '', stories ? `ストーリー${stories}話` : ''].filter(Boolean);
+  const hidden = parts.length ? `\n${parts.join('と')}は見られなくなります（データは端末に残ります）。` : '';
+  return `登録した記念日も一緒に削除されます。${hidden}`;
+}

@@ -49,3 +49,17 @@ test('removeOshi: other oshi stay as they were, unknown id changes nothing', () 
   assert.equal(data.todos![0].oshiId, 'a');
   assert.equal(removeOshi(d, 'zzz').data, d);
 });
+
+test('removeOshiMessage: tells how many gacha goods and stories will no longer be shown', async () => {
+  const { removeOshiMessage } = await import('../src/lib/oshi-ops.ts');
+  const d = base();
+  d.gacha = { oshiOwned: { a: { x: 2, y: 1 }, b: { x: 5 } } } as unknown as AppData['gacha'];
+  d.stories = [
+    { id: 's1', oshiId: 'a', title: '', body: '', date: '2026-01-01' },
+    { id: 's2', oshiId: 'b', title: '', body: '', date: '2026-01-01' },
+  ];
+  assert.match(removeOshiMessage(d, 'a'), /ガチャのグッズ3個とストーリー1話は見られなくなります/);
+  d.stories = [];
+  assert.match(removeOshiMessage(d, 'a'), /ガチャのグッズ3個は見られなくなります/);
+  assert.equal(removeOshiMessage(base(), 'a'), '登録した記念日も一緒に削除されます。');
+});

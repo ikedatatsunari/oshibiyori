@@ -8,6 +8,7 @@ import { ensurePermission } from '@/lib/notifications';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
 import { CHARA } from '@/lib/chara';
 import { canAddOshi, countedOshis } from '@/lib/oshi-limit';
+import { removeOshiMessage } from '@/lib/oshi-ops';
 import { FREE_OSHIS, PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit } from '@/lib/plus';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -134,7 +135,7 @@ function EditOshiForm() {
   };
 
   const remove = () => {
-    Alert.alert(`${existing?.name}を削除しますか？`, '登録した記念日も一緒に削除されます。', [
+    Alert.alert(`${existing?.name}を削除しますか？`, removeOshiMessage(data, oshiId), [
       { text: 'キャンセル', style: 'cancel' },
       {
         text: '削除',
