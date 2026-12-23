@@ -225,9 +225,11 @@ export function grantPurchase(s: GachaState, sku: string, today: string, at: str
   return next;
 }
 
-/** 推し活パスの毎日分（有効期間中、1日1回） */
+/** 推し活パスの毎日分（有効期間中、1日1回。時計を戻しても二度は受け取れない） */
 export function claimPass(s: GachaState, today: string): GachaState | null {
-  if (!s.passUntil || s.passUntil < today || s.passClaimed === today) return null;
+  if (!s.passUntil || s.passUntil < today) return null;
+  // 同じ日、または前に受け取った日より前の日付（端末の時計を戻したとき）は受け取れない（ログインボーナスと同じ）
+  if (s.passClaimed && today <= s.passClaimed) return null;
   return { ...s, free: (s.free ?? 0) + PASS_DAILY, passClaimed: today };
 }
 

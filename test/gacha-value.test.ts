@@ -339,3 +339,25 @@ test('ショップ: 3色セットは💎500、持っている色は除いて安�
   // セットの色はすべてショップのトレカ
   for (const id of set.items) assert.ok(SHOP_ITEMS.some((i) => i.id === id));
 });
+
+test('推し活パス: 端末の時計を戻しても、毎日分を二度受け取れない', async () => {
+  const { grantPurchase, claimPass, DIA_PRODUCTS, PASS_DAILY } = await import('../src/lib/gacha/engine.ts');
+  const pass = DIA_PRODUCTS.find((p) => p.pass)!;
+  let s = grantPurchase({ ...newGachaState(), free: 0, age: 'adult' }, pass.sku, '2026-12-10', '2026-12-10T01:00:00Z', 'tx1');
+  const start = s.free ?? 0;
+  // 翌日、さらに翌日に受け取る
+  s = claimPass(s, '2026-12-11')!;
+  s = claimPass(s, '2026-12-12')!;
+  assert.equal(s.free, start + PASS_DAILY * 2);
+  // 時計を前の日に戻しても、同じ日にしても受け取れない
+  assert.equal(claimPass(s, '2026-12-11'), null);
+  assert.equal(claimPass(s, '2026-12-10'), null);
+  assert.equal(claimPass(s, '2026-12-12'), null);
+  // 時計を戻して、また進めても、まだ受け取っていない日だけ受け取れる
+  const next = claimPass(s, '2026-12-13');
+  assert.ok(next);
+  assert.equal(next.free, start + PASS_DAILY * 3);
+  // 期限が切れたあとに新しく買えば、買った日の分を受け取れる（前の受け取り日に関係なく）
+  const later = grantPurchase({ ...next, passUntil: '2026-12-20' }, pass.sku, '2027-01-05', '2027-01-05T01:00:00Z', 'tx2');
+  assert.equal(later.passClaimed, '2027-01-05');
+});
