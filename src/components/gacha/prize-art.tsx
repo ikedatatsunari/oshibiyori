@@ -19,8 +19,24 @@ const ART_W = 300;
 /** 写す画像の幅（px）。床のまん中に大きく置いても粗くならず、メモリも使いすぎない大きさ */
 const ART_PX = 640;
 
-/** 写す範囲の高さ（幅に対する比）。缶バッジは上下の余白を切って、台の上に大きく立つようにする */
-const shotRatio = (item: GachaItem) => (item.type === 'badge' ? 0.96 : CARD_RATIO);
+/**
+ * 写す範囲の高さ（幅に対する比）。缶バッジは上下の余白を切って、台の上に大きく立つようにする。
+ * 缶バッジの影は下へ広がる（幅300の写しで下に約24、上に約3）ので、高さを少しとって絵を上へずらし、影のすそが切れないようにする
+ */
+const shotRatio = (item: GachaItem) => (item.type === 'badge' ? 1.02 : CARD_RATIO);
+/** 缶バッジを上へずらす量（幅に対する比）。上の余白 約9・下の余白 約27（幅300のとき） */
+const BADGE_LIFT = 0.03;
+
+/** 写す景品の箱。部屋に飾る画像は、この箱をそのまま写す */
+export function PrizeArtBox({ item, oshi }: { item: GachaItem; oshi?: Oshi }) {
+  return (
+    <View style={{ width: ART_W, height: ART_W * shotRatio(item), justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
+      <View style={item.type === 'badge' ? { transform: [{ translateY: -ART_W * BADGE_LIFT }] } : null}>
+        <GachaItemView item={item} oshi={oshi} w={ART_W} bare={item.type !== 'frame'} />
+      </View>
+    </View>
+  );
+}
 
 type Job = { item: GachaItem; oshi?: Oshi; key: string; done: (uri: string | null) => void };
 
@@ -132,8 +148,8 @@ export function usePrizeArt(onReplace: (from: string, to: string) => void): { ma
     host: (
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 16, bottom: 0 }}>
         {job ? (
-          <View key={job.key} ref={host} collapsable={false} style={{ width: ART_W, height: ART_W * shotRatio(job.item), justifyContent: 'center', overflow: 'hidden' }}>
-            <GachaItemView item={job.item} oshi={job.oshi} w={ART_W} bare={job.item.type !== 'frame'} />
+          <View key={job.key} ref={host} collapsable={false}>
+            <PrizeArtBox item={job.item} oshi={job.oshi} />
           </View>
         ) : null}
       </View>
