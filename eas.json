@@ -19,6 +19,11 @@
         "ascApiKeyIssuerId": "${ASC_ISSUER_ID}",
         "ascApiKeyId": "${ASC_KEY_ID}"
       }
+    },
+    "testflight": {
+      "ios": {
+        "ascAppId": "6845780869"
+      }
     }
   }
 }

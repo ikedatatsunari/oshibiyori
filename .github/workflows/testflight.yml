@@ -1,0 +1,44 @@
+# できあがったビルド（GitHub の下書きリリースの app.ipa）を TestFlight に送るだけ。新しいビルドはしない・審査には出さない。
+# testflight-submit ブランチへの push で動く（オーナーの OK のあとだけ）。App Store Connect の鍵は Expo に保存したものを使う
+name: Send to TestFlight
+
+on:
+  push:
+    branches: [testflight-submit]
+
+permissions:
+  # 下書きリリースを読むには write が要る
+  contents: write
+
+concurrency:
+  group: testflight-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # 送る下書きリリース（ビルド32 = 1.1.0 run 14）
+      RELEASE_TAG: ios-1.1.0-run14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: |
+          npm ci
+          npm install -g eas-cli@latest
+
+      - name: Download the ipa from the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$RELEASE_TAG" --pattern app.ipa --dir "$RUNNER_TEMP"
+
+      - name: Send to TestFlight (no review)
+        run: eas submit -p ios --profile testflight --path "$RUNNER_TEMP/app.ipa" --non-interactive
