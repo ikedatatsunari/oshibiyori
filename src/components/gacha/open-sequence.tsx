@@ -12,7 +12,7 @@ import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 import { useReduceMotion } from '../decor-art';
 
 import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
-import { RarityCrest } from './card-frame';
+import { RarityCrest, SoftRays } from './card-frame';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -186,11 +186,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
           <Animated.View
             pointerEvents="none"
             style={{ position: 'absolute', left: width / 2 - height, top: height / 2 - height, width: height * 2, height: height * 2, opacity: phase === 'reveal' ? (one.item.rarity >= 2 ? 0.34 : 0.18) : 0.4, transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-            {Array.from({ length: 12 }, (_, i) => (
-              <View key={i} style={{ position: 'absolute', left: height - 18, top: 0, width: 36, height: height, transformOrigin: 'bottom', transform: [{ rotate: `${i * 30}deg` }] }}>
-                <LinearGradient colors={[`${best === 3 ? RAINBOW[i % 5] : glow}00`, `${best === 3 ? RAINBOW[i % 5] : glow}88`]} style={{ flex: 1 }} />
-              </View>
-            ))}
+            <SoftRays x={height} y={height} len={height} width={height * 0.13} colors={best === 3 ? RAINBOW.slice(0, 5) : [glow]} angles={RAY_ANGLES} opacity={0.7} />
           </Animated.View>
         ) : null}
 
@@ -730,4 +726,6 @@ function RoundBtn({ label, a11y, onPress }: { label: string; a11y: string; onPre
   );
 }
 
+/** 背景で回る放射光の向き */
+const RAY_ANGLES = Array.from({ length: 12 }, (_, i) => i * 30);
 const PARTS = Array.from({ length: 28 }, (_, i) => ({ a: (i / 28) * Math.PI * 2 + (i % 3) * 0.3, r: 0.45 + (i % 5) * 0.08, s: 3 + (i % 4) * 1.5 }));

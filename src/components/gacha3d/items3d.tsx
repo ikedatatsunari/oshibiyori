@@ -616,9 +616,7 @@ export const BADGE_RIM: Record<NonNullable<GachaItem['rim']>, MetalKind> = { osh
 export function Item3D({ item, oshi, face }: { item: GachaItem; oshi?: Oshi3D; face?: Src }) {
   const c = oshiColor3D(oshi);
   let body;
-  // 2Dの絵を写した画像があれば、それをカードの表に貼る（誕生日カード）
-  if (face) body = <FaceCard3D item={item} src={face} />;
-  else if (item.type === 'frame') body = <Card3D item={item} oshi={oshi} />;
+  if (item.type === 'frame') body = <Card3D item={item} oshi={oshi} />;
   else if (item.type === 'cheki') body = <Cheki3D item={item} oshi={oshi} />;
   else if (item.type === 'uchiwa') body = <Uchiwa3D item={item} oshi={oshi} />;
   else if (item.type === 'sticker') body = <Sticker3D item={item} oshi={oshi} />;
@@ -645,7 +643,14 @@ export function Item3D({ item, oshi, face }: { item: GachaItem; oshi?: Oshi3D; f
     <Suspense fallback={null}>
       {/* SSR以上は後ろに光の輪（祭壇に並べても、レア度が遠目でわかる） */}
       {item.rarity >= 2 ? <RarityHalo item={item} /> : null}
-      {body}
+      {/* 2Dの絵を写した画像があれば、それをカードの表に貼る。画像を読み込む間は、立体のまま見せておく（消えて見えないように） */}
+      {face ? (
+        <Suspense fallback={body}>
+          <FaceCard3D item={item} src={face} />
+        </Suspense>
+      ) : (
+        body
+      )}
     </Suspense>
   );
 }
