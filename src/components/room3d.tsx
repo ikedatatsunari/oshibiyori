@@ -138,32 +138,20 @@ function Standee({
         {border ? (
           <mesh position={[0, lift + h / 2, -0.012]}>
             <boxGeometry args={[w + 0.08, h + 0.08, 0.02]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.5} />
+            <meshBasicMaterial color="#ffffff" toneMapped={false} />
           </mesh>
         ) : null}
         <mesh position={[0, lift + h / 2, 0]}>
           <planeGeometry args={[w, h]} />
-          <meshStandardMaterial
+          {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
+          <meshBasicMaterial
             map={tex}
             transparent
             alphaTest={0.08}
             side={THREE.DoubleSide}
-            roughness={0.45}
+            toneMapped={false}
           />
         </mesh>
-        {base ? (
-          <mesh position={[0, lift + h / 2, 0.012]}>
-            <boxGeometry args={[w * 1.05, h * 1.03, 0.012]} />
-            <meshPhysicalMaterial
-              color="#ffffff"
-              transparent
-              opacity={0.14}
-              roughness={0.05}
-              metalness={0}
-              clearcoat={1}
-            />
-          </mesh>
-        ) : null}
       </group>
       {base ? (
         <mesh position={[0, 0.02, 0]}>
@@ -183,7 +171,13 @@ function Standee({
             clearcoat={1}
           />
         </mesh>
-      ) : null}
+      ) : (
+        // 台のない小物は、足もとに影をつけて浮いて見えないようにする
+        <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[w * 0.36, 28]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.16} depthWrite={false} />
+        </mesh>
+      )}
     </group>
   );
 }
@@ -220,11 +214,11 @@ function Poster({
       ) : null}
       <mesh position={[0, 0, 0.035]}>
         <planeGeometry args={[w, h]} />
-        <meshStandardMaterial
+        <meshBasicMaterial
           map={tex}
           transparent
           alphaTest={0.08}
-          roughness={0.6}
+          toneMapped={false}
         />
       </mesh>
     </group>
@@ -356,37 +350,41 @@ function Furniture({
 }) {
   const wood = dark ? "#3B3F5C" : "#E9DCCB";
   const rows = [0.6, 1.3, 2.0, 2.7];
+  // 壁と床は、見える範囲より広く張る（上や手前に部屋の外の色が出ないように）。左奥の角の位置は変わらない
+  const L = 16;
+  const H = 8;
+  const mid = L / 2 - 3;
   return (
     <group>
       {/* 床と壁 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[6, 6]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[mid, 0, mid]}>
+        <planeGeometry args={[L, L]} />
         <meshStandardMaterial color={floor} roughness={0.8} />
       </mesh>
-      {[-2.4, -1.2, 0, 1.2, 2.4].map((x) => (
+      {Array.from({ length: 13 }, (_, i) => -2.4 + i * 1.2).map((x) => (
         <mesh
           key={x}
-          position={[x + 0.6, 0.002, 0]}
+          position={[x + 0.6, 0.002, mid]}
           rotation={[-Math.PI / 2, 0, 0]}
         >
-          <planeGeometry args={[0.01, 6]} />
+          <planeGeometry args={[0.01, L]} />
           <meshBasicMaterial color="#000000" transparent opacity={0.06} />
         </mesh>
       ))}
-      <mesh position={[0, 1.8, -3]}>
-        <planeGeometry args={[6, 3.6]} />
+      <mesh position={[mid, H / 2, -3]}>
+        <planeGeometry args={[L, H]} />
         <meshStandardMaterial color={wall} roughness={0.9} />
       </mesh>
-      <mesh position={[-3, 1.8, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[6, 3.6]} />
+      <mesh position={[-3, H / 2, mid]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[L, H]} />
         <meshStandardMaterial color={wall} roughness={0.9} />
       </mesh>
-      <mesh position={[0, 0.06, -2.98]}>
-        <boxGeometry args={[6, 0.12, 0.03]} />
+      <mesh position={[mid, 0.06, -2.98]}>
+        <boxGeometry args={[L, 0.12, 0.03]} />
         <meshStandardMaterial color="#ffffff" />
       </mesh>
-      <mesh position={[-2.98, 0.06, 0]}>
-        <boxGeometry args={[0.03, 0.12, 6]} />
+      <mesh position={[-2.98, 0.06, mid]}>
+        <boxGeometry args={[0.03, 0.12, L]} />
         <meshStandardMaterial color="#ffffff" />
       </mesh>
       {/* ラグ */}
@@ -524,11 +522,10 @@ function Garland({ color, playing }: { color: string; playing: boolean }) {
 
 type Cam = { theta: number; r: number };
 
-function Rig({ cam, back, cameraRef }: { cam: { current: Cam }; /** 1 より大きいと、少し引いて部屋全体を映す（模様替え中） */ back: number; cameraRef: { current: THREE.Camera | null } }) {
+function Rig({ cam, cameraRef }: { cam: { current: Cam }; cameraRef: { current: THREE.Camera | null } }) {
   const target = useMemo(() => new THREE.Vector3(-0.2, 1.1, -0.6), []);
   useFrame(({ camera }) => {
-    const { theta } = cam.current;
-    const r = cam.current.r * back;
+    const { theta, r } = cam.current;
     const want = new THREE.Vector3(
       Math.sin(theta) * r - 0.2,
       2.6 + r * 0.12,
@@ -553,7 +550,6 @@ export function Room3DView({
   selected,
   onSelect,
   still = false,
-  wide = false,
   onFail,
   onReady,
   handle,
@@ -570,15 +566,14 @@ export function Room3DView({
   onSelect?: (slotId: string) => void;
   /** 「視差効果を減らす」のとき、○と矢印を動かさない */
   still?: boolean;
-  /** 少し引いて部屋全体を映す（模様替え中） */
-  wide?: boolean;
   onFail?: (message: string) => void;
   /** 3秒ほど問題なく描けたら呼ばれる */
   onReady?: () => void;
   handle?: Ref<Room3DHandle | null>;
 }) {
-  const cam = useRef<Cam>({ theta: 0.78, r: 7.4 });
-  const start = useRef<Cam>({ theta: 0.78, r: 7.4 });
+  // 左の壁・手前と床・手前に飾った物まで、切れずに映る距離
+  const cam = useRef<Cam>({ theta: 0.78, r: 8.5 });
+  const start = useRef<Cam>({ theta: 0.78, r: 8.5 });
   const glRef = useRef<WebGL2RenderingContext | null>(null);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
@@ -659,7 +654,7 @@ export function Room3DView({
             }}
           >
             <color attach="background" args={[dark ? "#0B1020" : "#FBEFF4"]} />
-            <Rig cam={cam} back={wide ? 1.12 : 1} cameraRef={cameraRef} />
+            <Rig cam={cam} cameraRef={cameraRef} />
             <ambientLight intensity={dark ? 0.55 : 1.1} />
             <hemisphereLight args={["#ffffff", floor, dark ? 0.4 : 0.8]} />
             <directionalLight

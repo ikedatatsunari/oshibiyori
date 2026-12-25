@@ -207,7 +207,6 @@ export default function MyHome() {
                 playing={playing}
                 height={roomH}
                 still={still}
-                wide={deco}
                 selected={deco && tab !== 'look' ? slot : null}
                 onSelect={
                   deco && tab !== 'look'
