@@ -101,7 +101,7 @@ export const BASE_SERIES = 'vol1';
 export const GACHA_SERIES: GachaSeries[] = [
   { id: 'vol1', kind: 'regular', title: '推し活グッズ 第1弾', tab: '第1弾', sub: 'トレカ・缶バッジ・チェキなど 全20種', featured: 'frame-aurora' },
   // 2026-12-26: ログインボーナスでもらえたアイテムをガチャに移した（オーナーの決定）。推しのグッズの出やすさを変えないよう、第1弾とは別の弾にする
-  { id: 'deco', kind: 'regular', title: 'きせかえコレクション', tab: 'きせかえ', sub: 'フレーム・背景・スタンプ・インテリアなど 全52種', featured: 'fx-fireworks' },
+  { id: 'deco', kind: 'regular', title: 'きせかえコレクション', tab: 'きせかえ', sub: 'フレーム・背景・スタンプ・インテリアなど 全52種', featured: 'prop-crystal' },
   {
     id: 'bday',
     kind: 'birthday',

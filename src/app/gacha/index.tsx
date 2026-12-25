@@ -80,7 +80,7 @@ export default function GachaScreen() {
   // 推しがいないときは、交換所・祭壇と同じく龍青のものにする（図鑑が分かれないように）
   const pullOshiId = bannerOshi?.id ?? 'ryusei';
   // 記念日の案内は第1弾の画面に出す（誕生日ガチャの画面ではその案内を優先）
-  const isAnniv = isAnnivDay && banner.series.kind !== 'birthday' && banner.series.kind !== 'anniversary';
+  const isAnniv = isAnnivDay && !shared && banner.series.kind !== 'birthday' && banner.series.kind !== 'anniversary';
   const [results, setResults] = useState<PullResult[] | null>(null);
   const [lastShards, setLastShards] = useState<{ dupes: number; shards: number } | null>(null);
   const [run, setRun] = useState(0);
@@ -257,7 +257,7 @@ export default function GachaScreen() {
             <Text style={{ color: '#FFF', fontWeight: '800' }}>{featured.name} ほか全{total}種</Text>
           </View>
           {shared ? (
-            <Text style={{ color: '#BFE3FF', fontSize: 11, marginTop: 4 }}>当たったアイテムは、どの推しでも使えます（きせかえ・画像を作る・模様替え）</Text>
+            <Text style={{ color: '#BFE3FF', fontSize: 11, marginTop: 4 }}>当たったアイテムは、すべての推しで使えます</Text>
           ) : bannerOshi ? (
             <Text style={{ color: '#BFE3FF', fontSize: 11, marginTop: 4 }}>当たったグッズは{bannerOshi.name}の図鑑に入ります</Text>
           ) : null}
