@@ -2,7 +2,7 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as MediaLibrary from 'expo-media-library';
-import { Stack, useIsFocused } from 'expo-router';
+import { router, Stack, useIsFocused } from 'expo-router';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image as RNImage, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,8 +22,8 @@ import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view'
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import { noPhotoSrc } from '@/lib/oshi-photo';
 import { deleteFileQuietly } from '@/lib/photos';
-import { ALL_ITEMS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
-import { autoAltar, newGachaState, ownedAltarBgs, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
+import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
+import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { prizesOf } from '@/lib/room-decor';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -114,7 +114,6 @@ export default function AltarScreen() {
   useEffect(() => {
     if (deco) page.current?.scrollTo({ y: flat ? Math.floor(slot / 3) * (((W - 40) / 3) * 1.4 + 32) : 0, animated: false });
   }, [deco, flat, slot, W]);
-  const bgs = ownedAltarBgs(g);
   // 飾りつけ中は、下の棚に使う高さを残した中でいちばん大きく見せる
   const trayMin = Math.max(320, height * 0.38) + insets.bottom;
   const stageH = deco ? Math.max(180, Math.min(W * 1.15, (rootH || height - 100) - trayMin)) : W * 1.15;
@@ -196,19 +195,30 @@ export default function AltarScreen() {
             <Btn label="画像で保存" onPress={save} />
           </View>
         )}
-        {/* 背景は売っていない。前の版で買った人だけ、持っている背景を選べる */}
-        {!deco && tab === 'altar' && bgs.length > 1 ? (
+        {!deco && tab === 'altar' ? (
           <View style={{ gap: 8 }}>
-            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>持っている背景</Text>
+            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>背景</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {bgs.map((b) => {
+              {ALTAR_BGS.map((b) => {
+                const have = hasAltarBg(g, b.id);
                 const on = b.id === bg;
                 return (
-                  <Pressable key={b.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`背景「${b.name}」`} onPress={() => update((d) => ({ ...d, gacha: setAltarBg(d.gacha ?? newGachaState(), oshiId, b.id) }))} style={{ gap: 4, alignItems: 'center' }}>
+                  <Pressable
+                    key={b.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`背景「${b.name}」${have ? '' : '、交換所で買えます'}`}
+                    onPress={() => (have ? update((d) => ({ ...d, gacha: setAltarBg(d.gacha ?? newGachaState(), oshiId, b.id) })) : router.push('/gacha/exchange?tab=dia'))}
+                    style={{ gap: 4, alignItems: 'center' }}>
                     <View style={{ borderRadius: 12, borderWidth: 2, borderColor: on ? '#FFFFFF' : 'transparent', padding: 2 }}>
                       <AltarSwatch bg={b.id} color={c} w={Math.min(110, W / 3.4)} />
+                      {have ? null : (
+                        <View style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 10, backgroundColor: '#0007', alignItems: 'center', justifyContent: 'center' }}>
+                          <Text maxFontSizeMultiplier={1.3} style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>💎{b.dia}</Text>
+                        </View>
+                      )}
                     </View>
-                    <Text style={{ color: on ? '#FFF' : '#FFFFFFAA', fontSize: 11, fontWeight: '700' }}>{b.name}</Text>
+                    <Text maxFontSizeMultiplier={1.4} style={{ color: on ? '#FFF' : '#FFFFFFAA', fontSize: 11, fontWeight: '700' }}>{b.name}</Text>
                   </Pressable>
                 );
               })}

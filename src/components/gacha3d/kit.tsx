@@ -264,21 +264,116 @@ export function shapeGeometry(shape: THREE.Shape, segments = 48) {
   return g;
 }
 
+/* ───────── 虹色 ───────── */
+
+/** 色相の輪（0..1）の色。strength 1 で鮮やか、小さいほど白に近い */
+function hue(t: number, strength: number, out: THREE.Color) {
+  return out.setHSL(((t % 1) + 1) % 1, 1, 0.5 + 0.34 * (1 - strength), THREE.SRGBColorSpace);
+}
+
+function paintTex(n: number, m: number, at: (x: number, y: number, k: THREE.Color) => number, wrap: boolean) {
+  const data = new Uint8Array(n * m * 4);
+  const k = new THREE.Color();
+  for (let y = 0; y < m; y++)
+    for (let x = 0; x < n; x++) {
+      const a = at((x + 0.5) / n, (y + 0.5) / m, k);
+      k.convertLinearToSRGB();
+      data.set([k.r * 255, k.g * 255, k.b * 255, Math.max(0, Math.min(1, a)) * 255], (y * n + x) * 4);
+    }
+  const t = new THREE.DataTexture(data, n, m);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  if (wrap) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+  }
+  t.needsUpdate = true;
+  return t;
+}
+
+/** 虹が流れる絵。どれも1枚を使い回し、RainbowFlow が見る角度に合わせてずらす */
+const flowing = new Map<string, THREE.Texture>();
+function flowTex(key: string, make: () => THREE.Texture) {
+  let t = flowing.get(key);
+  if (!t) flowing.set(key, (t = make()));
+  return t;
+}
+
+/** ふちに貼る虹（横に1周で7色。aurora は鮮やか、holo は淡い） */
+export const rainbowTex = (kind: 'holo' | 'aurora') =>
+  flowTex(kind, () => {
+    const t = paintTex(128, 4, (x, _y, k) => (hue(x, kind === 'aurora' ? 1 : 0.5, k), 1), true);
+    // 板の形（ExtrudeGeometry）は寸法がそのまま UV になるので、ななめに流れるよう回しておく
+    t.rotation = 0.6;
+    t.repeat.set(1.15, 1.15);
+    return t;
+  });
+
+/** カードの上を流れる虹の帯（帯のほかは透明なので、推しの絵は白くも虹色にもならない） */
+export const rainbowBandTex = () =>
+  flowTex('band', () =>
+    paintTex(
+      128,
+      128,
+      (x, y, k) => {
+        const d = (x + y) % 1;
+        hue((d - 0.3) * 2.4, 1, k);
+        return Math.exp(-(((d - 0.5) / 0.1) ** 2)) + 0.55 * Math.exp(-(((d - 0.74) / 0.028) ** 2));
+      },
+      true,
+    ),
+  );
+
+const auras: Partial<Record<'card' | 'disc', THREE.Texture>> = {};
+/** カードの虹の光を貼る板の大きさ（カードは 1×1.4） */
+export const AURA = 2.4;
+/**
+ * URのふちから外へにじむ虹の光。カード（1×1.4）か丸（直径1）の輪郭に沿わせ、
+ * 後ろの推しの写真や隣の景品まで虹色に染めない広さにおさえる
+ */
+export function rainbowAuraTex(kind: 'card' | 'disc') {
+  return (auras[kind] ??= paintTex(
+    128,
+    128,
+    (x, y, k) => {
+      const u = (x - 0.5) * AURA;
+      const v = (y - 0.5) * AURA;
+      const d = kind === 'disc' ? Math.hypot(u, v) - 0.5 : Math.hypot(Math.max(0, Math.abs(u) - 0.46), Math.max(0, Math.abs(v) - 0.66)) - 0.04;
+      // 上（後ろの写真に重なる所）が、肌の色になじむ桃色になる向き
+      hue(Math.atan2(v, u) / (Math.PI * 2) + 0.64, 1, k);
+      return Math.max(0, 1 - Math.max(0, d) / 0.34) ** 2.4;
+    },
+    false,
+  ));
+}
+
+/** 虹を、見る角度（と、ゆっくりした時間）に合わせて流す。虹を使う画面に1つ置く */
+export function RainbowFlow({ still = false }: { still?: boolean }) {
+  useFrame(({ camera, clock }) => {
+    const p = camera.position;
+    const f = Math.atan2(p.x, p.z) * 0.9 + p.y * 0.12 + (still ? 0 : clock.elapsedTime * 0.05);
+    for (const t of flowing.values()) t.offset.x = ((f % 1) + 1) % 1;
+  });
+  return null;
+}
+
 /* ───────── 材質 ───────── */
 
 export type MetalKind = 'oshi' | 'silver' | 'gold' | 'holo' | 'aurora' | 'white';
 
-/** 金属のふち・枠。holo と aurora は見る角度で虹色に変わる（薄膜干渉） */
+/** 金属のふち・枠。holo と aurora は見る角度で虹が流れる（RainbowFlow） */
 export function metalMaterial(kind: MetalKind, oshiColor: string) {
   switch (kind) {
     case 'gold':
       return new THREE.MeshPhysicalMaterial({ color: '#F4C95A', metalness: 1, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.1 });
     case 'silver':
       return new THREE.MeshPhysicalMaterial({ color: '#E6ECF5', metalness: 1, roughness: 0.18, clearcoat: 0.6 });
+    // 映り込みの色だけに頼ると照明で白く飛ぶので、虹の絵を貼って自分でも光らせる
     case 'holo':
-      return new THREE.MeshPhysicalMaterial({ color: '#EEF3FF', metalness: 0.85, roughness: 0.14, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, clearcoat: 1 });
+      return new THREE.MeshPhysicalMaterial({ map: rainbowTex('holo'), color: '#F2F4FF', metalness: 0.55, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, emissive: '#FFFFFF', emissiveMap: rainbowTex('holo'), emissiveIntensity: 0.25 });
     case 'aurora':
-      return new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', metalness: 0.75, roughness: 0.12, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessMinimum: 80, iridescenceThicknessMaximum: 1100, clearcoat: 1, emissive: new THREE.Color('#2A1438'), emissiveIntensity: 0.4 });
+      return new THREE.MeshPhysicalMaterial({ map: rainbowTex('aurora'), color: '#FFFFFF', metalness: 0.5, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#FFFFFF', emissiveMap: rainbowTex('aurora'), emissiveIntensity: 0.6 });
     case 'white':
       return new THREE.MeshPhysicalMaterial({ color: '#FBFAF7', metalness: 0, roughness: 0.55, clearcoat: 0.3 });
     default:
@@ -288,9 +383,9 @@ export function metalMaterial(kind: MetalKind, oshiColor: string) {
 
 /**
  * 写真・カードの印刷面。絵の色は照明で白っぽくせず、もとのまま出し（emissiveMap）、
- * その上に、つやの映り込みだけをうすく重ねる。iridescence（虹色）は見る角度で絵が緑や黄に染まらない強さにおさえる
+ * その上に、つやの映り込みだけをうすく重ねる。虹色は絵に混ぜず、ふちと帯（RainbowFilm）で見せる
  */
-export function glossyPrint(map: THREE.Texture, opts: { iridescence?: number } = {}) {
+export function glossyPrint(map: THREE.Texture) {
   return new THREE.MeshPhysicalMaterial({
     color: '#000000',
     emissive: '#FFFFFF',
@@ -301,9 +396,6 @@ export function glossyPrint(map: THREE.Texture, opts: { iridescence?: number } =
     specularIntensity: 0.25,
     clearcoat: 0.22,
     clearcoatRoughness: 0.12,
-    iridescence: (opts.iridescence ?? 0) * 0.15,
-    iridescenceIOR: 1.5,
-    iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600,
     envMapIntensity: 0.3,
   });
 }
@@ -448,7 +540,7 @@ function Clock({ lastRef, touchedRef }: { lastRef: { current: number }; touchedR
  * - 触っている間と、離してから2秒は毎フレーム（60回/秒）
  * - 触っていないときは 24回/秒（ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
  */
-function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; touchAtRef: { current: number }; reduce: boolean }) {
+export function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; touchAtRef: { current: number }; reduce: boolean }) {
   const get = useThree((st) => st.get);
   useEffect(() => {
     const st = get();
@@ -476,7 +568,7 @@ function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; touchAtR
 }
 
 /** 画面が見えているか（この画面を開いていて、アプリが前にある） */
-function useVisible() {
+export function useVisible() {
   const focused = useIsFocused();
   const [fg, setFg] = useState(AppState.currentState === 'active' || AppState.currentState == null);
   useEffect(() => {
@@ -486,7 +578,7 @@ function useVisible() {
   return focused && fg;
 }
 
-function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | null } }) {
+export function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | null } }) {
   const { gl } = useThree();
   useEffect(() => {
     grabRef.current = gl;
@@ -608,6 +700,7 @@ export function Stage({
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
             <Clock lastRef={last} touchedRef={touched} />
             <Rig cam={cam} target={target} idle={!reduce} last={last} />
+            <RainbowFlow still={reduce} />
             {children}
           </Canvas>
         </View>

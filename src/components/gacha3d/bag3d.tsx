@@ -209,34 +209,123 @@ function Handles({ trim }: { trim: string }) {
           </group>
         )),
       )}
-      {/* ファスナー */}
-      <mesh position={[0, top + BEV * 0.55, 0]}>
-        <boxGeometry args={[BW - 0.9, 0.02, 0.12]} />
-        <meshStandardMaterial color="#26262C" roughness={0.6} />
+      <Zipper trim={trim} metal={metal} />
+    </group>
+  );
+}
+
+/** カバンの口：上の面を左の角から右の角までなぞる線（z は前後の真ん中）と、その場所の向き */
+function mouthPath(n: number) {
+  const hw = BW / 2 - BEV;
+  const hh = BH / 2 - BEV;
+  const r = 0.24;
+  const corner = (side: 1 | -1, t: number) => {
+    // 本体の角（2次のベジェ曲線）を、ふくらみ（BEV）の分だけ外へ広げた線
+    const a = new THREE.Vector2(side * hw, hh - r);
+    const b = new THREE.Vector2(side * hw, hh);
+    const c = new THREE.Vector2(side * (hw - r), hh);
+    const p = a.clone().multiplyScalar((1 - t) ** 2).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t);
+    const d = b.clone().sub(a).multiplyScalar(2 * (1 - t)).addScaledVector(c.clone().sub(b), 2 * t);
+    const out = new THREE.Vector2(d.y, -d.x).normalize().multiplyScalar(side);
+    return p.addScaledVector(out, BEV);
+  };
+  const line: THREE.Vector2[] = [];
+  for (let i = 0; i <= 8; i++) line.push(corner(-1, 0.25 + (0.75 * i) / 8));
+  for (let i = 8; i >= 0; i--) line.push(corner(1, 0.25 + (0.75 * i) / 8));
+  const curve = new THREE.CurvePath<THREE.Vector2>();
+  for (let i = 1; i < line.length; i++) curve.add(new THREE.LineCurve(line[i - 1], line[i]));
+  return Array.from({ length: n }, (_, i) => {
+    const p = curve.getPointAt(i / (n - 1));
+    const t = curve.getTangentAt(Math.min(0.999, Math.max(0.001, i / (n - 1))));
+    return { x: p.x, y: p.y, angle: Math.atan2(t.y, t.x) };
+  });
+}
+
+/** 口の線に沿った帯（前後の幅 z0..z1、面からの高さ lift） */
+function mouthRibbon(z0: number, z1: number, lift: number) {
+  const path = mouthPath(72);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  path.forEach((p, i) => {
+    const nx = -Math.sin(p.angle) * lift;
+    const ny = Math.cos(p.angle) * lift;
+    pos.push(p.x + nx, p.y + ny, z0, p.x + nx, p.y + ny, z1);
+    if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+const TEETH = 92;
+
+/** ファスナー。カバンの口の面にぴったり沿わせ、角のところで左右のわきへ回り込む */
+function Zipper({ trim, metal }: { trim: string; metal: THREE.Material }) {
+  const tape = useDisposable(useMemo(() => mouthRibbon(-0.075, 0.075, 0.003), []));
+  const slot = useDisposable(useMemo(() => mouthRibbon(-0.03, 0.03, 0.005), []));
+  const lips = useDisposable(useMemo(() => {
+    const line = mouthPath(72).map((p) => new THREE.Vector3(p.x, p.y, 0));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 90, 0.014, 8, false);
+  }, []));
+  const teeth = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const mesh = teeth.current;
+    if (!mesh) return;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 0, 1);
+    const one = new THREE.Vector3(1, 1, 1);
+    mouthPath(TEETH).forEach((p, i) => {
+      q.setFromAxisAngle(up, p.angle);
+      // 歯は左右から交互にかみ合う
+      m.compose(new THREE.Vector3(p.x - Math.sin(p.angle) * 0.008, p.y + Math.cos(p.angle) * 0.008, i % 2 ? 0.008 : -0.008), q, one);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
+  const top = BH / 2;
+  return (
+    <group>
+      <mesh geometry={tape}>
+        <meshStandardMaterial color={tone(trim, -0.45)} roughness={0.85} side={THREE.DoubleSide} />
       </mesh>
-      {Array.from({ length: 40 }, (_, i) => (
-        <mesh key={i} position={[-(BW - 1.0) / 2 + (i * (BW - 1.0)) / 39, top + BEV * 0.55 + 0.012, 0]}>
-          <boxGeometry args={[0.025, 0.01, 0.05]} />
-          <meshStandardMaterial color="#B9BEC6" metalness={0.9} roughness={0.3} />
+      <mesh geometry={slot}>
+        <meshStandardMaterial color="#1B1B22" roughness={0.8} side={THREE.DoubleSide} />
+      </mesh>
+      {[-0.08, 0.08].map((z) => (
+        <mesh key={z} geometry={lips} position={[0, 0, z]}>
+          <meshPhysicalMaterial color={trim} roughness={0.5} clearcoat={0.4} />
         </mesh>
       ))}
-      <group position={[0.82, top + BEV * 0.55 + 0.02, 0.05]} rotation={[0.3, 0, 0]}>
-        <mesh material={metal}>
-          <boxGeometry args={[0.07, 0.03, 0.14]} />
+      <instancedMesh ref={teeth} args={[undefined, undefined, TEETH]} material={metal} frustumCulled={false}>
+        <boxGeometry args={[0.018, 0.012, 0.045]} />
+      </instancedMesh>
+      {/* スライダーと引き手（引き手は前へ倒れて、口のふちに乗る） */}
+      <group position={[0.42, top, 0]}>
+        <mesh material={metal} position={[0, 0.02, 0]}>
+          <boxGeometry args={[0.11, 0.026, 0.085]} />
         </mesh>
-        <mesh material={metal} position={[0, -0.02, 0.15]} rotation={[0, 0, 0]}>
-          <torusGeometry args={[0.04, 0.012, 8, 20]} />
+        <mesh material={metal} position={[0, 0.036, 0]}>
+          <boxGeometry args={[0.03, 0.014, 0.06]} />
+        </mesh>
+        <mesh material={metal} position={[0, 0.03, 0.075]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.03, 0.008, 8, 20]} />
+        </mesh>
+        <mesh material={metal} position={[0, 0.022, 0.18]}>
+          <boxGeometry args={[0.05, 0.014, 0.16]} />
         </mesh>
       </group>
     </group>
   );
 }
 
-function Tag({ color }: { color: string }) {
+function Tag({ color, side }: { color: string; /** 窓が角まである形（四角）では、わきの縫い目にはさむ */ side: boolean }) {
   const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.52, 0.2, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 }), []));
   const dark = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
   return (
-    <group position={[BW / 2 - 0.5, -BH / 2 + 0.24, ZF - 0.01]}>
+    <group position={side ? [BW / 2 + 0.2, -0.72, 0] : [BW / 2 - 0.5, -BH / 2 + 0.24, ZF - 0.01]} scale={side ? 0.85 : 1}>
       <mesh geometry={geo}>
         <meshPhysicalMaterial color={dark ? '#F4EEE6' : '#6B4A3A'} roughness={0.5} clearcoat={0.4} />
       </mesh>
@@ -340,7 +429,7 @@ export function BagScene({
               );
             })}
           </Window>
-          <Tag color={color} />
+          <Tag color={color} side={shape === 'square'} />
         </Suspense>
       </group>
       {dark ? <Sparkles still={still} count={30} area={[5, 4, 1.5]} center={[0, 0.6, -0.8]} color={tone(glow, 0.6)} size={0.1} /> : null}

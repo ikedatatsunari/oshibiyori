@@ -2,19 +2,21 @@
 import * as Haptics from 'expo-haptics';
 import { annivLabel } from '@/lib/gacha/anniv-label';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
+import { AltarSwatch } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
-import { GachaItemView, RarityTag, ShardIcon } from '@/components/gacha/items';
+import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { formatYMD } from '@/lib/dates';
-import { GACHA_RARITIES, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
+import { ALTAR_BGS, GACHA_RARITIES, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import {
   activeBanners,
+  buyAltarBg,
   buyShopItem,
   buyShopSet,
   SHOP_SETS,
@@ -22,8 +24,10 @@ import {
   diamonds,
   exchangeable,
   exchangeItem,
+  hasAltarBg,
   newGachaState,
   ownedFor,
+  setAltarBg,
   SHARD_COST,
   SHARD_GAIN,
   SHOP_ITEM_DIA,
@@ -35,7 +39,9 @@ export default function ExchangeScreen() {
   useGachaFonts();
   const { width } = useWindowDimensions();
   const g = data.gacha ?? newGachaState();
-  const [tab, setTab] = useState<'shards' | 'dia'>('shards');
+  // 祭壇の「背景」から来たときは、ダイヤの売り場を開く
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'shards' | 'dia'>(params.tab === 'dia' ? 'dia' : 'shards');
   const [shop, setShop] = useState(false);
   // ガチャ・図鑑・祭壇と同じ選択
   const [oshi, setPick] = useGachaPick();
@@ -130,6 +136,40 @@ export default function ExchangeScreen() {
             return typeof r === 'string' ? d : { ...d, gacha: r };
           });
           done(ok, '買えませんでした', 'ダイヤの数が変わったか、もう持っているかもしれません。');
+        },
+      },
+    ]);
+  };
+
+  /** 買った背景を、いま選んでいる推しの祭壇に使う */
+  const applyBg = (bg: (typeof ALTAR_BGS)[number], bought = false) =>
+    Alert.alert(bought ? `「${bg.name}」を買いました` : `「${bg.name}」を使いますか？`, `${who}の祭壇の背景にします。あとから祭壇の画面でも選べます。`, [
+      { text: 'あとで', style: 'cancel' },
+      {
+        text: '祭壇に使う',
+        onPress: () => {
+          update((d) => ({ ...d, gacha: setAltarBg(d.gacha ?? newGachaState(), oshiId, bg.id) }));
+          router.dismissTo('/gacha/altar');
+        },
+      },
+    ]);
+
+  const buyBg = (bg: (typeof ALTAR_BGS)[number]) => {
+    if (hasAltarBg(g, bg.id)) return applyBg(bg);
+    if (dia < bg.dia) return noDia();
+    Alert.alert(`祭壇の背景「${bg.name}」を買いますか？`, `💎${bg.dia}を使います（無償のダイヤから先に使います）。すべての推しの祭壇で使えます。`, [
+      { text: 'やめる', style: 'cancel' },
+      {
+        text: '買う',
+        onPress: () => {
+          let ok = false;
+          update((d) => {
+            const r = buyAltarBg(d.gacha ?? newGachaState(), bg.id);
+            ok = typeof r !== 'string';
+            return typeof r === 'string' ? d : { ...d, gacha: r };
+          });
+          done(ok, '買えませんでした', 'ダイヤの数が変わったか、もう持っているかもしれません。');
+          if (ok) applyBg(bg, true);
         },
       },
     ]);
@@ -234,6 +274,24 @@ export default function ExchangeScreen() {
                 return <Cell key={it.id} item={it} oshi={oshi} w={w} have={0} done={have} onPress={() => buyItem(it)} dim={!have && dia < SHOP_ITEM_DIA} price={have ? <Owned /> : <Price n={SHOP_ITEM_DIA} />} />;
               })}
             </View>
+            <Text style={{ color: '#FFE9A3', fontWeight: '900' }}>祭壇の背景</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {ALTAR_BGS.filter((b) => b.dia > 0).map((bg) => {
+                const have = hasAltarBg(g, bg.id);
+                return (
+                  <Pressable key={bg.id} accessibilityRole="button" accessibilityLabel={`${bg.name}${have ? '（持っています。タップで祭壇に使う）' : `、ダイヤ${bg.dia}`}`} onPress={() => buyBg(bg)} style={{ width: (width - 28 - 8) / 2, gap: 6, opacity: !have && dia < bg.dia ? 0.6 : 1 }}>
+                    <AltarSwatch bg={bg.id} color={oshiMain(oshi)} w={(width - 28 - 8) / 2} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={{ flex: 1, color: '#FFF', fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
+                        {bg.name}
+                      </Text>
+                      {have ? <Owned /> : <Price n={bg.dia} />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={{ color: '#FFFFFF88', fontSize: 11, lineHeight: 16 }}>買った背景はすべての推しの祭壇で使えます。祭壇の画面の「背景」でいつでも替えられます。</Text>
           </>
         )}
       </ScrollView>

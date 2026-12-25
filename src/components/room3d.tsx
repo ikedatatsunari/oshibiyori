@@ -1,19 +1,7 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
-import "@/lib/polyfills";
-import { Canvas, useFrame } from "@react-three/fiber/native";
-import { Asset } from "expo-asset";
-import { Image as ExpoImage } from "expo-image";
-import { GLView } from "expo-gl";
-import {
-  Component,
-  Suspense,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  use,
-  type ReactNode,
-  type Ref,
-} from "react";
+// 3Dのマイホーム。部屋の形・家具・明かり・飾った物は room3d-parts に分けてあり、
+// 材質・映り込み・描く回数の調整は祭壇・痛バ（gacha3d/kit.tsx）と同じ道具を使う
+import { Suspense, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from "react";
 import { View } from "react-native";
 import {
   GestureDetector,
@@ -24,214 +12,21 @@ import {
 } from "react-native-gesture-handler";
 import * as THREE from "three";
 
+import { tone } from "@/components/gacha/items";
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
 import { itemById } from "@/lib/items";
 import { pickSlot, type SlotOnScreen } from "@/lib/room-decor";
-import { prizeArtFit } from "@/lib/room-decor";
-import { FLOORS, SLOTS, type Slot } from "@/lib/room3d";
+import { SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 
-type Src = string | number;
-const clamp = (v: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, v));
-
-/** 3D描画が失敗したら2Dに戻すための囲い */
-class GLBoundary extends Component<
-  { onFail?: (message: string) => void; children: ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(error: unknown) {
-    this.props.onFail?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
-/** 読めない画像の代わりに貼る薄いグレー（1画像の失敗で部屋全体を落とさない） */
-function placeholderTex() {
-  const t = new THREE.DataTexture(new Uint8Array([230, 230, 238, 255]), 1, 1);
-  t.needsUpdate = true;
-  return t;
-}
-
-const texCache = new Map<Src, Promise<THREE.Texture>>();
-
-/**
- * r3f 標準の TextureLoader は RN の Image.getSize を使うが、端末内の写真で失敗することがある。
- * expo-image でサイズを取り、expo-gl が直接読める形（data.localUri）でテクスチャを作る。
- */
-async function loadTex(src: Src): Promise<THREE.Texture> {
-  try {
-    let uri: string;
-    if (typeof src === "number") {
-      const a = await Asset.fromModule(src).downloadAsync();
-      uri = a.localUri ?? a.uri;
-    } else {
-      uri = src;
-    }
-    const ref = await ExpoImage.loadAsync(uri);
-    const width = Math.round(ref.width * (ref.scale || 1));
-    const height = Math.round(ref.height * (ref.scale || 1));
-    ref.release?.();
-    const t = new THREE.Texture();
-    t.image = { data: { localUri: uri }, width, height };
-    t.flipY = true;
-    (t as unknown as { isDataTexture: boolean }).isDataTexture = true;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    t.needsUpdate = true;
-    return t;
-  } catch (e) {
-    console.warn("3D texture load failed", src, e);
-    return placeholderTex();
-  }
-}
-
-function useTex(src: Src) {
-  let p = texCache.get(src);
-  if (!p) {
-    p = loadTex(src);
-    texCache.set(src, p);
-  }
-  return use(p);
-}
-
-function aspectOf(tex: THREE.Texture) {
-  const img = tex.image as { width?: number; height?: number } | undefined;
-  return img?.width && img?.height ? img.width / img.height : 1;
-}
-
-/** カメラの方を向くアクスタ風の立て看板 */
-function Standee({
-  src,
-  pos,
-  h,
-  base = true,
-  border,
-}: {
-  src: Src;
-  pos: [number, number, number];
-  h: number;
-  base?: boolean;
-  border?: boolean;
-}) {
-  const tex = useTex(src);
-  // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・高さに見せる）
-  const fit = prizeArtFit(src, aspectOf(tex));
-  const a = clamp(aspectOf(tex), 0.4, 1.6);
-  const ph = h * fit.scale;
-  const w = ph * a;
-  const sink = h * fit.drop;
-  const turn = useRef<THREE.Group>(null);
-  useFrame(({ camera }) => {
-    if (turn.current)
-      turn.current.rotation.y = Math.atan2(
-        camera.position.x - pos[0],
-        camera.position.z - pos[2],
-      );
-  });
-  const lift = base ? 0.04 : 0;
-  return (
-    <group position={pos}>
-      <group ref={turn}>
-        {border ? (
-          <mesh position={[0, lift + h / 2, -0.012]}>
-            <boxGeometry args={[w + 0.08, h + 0.08, 0.02]} />
-            <meshBasicMaterial color="#ffffff" toneMapped={false} />
-          </mesh>
-        ) : null}
-        <mesh position={[0, lift + ph / 2 - sink, 0]}>
-          <planeGeometry args={[w, ph]} />
-          {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
-          <meshBasicMaterial
-            map={tex}
-            transparent
-            alphaTest={0.08}
-            side={THREE.DoubleSide}
-            toneMapped={false}
-          />
-        </mesh>
-      </group>
-      {base ? (
-        <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry
-            args={[
-              Math.max(0.12, w * 0.42),
-              Math.max(0.13, w * 0.46),
-              0.04,
-              32,
-            ]}
-          />
-          <meshPhysicalMaterial
-            color="#ffffff"
-            transparent
-            opacity={0.55}
-            roughness={0.1}
-            clearcoat={1}
-          />
-        </mesh>
-      ) : (
-        // 台のない小物は、足もとに影をつけて浮いて見えないようにする
-        <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[w * 0.36, 28]} />
-          <meshBasicMaterial color="#000000" transparent opacity={0.16} depthWrite={false} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-/** 壁に貼るポスター（額つき） */
-function Poster({
-  src,
-  slot,
-  frame = true,
-  frameColor,
-}: {
-  src: Src;
-  slot: Slot;
-  frame?: boolean;
-  frameColor: string;
-}) {
-  const tex = useTex(src);
-  const a = clamp(aspectOf(tex), 0.5, 1.6);
-  // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・位置に見せる）
-  const fit = prizeArtFit(src, aspectOf(tex));
-  const h = slot.h * fit.scale;
-  const w = h * a;
-  const down = slot.h * fit.center;
-  const rot: [number, number, number] =
-    slot.face === "left" ? [0, Math.PI / 2, 0] : [0, 0, 0];
-  return (
-    <group position={slot.pos} rotation={rot}>
-      {frame ? (
-        <mesh position={[0, 0, 0.015]}>
-          <boxGeometry args={[w + 0.12, h + 0.12, 0.03]} />
-          <meshStandardMaterial
-            color={frameColor}
-            metalness={0.5}
-            roughness={0.3}
-          />
-        </mesh>
-      ) : null}
-      <mesh position={[0, -down, 0.035]}>
-        <planeGeometry args={[w, h]} />
-        <meshBasicMaterial
-          map={tex}
-          transparent
-          alphaTest={0.08}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
-  );
-}
+import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
+import { clamp, Env, FrameDriver, GLBoundary, Grab, releaseTexture, Sparkles, useVisible } from "./gacha3d/kit";
+import { Poster, Standee } from "./room3d-parts/display";
+import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
+import { Garland, NeonHeart, RoomLights } from "./room3d-parts/lights";
+import { roomLook, type RoomLook } from "./room3d-parts/look";
+import { Floor, Trims, Walls, Window, WindowLight } from "./room3d-parts/shell";
 
 function srcFor(
   it: SlotItem,
@@ -258,26 +53,22 @@ function SlotThing({
   oshis,
   goods,
   accent,
+  night,
+  mirrored,
 }: {
   slot: Slot;
   it: SlotItem;
   oshis: Oshi[];
   goods: GoodsItem[];
   accent: string;
+  night: boolean;
+  /** 床に映る分（床の下に逆さに置く） */
+  mirrored?: boolean;
 }) {
   const { src, photo } = srcFor(it, oshis, goods);
   if (!src) return null;
-  if (slot.kind === "wall")
-    return <Poster src={src} slot={slot} frame={photo} frameColor={accent} />;
-  return (
-    <Standee
-      src={src}
-      pos={slot.pos}
-      h={slot.h}
-      base={it.kind !== "item"}
-      border={photo}
-    />
-  );
+  if (slot.kind === "wall") return <Poster src={src} slot={slot} accent={accent} night={night} />;
+  return <Standee src={src} slot={slot} base={it.kind !== "item"} border={photo} accent={accent} night={night} mirrored={mirrored} />;
 }
 
 /** 置き場所の○。空いている所はうすく、選んでいる所は濃い○と上の矢印で示す */
@@ -345,196 +136,20 @@ function slotsOnScreen(camera: THREE.Camera, size: { w: number; h: number }, roo
   });
 }
 
-function Furniture({
-  wall,
-  floor,
-  accent,
-  dark,
-}: {
-  wall: string;
-  floor: string;
-  accent: string;
-  dark: boolean;
-}) {
-  const wood = dark ? "#3B3F5C" : "#E9DCCB";
-  const rows = [0.6, 1.3, 2.0, 2.7];
-  // 壁と床は、見える範囲より広く張る（上や手前に部屋の外の色が出ないように）。左奥の角の位置は変わらない
-  const L = 16;
-  const H = 8;
-  const mid = L / 2 - 3;
-  return (
-    <group>
-      {/* 床と壁 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[mid, 0, mid]}>
-        <planeGeometry args={[L, L]} />
-        <meshStandardMaterial color={floor} roughness={0.8} />
-      </mesh>
-      {Array.from({ length: 13 }, (_, i) => -2.4 + i * 1.2).map((x) => (
-        <mesh
-          key={x}
-          position={[x + 0.6, 0.002, mid]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <planeGeometry args={[0.01, L]} />
-          <meshBasicMaterial color="#000000" transparent opacity={0.06} />
-        </mesh>
-      ))}
-      <mesh position={[mid, H / 2, -3]}>
-        <planeGeometry args={[L, H]} />
-        <meshStandardMaterial color={wall} roughness={0.9} />
-      </mesh>
-      <mesh position={[-3, H / 2, mid]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[L, H]} />
-        <meshStandardMaterial color={wall} roughness={0.9} />
-      </mesh>
-      <mesh position={[mid, 0.06, -2.98]}>
-        <boxGeometry args={[L, 0.12, 0.03]} />
-        <meshStandardMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[-2.98, 0.06, mid]}>
-        <boxGeometry args={[0.03, 0.12, L]} />
-        <meshStandardMaterial color="#ffffff" />
-      </mesh>
-      {/* ラグ */}
-      <mesh position={[0.2, 0.012, 0.6]}>
-        <cylinderGeometry args={[1.45, 1.45, 0.02, 48]} />
-        <meshStandardMaterial
-          color={accent}
-          roughness={1}
-          transparent
-          opacity={0.55}
-        />
-      </mesh>
-      {/* 棚 */}
-      <group position={[0, 0, -2.65]}>
-        {[-1.15, 1.15].map((x) => (
-          <mesh key={x} position={[x, 1.35, 0]}>
-            <boxGeometry args={[0.06, 2.7, 0.5]} />
-            <meshStandardMaterial color={wood} roughness={0.6} />
-          </mesh>
-        ))}
-        {rows.map((y) => (
-          <mesh key={y} position={[0, y, 0]}>
-            <boxGeometry args={[2.36, 0.05, 0.5]} />
-            <meshStandardMaterial color={wood} roughness={0.6} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.3, 0]}>
-          <boxGeometry args={[2.36, 0.6, 0.5]} />
-          <meshStandardMaterial color={wood} roughness={0.6} />
-        </mesh>
-        <mesh position={[0, 1.35, -0.24]}>
-          <boxGeometry args={[2.3, 2.7, 0.02]} />
-          <meshStandardMaterial
-            color={accent}
-            roughness={0.8}
-            transparent
-            opacity={0.35}
-          />
-        </mesh>
-      </group>
-      {/* 窓 */}
-      <group position={[1.75, 2.05, -2.97]}>
-        <mesh>
-          <boxGeometry args={[1.5, 1.15, 0.05]} />
-          <meshStandardMaterial color="#ffffff" />
-        </mesh>
-        <mesh position={[0, 0, 0.03]}>
-          <planeGeometry args={[1.36, 1.0]} />
-          <meshBasicMaterial color={dark ? "#1B2A5A" : "#BFE6FF"} />
-        </mesh>
-        <mesh position={[0, 0, 0.04]}>
-          <boxGeometry args={[0.04, 1.0, 0.02]} />
-          <meshStandardMaterial color="#ffffff" />
-        </mesh>
-      </group>
-      {/* 机 */}
-      <group position={[2.15, 0, 0.65]}>
-        <mesh position={[0, 0.78, 0]}>
-          <boxGeometry args={[0.8, 0.05, 1.7]} />
-          <meshStandardMaterial color={wood} roughness={0.5} />
-        </mesh>
-        {[
-          [-0.35, -0.78],
-          [0.35, -0.78],
-          [-0.35, 0.78],
-          [0.35, 0.78],
-        ].map(([x, z]) => (
-          <mesh key={`${x}${z}`} position={[x, 0.38, z]}>
-            <boxGeometry args={[0.05, 0.76, 0.05]} />
-            <meshStandardMaterial color={wood} />
-          </mesh>
-        ))}
-      </group>
-    </group>
-  );
-}
-
-/** 推し色のガーランドライト。曲が流れていると明滅する */
-function Garland({ color, playing }: { color: string; playing: boolean }) {
-  const mats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
-  const light = useRef<THREE.PointLight>(null);
-  const bulbs = useMemo(() => {
-    const out: [number, number, number][] = [];
-    for (let i = 0; i < 11; i++)
-      out.push([
-        -2.9 + i * 0.55,
-        3.25 - Math.sin((i / 10) * Math.PI) * 0.25,
-        -2.92,
-      ]);
-    for (let i = 1; i < 10; i++)
-      out.push([
-        -2.92,
-        3.25 - Math.sin((i / 10) * Math.PI) * 0.25,
-        -2.9 + i * 0.55,
-      ]);
-    return out;
-  }, []);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    mats.current.forEach((m, i) => {
-      if (m)
-        m.emissiveIntensity = playing
-          ? 1.2 + Math.sin(t * 6 + i * 0.9) * 1.0
-          : 0.9;
-    });
-    if (light.current)
-      light.current.intensity = playing ? 6 + Math.sin(t * 4) * 3 : 3;
-  });
-  return (
-    <group>
-      {bulbs.map((p, i) => (
-        <mesh key={i} position={p}>
-          <sphereGeometry args={[0.06, 12, 12]} />
-          <meshStandardMaterial
-            ref={(m) => {
-              mats.current[i] = m;
-            }}
-            color={color}
-            emissive={color}
-            emissiveIntensity={1}
-          />
-        </mesh>
-      ))}
-      <pointLight
-        ref={light}
-        position={[0, 3, 0]}
-        color={color}
-        intensity={3}
-        distance={9}
-        decay={1.2}
-      />
-    </group>
-  );
-}
+const SPARKLE_AREA: [number, number, number] = [5, 3.2, 4.4];
+const SPARKLE_CENTER: [number, number, number] = [-0.4, 1.9, -0.6];
 
 type Cam = { theta: number; r: number };
 
-function Rig({ cam, cameraRef }: { cam: { current: Cam }; cameraRef: { current: THREE.Camera | null } }) {
+/** 触っていないときは、ゆっくり小さくゆれて立体感を見せる（idle） */
+function Rig({ cam, cameraRef, idle, touchAtRef }: { cam: { current: Cam }; cameraRef: { current: THREE.Camera | null }; idle: boolean; touchAtRef: { current: number } }) {
   const target = useMemo(() => new THREE.Vector3(-0.2, 1.1, -0.6), []);
-  useFrame(({ camera }) => {
-    const { theta, r } = cam.current;
-    const want = new THREE.Vector3(
+  const want = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, clock }) => {
+    const { r } = cam.current;
+    const rest = idle ? clamp((Date.now() - touchAtRef.current - 2500) / 2000, 0, 1) : 0;
+    const theta = cam.current.theta + Math.sin(clock.elapsedTime * 0.32) * 0.07 * rest;
+    want.set(
       Math.sin(theta) * r - 0.2,
       2.6 + r * 0.12,
       Math.cos(theta) * r - 0.6,
@@ -544,6 +159,18 @@ function Rig({ cam, cameraRef }: { cam: { current: Cam }; cameraRef: { current: 
     cameraRef.current = camera;
   });
   return null;
+}
+
+/** 床に映る部屋（上下を逆にして床の下に置く）。床が少し透けているので、つやのある床の映り込みに見える */
+function Reflection({ look, accent, children }: { look: RoomLook; accent: string; children: ReactNode }) {
+  return (
+    <group scale={[1, -1, 1]}>
+      <Walls look={look} accent={accent} />
+      <Shelf look={look} accent={accent} mirrored />
+      <Desk look={look} accent={accent} mirrored />
+      {children}
+    </group>
+  );
 }
 
 export type Room3DHandle = { snapshot: () => Promise<string | null> };
@@ -582,21 +209,28 @@ export function Room3DView({
   // 左の壁・手前と床・手前に飾った物まで、切れずに映る距離
   const cam = useRef<Cam>({ theta: 0.78, r: 8.5 });
   const start = useRef<Cam>({ theta: 0.78, r: 8.5 });
-  const glRef = useRef<WebGL2RenderingContext | null>(null);
+  const glRef = useRef<THREE.WebGLRenderer | null>(null);
+  const visible = useVisible();
+  // 最後に触った・部屋を変えた時刻（開いた直後も2秒は毎フレーム描いて、画像の読み込みを待つ）
+  const touchAt = useRef(0);
+  useEffect(() => {
+    touchAt.current = Date.now();
+  }, [room, selected, height]);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
-  const floor =
-    FLOORS.find((f) => f.id === room.floor)?.color ?? FLOORS[0].color;
-  const dark =
-    room.floor === "night" || ["#2A2F4A", "#10306B"].includes(room.wall);
+  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
+  const { night } = look;
+
+  // 部屋から外したガチャ景品の画像は、テクスチャを片付ける（端末のメモリを返す）
+  const shown = useRef<{ uris: string[] }>({ uris: [] });
+  useEffect(() => {
+    const now = Object.values(room.slots).flatMap((v) => (v?.kind === "gacha" ? [v.ref] : []));
+    shown.current.uris.filter((u) => !now.includes(u)).forEach(releaseTexture);
+    shown.current.uris = now;
+  }, [room.slots]);
 
   useImperativeHandle(handle, () => ({
-    snapshot: async () => {
-      const gl = glRef.current;
-      if (!gl) return null;
-      const r = await GLView.takeSnapshotAsync(gl as never, { format: "png" });
-      return typeof r.uri === "string" ? r.uri : null;
-    },
+    snapshot: async () => (glRef.current ? snapshotGL(glRef.current) : null),
   }));
 
   const pan = usePanGesture({
@@ -605,9 +239,11 @@ export function Room3DView({
     activeOffsetX: [-8, 8],
     failOffsetY: [-14, 14],
     onBegin: () => {
+      touchAt.current = Date.now();
       start.current = { ...cam.current };
     },
     onUpdate: (e) => {
+      touchAt.current = Date.now();
       cam.current = {
         ...cam.current,
         theta: clamp(start.current.theta - e.translationX / 260, 0.12, 1.45),
@@ -617,9 +253,11 @@ export function Room3DView({
   const pinch = usePinchGesture({
     runOnJS: true,
     onBegin: () => {
+      touchAt.current = Date.now();
       start.current = { ...cam.current };
     },
     onUpdate: (e) => {
+      touchAt.current = Date.now();
       cam.current = {
         ...cam.current,
         r: clamp(start.current.r / e.scale, 4.6, 10),
@@ -649,47 +287,56 @@ export function Room3DView({
             height,
             borderRadius: 24,
             overflow: "hidden",
-            backgroundColor: dark ? "#0B1020" : "#FBEFF4",
+            backgroundColor: look.bg,
           }}
         >
           <Canvas
             camera={{ position: [5, 3.5, 5], fov: 42 }}
-            gl={{ antialias: true }}
+            gl={GL_PROPS}
             onCreated={({ gl }) => {
-              glRef.current = gl.getContext() as WebGL2RenderingContext;
               setTimeout(() => onReady?.(), 3000);
               gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMappingExposure = 1.1;
             }}
           >
-            <color attach="background" args={[dark ? "#0B1020" : "#FBEFF4"]} />
-            <Rig cam={cam} cameraRef={cameraRef} />
-            <ambientLight intensity={dark ? 0.55 : 1.1} />
-            <hemisphereLight args={["#ffffff", floor, dark ? 0.4 : 0.8]} />
-            <directionalLight
-              position={[4, 6, 3]}
-              intensity={dark ? 0.6 : 1.6}
-            />
-            <Furniture
-              wall={room.wall}
-              floor={floor}
-              accent={accent}
-              dark={dark}
-            />
-            <Garland color={accent} playing={playing} />
+            <color attach="background" args={[look.bg]} />
+            <Grab grabRef={glRef} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} />
+            <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />
+            <Env intensity={look.light.env} />
+            <RoomLights look={look} accent={accent} />
+            <Suspense fallback={null}>
+              <Reflection look={look} accent={accent}>
+                {SLOTS.map((s) => {
+                  const it = room.slots[s.id];
+                  // 映り込みは、床に立てた物だけ
+                  return it && s.kind === "floor" ? (
+                    <Suspense key={s.id} fallback={null}>
+                      <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} mirrored />
+                    </Suspense>
+                  ) : null;
+                })}
+              </Reflection>
+              <Walls look={look} accent={accent} />
+              <Trims look={look} />
+              <Floor look={look} />
+              <Window look={look} accent={accent} />
+              <Rug look={look} />
+              <Shelf look={look} accent={accent} />
+              <Desk look={look} accent={accent} />
+            </Suspense>
+            <WindowLight night={night} />
+            <Garland color={accent} playing={playing} still={still} night={night} />
+            <NeonHeart color={accent} night={night} />
             {SLOTS.map((s) => {
               const it = room.slots[s.id];
               return it ? (
                 <Suspense key={s.id} fallback={null}>
-                  <SlotThing
-                    slot={s}
-                    it={it}
-                    oshis={oshis}
-                    goods={goods}
-                    accent={accent}
-                  />
+                  <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} />
                 </Suspense>
               ) : null;
             })}
+            <Sparkles still={still} count={night ? 30 : 14} area={SPARKLE_AREA} center={SPARKLE_CENTER} color={night ? tone(accent, 0.65) : "#FFFFFF"} size={0.08} />
             {onSelect && selected !== null
               ? SLOTS.map((sl) => (
                   <Marker key={`${sl.id}-${selected === sl.id}`} slot={sl} selected={selected === sl.id} filled={!!room.slots[sl.id]} still={still} />
