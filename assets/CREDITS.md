@@ -81,3 +81,16 @@
 
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。
 - assets/images/ の react-logo・expo-logo・expo-badge・tabIcons など: Expo のひな形の残り（MIT）。アプリのコードからは使っていません。
+
+## ホームの4つのボタンの絵（自社制作）
+
+| ファイル | 中身 |
+|---|---|
+| assets/home/create.png | 「画像を作る」のカメラ（240×240、透過PNG） |
+| assets/home/goods.png | 「グッズ」のハートの紙袋（240×240、透過PNG） |
+| assets/home/live.png | 「ライブ」のマイクと音符（240×240、透過PNG） |
+| assets/home/log.png | 「記録する」の日記帳とペン（240×240、透過PNG） |
+
+- 出所: 自社制作（2026-12-25）。外部の素材・フォント・AIは使わず、図形の計算だけで描いた画像。作り方は scripts/gen-home-icons.py（Pillow で実行すると、同梱の画像とバイト単位で同じものができる）。
+- 商用利用: できる（自社の著作物）。
+- 金のふち・宝石の地・つやは画像ではなく、アプリ側のコード（src/components/home-icons.tsx）で描いている。

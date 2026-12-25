@@ -10,6 +10,7 @@ import { FramedPhoto, ItemImg } from '@/components/decor';
 import { GachaBanner } from '@/components/gacha/banner';
 import { BackgroundArt } from '@/components/decor-art';
 import { FocusStatusBar } from '@/components/focus-status-bar';
+import { HomeIconButton } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { OshiSwitcher } from '@/components/oshi-switcher';
@@ -25,26 +26,11 @@ import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
 
 const ACTIONS = [
-  { img: 'camera_with_flash', label: '画像を作る', tile: ['#FF9EC4', '#FF5C9A', '#D63B7A'], go: (id: string) => router.push({ pathname: '/create', params: { oshiId: id } }) },
-  { img: 'shopping_bags', label: 'グッズ', tile: ['#FFD36E', '#FFA63D', '#E07A12'], go: () => router.push('/goods') },
-  { img: 'microphone', label: 'ライブ', tile: ['#B9A4FF', '#8B5CF6', '#5B32C9'], go: () => router.push('/live') },
-  { img: 'love_letter', label: '記録する', tile: ['#8FE3D0', '#2EC4A6', '#178F78'], go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
+  { kind: 'create', label: '画像を作る', go: (id: string) => router.push({ pathname: '/create', params: { oshiId: id } }) },
+  { kind: 'goods', label: 'グッズ', go: () => router.push('/goods') },
+  { kind: 'live', label: 'ライブ', go: () => router.push('/live') },
+  { kind: 'log', label: '記録する', go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
 ] as const;
-
-/** ツヤのある立体タイル＋少しはみ出す3Dアイコン */
-function ActionTile({ img, tile }: { img: string; tile: readonly [string, string, string] }) {
-  return (
-    <View style={{ width: 58, height: 58, shadowColor: tile[2], shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 5 } }}>
-      <LinearGradient colors={[tile[0], tile[1], tile[2]]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, borderRadius: 19, borderWidth: 1, borderColor: '#FFFFFF66', overflow: 'hidden' }}>
-        {/* 上半分のツヤ */}
-        <LinearGradient colors={['#FFFFFFAA', '#FFFFFF00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.55 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 34, borderTopLeftRadius: 19, borderTopRightRadius: 19 }} />
-        {/* 下側の影で厚みを出す */}
-        <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 6, backgroundColor: '#0000001F' }} />
-      </LinearGradient>
-      <ItemImg name={img} size={44} style={{ position: 'absolute', top: 3, left: 7, transform: [{ rotate: '-8deg' }], shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 3, shadowOffset: { width: 0, height: 3 } }} />
-    </View>
-  );
-}
 
 function FooterLinks({ color }: { color: string }) {
   return (
@@ -173,10 +159,9 @@ export default function Home() {
         {/* すぐできること */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {ACTIONS.map((a) => (
-            <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={a.label} onPress={() => a.go(oshi.id)} style={{ alignItems: 'center', gap: 4, width: 64 }}>
-              <ActionTile img={a.img} tile={a.tile} />
+            <HomeIconButton key={a.label} kind={a.kind} label={a.label} onPress={() => a.go(oshi.id)}>
               <Text style={[{ fontSize: 11, color: tc.text, fontWeight: '700' }, F]}>{a.label}</Text>
-            </Pressable>
+            </HomeIconButton>
           ))}
         </View>
 
