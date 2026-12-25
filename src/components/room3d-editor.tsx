@@ -5,9 +5,9 @@ import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'r
 
 import { gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { newGachaState } from '@/lib/gacha/engine';
-import { itemById, ITEMS } from '@/lib/items';
+import { itemById, ITEMS, ownedItemIds } from '@/lib/items';
 import { autoPlan, emptySlots, isPlaced, oshisWithPrizes, prizeOfArt, prizesOf, putAt, stepSlot } from '@/lib/room-decor';
-import { FLOORS, SLOTS, WALLS } from '@/lib/room3d';
+import { applyRoomTheme, FLOORS, SLOTS, WALLS } from '@/lib/room3d';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { AppData, Oshi, Room3D, SlotItem } from '@/lib/types';
@@ -207,9 +207,9 @@ export function Room3DEditor({
       <Empty text="手持ちのグッズを写真に撮ると、部屋に飾れます。" button="グッズを追加" onPress={() => router.push('/goods/edit')} />
     );
   } else {
-    const owned = data.login?.owned ?? [];
+    const owned = ownedItemIds(data);
     const items = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.includes(i.id) && i.img);
-    body = items.length ? items.map((i) => tile(`i-${i.id}`, { kind: 'item', ref: i.id }, i.name, <ItemIcon item={i} size={pic - 6} />)) : <Empty text="毎日アプリを開くと、飾れるアイテムがもらえます。" />;
+    body = items.length ? items.map((i) => tile(`i-${i.id}`, { kind: 'item', ref: i.id }, i.name, <ItemIcon item={i} size={pic - 6} />)) : <Empty text="ガチャの「きせかえ」で、飾れるアイテムが増えます。" />;
   }
 
   const chips = oshisWithPrizes(g, oshis, oshiId);
@@ -232,16 +232,30 @@ export function Room3DEditor({
 
         {tab === 'look' ? (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 16, gap: 10 }}>
+            <Head>お部屋</Head>
+            <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+              {ITEMS.filter((i) => i.type === 'room' && ownedItemIds(data).includes(i.id)).map((i) => (
+                <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: room.theme === i.id }} accessibilityLabel={`お部屋を${i.name}にする`} onPress={() => change((r) => applyRoomTheme(r, i.id))} style={{ alignItems: 'center', gap: 3, width: 76 }}>
+                  <View style={{ borderRadius: 18, borderWidth: 3, borderColor: room.theme === i.id ? T.accent : 'transparent', padding: 2 }}>
+                    <ItemIcon item={i} size={60} />
+                  </View>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={TILE_FONT_MAX} style={{ fontSize: 11, fontWeight: room.theme === i.id ? '800' : '600', color: room.theme === i.id ? T.accent : T.text }}>
+                    {i.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={{ color: T.sub, fontSize: 11 }}>お部屋はガチャの「きせかえ」で増やせます</Text>
             <Head>壁の色</Head>
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
               {WALLS.map((c) => (
-                <Swatch key={c.color} color={c.color} label={c.label} kind="壁" on={room.wall === c.color} onPress={() => change((r) => ({ ...r, wall: c.color }))} />
+                <Swatch key={c.color} color={c.color} label={c.label} kind="壁" on={room.wall === c.color} onPress={() => change((r) => ({ ...r, wall: c.color, theme: undefined }))} />
               ))}
             </View>
             <Head>床</Head>
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
               {FLOORS.map((f) => (
-                <Swatch key={f.id} color={f.color} label={f.label} kind="床" on={room.floor === f.id} onPress={() => change((r) => ({ ...r, floor: f.id }))} />
+                <Swatch key={f.id} color={f.color} label={f.label} kind="床" on={room.floor === f.id} onPress={() => change((r) => ({ ...r, floor: f.id, theme: undefined }))} />
               ))}
             </View>
           </ScrollView>

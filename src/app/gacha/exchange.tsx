@@ -13,7 +13,7 @@ import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gach
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { formatYMD } from '@/lib/dates';
-import { ALTAR_BGS, GACHA_RARITIES, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
+import { ALTAR_BGS, GACHA_RARITIES, isShared, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import {
   activeBanners,
   buyAltarBg,
@@ -43,6 +43,8 @@ export default function ExchangeScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'shards' | 'dia'>(params.tab === 'dia' ? 'dia' : 'shards');
   const [shop, setShop] = useState(false);
+  // かけらで交換する物の種類：推しごとのグッズか、どの推しでも使える着せ替えか
+  const [kind, setKind] = useState<'goods' | 'deco'>('goods');
   // ガチャ・図鑑・祭壇と同じ選択
   const [oshi, setPick] = useGachaPick();
   const oshiId = oshi?.id ?? 'ryusei';
@@ -60,6 +62,8 @@ export default function ExchangeScreen() {
     [data.anniversaries],
   );
   const list = exchangeable(activeBanners(today, birthdays, undefined, yearlyAnnivs), oshiId);
+  const deco = tab === 'shards' && kind === 'deco';
+  const shown = list.filter((i) => isShared(i.id) === deco);
   const w = (width - 28 - 8 * 2) / 3;
   const who = oshi?.name ?? '推し';
 
@@ -82,7 +86,9 @@ export default function ExchangeScreen() {
       return;
     }
     const dupe = (owned[it.id] ?? 0) > 0;
-    Alert.alert(`${it.name}と交換しますか？`, `かけら${cost}個を使います。${who}の図鑑に入ります。${dupe ? `\n${who}はもう持っているので、ダブりになり、かけらには戻りません。` : ''}`, [
+    Alert.alert(`${it.name}と交換しますか？`, isShared(it.id)
+      ? `かけら${cost}個を使います。どの推しでも使えます。${dupe ? '\nもう持っているので、ダブりになり、かけらには戻りません。' : ''}`
+      : `かけら${cost}個を使います。${who}の図鑑に入ります。${dupe ? `\n${who}はもう持っているので、ダブりになり、かけらには戻りません。` : ''}`, [
       { text: 'やめる', style: 'cancel' },
       {
         text: '交換する',
@@ -196,21 +202,33 @@ export default function ExchangeScreen() {
           ))}
         </View>
 
-        <View style={{ gap: 6 }}>
-          <Text style={{ color: '#BFE3FF', fontSize: 12, fontWeight: '700' }}>だれのグッズにしますか</Text>
-          <OshiChips oshis={data.oshis} value={oshiId} onChange={setPick} />
-        </View>
+        {tab === 'shards' ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['goods', 'deco'] as const).map((k) => (
+              <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} hitSlop={4} style={{ flex: 1, minHeight: 40, borderRadius: 999, borderWidth: 1.5, borderColor: kind === k ? '#8EF0C4' : '#FFFFFF33', backgroundColor: kind === k ? '#8EF0C426' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: '800', fontSize: 13, color: kind === k ? '#8EF0C4' : '#FFFFFFB3' }}>{k === 'goods' ? '推しのグッズ' : '着せ替え'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {deco ? null : (
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: '#BFE3FF', fontSize: 12, fontWeight: '700' }}>だれのグッズにしますか</Text>
+            <OshiChips oshis={data.oshis} value={oshiId} onChange={setPick} />
+          </View>
+        )}
 
         {tab === 'shards' ? (
           <>
             <View style={{ backgroundColor: '#FFFFFF10', borderRadius: 12, padding: 10, gap: 4 }}>
-              <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>同じ推しで同じグッズがダブると、かけらになります</Text>
+              <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>{deco ? '着せ替えは、どの推しでも使えます' : '同じ推しで同じグッズがダブると、かけらになります'}</Text>
               <Text style={{ color: '#FFFFFFAA', fontSize: 11, lineHeight: 16 }}>
-                ダブり1枚で R {SHARD_GAIN[0]}・SR {SHARD_GAIN[1]}・SSR {SHARD_GAIN[2]}・UR {SHARD_GAIN[3]}個。ダブったグッズもそのまま残ります（痛バに並びます）。期間限定のグッズは開催中だけ、誕生日・記念日のグッズはその推しの誕生日ガチャ・記念日ガチャのあいだだけ交換できます。
+                ダブり1枚で R {SHARD_GAIN[0]}・SR {SHARD_GAIN[1]}・SSR {SHARD_GAIN[2]}・UR {SHARD_GAIN[3]}個。{deco ? '背景・ステッカー・お部屋などを、選んで手に入れられます。' : 'ダブったグッズもそのまま残ります（痛バに並びます）。期間限定のグッズは開催中だけ、誕生日・記念日のグッズはその推しの誕生日ガチャ・記念日ガチャのあいだだけ交換できます。'}
               </Text>
             </View>
             {([3, 2, 1, 0] as GachaRarity[]).map((r) => {
-              const items = list.filter((i) => i.rarity === r);
+              const items = shown.filter((i) => i.rarity === r);
               if (!items.length) return null;
               return (
                 <View key={r} style={{ gap: 8 }}>

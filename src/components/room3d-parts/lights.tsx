@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 import { tone } from '../gacha/items';
 import { useFrame } from '../gacha3d/gl';
-import { heartShape, radialTex, useDisposable } from '../gacha3d/kit';
+import { heartShape, radialTex, starShape, useDisposable } from '../gacha3d/kit';
 import { CORNER } from './geometry';
 import type { RoomLook } from './look';
 
@@ -94,17 +94,49 @@ export function Garland({ color, playing, still, glow }: { color: string; playin
   );
 }
 
-/** 棚の上のハートのネオン（推し色） */
-export function NeonHeart({ color, glow }: { color: string; glow: number }) {
+export type NeonShape = 'heart' | 'moon' | 'flower' | 'star';
+
+/** ネオンの線の形（幅およそ w）。閉じた1本の線 */
+function neonLine(shape: NeonShape, w: number): THREE.Vector3[] {
+  if (shape === 'heart' || shape === 'star') {
+    const s = shape === 'heart' ? heartShape(w) : starShape(w * 0.56, 0.52);
+    return s.getSpacedPoints(shape === 'heart' ? 72 : 90).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0));
+  }
+  if (shape === 'flower')
+    return Array.from({ length: 100 }, (_, i) => {
+      // 桜: 5枚の花びらの先に切れ込みを入れる
+      const th = (i / 100) * Math.PI * 2;
+      const lobe = Math.abs(Math.cos(th * 2.5));
+      const notch = Math.exp(-(((1 - lobe) / 0.012) ** 2)) * 0.13;
+      const r = w * 0.53 * (0.42 + 0.58 * lobe ** 0.55 - notch);
+      return new THREE.Vector3(Math.sin(th) * r, Math.cos(th) * r, 0);
+    });
+  // 三日月: 外の弧（左へふくらむ）と、両はしの先を通る内の弧
+  const R = w * 0.5;
+  const out: THREE.Vector3[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = (0.38 + (1.24 * i) / 40) * Math.PI;
+    out.push(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0));
+  }
+  const cx = R * 0.72;
+  const dx = out[0].x - cx;
+  const r2 = Math.hypot(dx, out[0].y);
+  const tip = Math.atan2(out[0].y, dx);
+  for (let i = 1; i < 28; i++) {
+    const a = -tip - ((Math.PI * 2 - 2 * tip) * i) / 28;
+    out.push(new THREE.Vector3(cx + Math.cos(a) * r2, Math.sin(a) * r2, 0));
+  }
+  return out;
+}
+
+/** 棚の上のネオン（推し色）。形はお部屋アイテムで替わる */
+export function NeonSign({ shape, color, glow }: { shape: NeonShape; color: string; glow: number }) {
   // 暗い壁では白く光る管、明るい壁では推し色のまま見せる
   const dark = glow > 0.9;
   const { tube, thin } = useMemo(() => {
-    const line = (w: number, r: number) => {
-      const pts = heartShape(w).getSpacedPoints(72).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0));
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 110, r, 8, true);
-    };
+    const line = (w: number, r: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neonLine(shape, w), true), 130, r, 8, true);
     return { tube: line(0.66, 0.02), thin: line(0.42, 0.012) };
-  }, []);
+  }, [shape]);
   useDisposable(tube);
   useDisposable(thin);
   return (

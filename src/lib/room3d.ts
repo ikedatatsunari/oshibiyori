@@ -37,6 +37,21 @@ export const FLOORS: { id: Room3D['floor']; label: string; color: string }[] = [
   { id: 'night', label: 'ナイト', color: '#2B2D42' },
 ];
 
+/** お部屋アイテム（lib/items.ts の type: 'room'）の壁と床。壁の飾りと降るものは components/room-theme3d.tsx */
+export const ROOM_THEMES: Record<string, Pick<Room3D, 'wall' | 'floor'>> = {
+  'room-pink': { wall: '#FFE3EE', floor: 'pink' },
+  'room-ryusei': { wall: '#0E1F4D', floor: 'night' },
+  'room-night': { wall: '#2C2A4A', floor: 'night' },
+  'room-sakura': { wall: '#FFDDE8', floor: 'pink' },
+  'room-stage': { wall: '#1A1436', floor: 'night' },
+};
+
+/** お部屋アイテムを敷く（飾ってある物は動かさない） */
+export function applyRoomTheme(r: Room3D, id: string): Room3D {
+  const t = ROOM_THEMES[id];
+  return t ? { ...r, ...t, theme: id } : r;
+}
+
 /** はじめての部屋：推しを床のまん中と壁に、グッズを棚に並べる */
 export function defaultRoom(oshis: Oshi[], goods: GoodsItem[], owned: string[], propIds: string[]): Room3D {
   const slots: Record<string, SlotItem | undefined> = {};

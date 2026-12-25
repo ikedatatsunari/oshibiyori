@@ -13,6 +13,7 @@ import {
 import * as THREE from "three";
 
 import { tone } from "@/components/gacha/items";
+import { neonOf, RoomTheme3D } from "@/components/room-theme3d";
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
 import { itemById } from "@/lib/items";
@@ -24,7 +25,7 @@ import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
 import { clamp, Env, FrameDriver, GLBoundary, Grab, releaseTexture, Sparkles, useVisible } from "./gacha3d/kit";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
-import { Garland, NeonHeart, RoomLights } from "./room3d-parts/lights";
+import { Garland, NeonSign, RoomLights } from "./room3d-parts/lights";
 import { roomLook, type RoomLook } from "./room3d-parts/look";
 import { Floor, Trims, Walls, Window, WindowLight } from "./room3d-parts/shell";
 
@@ -327,7 +328,8 @@ export function Room3DView({
             </Suspense>
             <WindowLight night={night} />
             <Garland color={accent} playing={playing} still={still} glow={look.glow} />
-            <NeonHeart color={accent} glow={look.glow} />
+            <NeonSign shape={neonOf(room.theme)} color={accent} glow={look.glow} />
+            <RoomTheme3D id={room.theme} still={still} />
             {SLOTS.map((s) => {
               const it = room.slots[s.id];
               return it ? (

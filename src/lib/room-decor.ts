@@ -115,6 +115,7 @@ export function prizeOfArt(art: Record<string, string> | undefined, uri: string)
 
 /** その種類の景品が映える場所 */
 const FITS: Record<GachaItem['type'], SlotKind[]> = {
+  deco: ['shelf', 'desk', 'floor', 'wall'],
   frame: ['wall', 'desk', 'shelf', 'floor'],
   bday: ['wall', 'desk', 'shelf', 'floor'],
   cheki: ['wall', 'desk', 'shelf', 'floor'],

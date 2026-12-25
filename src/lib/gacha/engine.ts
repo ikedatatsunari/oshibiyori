@@ -6,6 +6,7 @@ import {
   GACHA_RARITIES,
   GACHA_SERIES,
   gachaItemById,
+  isShared,
   itemSeries,
   seriesPool,
   type GachaItem,
@@ -15,7 +16,7 @@ import {
 
 export type GachaState = {
   tickets: number;
-  /** アイテムID → 持っている数（ダブり含む） */
+  /** アイテムID → 持っている数（ダブり含む）。推しごとのグッズは全推しの合計。着せ替えのアイテムは全推し共通で、ここだけに入る */
   owned: Record<string, number>;
   /** SSR以上が出ていない回数（10で次はSSR以上確定） */
   pity: number;
@@ -48,7 +49,7 @@ export type GachaState = {
   /** 購入履歴（新しい順） */
   purchases?: PurchaseRecord[];
   /** ホームに出すログインボーナスのお知らせ */
-  loginNotice?: { date: string; dia: number; note?: string };
+  loginNotice?: { date: string; dia: number; /** 休んだ日数 */ missed?: number; /** 受け取り画面をまだ見ていない */ unseen?: boolean };
   /** マイホームの3D部屋に飾るための画像（アイテムID → 画像のURI） */
   art?: Record<string, string>;
   /** かけら。ダブり（その推しで2枚目から）でたまり、交換所で好きなアイテムと交換できる */
@@ -108,32 +109,25 @@ export function spendDiamonds(s: GachaState, n: number): GachaState | null {
   return { ...s, free: (s.free ?? 0) - fromFree, paid: (s.paid ?? 0) - (n - fromFree) };
 }
 
-/* ───────── ログインボーナス ───────── */
-export const LOGIN_DAILY = 20;
-export const LOGIN_WEEKLY = 100;
-/** 合計ログイン日数のごほうび */
-export const LOGIN_MILESTONES: Record<number, number> = { 3: 200, 10: 300, 30: 500, 50: 500, 100: 1000, 200: 1000, 365: 2000 };
+/* ───────── ログインボーナス（量の計算は lib/login-bonus.ts） ───────── */
 
-/** その日のログインでもらえるダイヤ（total=合計日数, streak=連続日数） */
-export function loginDiamonds(total: number, streak: number): { dia: number; note?: string } {
-  let dia = LOGIN_DAILY;
-  const notes: string[] = [];
-  if (streak > 0 && streak % 7 === 0) {
-    dia += LOGIN_WEEKLY;
-    notes.push(`${streak}日連続`);
-  }
-  const m = LOGIN_MILESTONES[total];
-  if (m) {
-    dia += m;
-    notes.push(`ログイン${total}日目`);
-  }
-  return { dia, note: notes.length ? notes.join('・') : undefined };
+/** 今日のログインボーナスを無償のダイヤに足し、受け取り画面に出すお知らせを残す */
+export function grantLogin(s: GachaState, today: string, dia: number, missed = 0): GachaState {
+  if (s.loginNotice?.date === today) return s;
+  return { ...s, free: (s.free ?? 0) + dia, loginNotice: { date: today, dia, missed, unseen: true } };
 }
 
-export function grantLogin(s: GachaState, today: string, total: number, streak: number): GachaState {
-  if (s.loginNotice?.date === today) return s;
-  const { dia, note } = loginDiamonds(total, streak);
-  return { ...s, free: (s.free ?? 0) + dia, loginNotice: { date: today, dia, note } };
+/** 受け取り画面を見た */
+export function seeLoginNotice(s: GachaState): GachaState {
+  return s.loginNotice?.unseen ? { ...s, loginNotice: { ...s.loginNotice, unseen: false } } : s;
+}
+
+/* ───────── 全推し共通のアイテム（着せ替え） ───────── */
+
+/** 前の版のログインボーナスでもらったアイテムを、ガチャの持ち物に入れる（当てたらダブりになるように）。何度呼んでも同じ */
+export function adoptLoginItems(s: GachaState, ids: string[] | undefined): GachaState {
+  const add = (ids ?? []).filter((id) => isShared(id) && !(s.owned[id] ?? 0));
+  return add.length ? { ...s, owned: { ...s.owned, ...Object.fromEntries(add.map((id) => [id, 1])) } } : s;
 }
 
 /* ───────── 広告 ───────── */
@@ -350,17 +344,18 @@ function legacyShards(owned: Record<string, number>): number {
 export function assignLegacyOwned(raw: unknown, oshiId: string): GachaState {
   const s = normalizeGachaState(raw);
   if (s.oshiOwned) return s;
+  const mine = Object.fromEntries(Object.entries(s.owned).filter(([id]) => !isShared(id)));
   return {
     ...s,
-    oshiOwned: Object.keys(s.owned).length ? { [oshiId]: { ...s.owned } } : {},
+    oshiOwned: Object.keys(mine).length ? { [oshiId]: mine } : {},
     oshiAltar: s.altar ? { [oshiId]: [...s.altar] } : {},
   };
 }
 
-/** その推しの持っているアイテム（推しごとに分ける前のデータなら全部） */
+/** その推しの持っているアイテムと、全推し共通のアイテム（推しごとに分ける前のデータなら全部） */
 export function ownedFor(s: GachaState, oshiId: string | undefined): Record<string, number> {
   if (!s.oshiOwned || !oshiId) return s.owned;
-  return s.oshiOwned[oshiId] ?? {};
+  return { ...Object.fromEntries(Object.entries(s.owned).filter(([id]) => isShared(id))), ...s.oshiOwned[oshiId] };
 }
 
 const EMPTY_ALTAR = (): (string | null)[] => Array.from({ length: 9 }, () => null);
@@ -375,10 +370,10 @@ export function setAltarFor(s: GachaState, oshiId: string, altar: (string | null
   return { ...base, oshiAltar: { ...(base.oshiAltar ?? {}), [oshiId]: altar } };
 }
 
-/** アイテムを1つ足す（その推しの分と、合計） */
+/** アイテムを1つ足す（その推しの分と、合計。全推し共通のものは合計だけ） */
 function giveItem(s: GachaState, oshiId: string | undefined, id: string): GachaState {
   const owned = { ...s.owned, [id]: (s.owned[id] ?? 0) + 1 };
-  if (!oshiId || !s.oshiOwned) return { ...s, owned };
+  if (!oshiId || !s.oshiOwned || isShared(id)) return { ...s, owned };
   const mine = s.oshiOwned[oshiId] ?? {};
   return { ...s, owned, oshiOwned: { ...s.oshiOwned, [oshiId]: { ...mine, [id]: (mine[id] ?? 0) + 1 } } };
 }
@@ -511,7 +506,7 @@ function birthdayIn(year: number, date: string): string {
   return `${year}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
 
-/** 今日ひける弾（常設 → 誕生日 → 記念日 → 期間限定・復刻の順）。anniversaries は誕生日以外の毎年の記念日 */
+/** 今日ひける弾（第1弾 → 誕生日 → 記念日 → 期間限定・復刻 → 着せ替えの順）。anniversaries は誕生日以外の毎年の記念日 */
 export function activeBanners(today: string, birthdays: OshiBirthday[] = [], series: GachaSeries[] = GACHA_SERIES, anniversaries: OshiBirthday[] = []): Banner[] {
   const out: Banner[] = [];
   for (const sr of series) {
@@ -554,7 +549,9 @@ export function activeBanners(today: string, birthdays: OshiBirthday[] = [], ser
     if (w) out.push({ series: sr, until: w.end });
   }
   const order = { regular: 0, birthday: 1, anniversary: 2, limited: 3, revival: 3, shop: 4 } as const;
-  return out.sort((a, b) => order[a.series.kind] - order[b.series.kind]);
+  // 着せ替えの弾はいつでも引けるので、日の限られた弾のあとに置く
+  const rank = (b: Banner) => (b.series.id === 'deco' ? 5 : order[b.series.kind]);
+  return out.sort((a, b) => rank(a) - rank(b));
 }
 
 /**

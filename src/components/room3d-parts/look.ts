@@ -44,7 +44,8 @@ export function roomLook(room: Pick<Room3D, 'wall' | 'floor'>, accent: string): 
     wallLevel: darkWall ? 1.15 : night ? 0.62 : 1.0,
     paint: darkWall ? tone(room.wall, 0.14) : night ? tone(room.wall, 0.35) : '#FFFFFF',
     floor: {
-      color: floor,
+      // ピンクの床は、部屋の明かりで白く飛ばない濃さにする
+      color: room.floor === 'pink' ? '#EFA3BF' : floor,
       pattern: room.floor === 'pink' || nightFloor ? 'herringbone' : 'plank',
       roughness: nightFloor ? 0.3 : 0.34,
       bump: nightFloor ? 0.2 : 0.6,

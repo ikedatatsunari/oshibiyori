@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_ITEMS, BDAY_ITEMS, GACHA_ITEMS, GACHA_SERIES, SHOP_ITEMS, seriesById, seriesPool, type GachaSeries } from '../src/lib/gacha/catalog.ts';
+import { ALL_ITEMS, BDAY_ITEMS, DECO_ITEMS, GACHA_ITEMS, GACHA_SERIES, SHOP_ITEMS, seriesById, seriesPool, type GachaSeries } from '../src/lib/gacha/catalog.ts';
 import {
   SHARD_COST,
   SHARD_GAIN,
@@ -156,28 +156,28 @@ test('ショップ: 祭壇の背景は全推しで使え、持っていない背
 });
 
 test('弾: 常設だけの日、誕生日から7日間は誕生日ガチャ（年またぎ・前年分も）', () => {
-  assert.deepEqual(activeBanners('2026-06-01').map((b) => b.series.id), ['vol1']);
+  assert.deepEqual(activeBanners('2026-06-01').map((b) => b.series.id), ['vol1', 'deco']);
   const bd = [{ oshiId: 'a', date: '2000-06-01' }, { oshiId: 'b', date: '1999-12-30' }];
   const d1 = activeBanners('2026-06-01', bd);
-  assert.deepEqual(d1.map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['bday', 'a', '2026-06-07']]);
-  assert.equal(activeBanners('2026-06-07', bd).length, 2);
-  assert.equal(activeBanners('2026-06-08', bd).length, 1);
-  assert.equal(activeBanners('2026-05-31', bd).length, 1);
+  assert.deepEqual(d1.map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['bday', 'a', '2026-06-07'], ['deco', undefined, undefined]]);
+  assert.equal(activeBanners('2026-06-07', bd).length, 3);
+  assert.equal(activeBanners('2026-06-08', bd).length, 2);
+  assert.equal(activeBanners('2026-05-31', bd).length, 2);
   // 12/30 生まれは翌年1/5まで
   const jan = activeBanners('2027-01-05', bd);
-  assert.deepEqual(jan.map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['bday', 'b', '2027-01-05']]);
-  assert.equal(activeBanners('2027-01-06', bd).length, 1);
+  assert.deepEqual(jan.map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['bday', 'b', '2027-01-05'], ['deco', undefined, undefined]]);
+  assert.equal(activeBanners('2027-01-06', bd).length, 2);
   // 2/29 生まれは、うるう年でない年は 2/28 から
-  assert.equal(activeBanners('2027-02-28', [{ oshiId: 'c', date: '2000-02-29' }]).length, 2);
+  assert.equal(activeBanners('2027-02-28', [{ oshiId: 'c', date: '2000-02-29' }]).length, 3);
 });
 
 test('弾: 期間限定・復刻は期間のあいだだけ、復刻は元の弾のアイテムが出る', () => {
   const lim: GachaSeries = { id: 'xmas', kind: 'limited', title: 'クリスマス', sub: '', featured: 'x', windows: [{ start: '2026-12-20', end: '2026-12-25' }] };
   const rev: GachaSeries = { id: 'xmas-r', kind: 'revival', title: '復刻', sub: '', featured: 'x', revivalOf: 'bday', windows: [{ start: '2027-12-20', end: '2027-12-25' }] };
   const list = [...GACHA_SERIES, lim, rev];
-  assert.deepEqual(activeBanners('2026-12-22', [], list).map((b) => b.series.id), ['vol1', 'xmas']);
-  assert.deepEqual(activeBanners('2026-12-26', [], list).map((b) => b.series.id), ['vol1']);
-  assert.deepEqual(activeBanners('2027-12-20', [], list).map((b) => b.series.id), ['vol1', 'xmas-r']);
+  assert.deepEqual(activeBanners('2026-12-22', [], list).map((b) => b.series.id), ['vol1', 'xmas', 'deco']);
+  assert.deepEqual(activeBanners('2026-12-26', [], list).map((b) => b.series.id), ['vol1', 'deco']);
+  assert.deepEqual(activeBanners('2027-12-20', [], list).map((b) => b.series.id), ['vol1', 'xmas-r', 'deco']);
   assert.deepEqual(seriesPool(rev).map((i) => i.id), BDAY_ITEMS.map((i) => i.id));
   // ショップはガチャに出ない
   assert.deepEqual(seriesPool(seriesById('shop')!), []);
@@ -199,7 +199,7 @@ test('誕生日ガチャ: 第1弾＋お祝いグッズが出て、引いたも�
   // 誕生日のグッズは、誕生日の推しにだけ交換できる
   assert.ok(exchangeable(banners, 'a').some((i) => i.id === 'bday-stage'));
   assert.ok(!exchangeable(banners, 'b').some((i) => i.id === 'bday-stage'));
-  assert.equal(exchangeable(banners, 'b').length, GACHA_ITEMS.length);
+  assert.equal(exchangeable(banners, 'b').length, GACHA_ITEMS.length + DECO_ITEMS.length);
 });
 
 test('引く弾にないレア度は近いレア度から出る', () => {
@@ -366,14 +366,14 @@ test('記念日: UR確定の配布はやめ、記念日の当日だけ「記念�
   const { ANNIV_ITEMS } = await import('../src/lib/gacha/catalog.ts');
   const ann = [{ oshiId: 'a', date: '2020-08-10' }, { oshiId: 'b', date: '2019-02-29' }];
   // 当日だけ（前の日・次の日は出ない）
-  assert.deepEqual(activeBanners('2027-08-10', [], GACHA_SERIES, ann).map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['anniv', 'a', '2027-08-10']]);
-  assert.equal(activeBanners('2027-08-09', [], GACHA_SERIES, ann).length, 1);
-  assert.equal(activeBanners('2027-08-11', [], GACHA_SERIES, ann).length, 1);
+  assert.deepEqual(activeBanners('2027-08-10', [], GACHA_SERIES, ann).map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['anniv', 'a', '2027-08-10'], ['deco', undefined, undefined]]);
+  assert.equal(activeBanners('2027-08-09', [], GACHA_SERIES, ann).length, 2);
+  assert.equal(activeBanners('2027-08-11', [], GACHA_SERIES, ann).length, 2);
   // 2/29 の記念日は、うるう年でない年は 2/28
   assert.equal(activeBanners('2027-02-28', [], GACHA_SERIES, ann).some((b) => b.series.id === 'anniv' && b.oshiId === 'b'), true);
   // 誕生日ガチャと同じ日なら、誕生日 → 記念日の順
   const both = activeBanners('2027-08-10', [{ oshiId: 'a', date: '2000-08-08' }], GACHA_SERIES, ann);
-  assert.deepEqual(both.map((b) => b.series.id), ['vol1', 'bday', 'anniv']);
+  assert.deepEqual(both.map((b) => b.series.id), ['vol1', 'bday', 'anniv', 'deco']);
   // 景品: 第1弾＋アニバーサリーカード（UR）。提供割合ではURが6種に
   const banner = activeBanners('2027-08-10', [], GACHA_SERIES, ann).find((b) => b.series.id === 'anniv')!;
   const pool = seriesPool(banner.series);
