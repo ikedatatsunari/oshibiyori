@@ -4,7 +4,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { Text, View, type TextStyle } from 'react-native';
 
-import { ItemIcon, ItemImg } from '@/components/decor';
+import { ItemImg } from '@/components/decor';
+import { DecoBody } from '@/components/gacha/deco-art';
 import { AnniversaryCard, BirthdayCard } from '@/components/gacha/bday-art';
 import { AURORA, CardFrame, GOLD, ItemStage, NamePlate, RarityCrest, SILVER, SoftGlow, SoftRays, oshiMetal as metalOf, type Tier } from '@/components/gacha/card-frame';
 import { lighten } from '@/lib/colors';
@@ -420,7 +421,7 @@ export function GachaItemView({ item, oshi, w, bare }: { item: GachaItem; oshi?:
   const deco = item.type === 'deco' ? itemById(item.id) : undefined;
   // 台紙（額縁）の中では、額縁と星の紋章にかからないよう少し小さく置く
   const body =
-    deco ? <ItemIcon item={deco} size={w * (bare ? 0.9 : 0.62)} /> : item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare ? 0.9 : 0.7)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w * (bare ? 1 : 0.8)} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.84)} /> : <StickerSheet item={item} oshi={oshi} w={w * (bare ? 1 : 0.86)} />;
+    deco ? <DecoBody deco={deco} oshi={oshi} w={w * (bare ? 1.25 : 1)} tier={item.rarity} /> : item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare ? 0.9 : 0.7)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w * (bare ? 1 : 0.8)} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.84)} /> : <StickerSheet item={item} oshi={oshi} w={w * (bare ? 1 : 0.86)} />;
   if (bare) return <View style={{ width: w, height: w * CARD_RATIO, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;
   return (
     <Backdrop w={w} h={w * CARD_RATIO} r={item.rarity} oshi={oshi}>

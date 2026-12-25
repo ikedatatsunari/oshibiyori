@@ -59,7 +59,8 @@ export function FramedPhoto({
   ];
   return (
     <View
-      style={{ width: size, height: size, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
+      // 影は丸い形のとおりに落とす（角丸と不透明な下地があると、iOSは形どおりの影の輪郭を使う。下地は額縁の金属に隠れる）
+      style={{ width: size, height: size, borderRadius: radius, backgroundColor: (frame.colors ?? [])[1]?.slice(0, 7) ?? '#D9D2DE', shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`${oshi.name}の写真`}>
@@ -74,13 +75,10 @@ export function FramedPhoto({
             </LinearGradient>
           )}
         </View>
-        {/* ツヤ */}
-        <LinearGradient
+        {/* 額縁のふちの細い光（写真には膜をかけず、元の色のまま見せる） */}
+        <View
           pointerEvents="none"
-          colors={['#FFFFFFAA', '#FFFFFF00']}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.5, y: 0.55 }}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius, borderWidth: Math.max(1, size * 0.014), borderTopColor: '#FFFFFFCC', borderLeftColor: '#FFFFFF88', borderRightColor: '#FFFFFF22', borderBottomColor: '#00000022' }}
         />
       </LinearGradient>
       {orn.map((o, i) => (
