@@ -80,7 +80,7 @@ export function LoginBonusModal() {
       <View style={{ flex: 1, backgroundColor: '#060818EB', justifyContent: 'center', padding: 18 }}>
         <LinearGradient colors={['#FFE9A3', '#C49CFF', '#6CC4FF', '#FFD36B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 2, maxHeight: height * 0.88 }}>
           <LinearGradient colors={['#1B2C63', '#101A40', '#0A1130']} style={{ borderRadius: 26, overflow: 'hidden', flexShrink: 1 }}>
-            <ScrollView bounces={false} contentContainerStyle={{ padding: 18, gap: 14 }}>
+            <ScrollView bounces={false} style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 18, paddingBottom: 14, gap: 14 }}>
               <View accessible accessibilityLabel={`ログイン${login.total}日目のログインボーナス、ダイヤ${notice.dia}個を受け取りました。${detailText(bonus)}`} style={{ alignItems: 'center' }}>
                 <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#BFD8FF', fontWeight: '800', fontSize: 13, letterSpacing: 1 }}>
                   ログイン{num(login.total)}日目
@@ -125,30 +125,30 @@ export function LoginBonusModal() {
                 </Text>
                 {notice.missed ? (
                   <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#8EF0C4', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>
-                    {bonus.firstWeek ? 'おかえりなさい。お休みしても、続きからもらえます' : `おかえりなさい。付与率はお休み1日につき1段だけ下がります（いま×${RATE_TIERS[bonus.tier].rate}）`}
+                    {bonus.firstWeek ? 'おかえりなさい。お休みしても、続きからもらえます' : `おかえりなさい。${notice.missed}日お休みしたので、付与率は×${RATE_TIERS[bonus.tier].rate}になりました`}
                   </Text>
                 ) : null}
               </View>
 
               <BonusTable login={login} />
-
-              <View style={{ gap: 8 }}>
-                <Pressable accessibilityRole="button" onPress={() => done(canPull)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-                  <LinearGradient colors={GOLD} style={{ borderRadius: 999, paddingVertical: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFFFFFAA' }}>
-                    <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#4A2E00', fontWeight: '900', fontSize: 16 }}>
-                      {canPull ? 'ガチャを見る' : 'とじる'}
-                    </Text>
-                  </LinearGradient>
-                </Pressable>
-                {canPull ? (
-                  <Pressable accessibilityRole="button" onPress={() => done()} hitSlop={6} style={{ alignItems: 'center', paddingVertical: 8 }}>
-                    <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#BFD8FF', fontWeight: '800', fontSize: 14 }}>
-                      とじる
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
             </ScrollView>
+            {/* ボタンは、小さい画面でもスクロールせずに押せる場所に置く */}
+            <View style={{ gap: 4, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#FFFFFF1F' }}>
+              <Pressable accessibilityRole="button" onPress={() => done(canPull)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                <LinearGradient colors={GOLD} style={{ borderRadius: 999, paddingVertical: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFFFFFAA' }}>
+                  <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#4A2E00', fontWeight: '900', fontSize: 16 }}>
+                    {canPull ? 'ガチャを見る' : 'とじる'}
+                  </Text>
+                </LinearGradient>
+              </Pressable>
+              {canPull ? (
+                <Pressable accessibilityRole="button" onPress={() => done()} hitSlop={6} style={{ alignItems: 'center', paddingVertical: 8 }}>
+                  <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#BFD8FF', fontWeight: '800', fontSize: 14 }}>
+                    とじる
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           </LinearGradient>
         </LinearGradient>
       </View>
@@ -179,11 +179,8 @@ export function LoginBonusCard({ login }: { login: LoginState }) {
 
 /** 7日分の並び・明日の量・付与率 */
 function BonusTable({ login }: { login: LoginState }) {
-  const [w, setW] = useState(0);
   const rateDays = rateDaysOf(login);
   const week = bonusWeek(login.total, rateDays);
-  const gap = 7;
-  const cw = (w - gap * 3) / 4;
   const tier = tierOf(rateDays);
   const up = nextTier(rateDays);
   const first = login.total <= FIRST_WEEK.length;
@@ -191,8 +188,15 @@ function BonusTable({ login }: { login: LoginState }) {
   const mile = Object.keys(LOGIN_MILESTONES).map(Number).find((d) => d > login.total);
   return (
     <View style={{ gap: 12 }}>
-      <View onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))} style={{ flexDirection: 'row', flexWrap: 'wrap', gap, minHeight: 150 }}>
-        {w ? week.map((d, i) => <DayCell key={d.day} {...d} w={i === 6 ? cw * 2 + gap : cw} />) : null}
+      {/* 上に4日、下に3日（7日目は2マス分） */}
+      <View style={{ gap: GAP }}>
+        {[week.slice(0, 4), week.slice(4)].map((row) => (
+          <View key={row[0].day} style={{ flexDirection: 'row', gap: GAP }}>
+            {row.map((d) => (
+              <DayCell key={d.day} {...d} big={d.day % 7 === 0} />
+            ))}
+          </View>
+        ))}
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF14', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 8 }}>
@@ -233,7 +237,10 @@ function BonusTable({ login }: { login: LoginState }) {
   );
 }
 
-function DayCell({ day, state, bonus, w }: { day: number; state: 'done' | 'today' | 'next'; bonus?: LoginBonus; w: number }) {
+/** マスの間。7日目は2マス＋間の幅にして、上の段とそろえる */
+const GAP = 7;
+
+function DayCell({ day, state, bonus, big }: { day: number; state: 'done' | 'today' | 'next'; bonus?: LoginBonus; big: boolean }) {
   const today = state === 'today';
   const done = state === 'done';
   return (
@@ -241,7 +248,7 @@ function DayCell({ day, state, bonus, w }: { day: number; state: 'done' | 'today
       accessible
       accessibilityLabel={`${day}日目${bonus ? `、ダイヤ${bonus.dia}` : ''}${done ? '、受け取り済み' : today ? '、今日' : ''}`}
       colors={today ? ['#FFF6C9', '#FFD978'] : ['#FFFFFF26', '#FFFFFF10']}
-      style={{ width: w, height: 74, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: today ? '#FFFFFF' : bonus?.milestone ? '#FFE9A3' : '#FFFFFF26' }}>
+      style={{ flexGrow: big ? 2 : 1, flexShrink: 1, flexBasis: big ? GAP : 0, minWidth: 0, height: 74, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: today ? '#FFFFFF' : bonus?.milestone ? '#FFE9A3' : '#FFFFFF26' }}>
       <Text allowFontScaling={false} style={{ color: today ? '#7A4E00' : '#BFD8FF', fontWeight: '800', fontSize: 11 }}>
         {today ? '今日' : `${num(day)}日目`}
       </Text>

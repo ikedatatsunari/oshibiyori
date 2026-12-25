@@ -24,6 +24,7 @@ import {
 } from "react-native-gesture-handler";
 import * as THREE from "three";
 
+import { RoomTheme3D } from "@/components/room-theme3d";
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
 import { itemById } from "@/lib/items";
@@ -676,6 +677,7 @@ export function Room3DView({
               dark={dark}
             />
             <Garland color={accent} playing={playing} />
+            <RoomTheme3D id={room.theme} still={still} />
             {SLOTS.map((s) => {
               const it = room.slots[s.id];
               return it ? (

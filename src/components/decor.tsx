@@ -263,7 +263,7 @@ export function RarityCard({ item, size, owned = true, locked }: { item: Item; s
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ position: 'absolute', top: size * 0.05, left: size * 0.06, borderRadius: 6, paddingHorizontal: 5, borderWidth: 1, borderColor: '#FFFFFFB0' }}>
-          <Text style={{ color: item.rarity === 'R' ? '#4B5563' : '#FFFFFF', fontSize: Math.max(9, size * 0.12), fontWeight: '900', fontStyle: 'italic', textShadowColor: '#00000033', textShadowRadius: 2 }}>{r.label}</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: Math.max(9, size * 0.12), fontWeight: '900', fontStyle: 'italic', textShadowColor: '#00000033', textShadowRadius: 2 }}>{r.label}</Text>
         </LinearGradient>
       </View>
     </View>
