@@ -208,12 +208,13 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const tint = useDisposable(useMemo(() => {
     const g = new THREE.PlaneGeometry(cw, ch, 1, 4);
     const pos = g.getAttribute('position');
-    const col = new THREE.Color(c);
+    // 2Dのカードと同じく、SSRは金、URは紫の光を下から（R・SRは推し色）
+    const col = new THREE.Color(kind === 'gold' ? '#F2C75C' : kind === 'aurora' ? '#C49CFF' : c);
     const cols = new Float32Array(pos.count * 4);
-    for (let i = 0; i < pos.count; i++) cols.set([col.r, col.g, col.b, pos.getY(i) < 0 ? 0.45 : 0], i * 4);
+    for (let i = 0; i < pos.count; i++) cols.set([col.r, col.g, col.b, pos.getY(i) < 0 ? 0.45 : kind === 'aurora' ? 0.18 : 0], i * 4);
     g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
     return g;
-  }, [cw, ch, c]));
+  }, [cw, ch, c, kind]));
   return (
     <group position={[0, h / 2, 0]}>
       <mesh geometry={body} material={mat} />
@@ -235,7 +236,7 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
               <meshBasicMaterial vertexColors transparent depthWrite={false} />
             </mesh>
             {/* 切り抜きは少し手前に浮かせて、角度を変えると飛び出して見える */}
-            <CutoutPlane src={cut} maxW={cw * 0.98} maxH={ch * 0.94} y={-ch / 2} z={0.03} />
+            <CutoutPlane src={cut} maxW={cw * (kind === 'aurora' ? 1.08 : 0.98)} maxH={ch * (kind === 'aurora' ? 0.98 : 0.94)} y={-ch / 2} z={0.03} />
           </>
         ) : (
           <PhotoPlane src={photoSrc3D(oshi)} w={cw} h={ch} />
@@ -262,6 +263,26 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
           })
         : null}
       {pat === 'stars' ? <CardStars w={w} h={h} z={zf} /> : null}
+      {/* URは角に推し色の宝石（SSRは金の星が角を飾る） */}
+      {pat === 'aurora' ? <CornerGems w={w} h={h} z={zf} color={c} /> : null}
+    </group>
+  );
+}
+
+function CornerGems({ w, h, z, color }: { w: number; h: number; z: number; color: string }) {
+  const geo = useDisposable(useMemo(() => new THREE.OctahedronGeometry(1, 0), []));
+  const mat = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, emissive: new THREE.Color(color), emissiveIntensity: 0.18 }), [color]));
+  const d = 0.028;
+  return (
+    <group>
+      {[
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+        [-1, -1],
+      ].map(([sx, sy], i) => (
+        <mesh key={i} geometry={geo} material={mat} position={[sx * (w / 2 - d * 1.3), sy * (h / 2 - d * 1.3), z + d * 0.5]} scale={[d, d, d * 0.55]} />
+      ))}
     </group>
   );
 }
@@ -613,5 +634,21 @@ export function Item3D({ item, oshi, face }: { item: GachaItem; oshi?: Oshi3D; f
         </mesh>
       </group>
     );
-  return <Suspense fallback={null}>{body}</Suspense>;
+  return (
+    <Suspense fallback={null}>
+      {/* SSR以上は後ろに光の輪（祭壇に並べても、レア度が遠目でわかる） */}
+      {item.rarity >= 2 ? <RarityHalo rarity={item.rarity} /> : null}
+      {body}
+    </Suspense>
+  );
+}
+
+/** 後ろの光（加算の板1枚。動かない） */
+function RarityHalo({ rarity }: { rarity: number }) {
+  return (
+    <mesh position={[0, 0.7, -0.035]}>
+      <planeGeometry args={[2.8, 3.0]} />
+      <meshBasicMaterial map={radialTex()} color={rarity === 3 ? '#E9D8FF' : '#FFD36B'} transparent opacity={rarity === 3 ? 0.95 : 0.7} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
 }

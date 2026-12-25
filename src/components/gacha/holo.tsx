@@ -1,11 +1,13 @@
 // なぞると傾いて光るカード（ホロ・光の帯・ラメ）。新しいネイティブ部品なしで、グラデーションの重ね合わせで作る
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { useReduceMotion } from '@/components/decor-art';
+import { Glint } from '@/components/gacha/card-frame';
 import type { GachaRarity } from '@/lib/gacha/catalog';
 
 const SFX = {
@@ -196,6 +198,8 @@ export function HoloCard({
     minDistance: 0,
     onBegin: () => {
       loop.current?.stop();
+      // SSR以上は触れた瞬間に軽く手ごたえ
+      if (rarity >= 2) Haptics.selectionAsync().catch(() => {});
       Animated.timing(touch, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     },
     onUpdate: (e) => {
@@ -266,7 +270,7 @@ export function HoloCard({
             <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -h * 0.2, width: w * 0.55, height: h * 1.4, transform: [{ translateX: shineX }, { rotate: '18deg' }], opacity: shineLive, mixBlendMode: 'screen' }}>
               <LinearGradient colors={['#FFFFFF00', '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
             </Animated.View>
-            {/* ラメ（SSR以上） */}
+            {/* きらめき（SSR以上）。傾きに合わせて順に光る十字の星。影なしで軽い */}
             {rarity >= 2
               ? GLITTER.map((g, i) => (
                   <Animated.View
@@ -274,18 +278,15 @@ export function HoloCard({
                     pointerEvents="none"
                     style={{
                       position: 'absolute',
-                      left: g.x * w,
-                      top: g.y * h,
+                      left: g.x * w - g.s / 2,
+                      top: g.y * h - g.s / 2,
                       width: g.s,
                       height: g.s,
-                      borderRadius: g.s,
-                      backgroundColor: '#FFFFFF',
-                      shadowColor: '#FFF',
-                      shadowOpacity: 1,
-                      shadowRadius: 3,
-                      opacity: tx.interpolate({ inputRange: [-1, g.p - 0.25, g.p, g.p + 0.25, 1], outputRange: [0, 0, 1, 0, 0], extrapolate: 'clamp' }),
-                    }}
-                  />
+                      opacity: tx.interpolate({ inputRange: [-1, g.p - 0.3, g.p, g.p + 0.3, 1], outputRange: [0, 0, 1, 0, 0], extrapolate: 'clamp' }),
+                      transform: [{ scale: tx.interpolate({ inputRange: [-1, g.p - 0.3, g.p, g.p + 0.3, 1], outputRange: [0.4, 0.4, 1, 0.4, 0.4], extrapolate: 'clamp' }) }],
+                    }}>
+                    <Glint s={g.s} color={rarity === 3 ? GLINT_COLORS[i % GLINT_COLORS.length] : '#FFF6D9'} />
+                  </Animated.View>
                 ))
               : null}
           </View>
@@ -295,11 +296,12 @@ export function HoloCard({
   );
 }
 
-// 決まった位置のラメ（傾きに合わせて順に光る）
-const GLITTER = Array.from({ length: 26 }, (_, i) => {
+// 決まった位置のきらめき（傾きに合わせて順に光る）
+const GLITTER = Array.from({ length: 14 }, (_, i) => {
   const a = Math.sin(i * 12.9898) * 43758.5453;
   const b = Math.sin(i * 78.233) * 12345.678;
   const fx = a - Math.floor(a);
   const fy = b - Math.floor(b);
-  return { x: fx, y: fy, s: 2 + (i % 3), p: fx * 1.4 - 0.7 };
+  return { x: 0.06 + fx * 0.88, y: 0.05 + fy * 0.8, s: 10 + (i % 3) * 6, p: fx * 1.4 - 0.7 };
 });
+const GLINT_COLORS = ['#FFFFFF', '#FFE9F4', '#E9FFF6', '#EAF2FF', '#F6EDFF'];

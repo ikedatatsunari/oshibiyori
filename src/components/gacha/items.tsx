@@ -6,7 +6,8 @@ import { Text, View, type TextStyle } from 'react-native';
 
 import { ItemImg } from '@/components/decor';
 import { AnniversaryCard, BirthdayCard } from '@/components/gacha/bday-art';
-import { lighten, readableTextColor } from '@/lib/colors';
+import { AURORA, CardFrame, GOLD, ItemStage, NamePlate, RarityCrest, SILVER, oshiMetal as metalOf, type Tier } from '@/components/gacha/card-frame';
+import { lighten } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
 import { nameInitial } from '@/lib/oshi-photo';
 import { GACHA_RARITIES, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
@@ -32,17 +33,12 @@ export function tone(hex: string, amount: number): string {
   return '#' + ch.map((c) => Math.round(c * (1 + amount)).toString(16).padStart(2, '0')).join('');
 }
 
-const AURORA: G = ['#FF9CC2', '#FFE27A', '#8EF0C4', '#7FB8FF', '#C49CFF', '#FF9CC2'];
-const GOLD: G = ['#FFF6C9', '#F2C75C', '#B8841F', '#FFE9A3', '#D9A23A'];
-const SILVER: G = ['#FFFFFF', '#C9D2E0', '#8A96AC', '#EEF2F8', '#AEB8C8'];
-
 export function oshiMain(oshi?: GachaOshi): string {
   return oshi?.colors[0] ?? '#1E9BFF';
 }
 
 function oshiMetal(oshi?: GachaOshi): G {
-  const c = oshiMain(oshi);
-  return [tone(c, 0.6), c, tone(c, 0.25), tone(c, -0.25), tone(c, 0.5)] as G;
+  return metalOf(oshiMain(oshi));
 }
 
 /** 推しの写真。写真のない推し（龍青以外）は undefined（ほかの人の写真は出さない。OshiPhoto が色と頭文字のカードにする） */
@@ -150,88 +146,68 @@ export function OutlinedText({ children, style, outline, outlineColor = '#FFFFFF
   );
 }
 
-/** カード型の台紙（缶バッジ・チェキ・うちわ・シールをガチャで見せるとき） */
+/** カード型の台紙（缶バッジ・チェキ・うちわ・シールをガチャで見せるとき）。レア度の額縁と展示台 */
 function Backdrop({ w, h, r, oshi, children }: { w: number; h: number; r: GachaRarity; oshi?: GachaOshi; children: ReactNode }) {
   const c = oshiMain(oshi);
   return (
-    <LinearGradient colors={GACHA_RARITIES[r].metal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: w, height: h, borderRadius: w * 0.05, padding: w * 0.018 }}>
-      <View style={{ flex: 1, borderRadius: w * 0.04, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-        <LinearGradient colors={[tone(c, -0.55), tone(c, -0.2), tone(c, -0.6)]} style={fill} />
-        <Image source={GACHA_IMAGES.cardbg} style={[fill, { opacity: 0.35 }]} contentFit="cover" />
-        <LinearGradient colors={['#FFFFFF22', '#FFFFFF00', '#00000055']} style={fill} />
+    <CardFrame w={w} h={h} tier={r} gem={c}>
+      <ItemStage w={w} h={h} tier={r} oshiColor={c}>
         {children}
-      </View>
-    </LinearGradient>
+      </ItemStage>
+    </CardFrame>
   );
 }
 
 /* ───────── トレカ ───────── */
-function FrameCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: number }) {
-  const h = w * CARD_RATIO;
-  const pat = item.pattern ?? 'basic';
-  // ショップの色違いは、ふちの色だけ変える（柄はそのまま）
-  const border: G = item.tint ?? (pat === 'basic' ? oshiMetal(oshi) : pat === 'lace' ? SILVER : pat === 'stars' ? GOLD : AURORA);
-  const pad = w * 0.05;
-  const cut = cutoutSource(oshi);
-  const c = oshiMain(oshi);
+const PATTERN_TIER: Record<NonNullable<GachaItem['pattern']>, Tier> = { basic: 0, lace: 1, stars: 2, aurora: 3 };
+
+/** トレカの中の背景。段が上がるほど光が強く、URはプリズム */
+function CardScene({ tier, c, w, h }: { tier: Tier; c: string; w: number; h: number }) {
   return (
-    <LinearGradient colors={border} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: w, height: h, borderRadius: w * 0.05, padding: pad }}>
-      {/* ふちの細い彫り */}
-      <View style={[fill, { margin: pad * 0.35, borderRadius: w * 0.04, borderWidth: 1, borderColor: '#FFFFFF99' }]} />
-      {pat === 'lace'
-        ? Array.from({ length: 22 }, (_, i) => {
-            const side = i < 6 ? 0 : i < 11 ? 1 : i < 17 ? 2 : 3;
-            const k = side === 0 ? i : side === 1 ? i - 6 : side === 2 ? i - 11 : i - 17;
-            const d = pad * 0.55;
-            const pos =
-              side === 0
-                ? { left: ((k + 0.5) / 6) * w - d / 2, top: pad * 0.22 }
-                : side === 2
-                  ? { left: ((k + 0.5) / 6) * w - d / 2, bottom: pad * 0.22 }
-                  : side === 1
-                    ? { top: ((k + 0.5) / 5) * h - d / 2, right: pad * 0.22 }
-                    : { top: ((k + 0.5) / 5) * h - d / 2, left: pad * 0.22 };
-            return <View key={i} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: c, ...pos }} />;
-          })
-        : null}
-      {pat === 'stars'
-        ? Array.from({ length: 10 }, (_, i) => (
-            <Text
+    <>
+      <Image source={GACHA_IMAGES.cardbg} style={fill} contentFit="cover" />
+      {tier === 0 ? <LinearGradient colors={[`${c}00`, `${c}55`]} style={fill} /> : null}
+      {tier === 1 ? <LinearGradient colors={['#FFFFFF55', '#FFFFFF00', `${c}44`]} locations={[0, 0.45, 1]} style={fill} /> : null}
+      {tier === 2 ? <LinearGradient colors={['#FFD36B66', '#FFD36B00', '#B8841F66']} locations={[0, 0.5, 1]} style={fill} /> : null}
+      {tier === 3 ? <LinearGradient colors={['#FF9CC277', '#7FB8FF44', '#C49CFF66', '#8EF0C455']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /> : null}
+      {tier >= 2
+        ? Array.from({ length: 7 }, (_, i) => (
+            <LinearGradient
               key={i}
-              style={{
-                position: 'absolute',
-                fontSize: pad * (i % 3 === 0 ? 0.9 : 0.6),
-                color: '#FFFFFF',
-                textShadowColor: '#B8841F',
-                textShadowRadius: 2,
-                left: i < 5 ? (i / 4) * (w - pad) : i % 2 ? 1 : w - pad * 0.9,
-                top: i < 5 ? (i % 2 ? 0 : h - pad) : ((i - 4) / 6) * h,
-              }}>
-              ★
-            </Text>
+              pointerEvents="none"
+              colors={[tier === 3 ? `${['#FFFFFF', '#FFE27A', '#8EF0C4', '#7FB8FF', '#FF9CC2'][i % 5]}66` : '#FFF6C966', '#FFFFFF00']}
+              style={{ position: 'absolute', left: w / 2 - w * 0.035, top: -h * 0.04, width: w * 0.07, height: h * 0.85, transformOrigin: 'top', transform: [{ rotate: `${(i - 3) * 14}deg` }] }}
+            />
           ))
         : null}
-      <View style={{ flex: 1, borderRadius: w * 0.03, overflow: 'hidden', backgroundColor: '#0A1633' }}>
-        {cut ? (
-          <>
-            <Image source={GACHA_IMAGES.cardbg} style={fill} contentFit="cover" />
-            <LinearGradient colors={[`${c}00`, `${c}55`]} style={fill} />
-            <Image source={cut} style={{ position: 'absolute', left: '-6%', right: '-6%', bottom: 0, height: '96%' }} contentFit="contain" contentPosition="bottom" />
-          </>
-        ) : (
-          <OshiPhoto oshi={oshi} />
-        )}
-        {/* 名前の帯 */}
-        <LinearGradient colors={['#00000000', '#000000AA']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.2, justifyContent: 'flex-end', padding: w * 0.04 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {item.series === 'shop' ? <ShopTag size={w * 0.06} /> : <RarityTag r={item.rarity} size={w * 0.06} />}
-            <Text style={{ color: '#FFF', fontWeight: '900', fontSize: w * 0.07, flex: 1 }} numberOfLines={1}>
-              {oshi?.name ?? '水ノ都 龍青'}
-            </Text>
-          </View>
-        </LinearGradient>
-      </View>
-    </LinearGradient>
+      {/* 推しの後ろの光（輪郭を浮かせる） */}
+      <View style={{ position: 'absolute', left: w * 0.12, right: w * 0.12, top: h * 0.18, height: w * 0.76, borderRadius: w, backgroundColor: tier === 3 ? '#FFFFFF' : tier === 2 ? '#FFE9A3' : tone(c, 0.6), opacity: tier >= 2 ? 0.22 : 0.16 }} />
+    </>
+  );
+}
+
+function FrameCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w: number }) {
+  const h = w * CARD_RATIO;
+  const tier = PATTERN_TIER[item.pattern ?? 'basic'];
+  const cut = cutoutSource(oshi);
+  const c = oshiMain(oshi);
+  // ショップの色違いは額縁の金属だけ変える
+  const metal: G = item.tint ?? (tier === 0 ? oshiMetal(oshi) : tier === 1 ? SILVER : tier === 2 ? GOLD : AURORA);
+  return (
+    <CardFrame w={w} h={h} tier={tier} metal={metal} gem={c}>
+      {cut ? (
+        <>
+          <CardScene tier={tier} c={c} w={w} h={h} />
+          {/* URは推しを大きく（フルアート） */}
+          <Image source={cut} style={{ position: 'absolute', left: tier === 3 ? '-10%' : '-6%', right: tier === 3 ? '-10%' : '-6%', bottom: 0, height: tier === 3 ? '99%' : '96%' }} contentFit="contain" contentPosition="bottom" />
+        </>
+      ) : (
+        <OshiPhoto oshi={oshi} />
+      )}
+      <LinearGradient pointerEvents="none" colors={['#00000000', '#00000088']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.24 }} />
+      <View style={{ position: 'absolute', left: w * 0.035, top: w * 0.035 }}>{item.series === 'shop' ? <ShopTag size={w * 0.065} /> : <RarityCrest r={item.rarity} size={w * 0.068} />}</View>
+      <NamePlate w={w * 0.92} tier={tier} name={oshi?.name ?? '水ノ都 龍青'} metal={metal} />
+    </CardFrame>
   );
 }
 
@@ -252,14 +228,13 @@ export function Badge({ item, oshi, d }: { item: GachaItem; oshi?: GachaOshi; d:
         <View style={{ ...fill, borderRadius: d / 2, borderWidth: d * 0.03, borderColor: '#00000022' }} />
         <LinearGradient colors={['#FFFFFF00', '#FFFFFF00', '#00000040']} start={{ x: 0.3, y: 0.2 }} end={{ x: 0.9, y: 1 }} style={fill} />
       </View>
-      {/* ツヤ */}
-      <LinearGradient
-        colors={['#FFFFFFCC', '#FFFFFF00']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.6, y: 0.7 }}
-        style={{ position: 'absolute', left: d * 0.12, top: d * 0.07, width: d * 0.5, height: d * 0.32, borderRadius: d * 0.25, transform: [{ rotate: '-28deg' }], opacity: 0.75 }}
-      />
-      <View style={{ position: 'absolute', right: d * 0.17, bottom: d * 0.14, width: d * 0.08, height: d * 0.08, borderRadius: d, backgroundColor: '#FFFFFF88' }} />
+      {/* ふちの内側の段（缶の厚み） */}
+      <View pointerEvents="none" style={{ ...fill, margin: d * (small ? 0.068 : 0.03), borderRadius: d / 2, borderWidth: Math.max(1, d * 0.012), borderColor: '#00000040' }} />
+      {/* ツヤ：上の弧と、ふちに沿った細い光 */}
+      <View pointerEvents="none" style={{ ...fill, margin: d * 0.05, borderRadius: d / 2, overflow: 'hidden' }}>
+        <LinearGradient colors={['#FFFFFF70', '#FFFFFF10', '#FFFFFF00']} locations={[0, 0.35, 0.5]} start={{ x: 0.2, y: 0 }} end={{ x: 0.6, y: 1 }} style={fill} />
+      </View>
+      <View pointerEvents="none" style={{ ...fill, margin: d * 0.07, borderRadius: d / 2, borderWidth: d * 0.022, borderColor: 'transparent', borderTopColor: '#FFFFFFB0', borderLeftColor: '#FFFFFF60', transform: [{ rotate: '-18deg' }] }} />
     </View>
   );
 }
@@ -446,27 +421,46 @@ export function GachaItemView({ item, oshi, w, bare }: { item: GachaItem; oshi?:
   if (bare) return <View style={{ width: w, height: w * CARD_RATIO, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;
   return (
     <Backdrop w={w} h={w * CARD_RATIO} r={item.rarity} oshi={oshi}>
-      {/* 缶バッジの後ろを明るくして、暗い台紙に沈まないようにする */}
-      {item.type === 'badge' ? <View style={{ position: 'absolute', width: w * 1.0, height: w * 1.0, borderRadius: w, backgroundColor: '#FFFFFF', opacity: 0.16 }} /> : null}
       {body}
-      <View style={{ position: 'absolute', left: w * 0.05, top: w * 0.05 }}>
-        <RarityTag r={item.rarity} size={w * 0.06} />
+      <View style={{ position: 'absolute', left: w * 0.035, top: w * 0.035 }}>
+        <RarityCrest r={item.rarity} size={w * 0.068} />
       </View>
     </Backdrop>
   );
 }
 
-/** カードの裏面（開封前） */
+/** カードの裏面（開封前）。glow はレア度の予告の色（開封の途中で変わる） */
 export function CardBack({ w, oshi, glow }: { w: number; oshi?: GachaOshi; glow: string }) {
   const c = oshiMain(oshi);
+  const h = w * CARD_RATIO;
+  const e = w * 0.5;
   return (
-    <LinearGradient colors={['#BFE3FF', '#3B6FB8', '#0A1633', '#3B6FB8', '#BFE3FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: w, height: w * CARD_RATIO, borderRadius: w * 0.05, padding: w * 0.03 }}>
-      <LinearGradient colors={['#0A1633', tone(c, -0.4), '#050913']} style={{ flex: 1, borderRadius: w * 0.035, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FFFFFF55' }}>
-        <View style={{ width: w * 0.5, height: w * 0.5, borderRadius: w, borderWidth: 2, borderColor: glow, alignItems: 'center', justifyContent: 'center', shadowColor: glow, shadowOpacity: 1, shadowRadius: 12 }}>
-          <Text style={{ fontSize: w * 0.22, color: readableTextColor('#000000'), fontWeight: '900', textShadowColor: glow, textShadowRadius: 10 }}>推</Text>
+    <LinearGradient colors={['#E6F3FF', '#7FA8DA', '#2B4A80', '#9CC0EA', '#E6F3FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: w, height: h, borderRadius: w * 0.05, padding: w * 0.03 }}>
+      <View style={{ flex: 1, borderRadius: w * 0.035, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FFFFFF66' }}>
+        <LinearGradient colors={['#0E1F45', tone(c, -0.5), '#060B1C']} style={fill} />
+        {/* 地紋（細い放射線と同心円） */}
+        {Array.from({ length: 18 }, (_, i) => (
+          <View key={`l${i}`} style={{ position: 'absolute', width: 1, height: h * 1.2, backgroundColor: `${glow}22`, transform: [{ rotate: `${i * 10}deg` }] }} />
+        ))}
+        {[1.7, 1.35, 1.02].map((k, i) => (
+          <View key={`c${i}`} style={{ position: 'absolute', width: e * k, height: e * k, borderRadius: w, borderWidth: 1, borderColor: `${glow}${i === 2 ? '66' : '33'}` }} />
+        ))}
+        {/* 内側の飾り枠 */}
+        <View style={[fill, { margin: w * 0.035, borderRadius: w * 0.025, borderWidth: 1, borderColor: '#BFE3FF55' }]} />
+        {[0, 1, 2, 3].map((i) => (
+          <View key={`d${i}`} style={{ position: 'absolute', width: w * 0.05, height: w * 0.05, transform: [{ rotate: '45deg' }], backgroundColor: glow, opacity: 0.8, ...(i === 0 ? { left: w * 0.035, top: w * 0.035 } : i === 1 ? { right: w * 0.035, top: w * 0.035 } : i === 2 ? { right: w * 0.035, bottom: w * 0.035 } : { left: w * 0.035, bottom: w * 0.035 }) }} />
+        ))}
+        {/* 真ん中の紋章 */}
+        <View style={{ width: e * 0.82, height: e * 0.82, borderRadius: w, alignItems: 'center', justifyContent: 'center', shadowColor: glow, shadowOpacity: 1, shadowRadius: 14 }}>
+          <LinearGradient colors={['#FFFFFF', '#BFD6FF', '#5A7DB8', '#E6F3FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[fill, { borderRadius: w }]} />
+          <LinearGradient colors={['#0E1F45', '#16306A']} style={[fill, { margin: e * 0.05, borderRadius: w, borderWidth: 1.5, borderColor: glow }]} />
+          <Text allowFontScaling={false} style={{ fontSize: e * 0.4, color: '#FFFFFF', fontWeight: '900', textShadowColor: glow, textShadowRadius: 10 }}>推</Text>
         </View>
-        <Text style={{ marginTop: w * 0.06, color: '#BFE3FF', letterSpacing: 3, fontSize: w * 0.05, fontWeight: '800' }}>OSHI CARD</Text>
-      </LinearGradient>
+        <Text allowFontScaling={false} style={{ marginTop: w * 0.07, color: '#DDEEFF', letterSpacing: w * 0.012, fontSize: w * 0.048, fontWeight: '900' }}>OSHI CARD</Text>
+        <Text allowFontScaling={false} style={{ marginTop: w * 0.01, color: `${glow}CC`, letterSpacing: w * 0.02, fontSize: w * 0.028, fontWeight: '700' }}>✦ COLLECTION ✦</Text>
+        {/* 斜めのつや */}
+        <LinearGradient pointerEvents="none" colors={['#FFFFFF00', '#FFFFFF1C', '#FFFFFF00']} locations={[0.3, 0.45, 0.6]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
+      </View>
     </LinearGradient>
   );
 }

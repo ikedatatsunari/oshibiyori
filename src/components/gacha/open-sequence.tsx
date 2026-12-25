@@ -12,7 +12,8 @@ import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 import { useReduceMotion } from '../decor-art';
 
 import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
-import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
+import { RarityCrest } from './card-frame';
+import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const RAINBOW = ['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF'];
@@ -302,6 +303,21 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
               }}>
               {GACHA_RARITIES[best].label}
             </Animated.Text>
+            {/* 星（レア度の数）が少し遅れて並ぶ */}
+            <Animated.Text
+              allowFontScaling={false}
+              style={{
+                marginTop: -6,
+                fontSize: 26,
+                letterSpacing: 6,
+                color: best === 3 ? '#FFFFFF' : '#FFE9A3',
+                textShadowColor: glow === '#FFFFFF' ? '#C49CFF' : glow,
+                textShadowRadius: 12,
+                opacity: label.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1], extrapolate: 'clamp' }),
+                transform: [{ translateY: label.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+              }}>
+              {'★'.repeat(best + 1)}
+            </Animated.Text>
           </View>
         ) : null}
 
@@ -390,7 +406,13 @@ function Spark({ s, color, star }: { s: number; color: string; star?: boolean })
       </Text>
     );
   }
-  return <View style={{ position: 'absolute', left: -s / 2, top: -s / 2, width: s, height: s, borderRadius: s, backgroundColor: color, shadowColor: color, shadowOpacity: 1, shadowRadius: 6 }} />;
+  // 影を使わず、うすい大きな丸と芯の2枚で光って見せる（影は1コマごとに描き直しになり重い）
+  return (
+    <>
+      <View style={{ position: 'absolute', left: -s * 1.3, top: -s * 1.3, width: s * 2.6, height: s * 2.6, borderRadius: s * 2, backgroundColor: color, opacity: 0.28 }} />
+      <View style={{ position: 'absolute', left: -s / 2, top: -s / 2, width: s, height: s, borderRadius: s, backgroundColor: color }} />
+    </>
+  );
 }
 
 /** めくれた直後にカードの上を1回だけ走る光 */
@@ -459,7 +481,7 @@ function ItemCaption({ result }: { result: PullResult }) {
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RarityTag r={result.item.rarity} size={16} />
+        <RarityCrest r={result.item.rarity} size={16} />
         <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900' }}>{result.item.name}</Text>
         {result.isNew ? (
           <View style={{ backgroundColor: '#FF5C9A', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
@@ -622,7 +644,7 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
             const n = results.filter((x) => x.item.rarity === r).length;
             return n ? (
               <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <RarityTag r={r as GachaRarity} size={12} />
+                <RarityCrest r={r as GachaRarity} size={12} />
                 <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
               </View>
             ) : null;

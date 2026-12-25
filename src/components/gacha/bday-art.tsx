@@ -9,7 +9,8 @@ import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import { bdayNameLayout } from '@/lib/gacha/text-fit';
 import { useStore } from '@/lib/store';
 
-import { cutoutSource, GACHA_IMAGES, oshiMain, OshiPhoto, OutlinedText, RarityTag, tone, type GachaOshi } from './items';
+import { Glint, RarityCrest } from './card-frame';
+import { cutoutSource, GACHA_IMAGES, oshiMain, OshiPhoto, OutlinedText, tone, type GachaOshi } from './items';
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -185,6 +186,9 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
             <Cake w={w} tiers={look.cake === 3 ? 3 : 1} c={c} candles={look.candles} />
           </View>
         ) : null}
+        {/* 止まっていても光る箔とまたたき（SSR以上） */}
+        {item.rarity >= 2 ? <LinearGradient pointerEvents="none" colors={['#FFFFFF00', '#FFFFFF40', '#FFFFFF00']} locations={[0.28, 0.42, 0.56]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /> : null}
+        {item.rarity === 3 ? CARD_GLINTS.map((g, i) => <Glint key={i} s={g.s * w} style={{ left: g.x * w * 0.88, top: g.y * h * 0.88 }} />) : null}
         {/* 名前と誕生日の帯 */}
         <LinearGradient colors={look.ribbon} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: -2, right: -2, bottom: h * 0.035, paddingVertical: w * 0.02, alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: look.edge }}>
           <Text style={{ fontFamily: 'MochiyPopOne', fontSize: w * 0.045, color: look.edge, letterSpacing: 1 }} numberOfLines={1}>
@@ -199,7 +203,7 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
         </LinearGradient>
       </View>
       <View style={{ position: 'absolute', left: pad + w * 0.02, top: pad + w * 0.02 }}>
-        <RarityTag r={item.rarity} size={w * 0.06} />
+        <RarityCrest r={item.rarity} size={w * 0.068} />
       </View>
       <Bow w={w} colors={look.ribbon} edge={look.edge} />
     </LinearGradient>
@@ -300,6 +304,9 @@ export function AnniversaryCard({ item, oshi, w }: { item: GachaItem; oshi?: Gac
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: h * 0.17 + lift, alignItems: 'center' }}>
           <Bouquet w={w} c={c} />
         </View>
+        {/* 止まっていても光る箔とまたたき（SSR以上） */}
+        {item.rarity >= 2 ? <LinearGradient pointerEvents="none" colors={['#FFFFFF00', '#FFFFFF40', '#FFFFFF00']} locations={[0.28, 0.42, 0.56]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /> : null}
+        {item.rarity === 3 ? CARD_GLINTS.map((g, i) => <Glint key={i} s={g.s * w} style={{ left: g.x * w * 0.88, top: g.y * h * 0.88 }} />) : null}
         {/* 帯: HAPPY ANNIVERSARY・記念日の名前・推しの名前 */}
         <LinearGradient colors={look.ribbon} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: -2, right: -2, bottom: h * 0.035, paddingVertical: w * 0.02, alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: look.edge }}>
           <Text style={{ fontFamily: 'MochiyPopOne', fontSize: w * 0.045, color: look.edge, letterSpacing: 1 }} numberOfLines={1}>
@@ -318,9 +325,16 @@ export function AnniversaryCard({ item, oshi, w }: { item: GachaItem; oshi?: Gac
         </LinearGradient>
       </View>
       <View style={{ position: 'absolute', left: pad + w * 0.02, top: pad + w * 0.02 }}>
-        <RarityTag r={item.rarity} size={w * 0.06} />
+        <RarityCrest r={item.rarity} size={w * 0.068} />
       </View>
       <Bow w={w} colors={look.ribbon} edge={look.edge} />
     </LinearGradient>
   );
 }
+
+const CARD_GLINTS = [
+  { x: 0.08, y: 0.18, s: 0.12 },
+  { x: 0.82, y: 0.1, s: 0.1 },
+  { x: 0.86, y: 0.46, s: 0.14 },
+  { x: 0.1, y: 0.56, s: 0.08 },
+];
