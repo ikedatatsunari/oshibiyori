@@ -3,12 +3,38 @@
 // どれも動かない絵なので、傾けるときは FlatCard で1枚の絵にまとめてから動かす（動きの重さは増えない）。
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { Text, View, type ViewStyle } from 'react-native';
+import { Image, Text, View, type ImageStyle, type ViewStyle } from 'react-native';
 
 import { GACHA_RARITIES, type GachaRarity } from '@/lib/gacha/catalog';
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+/** 外へ溶ける丸い光と、下へ消える光の筋（コードで作った白い画像。色は tintColor でつける） */
+export const GLOW_IMG = require('../../../assets/gacha/glow.png');
+export const RAY_IMG = require('../../../assets/gacha/ray.png');
+
+/** ふちのない、やわらかい光（楕円にのばせる） */
+export function SoftGlow({ color, style }: { color: string; style: ImageStyle }) {
+  return <Image source={GLOW_IMG} resizeMode="stretch" pointerEvents="none" style={[{ position: 'absolute', tintColor: color }, style]} />;
+}
+
+/** 上の1点から扇に広がる光の筋。angles は度 */
+export function SoftRays({ x, y, len, width, colors, angles, opacity }: { x: number; y: number; len: number; width: number; colors: string[]; angles: number[]; opacity: number }) {
+  return (
+    <>
+      {angles.map((a, i) => (
+        <Image
+          key={i}
+          source={RAY_IMG}
+          resizeMode="stretch"
+          pointerEvents="none"
+          style={{ position: 'absolute', left: x - width / 2, top: y, width, height: len, opacity, tintColor: colors[i % colors.length], transformOrigin: 'top', transform: [{ rotate: `${a}deg` }] }}
+        />
+      ))}
+    </>
+  );
+}
 
 export const GOLD: G = ['#FFF6C9', '#F2C75C', '#B8841F', '#FFE9A3', '#D9A23A'];
 export const SILVER: G = ['#FFFFFF', '#C9D2E0', '#8A96AC', '#EEF2F8', '#AEB8C8'];
@@ -36,14 +62,16 @@ export function tierMetal(tier: Tier, c: string): G {
 
 /* ───────── きらめき（十字の星） ───────── */
 
-/** 四方に光る星。影を使わず、細い光の棒2本と芯で描く（軽い） */
+/** 四方に光る星。細い光の棒が先へ消えていき、芯のまわりがやわらかく光る。影を使わない（軽い） */
 export function Glint({ s, color = '#FFFFFF', style }: { s: number; color?: string; style?: ViewStyle }) {
-  const bar = s * 0.16;
+  const bar = Math.max(1, s * 0.055);
   return (
     <View pointerEvents="none" style={[{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center' }, style]}>
-      <LinearGradient colors={[`${color}00`, color, `${color}00`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', width: s, height: bar, borderRadius: bar }} />
-      <LinearGradient colors={[`${color}00`, color, `${color}00`]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', width: bar, height: s, borderRadius: bar }} />
-      <View style={{ width: bar * 1.6, height: bar * 1.6, borderRadius: bar, backgroundColor: color }} />
+      {/* 白の光は色をつけずにそのまま使う（色づけの処理を省く） */}
+      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', width: s * 0.55, height: s * 0.55, opacity: 0.7, ...(color.toUpperCase() === '#FFFFFF' ? null : { tintColor: color }) }} />
+      <LinearGradient colors={[`${color}00`, `${color}CC`, '#FFFFFF', `${color}CC`, `${color}00`]} locations={[0, 0.38, 0.5, 0.62, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', width: s, height: bar, borderRadius: bar }} />
+      <LinearGradient colors={[`${color}00`, `${color}CC`, '#FFFFFF', `${color}CC`, `${color}00`]} locations={[0, 0.38, 0.5, 0.62, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', width: bar, height: s, borderRadius: bar }} />
+      <View style={{ width: bar * 1.8, height: bar * 1.8, borderRadius: bar * 2, backgroundColor: '#FFFFFF' }} />
     </View>
   );
 }
@@ -84,11 +112,12 @@ function Corners({ w, tier, pad, gem }: { w: number; tier: Tier; pad: number; ge
   if (tier === 3) {
     const s = w * 0.13;
     const o = pad + s * 0.02;
-    const at: ViewStyle[] = [{ left: o, top: o }, { right: o, top: o }, { right: o, bottom: o }, { left: o, bottom: o }];
+    // 左上は星の紋章があるので置かない。大きさに差をつける
+    const at: ViewStyle[] = [{ right: o, top: o }, { right: o, bottom: o }, { left: o, bottom: o }];
     return (
       <>
         {at.map((style, i) => (
-          <Glint key={i} s={i % 2 ? s * 0.75 : s} style={style} />
+          <Glint key={i} s={s * [0.8, 1.15, 0.6][i]} style={style} />
         ))}
       </>
     );
@@ -120,13 +149,14 @@ function Corners({ w, tier, pad, gem }: { w: number; tier: Tier; pad: number; ge
   );
 }
 
-/** 止まっていても光って見える、焼き込みの箔（SSR以上） */
+/** 止まっていても光って見える、焼き込みの金の箔（SSR） */
 function Foil({ tier }: { tier: Tier }) {
-  if (tier < 2) return null;
+  // URは推しの絵を鮮やかなままにしたいので、絵の上には箔をかけない（ホロは傾けたときだけ）
+  if (tier !== 2) return null;
   return (
     <View pointerEvents="none" style={[fill, { overflow: 'hidden' }]}>
-      <LinearGradient colors={['#FFFFFF00', tier === 3 ? '#FFFFFF38' : '#FFF6C930', '#FFFFFF00']} locations={[0.25, 0.42, 0.6]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
-      <LinearGradient colors={['#FFFFFF00', tier === 3 ? '#FFFFFF22' : '#FFF6C91C', '#FFFFFF00']} locations={[0.62, 0.7, 0.78]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
+      <LinearGradient colors={['#FFFFFF00', '#FFF6C930', '#FFFFFF00']} locations={[0.25, 0.42, 0.6]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
+      <LinearGradient colors={['#FFFFFF00', '#FFF6C91C', '#FFFFFF00']} locations={[0.62, 0.7, 0.78]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
     </View>
   );
 }
@@ -173,35 +203,23 @@ const STAGE_BG = (c: string): G[] => [
   ['#24124A', '#4A2A86', '#120A28'],
 ];
 
-/** 上から光が当たる展示台。SSR以上は光の筋、URは虹の筋 */
+/** 上から光が当たる展示台。光はすべて外へ溶ける画像で描く（ふちのある図形を見せない）。SSRは金の筋、URは虹の筋 */
 export function ItemStage({ w, h, tier, oshiColor, children }: { w: number; h: number; tier: Tier; oshiColor: string; children: ReactNode }) {
   const bg = STAGE_BG(oshiColor)[tier];
-  const rays = tier >= 2 ? (tier === 3 ? ['#FF9CC2', '#FFE27A', '#8EF0C4', '#7FB8FF', '#C49CFF'] : ['#FFE9A3']) : null;
   const floorY = h * 0.8;
   return (
     <>
       <LinearGradient colors={bg} style={fill} />
       {/* 上からのスポットライト */}
-      <LinearGradient colors={[tier >= 2 ? '#FFFFFF55' : '#FFFFFFAA', '#FFFFFF00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.75 }} style={{ position: 'absolute', left: w * 0.08, right: w * 0.08, top: -h * 0.05, height: h * 0.9, borderTopLeftRadius: w, borderTopRightRadius: w }} />
-      {rays
-        ? Array.from({ length: 9 }, (_, i) => (
-            <LinearGradient
-              key={i}
-              pointerEvents="none"
-              colors={[`${rays[i % rays.length]}${tier === 3 ? '66' : '55'}`, `${rays[i % rays.length]}00`]}
-              style={{ position: 'absolute', left: w / 2 - w * 0.03, top: -h * 0.06, width: w * 0.06, height: h * 0.95, transformOrigin: 'top', transform: [{ rotate: `${(i - 4) * 11}deg` }] }}
-            />
-          ))
-        : null}
+      <SoftGlow color={tier >= 2 ? (tier === 3 ? '#E9D8FF' : '#FFE9A3') : '#FFFFFF'} style={{ left: -w * 0.2, width: w * 1.4, top: -h * 0.45, height: h * 1.1, opacity: tier >= 2 ? 0.55 : 0.85 }} />
+      {tier >= 2 ? <SoftRays x={w / 2} y={-h * 0.08} len={h * 1.0} width={w * 0.16} colors={tier === 3 ? ['#FF9CC2', '#FFE27A', '#8EF0C4', '#7FB8FF', '#C49CFF'] : ['#FFE9A3']} angles={[-40, -26, -13, 0, 13, 26, 40]} opacity={tier === 3 ? 0.42 : 0.36} /> : null}
       {/* 奥のボケ（奥行き） */}
       {BOKEH.map((b, i) => (
-        <View key={i} pointerEvents="none" style={{ position: 'absolute', left: b.x * w, top: b.y * h, width: b.s * w, height: b.s * w, borderRadius: w, backgroundColor: tier >= 2 ? '#FFFFFF' : shade(oshiColor, 0.9), opacity: tier >= 2 ? b.o * 0.55 : b.o }} />
+        <SoftGlow key={i} color={tier >= 2 ? '#FFFFFF' : shade(oshiColor, 0.9)} style={{ left: b.x * w, top: b.y * h, width: b.s * w * 1.6, height: b.s * w * 1.6, opacity: tier >= 2 ? b.o * 1.4 : b.o * 2 }} />
       ))}
-      {/* 床とその影 */}
-      <LinearGradient colors={['#FFFFFF00', tier >= 2 ? '#FFFFFF22' : '#FFFFFF66']} style={{ position: 'absolute', left: 0, right: 0, top: floorY - h * 0.08, height: h * 0.08 }} />
-      <LinearGradient colors={tier >= 2 ? ['#00000020', '#00000066'] : ['#00000008', '#00000022']} style={{ position: 'absolute', left: 0, right: 0, top: floorY, bottom: 0 }} />
-      <View style={{ position: 'absolute', left: w * 0.16, width: w * 0.68, top: floorY - h * 0.02, height: h * 0.04, borderRadius: w, backgroundColor: '#00000018' }} />
-      <View style={{ position: 'absolute', left: w * 0.26, width: w * 0.48, top: floorY - h * 0.012, height: h * 0.024, borderRadius: w, backgroundColor: '#00000020' }} />
+      {/* 床（上のふちを溶かす）とその影 */}
+      <LinearGradient colors={tier >= 2 ? ['#00000000', '#00000055'] : ['#00000000', '#0000001E']} locations={[0, 1]} style={{ position: 'absolute', left: 0, right: 0, top: floorY - h * 0.1, bottom: 0 }} />
+      <SoftGlow color="#000000" style={{ left: w * 0.08, width: w * 0.84, top: floorY - h * 0.05, height: h * 0.1, opacity: tier >= 2 ? 0.55 : 0.3 }} />
       <View style={[fill, { alignItems: 'center', justifyContent: 'center' }]}>{children}</View>
       {tier === 3 ? STAGE_GLINTS.map((g, i) => <Glint key={i} s={g.s * w} style={{ left: g.x * w, top: g.y * h }} />) : null}
     </>
@@ -217,10 +235,9 @@ const BOKEH = [
 ];
 
 const STAGE_GLINTS = [
-  { x: 0.1, y: 0.14, s: 0.1 },
-  { x: 0.78, y: 0.2, s: 0.13 },
-  { x: 0.84, y: 0.62, s: 0.08 },
-  { x: 0.08, y: 0.6, s: 0.07 },
+  { x: 0.74, y: 0.12, s: 0.16 },
+  { x: 0.84, y: 0.58, s: 0.08 },
+  { x: 0.06, y: 0.62, s: 0.11 },
 ];
 
 /** カード下の名前の札 */

@@ -6,7 +6,7 @@ import { Text, View, type TextStyle } from 'react-native';
 
 import { ItemImg } from '@/components/decor';
 import { AnniversaryCard, BirthdayCard } from '@/components/gacha/bday-art';
-import { AURORA, CardFrame, GOLD, ItemStage, NamePlate, RarityCrest, SILVER, oshiMetal as metalOf, type Tier } from '@/components/gacha/card-frame';
+import { AURORA, CardFrame, GOLD, ItemStage, NamePlate, RarityCrest, SILVER, SoftGlow, SoftRays, oshiMetal as metalOf, type Tier } from '@/components/gacha/card-frame';
 import { lighten } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
 import { nameInitial } from '@/lib/oshi-photo';
@@ -170,18 +170,17 @@ function CardScene({ tier, c, w, h }: { tier: Tier; c: string; w: number; h: num
       {tier === 1 ? <LinearGradient colors={['#FFFFFF55', '#FFFFFF00', `${c}44`]} locations={[0, 0.45, 1]} style={fill} /> : null}
       {tier === 2 ? <LinearGradient colors={['#FFD36B66', '#FFD36B00', '#B8841F66']} locations={[0, 0.5, 1]} style={fill} /> : null}
       {tier === 3 ? <LinearGradient colors={['#FF9CC277', '#7FB8FF44', '#C49CFF66', '#8EF0C455']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /> : null}
-      {tier >= 2
-        ? Array.from({ length: 7 }, (_, i) => (
-            <LinearGradient
-              key={i}
-              pointerEvents="none"
-              colors={[tier === 3 ? `${['#FFFFFF', '#FFE27A', '#8EF0C4', '#7FB8FF', '#FF9CC2'][i % 5]}66` : '#FFF6C966', '#FFFFFF00']}
-              style={{ position: 'absolute', left: w / 2 - w * 0.035, top: -h * 0.04, width: w * 0.07, height: h * 0.85, transformOrigin: 'top', transform: [{ rotate: `${(i - 3) * 14}deg` }] }}
-            />
-          ))
-        : null}
-      {/* 推しの後ろの光（輪郭を浮かせる） */}
-      <View style={{ position: 'absolute', left: w * 0.12, right: w * 0.12, top: h * 0.18, height: w * 0.76, borderRadius: w, backgroundColor: tier === 3 ? '#FFFFFF' : tier === 2 ? '#FFE9A3' : tone(c, 0.6), opacity: tier >= 2 ? 0.22 : 0.16 }} />
+      {tier >= 2 ? <SoftRays x={w / 2} y={-h * 0.06} len={h * 0.95} width={w * 0.18} colors={tier === 3 ? ['#FFFFFF', '#FFE27A', '#8EF0C4', '#7FB8FF', '#FF9CC2'] : ['#FFF6C9']} angles={[-42, -28, -14, 0, 14, 28, 42]} opacity={tier === 3 ? 0.5 : 0.4} /> : null}
+      {/* URはオーロラの色の光を左右に（推しの絵には重ねない） */}
+      {tier === 3 ? (
+        <>
+          <SoftGlow color="#FF7AB6" style={{ left: -w * 0.45, top: h * 0.02, width: w * 0.9, height: w * 0.9, opacity: 0.55 }} />
+          <SoftGlow color="#6CC4FF" style={{ right: -w * 0.45, top: h * 0.3, width: w * 0.9, height: w * 0.9, opacity: 0.55 }} />
+          <SoftGlow color="#FFD36B" style={{ left: w * 0.1, top: h * 0.62, width: w * 0.8, height: w * 0.5, opacity: 0.35 }} />
+        </>
+      ) : null}
+      {/* 推しの後ろの光（輪郭を浮かせる）。外へ溶ける光 */}
+      <SoftGlow color={tier === 3 ? '#C9B8FF' : tier === 2 ? '#FFE9A3' : tone(c, 0.6)} style={{ left: -w * 0.1, width: w * 1.2, top: h * 0.08, height: w * 1.15, opacity: tier >= 2 ? 0.55 : 0.4 }} />
     </>
   );
 }
@@ -416,12 +415,13 @@ function StickerSheet({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w:
 export function GachaItemView({ item, oshi, w, bare }: { item: GachaItem; oshi?: GachaOshi; w: number; bare?: boolean }) {
   if (item.type === 'frame') return <FrameCard item={item} oshi={oshi} w={w} />;
   if (item.type === 'bday') return item.text === 'anniversary' ? <AnniversaryCard item={item} oshi={oshi} w={w} /> : <BirthdayCard item={item} oshi={oshi} w={w} />;
+  // 台紙（額縁）の中では、額縁と星の紋章にかからないよう少し小さく置く
   const body =
-    item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare || w < 140 ? 0.9 : 0.78)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.92)} /> : <StickerSheet item={item} oshi={oshi} w={w} />;
+    item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare ? 0.9 : 0.7)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w * (bare ? 1 : 0.8)} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.84)} /> : <StickerSheet item={item} oshi={oshi} w={w * (bare ? 1 : 0.86)} />;
   if (bare) return <View style={{ width: w, height: w * CARD_RATIO, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;
   return (
     <Backdrop w={w} h={w * CARD_RATIO} r={item.rarity} oshi={oshi}>
-      {body}
+      <View style={{ marginTop: w * 0.06 }}>{body}</View>
       <View style={{ position: 'absolute', left: w * 0.035, top: w * 0.035 }}>
         <RarityCrest r={item.rarity} size={w * 0.068} />
       </View>

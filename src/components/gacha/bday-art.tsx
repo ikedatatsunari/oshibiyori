@@ -203,7 +203,7 @@ export function BirthdayCard({ item, oshi, w }: { item: GachaItem; oshi?: GachaO
         </LinearGradient>
       </View>
       <View style={{ position: 'absolute', left: pad + w * 0.02, top: pad + w * 0.02 }}>
-        <RarityCrest r={item.rarity} size={w * 0.068} />
+        <RarityCrest r={item.rarity} size={w * 0.056} />
       </View>
       <Bow w={w} colors={look.ribbon} edge={look.edge} />
     </LinearGradient>
@@ -325,7 +325,7 @@ export function AnniversaryCard({ item, oshi, w }: { item: GachaItem; oshi?: Gac
         </LinearGradient>
       </View>
       <View style={{ position: 'absolute', left: pad + w * 0.02, top: pad + w * 0.02 }}>
-        <RarityCrest r={item.rarity} size={w * 0.068} />
+        <RarityCrest r={item.rarity} size={w * 0.056} />
       </View>
       <Bow w={w} colors={look.ribbon} edge={look.edge} />
     </LinearGradient>
