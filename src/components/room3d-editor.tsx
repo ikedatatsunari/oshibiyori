@@ -12,7 +12,7 @@ import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { AppData, Oshi, Room3D, SlotItem } from '@/lib/types';
 
-import { CutoutSticker, FramedPhoto, ItemIcon } from './decor';
+import { CutoutSticker, FramedPhoto } from './decor';
 import { DecoTile } from './gacha/deco-art';
 import { useGachaFonts, useGachaPick } from './gacha/hooks';
 import { OshiChips } from './gacha/oshi-chips';
@@ -236,11 +236,11 @@ export function Room3DEditor({
             <Head>お部屋</Head>
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
               {ITEMS.filter((i) => i.type === 'room' && ownedItemIds(data).includes(i.id)).map((i) => (
-                <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: room.theme === i.id }} accessibilityLabel={`お部屋を${i.name}にする`} onPress={() => change((r) => applyRoomTheme(r, i.id))} style={{ alignItems: 'center', gap: 3, width: 76 }}>
-                  <View style={{ borderRadius: 18, borderWidth: 3, borderColor: room.theme === i.id ? T.accent : 'transparent', padding: 2 }}>
-                    <ItemIcon item={i} size={60} />
+                <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: room.theme === i.id }} accessibilityLabel={`お部屋を${i.name}にする`} onPress={() => change((r) => applyRoomTheme(r, i.id))} style={{ alignItems: 'center', gap: 3, width: 80 }}>
+                  <View style={{ borderRadius: 12, borderWidth: 3, borderColor: room.theme === i.id ? T.accent : 'transparent', padding: 2 }}>
+                    <DecoTile item={i} size={70} />
                   </View>
-                  <Text numberOfLines={1} maxFontSizeMultiplier={TILE_FONT_MAX} style={{ fontSize: 11, fontWeight: room.theme === i.id ? '800' : '600', color: room.theme === i.id ? T.accent : T.text }}>
+                  <Text numberOfLines={2} maxFontSizeMultiplier={TILE_FONT_MAX} style={{ textAlign: 'center', fontSize: 11, fontWeight: room.theme === i.id ? '800' : '600', color: room.theme === i.id ? T.accent : T.text }}>
                     {i.name}
                   </Text>
                 </Pressable>

@@ -13,8 +13,10 @@ import type { LoginState } from '@/lib/types';
 
 import { ItemImg } from './decor';
 import { useReduceMotion } from './decor-art';
-import { SoftGlow } from './gacha/card-frame';
+import { SoftGlow, SoftRays } from './gacha/card-frame';
 
+/** ダイヤの後ろで回る光の向き */
+const RAY_ANGLES = Array.from({ length: 12 }, (_, k) => k * 30);
 const GOLD = ['#FFF6C9', '#F2C75C', '#C98E1F'] as const;
 const FONT_MAX = 1.25;
 const num = (n: number) => n.toLocaleString('ja-JP');
@@ -91,9 +93,7 @@ export function LoginBonusModal() {
                 <View style={{ width: 220, height: 128, alignItems: 'center', justifyContent: 'center' }}>
                   <SoftGlow color="#6CC4FF" style={{ position: 'absolute', width: 250, height: 250, opacity: 0.75 }} />
                   <Animated.View style={{ position: 'absolute', transform: [{ rotate: a.spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-                    {Array.from({ length: 6 }, (_, k) => (
-                      <LinearGradient key={k} colors={['#FFFFFF00', '#FFE9A355', '#FFFFFF00']} style={{ position: 'absolute', left: -5, top: -95, width: 10, height: 190, transform: [{ rotate: `${k * 30}deg` }] }} />
-                    ))}
+                    <SoftRays x={0} y={0} len={124} width={30} colors={['#FFE9A3']} angles={RAY_ANGLES} opacity={0.6} />
                   </Animated.View>
                   {Array.from({ length: 10 }, (_, k) => {
                     const ang = (k / 10) * Math.PI * 2 + 0.3;
