@@ -40,5 +40,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "$RELEASE_TAG" --pattern app.ipa --dir "$RUNNER_TEMP"
 
+      - name: Make sure the App Store Connect key is chosen for sending (team key, nothing else changes)
+        run: node scripts/asc-key-for-submit.mjs @tatsunaris-team/oshi-kinenbi jp.oshikinenbi.app Expo
+
       - name: Send to TestFlight (no review)
         run: eas submit -p ios --profile testflight --path "$RUNNER_TEMP/app.ipa" --non-interactive
