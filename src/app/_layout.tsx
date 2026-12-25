@@ -10,7 +10,7 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppLock } from '@/components/app-lock';
-import { GiftModal } from '@/components/gift-modal';
+import { LoginBonusModal } from '@/components/login-bonus';
 import { PlusSync } from '@/lib/iap';
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { DIA_SHOP_ON_SALE, DiaSync } from '@/lib/gacha/shop';
@@ -81,7 +81,7 @@ function Root() {
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />
         <Stack.Screen name="create" options={{ title: '画像を作る' }} />
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
-        <Stack.Screen name="items" options={{ title: 'アイテム' }} />
+        <Stack.Screen name="items" options={{ title: 'ログインボーナスとアイテム' }} />
         <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
         <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
@@ -104,7 +104,7 @@ function Root() {
         <Stack.Screen name="gacha/exchange" options={{ title: '交換所', headerTintColor: '#BFE3FF' }} />
       </Stack>
       <FirstRunTutorial />
-      <GiftModal />
+      <LoginBonusModal />
       <AppLock />
       {/* 課金の受け取りは保存データの読み込みが終わってから（読み込みで付与が上書きされて消えるのを防ぐ） */}
       {PLUS_ON_SALE && ready ? <PlusSync /> : null}

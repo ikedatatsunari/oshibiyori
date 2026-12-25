@@ -145,17 +145,17 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fr
 }
 
 /** 背景で降るエフェクト（推しの顔ハート・キラキラ・雪） */
-/** 動く背景エフェクトと、解放に必要なログイン日数（0 = はじめから） */
-export const HOME_EFFECTS: { id: HomeTheme['effect']; label: string; unlock: number }[] = [
-  { id: 'hearts', label: '推しハートが降る', unlock: 0 },
-  { id: 'sparkle', label: 'キラキラ', unlock: 0 },
-  { id: 'snow', label: '雪', unlock: 0 },
-  { id: 'rain', label: '雨', unlock: 2 },
-  { id: 'petals', label: '桜吹雪', unlock: 4 },
-  { id: 'notes', label: '音符', unlock: 6 },
-  { id: 'bubble', label: '吹き出し', unlock: 10 },
-  { id: 'uchiwa', label: 'ネオンうちわ', unlock: 14 },
-  { id: 'none', label: 'なし', unlock: 0 },
+/** 動く背景エフェクト（はじめから全部使える。ログイン日数での解放は 2026-12-26 にやめた） */
+export const HOME_EFFECTS: { id: HomeTheme['effect']; label: string }[] = [
+  { id: 'hearts', label: '推しハートが降る' },
+  { id: 'sparkle', label: 'キラキラ' },
+  { id: 'snow', label: '雪' },
+  { id: 'rain', label: '雨' },
+  { id: 'petals', label: '桜吹雪' },
+  { id: 'notes', label: '音符' },
+  { id: 'bubble', label: '吹き出し' },
+  { id: 'uchiwa', label: 'ネオンうちわ' },
+  { id: 'none', label: 'なし' },
 ];
 
 const BUBBLE_WORDS = ['好き', '尊い', 'かわいい', '天才', '優勝', '最高', 'すき♡', '神'];

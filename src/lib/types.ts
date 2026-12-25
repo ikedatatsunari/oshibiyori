@@ -135,7 +135,7 @@ export type HomeTheme = {
   /** templates の FONTS の id */
   font?: string;
   effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
-  /** ログインでもらった背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
+  /** 着せ替えの背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
   bgItem?: string;
 };
 
@@ -146,9 +146,11 @@ export type LoginState = {
   total: number;
   /** 連続ログイン日数 */
   streak: number;
+  /** ログインボーナスの付与率を決める日数（休むと1段だけ下がる。前の版のデータにはない） */
+  rateDays?: number;
   /** 最後にログインした日 YYYY-MM-DD */
   last?: string;
-  /** 持っているアイテムID */
+  /** 前の版のログインボーナスでもらったアイテムID（いまは増えない。持ち物は lib/items.ts の ownedItemIds で調べる） */
   owned: string[];
 };
 
@@ -172,6 +174,8 @@ export type SlotItem = { kind: 'goods' | 'item' | 'oshi' | 'cutout' | 'gacha'; r
 export type Room3D = {
   wall: string;
   floor: 'wood' | 'white' | 'pink' | 'night';
+  /** お部屋アイテムの飾り（room-sakura など。lib/room3d.ts の ROOM_THEMES）。壁か床の色を選び直すと外れる */
+  theme?: string;
   /** 置き場所ID → 飾るもの */
   slots: Record<string, SlotItem | undefined>;
 };

@@ -3,9 +3,9 @@ import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { formatYMD, withMilestones } from './dates';
-import { assignLegacyOwned, claimPass, grantLogin, newGachaState } from './gacha/engine';
+import { adoptLoginItems, assignLegacyOwned, claimPass, grantLogin, newGachaState } from './gacha/engine';
 import { CHARA } from './chara';
-import { recordLogin, type Item } from './items';
+import { recordLogin } from './login-bonus';
 import { attachCharaPhoto, charaSeed } from './seed';
 import { rescheduleNotifications } from './notifications';
 import { removeOshi } from './oshi-ops';
@@ -56,9 +56,6 @@ type Store = {
   update: (fn: (d: AppData) => AppData) => void;
   /** 今のデータを端末に書き終えるまで待つ（課金の取引を終える前に使う）。書けなければ reject */
   saveNow: () => Promise<void>;
-  /** 今日のログインでもらえたアイテム（受け取り画面用） */
-  gift: Item[];
-  clearGift: () => void;
   addChara: () => void;
 };
 
@@ -68,7 +65,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY);
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
-  const [gift, setGift] = useState<Item[]>([]);
   const [resumed, setResumed] = useState(0);
   const [loadProblem, setLoadProblem] = useState<LoadProblem | null>(null);
 
@@ -88,12 +84,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const check = () => {
       const now = new Date();
       const today = formatYMD(now);
-      const r = recordLogin(dataRef.current.login, now);
-      if (r.counted) {
-        // ガチャのダイヤ（毎日・7日連続・合計日数のごほうび）
-        commit((d) => ({ ...d, login: r.state, gacha: grantLogin(d.gacha ?? newGachaState(), today, r.state.total, r.state.streak) }));
-        if (r.gained.length) setGift((g) => [...g, ...r.gained]);
-      }
+      commit((d) => {
+        const r = recordLogin(d.login, now);
+        const gacha = adoptLoginItems(d.gacha ?? newGachaState(), d.login?.owned);
+        if (r) return { ...d, login: r.state, gacha: grantLogin(gacha, today, r.bonus.dia, r.missed) };
+        return gacha === d.gacha ? d : { ...d, gacha };
+      });
       // 推し活パスの毎日分（アプリを開いた日に受け取る。ガチャ画面を開かなくてもよい）
       commit((d) => {
         const c = d.gacha ? claimPass(d.gacha, today) : null;
@@ -244,7 +240,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!loaded.current) throw new Error('not loaded');
     await AsyncStorage.setItem(KEY, JSON.stringify(dataRef.current));
   }, []);
-  const clearGift = useCallback(() => setGift([]), []);
 
   /** 龍青をあとから推しに追加する（すでにいれば何もしない） */
   const addChara = useCallback(() => {
@@ -255,8 +250,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const all = useMemo(() => withMilestones(data.anniversaries, !!data.countFromZero), [data.anniversaries, data.countFromZero]);
   const value = useMemo(
-    () => ({ ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara }),
-    [ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, gift, clearGift, addChara],
+    () => ({ ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, addChara }),
+    [ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, addChara],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

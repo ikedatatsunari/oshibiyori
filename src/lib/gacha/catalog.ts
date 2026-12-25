@@ -2,11 +2,16 @@
 // 弾を1つ足し、アイテムに series をつけて並べるだけで、新しいガチャになる（提供割合・図鑑・交換所も自動で増える）。
 // 将来はサーバーから同じ形のJSONを配って、iOSビルドなしで追加できるようにする。
 
+import { ITEM_TYPE_LABELS, ITEMS, type ItemType, type Rarity } from '../items.ts';
+
 /** 0=R 1=SR 2=SSR 3=UR */
 export type GachaRarity = 0 | 1 | 2 | 3;
 
-/** bday = お誕生日ガチャのカード（リボン・ろうそく・ケーキ） */
-export type GachaType = 'frame' | 'badge' | 'cheki' | 'uchiwa' | 'sticker' | 'bday';
+/**
+ * bday = お誕生日ガチャのカード（リボン・ろうそく・ケーキ）
+ * deco = 着せ替え・模様替えのアイテム（lib/items.ts の Item。同じ id）。推しごとではなく、すべての推しで共通
+ */
+export type GachaType = 'frame' | 'badge' | 'cheki' | 'uchiwa' | 'sticker' | 'bday' | 'deco';
 
 export type GachaItem = {
   id: string;
@@ -29,6 +34,8 @@ export type GachaItem = {
   set?: 'heart' | 'star' | 'crown' | 'holo';
   /** トレカのふちの色（ショップの色違い）。メタルの色を左上から順に */
   tint?: [string, string, ...string[]];
+  /** deco の種類（フレーム・背景・エフェクト・スタンプ・お部屋・インテリア）。絵は itemById(id) から描く */
+  deco?: ItemType;
 };
 
 export const GACHA_RARITIES: {
@@ -53,7 +60,13 @@ export const GACHA_TYPE_LABELS: Record<GachaType, string> = {
   uchiwa: 'うちわ',
   sticker: 'デコシール',
   bday: 'お祝いカード',
+  deco: 'きせかえ',
 };
+
+/** 種類の名前（着せ替えのアイテムは、フレーム・背景などの細かい種類） */
+export function typeLabel(item: GachaItem): string {
+  return item.deco ? ITEM_TYPE_LABELS[item.deco] : GACHA_TYPE_LABELS[item.type];
+}
 
 /**
  * 弾（シリーズ）の種類。
@@ -65,6 +78,8 @@ export type GachaSeries = {
   id: string;
   kind: SeriesKind;
   title: string;
+  /** 弾を切り替えるボタンの短い名前 */
+  tab?: string;
   sub: string;
   /** ガチャ画面の目玉 */
   featured: string;
@@ -84,7 +99,9 @@ export type GachaSeries = {
 export const BASE_SERIES = 'vol1';
 
 export const GACHA_SERIES: GachaSeries[] = [
-  { id: 'vol1', kind: 'regular', title: '推し活グッズ 第1弾', sub: 'トレカ・缶バッジ・チェキなど 全20種', featured: 'frame-aurora' },
+  { id: 'vol1', kind: 'regular', title: '推し活グッズ 第1弾', tab: '第1弾', sub: 'トレカ・缶バッジ・チェキなど 全20種', featured: 'frame-aurora' },
+  // 2026-12-26: ログインボーナスでもらえたアイテムをガチャに移した（オーナーの決定）。推しのグッズの出やすさを変えないよう、第1弾とは別の弾にする
+  { id: 'deco', kind: 'regular', title: 'きせかえコレクション', tab: 'きせかえ', sub: 'フレーム・背景・スタンプ・インテリアなど 全52種', featured: 'fx-fireworks' },
   {
     id: 'bday',
     kind: 'birthday',
@@ -156,11 +173,26 @@ export const SHOP_ITEMS: GachaItem[] = [
   { id: 'shop-frame-noir', series: 'shop', type: 'frame', rarity: 1, name: 'ノワールゴールドふちトレカ', pattern: 'stars', tint: ['#3A3A3A', '#111111', '#C9A24A', '#1C1C1C', '#E8C873'] },
 ];
 
-/** 図鑑・所持・飾るときに使う、すべてのアイテム（ガチャに出ないショップのものも含む） */
+const RARITY_NO: Record<Rarity, GachaRarity> = { R: 0, SR: 1, SSR: 2, UR: 3 };
+
+/** 着せ替え・模様替えのアイテム（はじめから持っている物は除く）。items.ts に足すと、ここにも増える */
+export const DECO_ITEMS: GachaItem[] = ITEMS.filter((i) => !i.basic).map((i) => ({ id: i.id, series: 'deco', type: 'deco', rarity: RARITY_NO[i.rarity], name: i.name, deco: i.type }));
+
+const DECO_IDS = new Set(DECO_ITEMS.map((i) => i.id));
+
+/** すべての推しで共通の景品（推しごとの持ち物に分けない） */
+export function isShared(itemId: string): boolean {
+  return DECO_IDS.has(itemId);
+}
+
+/** 推しごとに持つグッズ（祭壇・痛バ・部屋に景品として飾れるもの。ガチャに出ないショップのものも含む） */
 export const ALL_ITEMS: GachaItem[] = [...GACHA_ITEMS, ...BDAY_ITEMS, ...ANNIV_ITEMS, ...SHOP_ITEMS];
 
+/** 図鑑・弾・交換所で使う、すべての景品（推しごとのグッズ＋全推し共通の着せ替え） */
+export const CATALOG_ITEMS: GachaItem[] = [...ALL_ITEMS, ...DECO_ITEMS];
+
 export function gachaItemById(id: string | undefined): GachaItem | undefined {
-  return id ? ALL_ITEMS.find((i) => i.id === id) : undefined;
+  return id ? CATALOG_ITEMS.find((i) => i.id === id) : undefined;
 }
 
 export function itemSeries(item: GachaItem): string {
@@ -170,7 +202,7 @@ export function itemSeries(item: GachaItem): string {
 /** 弾のアイテム（復刻は元の弾のアイテム） */
 export function seriesItems(series: GachaSeries): GachaItem[] {
   const id = series.revivalOf ?? series.id;
-  return ALL_ITEMS.filter((i) => itemSeries(i) === id);
+  return CATALOG_ITEMS.filter((i) => itemSeries(i) === id);
 }
 
 /** その弾で引いたときに出るアイテム（withBase なら第1弾もまぜる） */

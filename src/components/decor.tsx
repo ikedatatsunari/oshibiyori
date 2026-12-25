@@ -215,7 +215,7 @@ export function RarityCard({ item, size, owned = true, locked }: { item: Item; s
           colors={['#4A3F6B', '#241D3B', '#120E22']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, padding: 3, borderWidth: 1.5, borderColor: item.rarity === 'N' ? '#5B5378' : r.glow, shadowColor: r.glow, shadowOpacity: item.rarity === 'N' ? 0 : 0.5, shadowRadius: 8 }}>
+          style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, padding: 3, borderWidth: 1.5, borderColor: item.rarity === 'R' ? '#5B5378' : r.glow, shadowColor: r.glow, shadowOpacity: item.rarity === 'R' ? 0 : 0.5, shadowRadius: 8 }}>
           <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: '#8B80B533', alignItems: 'center', justifyContent: 'center' }}>
             <ItemIcon item={item} size={size * 0.66} silhouette />
             <Text style={{ position: 'absolute', fontSize: size * 0.3, fontWeight: '900', color: '#FFFFFF2E' }}>？</Text>
@@ -235,7 +235,7 @@ export function RarityCard({ item, size, owned = true, locked }: { item: Item; s
   const look = CARD_LOOK[item.rarity];
   return (
     <View style={{ width: size, alignItems: 'center', gap: 4 }}>
-      <View style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, shadowColor: r.glow, shadowOpacity: item.rarity === 'N' ? 0.18 : 0.5, shadowRadius: item.rarity === 'N' ? 4 : 10, shadowOffset: { width: 0, height: 3 } }}>
+      <View style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, shadowColor: r.glow, shadowOpacity: item.rarity === 'R' ? 0.18 : 0.5, shadowRadius: item.rarity === 'R' ? 4 : 10, shadowOffset: { width: 0, height: 3 } }}>
         {/* 金属のふち（明→暗→明で立体に） */}
         <LinearGradient colors={look.rim} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: size * 0.16, padding: Math.max(2.5, size * 0.035) }}>
           <View style={{ flex: 1, borderRadius: size * 0.13, overflow: 'hidden', borderWidth: 1, borderColor: '#FFFFFFCC', alignItems: 'center', justifyContent: 'center' }}>
@@ -263,7 +263,7 @@ export function RarityCard({ item, size, owned = true, locked }: { item: Item; s
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ position: 'absolute', top: size * 0.05, left: size * 0.06, borderRadius: 6, paddingHorizontal: 5, borderWidth: 1, borderColor: '#FFFFFFB0' }}>
-          <Text style={{ color: item.rarity === 'N' ? '#4B5563' : '#FFFFFF', fontSize: Math.max(9, size * 0.12), fontWeight: '900', fontStyle: 'italic', textShadowColor: '#00000033', textShadowRadius: 2 }}>{r.label}</Text>
+          <Text style={{ color: item.rarity === 'R' ? '#4B5563' : '#FFFFFF', fontSize: Math.max(9, size * 0.12), fontWeight: '900', fontStyle: 'italic', textShadowColor: '#00000033', textShadowRadius: 2 }}>{r.label}</Text>
         </LinearGradient>
       </View>
     </View>
@@ -272,10 +272,10 @@ export function RarityCard({ item, size, owned = true, locked }: { item: Item; s
 
 /** レア度ごとのカードの見た目（ふち・面・札・星） */
 const CARD_LOOK: Record<Item['rarity'], { rim: G; face: G; tag: G; stars: ViewStyle[] }> = {
-  N: { rim: ['#FFFFFF', '#D1D5DB', '#9CA3AF', '#E5E7EB', '#FFFFFF'], face: ['#FFFFFF', '#F3F4F6'], tag: ['#F9FAFB', '#D1D5DB'], stars: [] },
   R: { rim: ['#DBEAFE', '#60A5FA', '#2563EB', '#93C5FD', '#EFF6FF'], face: ['#FFFFFF', '#EAF3FF'], tag: ['#93C5FD', '#2563EB'], stars: [] },
   SR: { rim: ['#FAE8FF', '#C084FC', '#7E22CE', '#E9D5FF', '#FDF4FF'], face: ['#FFFFFF', '#F7EDFF'], tag: ['#D8B4FE', '#7E22CE'], stars: [{ top: -6, right: -2 }] },
-  SSR: {
+  SSR: { rim: ['#FFF6C9', '#F2C75C', '#B8841F', '#FFE9A3', '#D9A23A'], face: ['#FFFFFF', '#FFF6DF'], tag: ['#F2C75C', '#B8841F'], stars: [{ top: -6, right: -2 }] },
+  UR: {
     rim: ['#FDE68A', '#F472B6', '#818CF8', '#5EEAD4', '#FDE68A', '#F472B6'],
     face: ['#FFF7E0', '#FFEAF4', '#ECEBFF', '#E6FFF9'],
     tag: ['#FDE68A', '#F59E0B', '#F472B6'],

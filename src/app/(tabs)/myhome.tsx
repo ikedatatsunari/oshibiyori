@@ -12,7 +12,8 @@ import { firstTab, Room3DEditor, type EditorTab } from '@/components/room3d-edit
 import { useHomeSong } from '@/components/song-chip';
 import { TabHeader } from '@/components/tab-header';
 import { Button, s } from '@/components/ui';
-import { nextReward } from '@/lib/items';
+import { ownedItemIds } from '@/lib/items';
+import { tomorrowBonus } from '@/lib/login-bonus';
 import { emptySlots, replaceGachaRef } from '@/lib/room-decor';
 import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
@@ -46,9 +47,8 @@ export default function MyHome() {
   const focused = useIsFocused();
   const still = useReduceMotion();
   const [editing, setEditing] = useState(false);
-  const owned = data.login?.owned ?? [];
+  const owned = ownedItemIds(data);
   const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: [], props: [] };
-  const next = nextReward(data.login);
   // 前回3Dの準備中にアプリごと落ちた端末では、自動では開かず「もう一度試す」を出す
   const [gl, setGl] = useState<'checking' | 'ready' | 'broken'>('checking');
   const [attempt, setAttempt] = useState(0);
@@ -242,7 +242,7 @@ export default function MyHome() {
             <GachaBanner />
             <Pressable onPress={() => router.push('/items')}>
               <Text style={[s.sub, { textAlign: 'center' }]}>
-                ログイン {data.login?.total ?? 0} 日目{next ? ` · あと${next.inDays}日で「${next.item.name}」` : ''} ›
+                ログイン {data.login?.total ?? 0} 日目· 明日のログインボーナスは💎{tomorrowBonus(data.login).dia.toLocaleString('ja-JP')} ›
               </Text>
             </Pressable>
           </>

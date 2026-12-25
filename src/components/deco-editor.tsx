@@ -65,7 +65,7 @@ export function DecoEditor({
             key={i.id}
             accessibilityRole="button"
             accessibilityState={{ disabled: !ok }}
-            accessibilityLabel={ok ? `${i.name}を置く` : `未入手 ${i.name}`}
+            accessibilityLabel={ok ? `${i.name}を置く` : `${i.name}、未入手。ガチャのきせかえで当たります`}
             disabled={!ok}
             onPress={() => (type === 'frame' ? sel?.kind === 'oshi' && patchSel({ frame: i.id }) : add({ kind: 'item', ref: i.id }))}
             style={{ alignItems: 'center', width: 70, opacity: ok ? 1 : 0.35 }}>
@@ -73,7 +73,7 @@ export function DecoEditor({
               {ok ? <ItemIcon item={i} size={50} /> : <Text style={{ fontSize: 22 }}>🔒</Text>}
             </View>
             <Text style={{ fontSize: 10, color: T.text }} numberOfLines={1}>
-              {ok ? i.name : i.total ? `${i.total}日目` : `連続${i.streak}日`}
+              {ok ? i.name : 'ガチャ'}
             </Text>
           </Pressable>
         );

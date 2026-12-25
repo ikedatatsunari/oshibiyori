@@ -11,9 +11,7 @@ import {
   claimPass,
   diamonds,
   grantAd,
-  grantLogin,
   grantPurchase,
-  loginDiamonds,
   payFor,
   formatRate,
   newGachaState,
@@ -132,15 +130,6 @@ test('diamonds pay after free and tickets, free diamonds first', () => {
   assert.equal(r.state.paid, 50);
   assert.equal(payFor(r.state, 1, 'd'), null);
   assert.equal(payFor({ ...r.state, free: 1000 }, 10, 'd'), 'diamond');
-});
-
-test('login diamonds: daily, weekly streak, milestones, once a day', () => {
-  assert.equal(loginDiamonds(2, 2).dia, 20);
-  assert.equal(loginDiamonds(7, 7).dia, 120);
-  assert.equal(loginDiamonds(10, 1).dia, 320);
-  const s = grantLogin({ ...newGachaState(), free: 0 }, '2026-12-18', 2, 2);
-  assert.equal(s.free, 20);
-  assert.equal(grantLogin(s, '2026-12-18', 2, 2), s);
 });
 
 test('ads: 3 a day', () => {
