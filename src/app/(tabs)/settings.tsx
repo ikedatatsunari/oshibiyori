@@ -16,9 +16,10 @@ import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { createBackup, readBackup } from '@/lib/backup';
 import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
-import { assignLegacyOwned, restoreGacha } from '@/lib/gacha/engine';
+import { formatYMD } from '@/lib/dates';
 import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotifications } from '@/lib/notifications';
 import { PLUS_ON_SALE } from '@/lib/plus';
+import { restoreProgress } from '@/lib/restore';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -67,15 +68,13 @@ export default function Settings() {
               setBusy('restore');
               try {
                 const restored = await info.apply();
-                // ガチャのダイヤ・購入履歴は、この端末のほうが進んでいればこの端末のものを残す（restoreGacha）
-                // 推しごとに分ける前のバックアップは、バックアップのホームの推しのものにする
-                const home = (x: typeof restored) => x.homeOshiId ?? x.oshis[0]?.id ?? CHARA.id;
+                // ガチャのダイヤ・購入履歴は、この端末のほうが進んでいればこの端末のものを残す（lib/restore.ts）
                 update((d) => ({
                   ...restored,
                   // Plus の加入状態は App Store の購入から決まるので、バックアップの値ではなくこの端末のものを使う
                   plus: d.plus,
                   plusOshis: d.plusOshis,
-                  gacha: restoreGacha(d.gacha == null ? undefined : assignLegacyOwned(d.gacha, home(d)), restored.gacha == null ? undefined : assignLegacyOwned(restored.gacha, home(restored))),
+                  ...restoreProgress(d, restored, formatYMD(new Date()), CHARA.id),
                 }));
                 Alert.alert('復元しました');
               } catch {

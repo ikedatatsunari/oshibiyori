@@ -13,7 +13,7 @@ import { TEXT_COLORS, TextLayers, type TextLayer } from '@/components/text-layer
 import { Button, Chip, Label, s } from '@/components/ui';
 import { upcoming } from '@/lib/dates';
 import { EXTRA_FONTS } from '@/lib/fonts';
-import { ITEMS, itemImage } from '@/lib/items';
+import { ITEMS, itemImage, ownedItemIds } from '@/lib/items';
 import { deleteFileQuietly, storeHeroImage } from '@/lib/photos';
 import { ItemIcon, ItemImg } from '@/components/decor';
 import { ART_BACKGROUNDS, ART_EFFECTS } from '@/components/decor-art';
@@ -58,7 +58,7 @@ export default function Create() {
   // 背景・エフェクト（持っているアイテムから。'' はなし）
   const [bgPick, setBgPick] = useState<string | undefined>(undefined);
   const [fxPick, setFxPick] = useState<string | undefined>(undefined);
-  const owned = new Set(data.login?.owned ?? []);
+  const owned = new Set(ownedItemIds(data));
   const frames = ITEMS.filter((i) => i.type === 'frame' && owned.has(i.id));
   const bgs = ITEMS.filter((i) => i.type === 'background' && owned.has(i.id) && (ART_BACKGROUNDS as readonly string[]).includes(i.id));
   const fxs = ITEMS.filter((i) => i.type === 'effect' && owned.has(i.id) && (ART_EFFECTS as readonly string[]).includes(i.id));
@@ -227,7 +227,7 @@ export default function Create() {
             <ItemImg name={itemImage(st)} size={40} />
           </Pressable>
         ))}
-        {stamps.length === 0 ? <Text style={s.sub}>ログインボーナスでスタンプが増えます</Text> : null}
+        <Text style={s.sub}>スタンプやフレームは、ガチャの「きせかえ」で増やせます</Text>
       </ScrollView>
 
       <View style={{ alignItems: 'center' }}>

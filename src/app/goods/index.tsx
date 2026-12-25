@@ -9,6 +9,7 @@ import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
 import { Button, Chip, s } from '@/components/ui';
+import { ownedItemIds } from '@/lib/items';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { GoodsItem, Layer } from '@/lib/types';
@@ -88,7 +89,7 @@ export default function GoodsScreen() {
           layers={board}
           onChange={setBoard}
           oshis={data.oshis}
-          owned={data.login?.owned ?? []}
+          owned={ownedItemIds(data)}
           goods={goods}
           aspect={ASPECT}
           tabs={['goods', 'oshi', 'sticker']}

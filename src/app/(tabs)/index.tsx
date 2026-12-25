@@ -19,7 +19,7 @@ import { Button, Card, s } from '@/components/ui';
 import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
 import { EXTRA_FONTS } from '@/lib/fonts';
-import { nextReward } from '@/lib/items';
+import { tomorrowBonus } from '@/lib/login-bonus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
@@ -95,7 +95,6 @@ export default function Home() {
   const next = mine[0];
   const birthday = mine.find((x) => x.anniversary.kind === 'birthday');
   const start = data.anniversaries.find((a) => a.oshiId === oshi.id && a.kind === 'oshi-start')?.date;
-  const reward = nextReward(data.login);
 
   return (
     <View style={{ flex: 1 }}>
@@ -180,12 +179,12 @@ export default function Home() {
           ))}
         </View>
 
-        {reward ? (
+        {data.login ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/items')}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tc.card, borderRadius: 16, padding: 10 }}>
-              <ItemImg name="wrapped_gift" size={30} />
+              <ItemImg name="gem_stone" size={30} />
               <Text style={{ flex: 1, color: tc.text, fontSize: 12, fontWeight: '700' }}>
-                ログイン{data.login?.total ?? 0}日目 · あと{reward.inDays}日で「{reward.item.name}」（{reward.item.rarity}）
+                ログイン{data.login.total}日目 · 明日のログインボーナスは💎{tomorrowBonus(data.login).dia.toLocaleString('ja-JP')}
               </Text>
             </View>
           </Pressable>

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GACHA_RARITIES, GACHA_TYPE_LABELS, type GachaRarity } from '@/lib/gacha/catalog';
+import { GACHA_RARITIES, typeLabel, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
 import { useReduceMotion } from '../decor-art';
@@ -520,7 +520,7 @@ function ItemCaption({ result }: { result: PullResult }) {
           </View>
         ) : null}
       </View>
-      <Text style={{ color: '#BFE3FF', fontSize: 12 }}>{GACHA_TYPE_LABELS[result.item.type]}</Text>
+      <Text style={{ color: '#BFE3FF', fontSize: 12 }}>{typeLabel(result.item)}</Text>
     </View>
   );
 }
