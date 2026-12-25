@@ -50,8 +50,9 @@ test('誕生日カードの写し直し: 中身が同じなら同じ目印（新
   const k2 = bdayCaptureKey({ ...ryu, colors: [...ryu.colors] }, '2026-07-07', [...altarA]);
   assert.equal(k1, k2);
   // 並び替え・ほかのアイテムの入れ替え・同じカードを2枚飾っても同じ
-  assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['frame-basic', 'bday-cake', null, 'bday-stage', 'bday-cake', null, null, null, null]), k1);
-  assert.deepEqual(bdayIdsOfKey(k1), ['bday-cake', 'bday-stage']);
+  assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['badge-gloss', 'bday-cake', 'frame-aurora', 'bday-stage', 'bday-cake', null, null, null, null]), k1);
+  // トレカも2Dと同じ絵を3Dに貼るので写す
+  assert.deepEqual(bdayIdsOfKey(k1), ['bday-cake', 'bday-stage', 'frame-aurora']);
 });
 
 test('誕生日カードの写し直し: 写真・名前・色・誕生日・飾るカードが変わったときだけ目印が変わる', () => {
@@ -62,8 +63,9 @@ test('誕生日カードの写し直し: 写真・名前・色・誕生日・飾
   assert.notEqual(bdayCaptureKey({ ...ryu, cutoutUri: 'c.png' }, '2026-07-07', altarA), k);
   assert.notEqual(bdayCaptureKey(ryu, '2026-08-01', altarA), k);
   assert.notEqual(bdayCaptureKey(ryu, '2026-07-07', ['bday-stage', null, null, null, null, null, null, null, null]), k);
-  // 誕生日カードがなければ写さない
-  assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['frame-aurora', null, null, null, null, null, null, null, null]), '');
+  // カード（誕生日・記念日・トレカ）がなければ写さない
+  assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['badge-gloss', 'cheki-white', null, null, null, null, null, null, null]), '');
+  assert.deepEqual(bdayIdsOfKey(bdayCaptureKey(ryu, '2026-07-07', ['frame-aurora', null, null, null, null, null, null, null, null])), ['frame-aurora']);
 });
 
 test('祭壇の画面: 誕生日カードは目印（capKey）が変わったときだけ写し、古い画像ファイルを消す', () => {

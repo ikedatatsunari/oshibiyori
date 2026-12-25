@@ -12,7 +12,8 @@ import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 import { useReduceMotion } from '../decor-art';
 
 import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
-import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, RarityTag, type GachaOshi } from './items';
+import { RarityCrest } from './card-frame';
+import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const RAINBOW = ['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF'];
@@ -62,6 +63,9 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   const [flip] = useState(() => new Animated.Value(0));
   const [after1] = useState(() => new Animated.Value(0));
   const [pulse] = useState(() => new Animated.Value(0));
+  // 1回の結果: カードが出てくる動き、めくれた瞬間にはじける輪（SSR以上）
+  const [enter] = useState(() => new Animated.Value(0));
+  const [ring] = useState(() => new Animated.Value(0));
 
   const after = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms));
   const clear = () => {
@@ -103,10 +107,17 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     }
     setPhase('reveal');
     sfx('flip', 0.6);
+    // 大きな文字は消えながら、裏のカードが手前に出てくる（急に切り替わらないように）
+    Animated.timing(label, { toValue: 0, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+    Animated.timing(enter, { toValue: 1, duration: 240, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
     flipAnim(flip).start();
     after(260, () => {
       sfx('reveal');
-      if (one.item.rarity >= 2) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      if (one.item.rarity >= 2) Haptics.impactAsync(one.item.rarity === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      if (one.item.rarity >= 2 && !reduceRef.current) {
+        ring.setValue(0);
+        Animated.timing(ring, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      }
     });
     after(320, () => Animated.timing(after1, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start());
   };
@@ -146,6 +157,8 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     if (many) setPhase('list');
     else {
       setPhase('reveal');
+      label.setValue(0);
+      enter.setValue(1);
       flip.setValue(1);
       after1.setValue(1);
     }
@@ -277,7 +290,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
         ) : null}
 
         {/* レア度の大きな文字（SR以上）。帯の上に出す */}
-        {phase === 'burst' && best >= 1 ? (
+        {(phase === 'burst' || phase === 'reveal') && best >= 1 ? (
           <View style={[fill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
             <Animated.View style={{ position: 'absolute', left: 0, right: 0, height: 118, opacity: label.interpolate({ inputRange: [0, 1], outputRange: [0, 0.9] }), transform: [{ scaleX: label }] }}>
               {best === 3 ? (
@@ -302,13 +315,47 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
               }}>
               {GACHA_RARITIES[best].label}
             </Animated.Text>
+            {/* 星（レア度の数）が少し遅れて並ぶ */}
+            <Animated.Text
+              allowFontScaling={false}
+              style={{
+                marginTop: -6,
+                fontSize: 26,
+                letterSpacing: 6,
+                color: best === 3 ? '#FFFFFF' : '#FFE9A3',
+                textShadowColor: glow === '#FFFFFF' ? '#C49CFF' : glow,
+                textShadowRadius: 12,
+                opacity: label.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1], extrapolate: 'clamp' }),
+                transform: [{ translateY: label.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+              }}>
+              {'★'.repeat(best + 1)}
+            </Animated.Text>
           </View>
         ) : null}
 
         {/* 1回の結果 */}
         {phase === 'reveal' ? (
           <View collapsable={false} style={[fill, { alignItems: 'center', justifyContent: 'center', gap: 18 }]}>
-            <View style={{ width: cw, height: ch }}>
+            {/* めくれた瞬間にはじける輪（SSR以上。URは虹色の二重） */}
+            {one.item.rarity >= 2
+              ? [0, 1].slice(0, one.item.rarity === 3 ? 2 : 1).map((k) => (
+                  <Animated.View
+                    key={`rr${k}`}
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      width: cw,
+                      height: cw,
+                      borderRadius: cw,
+                      borderWidth: k ? 2 : 4,
+                      borderColor: one.item.rarity === 3 ? (k ? '#8EF0C4' : '#FF9CC2') : oneGlow,
+                      opacity: ring.interpolate({ inputRange: [0, 0.06, 1], outputRange: [0, 0.9, 0] }),
+                      transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, k ? 1.9 : 2.5] }) }],
+                    }}
+                  />
+                ))
+              : null}
+            <Animated.View style={{ width: cw, height: ch, opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }) }] }}>
               {/* 後ろの光（SR以上）。カードと同じ形の板を後ろに置き、その影をにじませてふちを光らせる */}
               {one.item.rarity >= 1 ? (
                 <Animated.View
@@ -346,7 +393,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
               />
               {/* きらめき（SSR以上） */}
               {one.item.rarity >= 2 ? <Twinkles w={cw} h={ch} color={oneGlow} v={after1} rainbow={one.item.rarity === 3} /> : null}
-            </View>
+            </Animated.View>
             <Animated.View style={{ alignItems: 'center', gap: 18, opacity: after1, transform: [{ translateY: after1.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
               <ItemCaption result={one} />
               <Text style={{ color: '#BFE3FF', fontSize: 12 }}>カードをなぞると傾きます</Text>
@@ -390,7 +437,13 @@ function Spark({ s, color, star }: { s: number; color: string; star?: boolean })
       </Text>
     );
   }
-  return <View style={{ position: 'absolute', left: -s / 2, top: -s / 2, width: s, height: s, borderRadius: s, backgroundColor: color, shadowColor: color, shadowOpacity: 1, shadowRadius: 6 }} />;
+  // 影を使わず、うすい大きな丸と芯の2枚で光って見せる（影は1コマごとに描き直しになり重い）
+  return (
+    <>
+      <View style={{ position: 'absolute', left: -s * 1.3, top: -s * 1.3, width: s * 2.6, height: s * 2.6, borderRadius: s * 2, backgroundColor: color, opacity: 0.28 }} />
+      <View style={{ position: 'absolute', left: -s / 2, top: -s / 2, width: s, height: s, borderRadius: s, backgroundColor: color }} />
+    </>
+  );
 }
 
 /** めくれた直後にカードの上を1回だけ走る光 */
@@ -459,7 +512,7 @@ function ItemCaption({ result }: { result: PullResult }) {
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RarityTag r={result.item.rarity} size={16} />
+        <RarityCrest r={result.item.rarity} size={16} />
         <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900' }}>{result.item.name}</Text>
         {result.isNew ? (
           <View style={{ backgroundColor: '#FF5C9A', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
@@ -622,7 +675,7 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
             const n = results.filter((x) => x.item.rarity === r).length;
             return n ? (
               <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <RarityTag r={r as GachaRarity} size={12} />
+                <RarityCrest r={r as GachaRarity} size={12} />
                 <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
               </View>
             ) : null;

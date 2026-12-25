@@ -286,19 +286,25 @@ export function metalMaterial(kind: MetalKind, oshiColor: string) {
   }
 }
 
-/** 写真の印刷面（つやのあるフィルム） */
+/**
+ * 写真・カードの印刷面。絵の色は照明で白っぽくせず、もとのまま出し（emissiveMap）、
+ * その上に、つやの映り込みだけをうすく重ねる。iridescence（虹色）は見る角度で絵が緑や黄に染まらない強さにおさえる
+ */
 export function glossyPrint(map: THREE.Texture, opts: { iridescence?: number } = {}) {
   return new THREE.MeshPhysicalMaterial({
-    map,
-    roughness: 0.42,
+    color: '#000000',
+    emissive: '#FFFFFF',
+    emissiveMap: map,
+    toneMapped: false,
+    roughness: 0.5,
     metalness: 0,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.08,
-    iridescence: opts.iridescence ?? 0,
+    specularIntensity: 0.25,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.12,
+    iridescence: (opts.iridescence ?? 0) * 0.15,
     iridescenceIOR: 1.5,
     iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600,
-    // 映り込みが強いと写真が白っぽくなるので控えめに
-    envMapIntensity: 0.35,
+    envMapIntensity: 0.3,
   });
 }
 

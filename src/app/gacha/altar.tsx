@@ -13,7 +13,6 @@ import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-
 import { nextFrame, preload } from '@/components/gacha/capture';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { Badge, CARD_RATIO, GACHA_IMAGES, GachaItemView, NoPhotoCard, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
-import { BirthdayCard } from '@/components/gacha/bday-art';
 import { PrizeTile, TILE_FONT_MAX, tileWidth } from '@/components/gacha/prize-tile';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import type { StageHandle } from '@/components/gacha3d/kit';
@@ -370,7 +369,7 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
               refs.current[id] = r;
             }}
             style={{ width: 360, height: 504 }}>
-            <BirthdayCard item={it} oshi={oshi} w={360} />
+            <GachaItemView item={it} oshi={oshi} w={360} />
           </View>
         ) : null;
       })}
