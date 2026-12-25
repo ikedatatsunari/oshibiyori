@@ -28,6 +28,7 @@ import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
 import { itemById } from "@/lib/items";
 import { pickSlot, type SlotOnScreen } from "@/lib/room-decor";
+import { prizeArtFit } from "@/lib/room-decor";
 import { FLOORS, SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 
@@ -121,8 +122,12 @@ function Standee({
   border?: boolean;
 }) {
   const tex = useTex(src);
+  // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・高さに見せる）
+  const fit = prizeArtFit(src, aspectOf(tex));
   const a = clamp(aspectOf(tex), 0.4, 1.6);
-  const w = h * a;
+  const ph = h * fit.scale;
+  const w = ph * a;
+  const sink = h * fit.drop;
   const turn = useRef<THREE.Group>(null);
   useFrame(({ camera }) => {
     if (turn.current)
@@ -141,8 +146,8 @@ function Standee({
             <meshBasicMaterial color="#ffffff" toneMapped={false} />
           </mesh>
         ) : null}
-        <mesh position={[0, lift + h / 2, 0]}>
-          <planeGeometry args={[w, h]} />
+        <mesh position={[0, lift + ph / 2 - sink, 0]}>
+          <planeGeometry args={[w, ph]} />
           {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
           <meshBasicMaterial
             map={tex}
@@ -196,8 +201,11 @@ function Poster({
 }) {
   const tex = useTex(src);
   const a = clamp(aspectOf(tex), 0.5, 1.6);
-  const h = slot.h;
+  // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・位置に見せる）
+  const fit = prizeArtFit(src, aspectOf(tex));
+  const h = slot.h * fit.scale;
   const w = h * a;
+  const down = slot.h * fit.center;
   const rot: [number, number, number] =
     slot.face === "left" ? [0, Math.PI / 2, 0] : [0, 0, 0];
   return (
@@ -212,7 +220,7 @@ function Poster({
           />
         </mesh>
       ) : null}
-      <mesh position={[0, 0, 0.035]}>
+      <mesh position={[0, -down, 0.035]}>
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial
           map={tex}

@@ -8,7 +8,7 @@ import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import type { GachaItem } from '@/lib/gacha/catalog';
 import { newGachaState } from '@/lib/gacha/engine';
 import { deleteFileQuietly, storeGoodsImage } from '@/lib/photos';
-import { prizeArtKey, rememberArt, replaceGachaRef } from '@/lib/room-decor';
+import { BADGE_SHOT, prizeArtKey, rememberArt, replaceGachaRef } from '@/lib/room-decor';
 import { useStore } from '@/lib/store';
 import type { AppData, Oshi } from '@/lib/types';
 
@@ -21,17 +21,16 @@ const ART_PX = 640;
 
 /**
  * 写す範囲の高さ（幅に対する比）。缶バッジは上下の余白を切って、台の上に大きく立つようにする。
- * 缶バッジの影は下へ広がる（幅300の写しで下に約24、上に約3）ので、高さを少しとって絵を上へずらし、影のすそが切れないようにする
+ * 缶バッジの影は下へ広がる（幅300の写しで下に約24、上に約3）ので、高さを少しとって絵を上へずらし、影のすそが切れないようにする。
+ * 部屋の側（prizeArtFit）が余白の分を打ち消して、前と同じ大きさ・高さで立てる
  */
-const shotRatio = (item: GachaItem) => (item.type === 'badge' ? 1.02 : CARD_RATIO);
-/** 缶バッジを上へずらす量（幅に対する比）。上の余白 約9・下の余白 約27（幅300のとき） */
-const BADGE_LIFT = 0.03;
+const shotRatio = (item: GachaItem) => (item.type === 'badge' ? BADGE_SHOT.ratio : CARD_RATIO);
 
 /** 写す景品の箱。部屋に飾る画像は、この箱をそのまま写す */
 export function PrizeArtBox({ item, oshi }: { item: GachaItem; oshi?: Oshi }) {
   return (
     <View style={{ width: ART_W, height: ART_W * shotRatio(item), justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
-      <View style={item.type === 'badge' ? { transform: [{ translateY: -ART_W * BADGE_LIFT }] } : null}>
+      <View style={item.type === 'badge' ? { transform: [{ translateY: -ART_W * BADGE_SHOT.lift }] } : null}>
         <GachaItemView item={item} oshi={oshi} w={ART_W} bare={item.type !== 'frame'} />
       </View>
     </View>

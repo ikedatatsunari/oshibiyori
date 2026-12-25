@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { GACHA_ITEMS } from '../src/lib/gacha/catalog.ts';
 import { newGachaState, type GachaState } from '../src/lib/gacha/engine.ts';
-import { autoPlan, emptySlots, isPlaced, oshisWithPrizes, pickSlot, prizeArtKey, prizeOfArt, prizesOf, putAt, rememberArt, replaceGachaRef, stepSlot, type SlotOnScreen } from '../src/lib/room-decor.ts';
+import { BADGE_SHOT, autoPlan, emptySlots, prizeArtFit, isPlaced, oshisWithPrizes, pickSlot, prizeArtKey, prizeOfArt, prizesOf, putAt, rememberArt, replaceGachaRef, stepSlot, type SlotOnScreen } from '../src/lib/room-decor.ts';
 import { SLOTS } from '../src/lib/room3d.ts';
 import type { Room3D } from '../src/lib/types.ts';
 
@@ -86,4 +86,35 @@ test('部屋のタップ: 物の上ならその物、重なりは手前から順
   assert.equal(pickSlot(list, 230, 205), 'near');
   assert.equal(pickSlot(list, 250, 205), 'far');
   assert.equal(pickSlot(list, 250, 20), undefined);
+});
+
+// 缶バッジが写しの中で占める範囲（下端・上端。写しの高さに対する比）。直径は幅の0.9
+const badgeSpan = (ratio: number, lift: number) => {
+  const bottom = (ratio - 0.9) / 2 + lift;
+  return { bottom: bottom / ratio, top: (bottom + 0.9) / ratio };
+};
+
+test('部屋の缶バッジ: 余白つきの画像も、前の画像と同じ大きさ・同じ高さに立つ', () => {
+  const uri = 'file:///photos/goods-gacha-badge-gloss-ryusei-1735123456789.png';
+  const fit = prizeArtFit(uri, 1 / BADGE_SHOT.ratio);
+  const h = 1.2; // 床・左の置き場所の高さ
+  // 床・棚・机: 板の下端を drop だけ下げ、板を scale 倍にする
+  const now = badgeSpan(BADGE_SHOT.ratio, BADGE_SHOT.lift);
+  const nowBottom = -fit.drop * h + now.bottom * h * fit.scale;
+  const nowTop = -fit.drop * h + now.top * h * fit.scale;
+  const old = badgeSpan(0.96, 0);
+  assert.ok(Math.abs(nowBottom - old.bottom * h) < 1e-9);
+  assert.ok(Math.abs(nowTop - old.top * h) < 1e-9);
+  // 壁: 板の中心を center だけ下げる（缶バッジの中心が前と同じ所）
+  const mid = ((now.bottom + now.top) / 2 - 0.5) * h * fit.scale - fit.center * h;
+  assert.ok(Math.abs(mid - ((old.bottom + old.top) / 2 - 0.5) * h) < 1e-9);
+});
+
+test('部屋の缶バッジ: 前の版で写した画像（余白なし）とほかの景品は、今までどおりの大きさで出す', () => {
+  const same = { scale: 1, drop: 0, center: 0 };
+  assert.deepEqual(prizeArtFit('file:///photos/goods-gacha-badge-gloss-ryusei-1.png', 1 / 0.96), same);
+  assert.deepEqual(prizeArtFit('file:///photos/goods-gacha-cheki-white-ryusei-1.png', 1 / BADGE_SHOT.ratio), same);
+  assert.deepEqual(prizeArtFit('file:///photos/goods-gacha-frame-stars-ryusei-1.png', 1 / 1.4), same);
+  assert.deepEqual(prizeArtFit('file:///photos/goods-g1-1.png', 1 / BADGE_SHOT.ratio), same);
+  assert.deepEqual(prizeArtFit(12, 1), same);
 });

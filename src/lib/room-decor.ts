@@ -46,6 +46,27 @@ export function oshisWithPrizes<O extends { id: string }>(g: GachaState, oshis: 
   return oshis.filter((o) => o.id === current || prizesOf(g, o.id).length > 0);
 }
 
+/**
+ * 部屋に飾る缶バッジの写し方。ratio: 写す範囲の高さ（幅に対する比）、lift: 絵を上へずらす量（幅に対する比）。
+ * 缶バッジの影は下へ広がるので、下に余白をとって影のすそが切れないようにする（缶バッジの直径は幅の0.9）
+ */
+export const BADGE_SHOT = { ratio: 1.02, lift: 0.03 } as const;
+/** 余白をとる前（PRIZE_ART_VERSION 2 まで）の缶バッジの写しの高さ */
+const BADGE_SHOT_OLD = 0.96;
+
+/**
+ * 部屋で景品の画像を立てる大きさと高さ。余白つきの缶バッジの画像は、余白の分だけ板を大きくして下げ、
+ * 余白のない前の画像と同じ大きさ・同じ高さに缶バッジが見えるようにする。
+ * scale: 板の高さの倍率。drop: 床・棚・机で板の下端を下げる量。center: 壁で板の中心を下げる量（どちらも置き場所の高さに対する比）。
+ * 缶バッジかどうかはファイル名で、余白つきかどうかは画像の縦横比で見分ける（前の画像はそのままの大きさで出す）
+ */
+export function prizeArtFit(uri: unknown, aspect: number): { scale: number; drop: number; center: number } {
+  const padded = typeof uri === 'string' && /\/goods-gacha-badge-[^/]*$/.test(uri) && Math.abs(aspect - 1 / BADGE_SHOT.ratio) < 0.01;
+  if (!padded) return { scale: 1, drop: 0, center: 0 };
+  const { ratio, lift } = BADGE_SHOT;
+  return { scale: ratio / BADGE_SHOT_OLD, drop: ((ratio - BADGE_SHOT_OLD) / 2 + lift) / BADGE_SHOT_OLD, center: lift / BADGE_SHOT_OLD };
+}
+
 /** 景品の絵の描き方が変わったら上げる。部屋に飾った画像が、次に模様替えを開いたとき新しい絵になる */
 export const PRIZE_ART_VERSION = 3;
 
