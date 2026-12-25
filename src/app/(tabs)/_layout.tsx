@@ -1,10 +1,12 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { useTabBarHidden } from '@/lib/tab-bar';
 import { T } from '@/lib/theme';
 
 export default function TabsLayout() {
+  const hidden = useTabBarHidden();
   return (
-    <NativeTabs tintColor={T.accent} minimizeBehavior="onScrollDown">
+    <NativeTabs hidden={hidden} tintColor={T.accent} minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
         <NativeTabs.Trigger.Label>ホーム</NativeTabs.Trigger.Label>

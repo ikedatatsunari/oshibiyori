@@ -1,21 +1,26 @@
 import * as MediaLibrary from 'expo-media-library';
-import { router } from 'expo-router';
-import { lazy, Suspense, useEffect, useRef, useState, Component, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { lazy, Suspense, useEffect, useRef, useState, Component, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GachaBanner } from '@/components/gacha/banner';
 import type { Room3DHandle } from '@/components/room3d';
-import { Room3DEditor } from '@/components/room3d-editor';
+import { usePrizeArt } from '@/components/gacha/prize-art';
+import { useReduceMotion } from '@/components/decor-art';
+import { firstTab, Room3DEditor, type EditorTab } from '@/components/room3d-editor';
 import { useHomeSong } from '@/components/song-chip';
 import { TabHeader } from '@/components/tab-header';
 import { Button, s } from '@/components/ui';
 import { nextReward } from '@/lib/items';
+import { emptySlots, replaceGachaRef } from '@/lib/room-decor';
 import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
 import { markBroken, markOk, markProbing, markReady, readGlError, readGlState, saveGlError } from '@/lib/gl-guard';
 import { useStore } from '@/lib/store';
+import { useHideTabBar } from '@/lib/tab-bar';
 import { T } from '@/lib/theme';
-import type { HomeState } from '@/lib/types';
+import type { HomeState, Room3D } from '@/lib/types';
 
 /** 3Dの部品の読み込み自体が失敗したときも、アプリを落とさず案内を出す */
 class LoadBoundary extends Component<{ onFail: (msg: string) => void; children: ReactNode }, { failed: boolean }> {
@@ -36,11 +41,13 @@ const Room3DView = lazy(() => import('@/components/room3d').then((m) => ({ defau
 
 export default function MyHome() {
   const { data, update } = useStore();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const still = useReduceMotion();
   const [editing, setEditing] = useState(false);
   const owned = data.login?.owned ?? [];
   const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: [], props: [] };
-  const set = (patch: Partial<HomeState>) => update((d) => ({ ...d, home: { ...(d.home ?? home), ...patch } }));
   const next = nextReward(data.login);
   // 前回3Dの準備中にアプリごと落ちた端末では、自動では開かず「もう一度試す」を出す
   const [gl, setGl] = useState<'checking' | 'ready' | 'broken'>('checking');
@@ -77,16 +84,61 @@ export default function MyHome() {
     setAttempt((a) => a + 1);
     setGl('checking');
   };
-  const [slot, setSlot] = useState<string | undefined>('floor-c');
+  const [slot, setSlot] = useState('floor-c');
+  const [tab, setTab] = useState<EditorTab>('prize');
+  // 部屋の○を一度でもタップしたら、使い方の案内を消す
+  const [tapped, setTapped] = useState(false);
+  const [past, setPast] = useState<Room3D[]>([]);
+  const [headH, setHeadH] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const handle3d = useRef<Room3DHandle | null>(null);
   const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const accent = mainOshi?.colors[0] ?? T.accent;
   const playing = useSongPlaying(mainOshi?.song);
   useHomeSong(mainOshi, data.songAutoplay !== false && !!data.tutorialDone);
   const room3d = pruneRoom(home.room3d ?? defaultRoom(data.oshis, data.goods ?? [], owned, ['prop-plant', 'prop-bear', 'prop-cake', 'prop-headphone', 'prop-guitar']), data.oshis, data.goods ?? []);
-  const setRoom3d = (r: typeof room3d) => set({ room3d: r });
   const w = width - 32;
   const ready = gl === 'ready';
+  const deco = ready && editing;
+  // 模様替えの間は下のタブを隠して、部屋と飾る物を広く見せる
+  useHideTabBar(deco && focused);
+
+  // 「戻す」に残すのも、いつも最新の部屋（景品を写している間に別の物を置くことがあるため）
+  const now = useRef(room3d);
+  useEffect(() => {
+    now.current = room3d;
+  });
+  /** 部屋を変える。いつも最新の部屋から計算するので、景品を画像にする間に置いた物も消えない */
+  const change = (fn: (r: Room3D) => Room3D, keep?: boolean) => {
+    const before = now.current;
+    if (!keep) setPast((p) => [...p.slice(-19), before]);
+    update((d) => {
+      const h = d.home ?? home;
+      return { ...d, home: { ...h, room3d: fn(h.room3d ? pruneRoom(h.room3d, d.oshis, d.goods ?? []) : room3d) } };
+    });
+  };
+  // 景品の絵を作り直して画像が替わったら、「戻す」の記録も新しい画像にする
+  const { make, host } = usePrizeArt((from, to) => setPast((p) => p.map((r) => replaceGachaRef(r, from, to))));
+  const undo = () => {
+    const back = past[past.length - 1];
+    if (!back) return;
+    setPast((p) => p.slice(0, -1));
+    update((d) => ({ ...d, home: { ...(d.home ?? home), room3d: back } }));
+  };
+  const toggle = () => {
+    if (!editing) {
+      const oshiId = (data.oshis.find((o) => o.id === data.gacha?.oshiPick) ?? mainOshi)?.id ?? 'ryusei';
+      setTab(firstTab(data, oshiId));
+      // 空いている場所から始める（最初に置いた物が、いまある物を消さないように）
+      setSlot(emptySlots(room3d)[0] ?? 'floor-c');
+      setPast([]);
+      scroll.current?.scrollTo({ y: 0, animated: false });
+      AccessibilityInfo.announceForAccessibility('模様替えを始めます。場所を選んで、飾る物を選びます');
+    }
+    setEditing((e) => !e);
+  };
+  // 部屋は、下の棚に使う高さを残した中でいちばん大きく（小さい iPhone でも部屋と棚が同時に見える）
+  const roomH = deco ? Math.max(190, Math.min(w * 1.1, height - headH - insets.bottom - Math.max(320, height * 0.36))) : w * 1.2;
 
   const saveImage = async () => {
     try {
@@ -112,17 +164,28 @@ export default function MyHome() {
 
   return (
     <View style={s.screen}>
+      {/* 景品を写す場所。すぐ下の、背景色のある部品の後ろに隠れる */}
+      {host}
+      <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
       <TabHeader
-        title="マイホーム"
+        title={deco ? '模様替え' : 'マイホーム'}
         right={
           ready ? (
-            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setEditing((e) => !e)} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
+            <>
+            {editing ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="1つ前に戻す" accessibilityState={{ disabled: !past.length }} disabled={!past.length} hitSlop={12} onPress={undo} style={{ opacity: past.length ? 1 : 0.35, paddingHorizontal: 4, paddingVertical: 7 }}>
+                <Text style={{ color: T.accent, fontWeight: '800' }}>戻す</Text>
+              </Pressable>
+            ) : null}
+            <Pressable accessibilityRole="button" hitSlop={12} onPress={toggle} style={{ backgroundColor: editing ? T.accent : T.accentSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
               <Text style={{ color: editing ? '#fff' : T.accent, fontWeight: '800' }}>{editing ? '完了' : '模様替え'}</Text>
             </Pressable>
+            </>
           ) : null
         }
       />
-      <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]}>
+      </View>
+      <ScrollView ref={scroll} scrollEnabled={!deco} style={[{ backgroundColor: T.bg }, deco ? { flexGrow: 0, height: roomH + 16 } : { flex: 1 }]} contentContainerStyle={deco ? { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 } : [s.content, { paddingBottom: 120 }]}>
         {gl === 'broken' ? (
           <View style={[s.card, { alignItems: 'center', gap: 10, paddingVertical: 28 }]}>
             <Text style={{ fontSize: 40 }}>🏠</Text>
@@ -142,8 +205,18 @@ export default function MyHome() {
                 goods={data.goods ?? []}
                 accent={accent}
                 playing={playing}
-                height={editing ? w * 0.95 : w * 1.2}
-                selected={editing ? slot : undefined}
+                height={roomH}
+                still={still}
+                wide={deco}
+                selected={deco && tab !== 'look' ? slot : null}
+                onSelect={
+                  deco && tab !== 'look'
+                    ? (id) => {
+                        setSlot(id);
+                        setTapped(true);
+                      }
+                    : undefined
+                }
                 onFail={fail3d}
                 onReady={() => markReady()}
                 handle={handle3d}
@@ -151,8 +224,14 @@ export default function MyHome() {
             </Suspense>
           </LoadBoundary>
         )}
-        {ready && editing ? (
-          <Room3DEditor room={room3d} onChange={setRoom3d} oshis={data.oshis} goods={data.goods ?? []} owned={owned} selected={slot} onSelect={setSlot} />
+        {deco ? (
+          !tapped && tab !== 'look' ? (
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 20, alignItems: 'center' }}>
+              <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', backgroundColor: '#2B2233CC', borderRadius: 999, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6, fontSize: 12, fontWeight: '700' }}>
+                ○や飾った物をタップで場所を選ぶ
+              </Text>
+            </View>
+          ) : null
         ) : (
           <>
             {ready ? <Text style={[s.sub, { textAlign: 'center' }]}>指で左右になぞると部屋が回ります・2本指で拡大{mainOshi?.song ? ' · テーマソング中はライトが光ります' : ''}</Text> : null}
@@ -170,6 +249,7 @@ export default function MyHome() {
           </>
         )}
       </ScrollView>
+      {deco ? <Room3DEditor room={room3d} change={change} make={make} selected={slot} onSelect={setSlot} tab={tab} onTab={setTab} bottom={insets.bottom} /> : null}
     </View>
   );
 }

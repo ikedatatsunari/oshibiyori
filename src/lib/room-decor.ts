@@ -1,0 +1,134 @@
+// 模様替え（3Dの部屋の飾り付け）の決まりごと。画面を使わない計算だけを置く
+import { ALL_ITEMS, type GachaItem } from './gacha/catalog.ts';
+import { ownedFor, type GachaState } from './gacha/engine.ts';
+import { SLOTS, type SlotKind } from './room3d.ts';
+import type { Oshi, Room3D, SlotItem } from './types.ts';
+
+/** 選びはじめる・自動で埋める順（目に入りやすい場所から。床の左と右は、はじめの向きだと推しや机の陰になるので後ろ） */
+const ORDER = ['floor-c', 'wall-l1', 'floor-f', 'wall-l2', 'wall-b', 'desk-2', 'desk-1', 'floor-l', 'floor-r', 'shelf-1-1', 'shelf-1-0', 'shelf-1-2', 'shelf-2-1', 'shelf-2-0', 'shelf-2-2', 'shelf-0-1', 'shelf-0-0', 'shelf-0-2'];
+
+export function putAt(room: Room3D, slotId: string, it: SlotItem | undefined): Room3D {
+  return { ...room, slots: { ...room.slots, [slotId]: it } };
+}
+
+/** 空いている場所（目に入りやすい順） */
+export function emptySlots(room: Room3D): string[] {
+  return ORDER.filter((id) => !room.slots[id]);
+}
+
+/** 前・次の置き場所（はしまで行ったら反対のはしへ） */
+export function stepSlot(id: string, dir: 1 | -1): string {
+  const i = SLOTS.findIndex((s) => s.id === id);
+  return SLOTS[(i + dir + SLOTS.length) % SLOTS.length].id;
+}
+
+export function isPlaced(room: Room3D, it: SlotItem): boolean {
+  return Object.values(room.slots).some((v) => v?.kind === it.kind && v.ref === it.ref);
+}
+
+/** 飾ってある画像を別の画像に差し替える（景品の絵を作り直したとき） */
+export function replaceGachaRef(room: Room3D, from: string, to: string): Room3D {
+  if (!isPlaced(room, { kind: 'gacha', ref: from })) return room;
+  const slots = Object.fromEntries(Object.entries(room.slots).map(([k, v]) => [k, v?.kind === 'gacha' && v.ref === from ? { ...v, ref: to } : v]));
+  return { ...room, slots };
+}
+
+/* ───────── ガチャ景品 ───────── */
+
+/** 持っている景品（レアなものから） */
+export function prizesOf(g: GachaState, oshiId: string): GachaItem[] {
+  const owned = ownedFor(g, oshiId);
+  return ALL_ITEMS.filter((i) => (owned[i.id] ?? 0) > 0).sort((a, b) => b.rarity - a.rarity);
+}
+
+/** 景品を1つでも持っている推し（いま選んでいる推しは、持っていなくても残す） */
+export function oshisWithPrizes<O extends { id: string }>(g: GachaState, oshis: O[], current?: string): O[] {
+  return oshis.filter((o) => o.id === current || prizesOf(g, o.id).length > 0);
+}
+
+/** 景品の絵の描き方が変わったら上げる。部屋に飾った画像が、次に模様替えを開いたとき新しい絵になる */
+export const PRIZE_ART_VERSION = 2;
+
+type ArtOshi = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
+const fileName = (uri?: string) => uri?.split('/').pop() ?? '';
+
+/** 短い目印（同じ中身なら同じ文字） */
+function hash(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+const artBase = (itemId: string, oshiId: string) => `${itemId}:${oshiId}`;
+
+/**
+ * 景品の画像を覚えておく名前。推しの写真・名前・色や、記念日カードの文字、絵の描き方が変わると別の名前になり、作り直す。
+ * 写真はファイル名だけを見る（アプリの更新でフォルダ名が変わっても作り直さない）
+ */
+export function prizeArtKey(itemId: string, oshi: ArtOshi | undefined, label = ''): string {
+  const look = JSON.stringify([PRIZE_ART_VERSION, oshi?.name ?? '', oshi?.colors ?? [], fileName(oshi?.photoUri), fileName(oshi?.cutoutUri), label]);
+  return `${artBase(itemId, oshi?.id ?? 'ryusei')}:${hash(look)}`;
+}
+
+/** 新しい画像を覚える。同じ景品・同じ推しの古い画像は忘れ、その画像の場所を返す（呼ぶ側が部屋を差し替えてから消す） */
+export function rememberArt(art: Record<string, string> | undefined, key: string, uri: string): { art: Record<string, string>; old: string[] } {
+  const base = key.split(':').slice(0, 2).join(':');
+  const next: Record<string, string> = {};
+  const old: string[] = [];
+  for (const [k, v] of Object.entries(art ?? {})) {
+    if (k === base || k.startsWith(`${base}:`)) {
+      if (v !== uri) old.push(v);
+    } else next[k] = v;
+  }
+  next[key] = uri;
+  return { art: next, old };
+}
+
+/** 部屋に飾った画像が、どの景品・どの推しのものか */
+export function prizeOfArt(art: Record<string, string> | undefined, uri: string): { itemId: string; oshiId: string; key: string } | undefined {
+  const hit = Object.entries(art ?? {}).find(([, v]) => v === uri);
+  if (!hit) return undefined;
+  const [itemId, oshiId] = hit[0].split(':');
+  return { itemId, oshiId, key: hit[0] };
+}
+
+/** その種類の景品が映える場所 */
+const FITS: Record<GachaItem['type'], SlotKind[]> = {
+  frame: ['wall', 'desk', 'shelf', 'floor'],
+  bday: ['wall', 'desk', 'shelf', 'floor'],
+  cheki: ['wall', 'desk', 'shelf', 'floor'],
+  sticker: ['wall', 'shelf', 'desk', 'floor'],
+  badge: ['shelf', 'desk', 'wall', 'floor'],
+  uchiwa: ['floor', 'wall', 'desk', 'shelf'],
+};
+
+/** おまかせで飾る：まだ飾っていない景品を、レアなものから、空いている場所へ（いまある物は動かさない） */
+export function autoPlan(room: Room3D, prizes: GachaItem[], max: number): { slotId: string; item: GachaItem }[] {
+  const free = emptySlots(room);
+  const kindOf = (id: string) => SLOTS.find((s) => s.id === id)!.kind;
+  const out: { slotId: string; item: GachaItem }[] = [];
+  for (const item of prizes) {
+    if (out.length >= max || !free.length) break;
+    const want = FITS[item.type].find((k) => free.some((id) => kindOf(id) === k))!;
+    const slotId = free.find((id) => kindOf(id) === want)!;
+    free.splice(free.indexOf(slotId), 1);
+    out.push({ slotId, item });
+  }
+  return out;
+}
+
+/* ───────── 部屋をタップして選ぶ ───────── */
+
+/** 画面に映った置き場所。base は足もと、top は物の上、half は物の幅の半分、depth はカメラからの遠さ */
+export type SlotOnScreen = { id: string; filled: boolean; base: { x: number; y: number }; top: { x: number; y: number }; half: number; depth: number };
+
+/**
+ * タップした場所にある置き場所。物の上を押せばその物（重なっていれば手前。もう一度押すと、その後ろ）、
+ * 物のない所なら、いちばん近い○（離れすぎていれば選ばない）
+ */
+export function pickSlot(slots: SlotOnScreen[], x: number, y: number, selected?: string, reach = 34): string | undefined {
+  const hit = slots.filter((s) => s.filled && Math.abs(x - s.base.x) <= s.half && y <= s.base.y + 6 && y >= s.top.y - 6).sort((a, b) => a.depth - b.depth);
+  if (hit.length) return hit[(hit.findIndex((s) => s.id === selected) + 1) % hit.length].id;
+  const near = slots.map((s) => ({ id: s.id, d: Math.hypot(x - s.base.x, y - s.base.y) })).sort((a, b) => a.d - b.d)[0];
+  return near && near.d <= reach ? near.id : undefined;
+}

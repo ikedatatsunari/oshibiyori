@@ -20,12 +20,14 @@ import {
   usePanGesture,
   usePinchGesture,
   useSimultaneousGestures,
+  useTapGesture,
 } from "react-native-gesture-handler";
 import * as THREE from "three";
 
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
 import { itemById } from "@/lib/items";
+import { pickSlot, type SlotOnScreen } from "@/lib/room-decor";
 import { FLOORS, SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 
@@ -276,38 +278,69 @@ function SlotThing({
   );
 }
 
-function Marker({ slot }: { slot: Slot }) {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (ref.current)
-      ref.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 5) * 0.08);
-  });
+/** 置き場所の○。空いている所はうすく、選んでいる所は濃い○と上の矢印で示す */
+function Marker({ slot, selected, filled, still }: { slot: Slot; selected: boolean; filled: boolean; still: boolean }) {
+  const ring = useRef<THREE.Mesh>(null);
+  const arrow = useRef<THREE.Mesh>(null);
   const wall = slot.kind === "wall";
+  const [x, y, z] = slot.pos;
+  const tip = (wall ? y + slot.h / 2 : y + (filled ? slot.h : 0)) + 0.26;
+  useFrame(({ clock }) => {
+    if (!selected || still) return;
+    const t = Math.sin(clock.elapsedTime * 4);
+    ring.current?.scale.setScalar(1 + t * 0.06);
+    if (arrow.current) arrow.current.position.y = tip + t * 0.05;
+  });
+  // 飾った物の台に隠れない大きさ
+  const r = wall ? 0.26 : slot.kind === "floor" ? (filled ? slot.h * 0.42 : 0.3) : filled ? 0.26 : 0.17;
+  const rot: [number, number, number] = !wall ? [-Math.PI / 2, 0, 0] : slot.face === "left" ? [0, Math.PI / 2, 0] : [0, 0, 0];
+  // 飾ってある場所の○は、選んだときだけ出す
+  if (filled && !selected) return null;
   return (
-    <mesh
-      ref={ref}
-      position={
-        wall ? slot.pos : [slot.pos[0], slot.pos[1] + 0.03, slot.pos[2]]
-      }
-      rotation={
-        wall
-          ? slot.face === "left"
-            ? [0, Math.PI / 2, 0]
-            : [0, 0, 0]
-          : [-Math.PI / 2, 0, 0]
-      }
-    >
-      <ringGeometry
-        args={[wall ? slot.h * 0.55 : 0.22, wall ? slot.h * 0.62 : 0.3, 40]}
-      />
-      <meshBasicMaterial
-        color="#FF5C9A"
-        transparent
-        opacity={0.9}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <group>
+      {wall && filled ? null : (
+        <mesh ref={ring} position={wall ? [slot.face === "left" ? x + 0.05 : x, y, slot.face === "left" ? z : z + 0.05] : [x, y + 0.03, z]} rotation={rot} renderOrder={5}>
+          <ringGeometry args={[r - (selected ? 0.08 : 0.05), r, 48]} />
+          <meshBasicMaterial color={selected ? "#FF3D87" : "#FFFFFF"} transparent opacity={selected ? 1 : 0.9} side={THREE.DoubleSide} depthTest={!selected} toneMapped={false} />
+        </mesh>
+      )}
+      {!selected && !wall ? (
+        // 白い床や棚でも○が見えるように、下に濃い色を敷く
+        <mesh position={[x, y + 0.028, z]} rotation={rot}>
+          <circleGeometry args={[r * 1.12, 40]} />
+          <meshBasicMaterial color="#FF5C9A" transparent opacity={0.45} toneMapped={false} />
+        </mesh>
+      ) : null}
+      {!selected && wall ? (
+        <mesh position={slot.face === "left" ? [x + 0.045, y, z] : [x, y, z + 0.045]} rotation={rot}>
+          <circleGeometry args={[r * 1.12, 40]} />
+          <meshBasicMaterial color="#FF5C9A" transparent opacity={0.45} toneMapped={false} />
+        </mesh>
+      ) : null}
+      {selected ? (
+        <mesh ref={arrow} position={[wall && slot.face === "left" ? x + 0.12 : x, tip, wall && slot.face === "back" ? z + 0.12 : z]} rotation={[Math.PI, 0, 0]} renderOrder={6}>
+          <coneGeometry args={[0.11, 0.2, 20]} />
+          <meshBasicMaterial color="#FF3D87" transparent depthTest={false} toneMapped={false} />
+        </mesh>
+      ) : null}
+    </group>
   );
+}
+
+/** 置き場所が画面のどこに映っているか */
+function slotsOnScreen(camera: THREE.Camera, size: { w: number; h: number }, room: Room3D): SlotOnScreen[] {
+  const at = (x: number, y: number, z: number) => {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h };
+  };
+  return SLOTS.map((s) => {
+    const [x, y, z] = s.pos;
+    const filled = !!room.slots[s.id];
+    const wall = s.kind === "wall";
+    const base = at(x, wall && filled ? y - s.h / 2 : y, z);
+    const top = at(x, wall ? y + (filled ? s.h / 2 : 0) : y + (filled ? s.h : 0), z);
+    return { id: s.id, filled, base, top, half: Math.max(12, Math.abs(base.y - top.y) * 0.36), depth: camera.position.distanceTo(new THREE.Vector3(x, y, z)) };
+  });
 }
 
 function Furniture({
@@ -491,10 +524,11 @@ function Garland({ color, playing }: { color: string; playing: boolean }) {
 
 type Cam = { theta: number; r: number };
 
-function Rig({ cam }: { cam: { current: Cam } }) {
+function Rig({ cam, back, cameraRef }: { cam: { current: Cam }; /** 1 より大きいと、少し引いて部屋全体を映す（模様替え中） */ back: number; cameraRef: { current: THREE.Camera | null } }) {
   const target = useMemo(() => new THREE.Vector3(-0.2, 1.1, -0.6), []);
   useFrame(({ camera }) => {
-    const { theta, r } = cam.current;
+    const { theta } = cam.current;
+    const r = cam.current.r * back;
     const want = new THREE.Vector3(
       Math.sin(theta) * r - 0.2,
       2.6 + r * 0.12,
@@ -502,6 +536,7 @@ function Rig({ cam }: { cam: { current: Cam } }) {
     );
     camera.position.lerp(want, 0.18);
     camera.lookAt(target);
+    cameraRef.current = camera;
   });
   return null;
 }
@@ -516,6 +551,9 @@ export function Room3DView({
   playing,
   height,
   selected,
+  onSelect,
+  still = false,
+  wide = false,
   onFail,
   onReady,
   handle,
@@ -526,7 +564,14 @@ export function Room3DView({
   accent: string;
   playing: boolean;
   height: number;
-  selected?: string;
+  /** 選んでいる置き場所。null なら選ばない（壁・床を選んでいるとき） */
+  selected?: string | null;
+  /** 渡すと、置き場所の○を出し、タップで選べる（模様替え中） */
+  onSelect?: (slotId: string) => void;
+  /** 「視差効果を減らす」のとき、○と矢印を動かさない */
+  still?: boolean;
+  /** 少し引いて部屋全体を映す（模様替え中） */
+  wide?: boolean;
   onFail?: (message: string) => void;
   /** 3秒ほど問題なく描けたら呼ばれる */
   onReady?: () => void;
@@ -535,6 +580,8 @@ export function Room3DView({
   const cam = useRef<Cam>({ theta: 0.78, r: 7.4 });
   const start = useRef<Cam>({ theta: 0.78, r: 7.4 });
   const glRef = useRef<WebGL2RenderingContext | null>(null);
+  const cameraRef = useRef<THREE.Camera | null>(null);
+  const size = useRef({ w: 1, h: 1 });
   const floor =
     FLOORS.find((f) => f.id === room.floor)?.color ?? FLOORS[0].color;
   const dark =
@@ -576,12 +623,25 @@ export function Room3DView({
       };
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch);
+  const tap = useTapGesture({
+    runOnJS: true,
+    enabled: !!onSelect,
+    maxDistance: 10,
+    onActivate: (e) => {
+      if (!cameraRef.current) return;
+      const id = pickSlot(slotsOnScreen(cameraRef.current, size.current, room), e.x, e.y, selected ?? undefined);
+      if (id) onSelect?.(id);
+    },
+  });
+  const gesture = useSimultaneousGestures(pan, pinch, tap);
 
   return (
     <GLBoundary onFail={onFail}>
       <GestureDetector gesture={gesture}>
         <View
+          onLayout={(e) => {
+            size.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height };
+          }}
           style={{
             height,
             borderRadius: 24,
@@ -599,7 +659,7 @@ export function Room3DView({
             }}
           >
             <color attach="background" args={[dark ? "#0B1020" : "#FBEFF4"]} />
-            <Rig cam={cam} />
+            <Rig cam={cam} back={wide ? 1.12 : 1} cameraRef={cameraRef} />
             <ambientLight intensity={dark ? 0.55 : 1.1} />
             <hemisphereLight args={["#ffffff", floor, dark ? 0.4 : 0.8]} />
             <directionalLight
@@ -627,9 +687,11 @@ export function Room3DView({
                 </Suspense>
               ) : null;
             })}
-            {selected ? (
-              <Marker slot={SLOTS.find((s) => s.id === selected)!} />
-            ) : null}
+            {onSelect && selected !== null
+              ? SLOTS.map((sl) => (
+                  <Marker key={`${sl.id}-${selected === sl.id}`} slot={sl} selected={selected === sl.id} filled={!!room.slots[sl.id]} still={still} />
+                ))
+              : null}
           </Canvas>
         </View>
       </GestureDetector>

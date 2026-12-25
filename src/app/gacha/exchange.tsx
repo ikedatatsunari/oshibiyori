@@ -7,16 +7,14 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
-import { AltarSwatch } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
-import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gacha/items';
+import { GachaItemView, RarityTag, ShardIcon } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { formatYMD } from '@/lib/dates';
-import { ALTAR_BGS, GACHA_RARITIES, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
+import { GACHA_RARITIES, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import {
   activeBanners,
-  buyAltarBg,
   buyShopItem,
   buyShopSet,
   SHOP_SETS,
@@ -24,7 +22,6 @@ import {
   diamonds,
   exchangeable,
   exchangeItem,
-  hasAltarBg,
   newGachaState,
   ownedFor,
   SHARD_COST,
@@ -138,26 +135,6 @@ export default function ExchangeScreen() {
     ]);
   };
 
-  const buyBg = (bg: (typeof ALTAR_BGS)[number]) => {
-    if (hasAltarBg(g, bg.id)) return;
-    if (dia < bg.dia) return noDia();
-    Alert.alert(`祭壇の背景「${bg.name}」を買いますか？`, `💎${bg.dia}を使います（無償のダイヤから先に使います）。すべての推しの祭壇で使えます。`, [
-      { text: 'やめる', style: 'cancel' },
-      {
-        text: '買う',
-        onPress: () => {
-          let ok = false;
-          update((d) => {
-            const r = buyAltarBg(d.gacha ?? newGachaState(), bg.id);
-            ok = typeof r !== 'string';
-            return typeof r === 'string' ? d : { ...d, gacha: r };
-          });
-          done(ok, '買えませんでした', 'ダイヤの数が変わったか、もう持っているかもしれません。');
-        },
-      },
-    ]);
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: '#050913' }}>
       <FocusStatusBar light />
@@ -257,24 +234,6 @@ export default function ExchangeScreen() {
                 return <Cell key={it.id} item={it} oshi={oshi} w={w} have={0} done={have} onPress={() => buyItem(it)} dim={!have && dia < SHOP_ITEM_DIA} price={have ? <Owned /> : <Price n={SHOP_ITEM_DIA} />} />;
               })}
             </View>
-            <Text style={{ color: '#FFE9A3', fontWeight: '900' }}>祭壇の背景</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {ALTAR_BGS.filter((b) => b.dia > 0).map((bg) => {
-                const have = hasAltarBg(g, bg.id);
-                return (
-                  <Pressable key={bg.id} accessibilityRole="button" accessibilityLabel={`${bg.name}${have ? '（持っています）' : `、ダイヤ${bg.dia}`}`} onPress={() => buyBg(bg)} style={{ width: (width - 28 - 8) / 2, gap: 6, opacity: !have && dia < bg.dia ? 0.6 : 1 }}>
-                    <AltarSwatch bg={bg.id} color={oshiMain(oshi)} w={(width - 28 - 8) / 2} />
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={{ flex: 1, color: '#FFF', fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
-                        {bg.name}
-                      </Text>
-                      {have ? <Owned /> : <Price n={bg.dia} />}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text style={{ color: '#FFFFFF88', fontSize: 11, lineHeight: 16 }}>買った背景は「祭壇・痛バ」の画面で選べます。</Text>
           </>
         )}
       </ScrollView>

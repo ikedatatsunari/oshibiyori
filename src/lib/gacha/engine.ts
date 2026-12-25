@@ -59,7 +59,7 @@ export type GachaState = {
   annivCardText?: Record<string, string>;
   /** 推しごとの祭壇（9枠） */
   oshiAltar?: Record<string, (string | null)[]>;
-  /** ダイヤで買った祭壇の背景（すべての推しで使える） */
+  /** 前の版でダイヤで買った祭壇の背景（すべての推しで使える。いまは売っていない） */
   cosmetics?: string[];
   /** 推しごとの祭壇の背景 */
   altarBg?: Record<string, string>;
@@ -458,20 +458,15 @@ export function buyShopItem(s: GachaState, itemId: string, oshiId: string): Gach
   return { ...giveItem(paid, oshiId, item.id), actions: (base.actions ?? 0) + 1 };
 }
 
-/** 祭壇の背景を買う（すべての推しで使える） */
-export function buyAltarBg(s: GachaState, bgId: string): GachaState | ShopError {
-  const bg = ALTAR_BGS.find((b) => b.id === bgId);
-  if (!bg || bg.dia <= 0) return 'not-for-sale';
-  const base = normalizeGachaState(s);
-  if ((base.cosmetics ?? []).includes(bgId)) return 'owned';
-  const paid = spendDiamonds(base, bg.dia);
-  if (!paid) return 'no-dia';
-  return { ...paid, cosmetics: [...(base.cosmetics ?? []), bgId], actions: (base.actions ?? 0) + 1 };
-}
-
+/** その背景を使えるか。背景の販売は 2026-12-26 にやめたので、木の棚と、前の版で買った背景だけ */
 export function hasAltarBg(s: GachaState, bgId: string): boolean {
   const bg = ALTAR_BGS.find((b) => b.id === bgId);
-  return !!bg && (bg.dia <= 0 || (s.cosmetics ?? []).includes(bgId));
+  return !!bg && (!!bg.free || (s.cosmetics ?? []).includes(bgId));
+}
+
+/** 選べる背景（木の棚と、前の版で買ったもの）。買っていなければ木の棚だけ */
+export function ownedAltarBgs(s: GachaState): typeof ALTAR_BGS {
+  return ALTAR_BGS.filter((b) => hasAltarBg(s, b.id));
 }
 
 export function altarBgFor(s: GachaState, oshiId: string | undefined): string {

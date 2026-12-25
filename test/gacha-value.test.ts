@@ -10,11 +10,11 @@ import {
   shopSetPrice,
   activeBanners,
   altarBgFor,
+  ownedAltarBgs,
   altarFor,
   assignLegacyOwned,
   autoAltar,
   bagBadges,
-  buyAltarBg,
   buyShopItem,
   collectionProgress,
   diamonds,
@@ -139,20 +139,20 @@ test('ショップ: ふち色違いトレカはダイヤで確率なし、推し
   assert.equal(s.actions, 1);
 });
 
-test('ショップ: 祭壇の背景は全推しで使え、持っていない背景は選べない', () => {
-  let s: GachaState = { ...newGachaState(), free: 0, paid: 0 };
-  assert.equal(altarBgFor(s, 'a'), 'wood');
-  assert.equal(setAltarBg(s, 'a', 'night'), s);
-  assert.equal(buyAltarBg(s, 'night'), 'no-dia');
-  assert.equal(buyAltarBg(s, 'wood'), 'not-for-sale');
-  const r = buyAltarBg({ ...s, free: 600 }, 'night');
-  assert.ok(!isErr(r));
-  assert.equal(diamonds(r), 100);
-  assert.equal(buyAltarBg({ ...r, free: 999 }, 'night'), 'owned');
-  s = setAltarBg(setAltarBg(r, 'a', 'night'), 'b', 'night');
-  assert.equal(altarBgFor(s, 'a'), 'night');
-  assert.equal(altarBgFor(s, 'b'), 'night');
-  assert.equal(altarBgFor(s, 'c'), 'wood');
+test('祭壇の背景: もう売っていない。買っていなければ木の棚だけ、前の版で買った人は選んだ背景のまま使える', () => {
+  const none: GachaState = newGachaState();
+  assert.deepEqual(ownedAltarBgs(none).map((b) => b.id), ['wood']);
+  assert.equal(altarBgFor(none, 'a'), 'wood');
+  assert.equal(setAltarBg(none, 'a', 'night'), none);
+  // 前の版の保存データ：night を買い、推し a で選んでいる。買っていない gold が残っていても木の棚に戻る
+  const old = normalizeGachaState({ ...newGachaState(), cosmetics: ['night', 'なくなった背景'], altarBg: { a: 'night', b: 'gold' } });
+  assert.deepEqual(ownedAltarBgs(old).map((b) => b.id), ['wood', 'night']);
+  assert.equal(altarBgFor(old, 'a'), 'night');
+  assert.equal(altarBgFor(old, 'b'), 'wood');
+  // 木の棚に戻しても、また選べる
+  const wood = setAltarBg(old, 'a', 'wood');
+  assert.equal(altarBgFor(wood, 'a'), 'wood');
+  assert.equal(altarBgFor(setAltarBg(wood, 'a', 'night'), 'a'), 'night');
 });
 
 test('弾: 常設だけの日、誕生日から7日間は誕生日ガチャ（年またぎ・前年分も）', () => {
@@ -221,8 +221,7 @@ test('復元: 推しごとの所持・背景はどちらも残り、交換した
   assert.equal(r.shards, 0);
   assert.equal(ownedFor(r, 'a')['badge-gloss'], 1);
   // 新しい機種（何もしていない）にバックアップを戻すと、かけら・所持・背景が戻る
-  const withBg = buyAltarBg({ ...backup, free: 500 }, 'gold');
-  assert.ok(!isErr(withBg));
+  const withBg: GachaState = { ...backup, cosmetics: ['gold'] };
   const fresh = restoreGacha(assignLegacyOwned(newGachaState(), 'x'), { ...withBg, actions: 1 })!;
   assert.equal(fresh.shards, 1);
   assert.deepEqual(fresh.cosmetics, ['gold']);

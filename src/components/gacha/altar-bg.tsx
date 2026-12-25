@@ -1,4 +1,4 @@
-// マイ祭壇の背景（ダイヤで買える）。画像ファイルを使わず、グラデーションと記号で描く
+// マイ祭壇の背景（木の棚のほかは、前の版でダイヤで買った人だけ）。画像ファイルを使わず、グラデーションと記号で描く
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text, View } from 'react-native';
 

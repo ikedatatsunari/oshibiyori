@@ -180,11 +180,11 @@ export function seriesPool(series: GachaSeries): GachaItem[] {
   return series.withBase ? [...GACHA_ITEMS, ...own] : own;
 }
 
-/** 祭壇の背景。dia=0 は最初から使える。値段は 2026-12-23 決定（品質管理の案） */
-export const ALTAR_BGS: { id: string; name: string; dia: number }[] = [
-  { id: 'wood', name: '木の棚', dia: 0 },
-  { id: 'night', name: '星空ステージ', dia: 500 },
-  { id: 'live', name: 'ペンライトの客席', dia: 500 },
-  { id: 'sakura', name: '桜のお祝い', dia: 500 },
-  { id: 'gold', name: '金の舞台', dia: 500 },
+/** 祭壇の背景。販売は 2026-12-26 にやめた（オーナー決定）。木の棚（free）以外は、前の版で買った人だけが使える */
+export const ALTAR_BGS: { id: string; name: string; free?: boolean }[] = [
+  { id: 'wood', name: '木の棚', free: true },
+  { id: 'night', name: '星空ステージ' },
+  { id: 'live', name: 'ペンライトの客席' },
+  { id: 'sakura', name: '桜のお祝い' },
+  { id: 'gold', name: '金の舞台' },
 ];
