@@ -187,7 +187,7 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const bev = 0.006;
   const zf = t + bev;
   const pat = item.pattern ?? 'basic';
-  const kind: MetalKind = pat === 'basic' ? 'oshi' : pat === 'lace' ? 'silver' : pat === 'stars' ? 'gold' : 'aurora';
+  const kind: MetalKind = item.rarity === 3 ? 'aurora' : pat === 'basic' ? 'oshi' : pat === 'lace' ? 'silver' : pat === 'stars' ? 'gold' : 'aurora';
   const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(w - bev * 2, h - bev * 2, 0.05), { depth: t, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 10 }), []));
   // ショップの色違いは、ふちの色だけ変える
   const rimTint = item.tint?.[1];
@@ -665,7 +665,7 @@ function RarityHalo({ item }: { item: GachaItem }) {
   return (
     <mesh position={[0, y, -0.035]}>
       <planeGeometry args={[size, size]} />
-      <meshBasicMaterial map={rainbowAuraTex(disc ? 'disc' : 'card')} transparent opacity={0.95} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={rainbowAuraTex(disc ? 'disc' : 'card')} transparent opacity={0.8} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }

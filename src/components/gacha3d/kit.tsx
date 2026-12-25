@@ -342,7 +342,9 @@ export function rainbowAuraTex(kind: 'card' | 'disc') {
       const d = kind === 'disc' ? Math.hypot(u, v) - 0.5 : Math.hypot(Math.max(0, Math.abs(u) - 0.46), Math.max(0, Math.abs(v) - 0.66)) - 0.04;
       // 上（後ろの写真に重なる所）が、肌の色になじむ桃色になる向き
       hue(Math.atan2(v, u) / (Math.PI * 2) + 0.64, 1, k);
-      return Math.max(0, 1 - Math.max(0, d) / 0.34) ** 2.4;
+      // 上は後ろの段の景品や推しの写真に重なるので、うすくする
+      const up = 1 - 0.62 * THREE.MathUtils.smoothstep(v, 0.2, 0.75);
+      return Math.max(0, 1 - Math.max(0, d) / 0.32) ** 2.4 * up;
     },
     false,
   ));

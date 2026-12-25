@@ -77,6 +77,20 @@
 - 商用利用: できる（自社の著作物）。
 - 景品の額縁・展示台・きらめき・カード裏など、そのほかのガチャ景品の見た目はコードで描いている。
 
+## 3Dのマイホームの絵（自社制作）
+
+| ファイル | 中身 |
+|---|---|
+| assets/room3d/floor-plank.jpg・floor-herringbone.jpg | 床の板と寄木（1024×1024、明るさだけ。床の色はアプリで付ける） |
+| assets/room3d/wood.jpg | 棚と机の木目（512×512） |
+| assets/room3d/wallpaper.jpg | 壁紙のしま・ハート・きらめき（512×512） |
+| assets/room3d/rug.jpg | 丸いじゅうたん（768×768） |
+| assets/room3d/view-day.jpg・view-night.jpg | 窓の外の昼と夜の景色（512×384） |
+
+- 出所: 自社制作（2026-12-26）。外部の素材・フォント・AIは使わず、計算だけで描いた画像。作り方は scripts/gen-room3d-textures.py（numpy と Pillow で実行する）。
+- 商用利用: できる（自社の著作物）。
+- 部屋の形・家具・カーテン・額・ネオン・電飾・光はコードで作っている。使っている three.js 付属の部品（RoundedBoxGeometry・BufferGeometryUtils・RoomEnvironment）は three.js と同じ MIT License。
+
 ## そのほか
 
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。

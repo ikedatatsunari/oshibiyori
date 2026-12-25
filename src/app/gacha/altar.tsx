@@ -581,9 +581,9 @@ function Bag({ badges, oshi, heart }: { badges: GachaItem[]; oshi?: GachaOshi; h
         <RNImage source={GACHA_IMAGES.fabric} resizeMode="repeat" style={{ ...fill, borderRadius: bodyW * 0.06, opacity: 0.45 }} />
         {/* ステッチ */}
         <View style={{ ...fill, margin: bodyW * 0.022, borderRadius: bodyW * 0.045, borderWidth: 1.5, borderColor: '#FFFFFF66', borderStyle: 'dashed' }} />
-        {/* ファスナー */}
-        <View style={{ position: 'absolute', top: bodyH * 0.035, left: bodyW * 0.06, right: bodyW * 0.06, height: 7, borderRadius: 2, backgroundColor: '#2B2B2B', borderWidth: 2, borderStyle: 'dotted', borderColor: '#D9D9D9' }} />
-        <LinearGradient colors={['#F2F2F2', '#9AA0A8', '#D9DEE5']} style={{ position: 'absolute', top: bodyH * 0.025, right: bodyW * 0.12, width: 12, height: 24, borderRadius: 4, borderWidth: 1, borderColor: '#5A5F66' }} />
+        {/* ファスナー（カバンの口＝本体の上のふちに沿わせる） */}
+        <View style={{ position: 'absolute', top: 0, left: bodyW * 0.03, right: bodyW * 0.03, height: 7, borderRadius: 2, backgroundColor: '#2B2B2B', borderWidth: 2, borderStyle: 'dotted', borderColor: '#D9D9D9' }} />
+        <LinearGradient colors={['#F2F2F2', '#9AA0A8', '#D9DEE5']} style={{ position: 'absolute', top: -2, right: bodyW * 0.26, width: 11, height: 23, borderRadius: 4, borderWidth: 1, borderColor: '#5A5F66' }} />
         {/* Dカン */}
         {[0.17, 0.83].map((x) => (
           <LinearGradient key={x} colors={['#FFFFFF', '#B8BEC7', '#7E858F', '#E3E7EC']} style={{ position: 'absolute', top: -bodyW * 0.03, left: bodyW * x - 11, width: 22, height: 16, borderTopLeftRadius: 11, borderTopRightRadius: 11, borderWidth: 1, borderColor: '#5A5F66' }} />
