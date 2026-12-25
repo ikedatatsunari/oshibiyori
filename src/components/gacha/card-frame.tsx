@@ -65,12 +65,16 @@ export function tierMetal(tier: Tier, c: string): G {
 /** 四方に光る星。細い光の棒が先へ消えていき、芯のまわりがやわらかく光る。影を使わない（軽い） */
 export function Glint({ s, color = '#FFFFFF', style }: { s: number; color?: string; style?: ViewStyle }) {
   const bar = Math.max(1, s * 0.055);
+  const tint = color.toUpperCase() === '#FFFFFF' ? null : { tintColor: color };
   return (
     <View pointerEvents="none" style={[{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center' }, style]}>
       {/* 白の光は色をつけずにそのまま使う（色づけの処理を省く） */}
       <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', width: s * 0.55, height: s * 0.55, opacity: 0.7, ...(color.toUpperCase() === '#FFFFFF' ? null : { tintColor: color }) }} />
-      <LinearGradient colors={[`${color}00`, `${color}CC`, '#FFFFFF', `${color}CC`, `${color}00`]} locations={[0, 0.38, 0.5, 0.62, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', width: s, height: bar, borderRadius: bar }} />
-      <LinearGradient colors={[`${color}00`, `${color}CC`, '#FFFFFF', `${color}CC`, `${color}00`]} locations={[0, 0.38, 0.5, 0.62, 1]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', width: bar, height: s, borderRadius: bar }} />
+      {/* 光の筋: やわらかい丸い光を細長く引きのばす（先へ行くほど細く、うすく消える） */}
+      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', width: s, height: bar * 2.6, ...tint }} />
+      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', width: bar * 2.6, height: s, ...tint }} />
+      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', width: s * 0.55, height: bar * 1.3 }} />
+      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', width: bar * 1.3, height: s * 0.55 }} />
       <View style={{ width: bar * 1.8, height: bar * 1.8, borderRadius: bar * 2, backgroundColor: '#FFFFFF' }} />
     </View>
   );
