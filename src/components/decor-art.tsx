@@ -1,9 +1,10 @@
 // 背景アイテムとエフェクトアイテムの絵。画像ファイルを増やさず、グラデーションと図形（と同梱の Fluent 絵文字）で描く
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { ItemImg } from './decor';
+import { GLOW_IMG } from './gacha/card-frame';
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -305,7 +306,7 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
     );
   }
   if (id === 'fx-fireworks') {
-    // 花火: 3か所で順に光の粒が広がって消える
+    // 花火: 3か所で、中心から光の線が広がって消える。動かすのは花火ごとの1まとまり（線は動かさない）
     const centers = [
       { x: 0.28, y: 0.26 },
       { x: 0.72, y: 0.4 },
@@ -317,48 +318,31 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
           const c = centers[k];
           const r = m * (0.22 + k * 0.04);
           const col = FIRE[k % FIRE.length];
+          const bar = Math.max(1.5, r * 0.035);
           return (
-            <View key={k} style={{ position: 'absolute', left: c.x * w, top: c.y * h }}>
-              {Array.from({ length: 12 }, (_, j) => {
-                const a = (j / 12) * Math.PI * 2;
-                const d = j % 2 ? 7 : 5;
+            <Animated.View
+              key={k}
+              style={{
+                position: 'absolute',
+                left: c.x * w - r,
+                top: c.y * h - r,
+                width: r * 2,
+                height: r * 2,
+                opacity: v.interpolate({ inputRange: [0, 0.04, 0.6, 0.85, 1], outputRange: [0, 1, 1, 0, 0] }),
+                transform: [{ scale: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0.15, 1, 1.08] }) }, { translateY: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, r * 0.12] }) }],
+              }}>
+              {Array.from({ length: 16 }, (_, j) => {
+                const len = r * (j % 2 ? 0.78 : 1);
                 return (
-                  <Animated.View
-                    key={j}
-                    style={{
-                      position: 'absolute',
-                      left: -d / 2,
-                      top: -d / 2,
-                      width: d,
-                      height: d,
-                      borderRadius: d,
-                      // 影（ぼかし）は重いので使わず、色の濃い芯と薄いふちで光って見せる
-                      backgroundColor: j % 4 ? col : '#FFFFFF',
-                      borderWidth: 1.5,
-                      borderColor: `${col}66`,
-                      opacity: v.interpolate({ inputRange: [0, 0.05, 0.55, 0.8, 1], outputRange: [0, 1, 0.9, 0, 0] }),
-                      transform: [
-                        { translateX: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, Math.cos(a) * r, Math.cos(a) * r * 1.05] }) },
-                        { translateY: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, Math.sin(a) * r, Math.sin(a) * r * 1.05 + r * 0.25] }) },
-                      ],
-                    }}
-                  />
+                  // 中心から外へ: 根もとは透明、先へ行くほど明るく、いちばん先で白く光って消える
+                  <View key={j} style={{ position: 'absolute', left: r, top: r - bar / 2, width: len, height: bar, transformOrigin: 'left center', transform: [{ rotate: `${(j / 16) * 360}deg` }] }}>
+                    <LinearGradient colors={[`${col}00`, `${col}66`, col, '#FFFFFF', '#FFFFFF00']} locations={[0, 0.35, 0.78, 0.92, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: bar }} />
+                  </View>
                 );
               })}
-              {/* 真ん中の光 */}
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  left: -r * 0.2,
-                  top: -r * 0.2,
-                  width: r * 0.4,
-                  height: r * 0.4,
-                  borderRadius: r,
-                  backgroundColor: col,
-                  opacity: v.interpolate({ inputRange: [0, 0.04, 0.25, 1], outputRange: [0, 0.6, 0, 0] }),
-                }}
-              />
-            </View>
+              {/* 真ん中のやわらかい光 */}
+              <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: r * 0.45, top: r * 0.45, width: r * 1.1, height: r * 1.1, opacity: 0.55, tintColor: col }} />
+            </Animated.View>
           );
         })}
       </>

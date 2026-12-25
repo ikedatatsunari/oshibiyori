@@ -2,7 +2,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ITEMS, RARITY, type Item, type ItemType } from '@/lib/items';
 
-import { ItemIcon } from './decor';
+import { DecoTile } from './gacha/deco-art';
 import { T } from '@/lib/theme';
 
 /** 持っているアイテムから選ぶ（未入手はロック表示）。multi なら複数選択 */
@@ -68,7 +68,7 @@ function Tile({ item, name, selected, locked, onPress }: { item?: Item; name: st
         borderColor: selected ? T.accent : item ? RARITY[item.rarity].colors[1] + '55' : T.line,
         opacity: locked ? 0.6 : 1,
       }}>
-      {item ? <ItemIcon item={item} size={44} /> : <Text style={{ fontSize: 24 }}>{locked ? '🔒' : '∅'}</Text>}
+      {item ? <DecoTile item={item} size={46} /> : <Text style={{ fontSize: 24 }}>{locked ? '🔒' : '∅'}</Text>}
       <Text style={{ fontSize: 11, color: locked ? T.sub : T.text, fontWeight: '600' }} numberOfLines={1}>
         {name}
       </Text>

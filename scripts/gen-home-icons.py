@@ -211,41 +211,51 @@ def camera():
     c.paint(grad(['#FFFFFF', '#CFE8FF'], 90), rrect((u(160), u(90), u(196), u(110)), u(6)))
     c.paint(grad(['#FFE27A', '#F2A93B'], 90), ellipse((u(42), u(88), u(62), u(108))))
     c.spec((u(34), u(82), u(130), u(100)), 0.55, 8, shape)
-    c.sparkle(u(206), u(52), u(26))
-    c.sparkle(u(180), u(28), u(12))
     c.save('create.png')
 
 
 def bag():
     c = Canvas()
-    # 持ち手（後ろ）
+    # 奥の持ち手（暗い）
+    back = mask()
+    d = ImageDraw.Draw(back)
+    d.arc((u(96), u(34), u(186), u(124)), 180, 360, fill=255, width=u(12))
+    c.outline(back, '#5A3000', u(4))
+    c.paint(grad(['#E2B65C', '#9A6A1E'], 0), back)
+    # 横のまち（奥行き）
+    side = poly([(u(170), u(88)), (u(206), u(76)), (u(214), u(196)), (u(180), u(212))])
+    # 正面
+    front = poly([(u(40), u(88)), (u(170), u(88)), (u(180), u(212)), (u(30), u(212))])
+    whole = ImageChops.lighter(side, front)
+    c.outline(whole, '#6A3800', u(4))
+    c.paint(grad(['#E89A3A', '#B8641A', '#7A3E08'], 0), side)
+    c.shade(side, top_a=0.25, bottom='#4A2200', bottom_a=0.3)
+    c.paint(grad(['#FFF0C2', '#FFC85E', '#F59A2E', '#E07A12'], 75), front)
+    c.shade(front, top_a=0.45, bottom='#8A4300', bottom_a=0.2)
+    # 口の内側（暗い）と折り返し
+    c.paint('#5A2E06', poly([(u(42), u(88)), (u(170), u(88)), (u(206), u(76)), (u(76), u(76))]), 0.9)
+    c.paint(grad(['#FFF3C9', '#FFD36E'], 90), poly([(u(40), u(88)), (u(170), u(88)), (u(172), u(108)), (u(38), u(108))]))
+    c.bevel(front, 7, 0.7, 0.4, '#7A3A00')
+    c.rim(front, '#FFFFFF', u(3), 0.85)
+    c.rim(side, '#FFFFFF', u(2), 0.35)
+    # 手前の持ち手
     hand = mask()
     d = ImageDraw.Draw(hand)
-    d.arc((u(70), u(26), u(170), u(126)), 180, 360, fill=255, width=u(14))
-    c.outline(hand, '#7A4300', u(3))
+    d.arc((u(60), u(40), u(150), u(130)), 180, 360, fill=255, width=u(13))
+    c.outline(hand, '#6A3800', u(4))
     c.paint(grad(['#FFF6C9', '#F2C75C', '#B8841F'], 0), hand)
-    body = poly([(u(40), u(78)), (u(200), u(78)), (u(214), u(206)), (u(26), u(206))])
-    body = body.filter(ImageFilter.MinFilter(u(6) + 1)).filter(ImageFilter.MaxFilter(u(6) + 1))
-    c.outline(body, '#7A4300', u(4))
-    c.paint(grad(['#FFF0C2', '#FFC85E', '#F59A2E', '#E07A12'], 70), body)
-    c.shade(body, top_a=0.45, bottom='#8A4300', bottom_a=0.18)
-    # ふたの折り返し
-    flap = ImageChops.multiply(poly([(u(40), u(78)), (u(200), u(78)), (u(203), u(104)), (u(37), u(104))]), body)
-    c.paint(grad(['#FFF3C9', '#FFD36E'], 90), flap)
-    c.bevel(body, 7, 0.7, 0.4, '#7A3A00')
-    c.rim(body, '#FFFFFF', u(3), 0.85)
-    # 穴の金具
-    for x in (80, 160):
-        c.paint(grad(['#FFFFFF', '#C9D2E0', '#8A96AC'], 90), ellipse((u(x - 9), u(84), u(x + 9), u(102))))
+    c.bevel(hand, 4, 0.7, 0.35, '#5A3000')
+    # 金具
+    for x in (68, 142):
+        c.paint(grad(['#FFFFFF', '#C9D2E0', '#8A96AC'], 90), ellipse((u(x - 8), u(90), u(x + 8), u(106))))
     # 推し色のハート
-    h = heart(u(120), u(150), u(2.9))
+    h = heart(u(106), u(156), u(2.6))
     c.outline(h, '#FFFFFF', u(4))
     c.paint(grad(['#FF9EC4', '#FF3D87', '#C21E62'], 80), h)
     c.shade(h, top_a=0.5, bottom_a=0.2)
     c.bevel(h, 5, 0.7, 0.35, '#6A0A30')
-    c.spec((u(94), u(128), u(116), u(142)), 0.85, 3)
-    c.spec((u(46), u(110), u(84), u(190)), 0.35, 10, body)
-    c.sparkle(u(206), u(64), u(22))
+    c.spec((u(82), u(134), u(102), u(148)), 0.85, 3)
+    c.spec((u(48), u(112), u(80), u(196)), 0.35, 10, front)
     c.save('goods.png')
 
 
@@ -284,8 +294,6 @@ def mic():
     d.polygon([(u(188), u(56)), (u(222), u(70)), (u(222), u(86)), (u(195), u(74))], fill=255)
     c.outline(note, '#FFFFFF', u(4))
     c.paint(grad(['#FF9EC4', '#FF3D87'], 90), note)
-    c.sparkle(u(40), u(46), u(22))
-    c.sparkle(u(36), u(150), u(12))
     c.save('live.png')
 
 
@@ -320,7 +328,6 @@ def diary():
     tip = poly([(u(150), u(200)), (u(164), u(210)), (u(146), u(222))])
     c.paint('#3A2A1A', tip)
     c.spec((u(52), u(56), u(110), u(84)), 0.5, 8, book)
-    c.sparkle(u(206), u(48), u(22))
     c.save('log.png')
 
 

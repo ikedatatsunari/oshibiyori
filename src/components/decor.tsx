@@ -59,7 +59,8 @@ export function FramedPhoto({
   ];
   return (
     <View
-      style={{ width: size, height: size, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
+      // 影は丸い形のとおりに落とす（角丸と不透明な下地があると、iOSは形どおりの影の輪郭を使う。下地は額縁の金属に隠れる）
+      style={{ width: size, height: size, borderRadius: radius, backgroundColor: (frame.colors ?? [])[1]?.slice(0, 7) ?? '#D9D2DE', shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`${oshi.name}の写真`}>

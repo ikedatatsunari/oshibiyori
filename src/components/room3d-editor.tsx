@@ -13,6 +13,7 @@ import { T } from '@/lib/theme';
 import type { AppData, Oshi, Room3D, SlotItem } from '@/lib/types';
 
 import { CutoutSticker, FramedPhoto, ItemIcon } from './decor';
+import { DecoTile } from './gacha/deco-art';
 import { useGachaFonts, useGachaPick } from './gacha/hooks';
 import { OshiChips } from './gacha/oshi-chips';
 import { artKeyOf } from './gacha/prize-art';
@@ -209,7 +210,7 @@ export function Room3DEditor({
   } else {
     const owned = ownedItemIds(data);
     const items = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.includes(i.id) && i.img);
-    body = items.length ? items.map((i) => tile(`i-${i.id}`, { kind: 'item', ref: i.id }, i.name, <ItemIcon item={i} size={pic - 6} />)) : <Empty text="ガチャの「きせかえ」で、飾れるアイテムが増えます。" />;
+    body = items.length ? items.map((i) => tile(`i-${i.id}`, { kind: 'item', ref: i.id }, i.name, <DecoTile item={i} size={pic - 4} />)) : <Empty text="ガチャの「きせかえ」で、飾れるアイテムが増えます。" />;
   }
 
   const chips = oshisWithPrizes(g, oshis, oshiId);

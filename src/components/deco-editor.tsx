@@ -7,7 +7,8 @@ import { T } from '@/lib/theme';
 import type { GoodsItem, Layer, Oshi } from '@/lib/types';
 
 import { DecoCanvas } from './deco-canvas';
-import { CutoutSticker, FramedPhoto, ItemIcon } from './decor';
+import { CutoutSticker, FramedPhoto } from './decor';
+import { DecoTile } from './gacha/deco-art';
 import { Chip } from './ui';
 
 type Tab = 'goods' | 'oshi' | 'sticker' | 'prop' | 'frame';
@@ -70,7 +71,7 @@ export function DecoEditor({
             onPress={() => (type === 'frame' ? sel?.kind === 'oshi' && patchSel({ frame: i.id }) : add({ kind: 'item', ref: i.id }))}
             style={{ alignItems: 'center', width: 70, opacity: ok ? 1 : 0.35 }}>
             <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: T.card, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: type === 'frame' && sel?.frame === i.id ? T.accent : RARITY[i.rarity].colors[1] + '66' }}>
-              {ok ? <ItemIcon item={i} size={50} /> : <Text style={{ fontSize: 22 }}>🔒</Text>}
+              {ok ? <DecoTile item={i} size={58} /> : <Text style={{ fontSize: 22 }}>🔒</Text>}
             </View>
             <Text style={{ fontSize: 10, color: T.text }} numberOfLines={1}>
               {ok ? i.name : 'ガチャ'}

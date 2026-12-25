@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
 
-import { SoftGlow } from '@/components/gacha/card-frame';
+import { Glint, SoftGlow } from '@/components/gacha/card-frame';
 
 type G = [string, string, ...string[]];
 
@@ -63,6 +63,9 @@ export function HomeIcon({ kind, size = 58, press }: { kind: HomeIconKind; size?
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: size * 0.02, top: -size * 0.12, width: size * 0.96, height: size * 0.96, transform: [{ translateY: lift }, { rotate: tilt }, { scale }] }}>
         <Image source={ART[kind]} style={{ width: '100%', height: '100%' }} contentFit="contain" />
       </Animated.View>
+      {/* きらめき（ガチャ景品と同じ、細く先が消える光） */}
+      <Glint s={size * 0.36} color="#FFD86B" style={{ left: size * 0.7, top: -size * 0.16 }} />
+      <Glint s={size * 0.18} color="#FFD86B" style={{ left: size * 0.88, top: size * 0.12 }} />
     </View>
   );
 }
