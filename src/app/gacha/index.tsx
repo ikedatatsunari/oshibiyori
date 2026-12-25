@@ -17,7 +17,7 @@ import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { OshiAvatar } from '@/components/ui';
 import { ADS_ON, showRewardedAd } from '@/lib/ads';
 import { formatYMD, upcoming } from '@/lib/dates';
-import { CATALOG_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, typeLabel, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
+import { CATALOG_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, typeLabel, placeLabel, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
 import {
   activeBanners,
   annivCooling,
@@ -39,6 +39,7 @@ import {
   TEN_COST,
   type PullResult,
 } from '@/lib/gacha/engine';
+import type { ItemType } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import type { Oshi } from '@/lib/types';
 
@@ -429,9 +430,12 @@ function OddsBlock({ pool, title, note, floor = 0 }: { pool: GachaItem[]; title:
           </View>
           {r.items.map((x) => (
             <View key={x.item.id} style={{ flexDirection: 'row', paddingLeft: 8 }}>
-              <Text style={{ flex: 1, color: '#FFFFFFCC', fontSize: 13 }}>
-                {x.item.name}（{typeLabel(x.item)}）
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>
+                  {x.item.name}（{typeLabel(x.item)}）
+                </Text>
+                {placeLabel(x.item) ? <Text style={{ color: '#BFE3FFB3', fontSize: 11 }}>{placeLabel(x.item)}</Text> : null}
+              </View>
               <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>{x.rate.toFixed(2)}%</Text>
             </View>
           ))}
@@ -442,6 +446,7 @@ function OddsBlock({ pool, title, note, floor = 0 }: { pool: GachaItem[]; title:
 }
 
 const TYPES: GachaType[] = ['frame', 'badge', 'cheki', 'uchiwa', 'sticker'];
+const DECO_TYPES: ItemType[] = ['frame', 'sticker', 'background', 'effect', 'room', 'prop'];
 
 /** 図鑑（推しごと・弾ごと） */
 function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visible: boolean; oshis: Oshi[]; value?: string; onPick: (id: string) => void; ownedOf: (oshiId: string | undefined) => Record<string, number>; onClose: () => void }) {
@@ -497,10 +502,25 @@ function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visibl
                     </View>
                   );
                 })
+              ) : sr.id === 'deco' ? (
+                DECO_TYPES.map((t) => {
+                  const list = items.filter((i) => i.deco === t).sort((a, b) => a.rarity - b.rarity);
+                  return (
+                    <View key={t} style={{ gap: 6 }}>
+                      <View>
+                        <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }}>
+                          {typeLabel(list[0])}　<Text style={{ color: '#BFE3FF' }}>{list.filter((i) => owned[i.id]).length}/{list.length}</Text>
+                        </Text>
+                        <Text style={{ color: '#FFFFFFB3', fontSize: 11 }}>{placeLabel(list[0])}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{list.map(cell)}</View>
+                    </View>
+                  );
+                })
               ) : (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...items].sort((a, b) => a.rarity - b.rarity).map(cell)}</View>
               )}
-              {sr.id === 'deco' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>すべての推しで共通です。きせかえ・画像を作る・模様替えで使えます。</Text> : null}
+              {sr.id === 'deco' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>すべての推しで共通です。</Text> : null}
               {sr.kind === 'birthday' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの誕生日から7日間のガチャで出ます。</Text> : null}
               {sr.kind === 'anniversary' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの記念日（誕生日以外）の当日だけのガチャで出ます。</Text> : null}
               {sr.kind === 'shop' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>交換所の「ダイヤで買う」で、確率なしで買えます。</Text> : null}

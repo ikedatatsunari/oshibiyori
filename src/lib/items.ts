@@ -31,6 +31,16 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   prop: 'インテリア',
 };
 
+/** 種類ごとの使う場所（アイテム画面・ガチャ・交換所に出す）。使える画面を増やしたら、ここも直す */
+export const ITEM_USES: Record<ItemType, string> = {
+  frame: '画像を作る',
+  background: 'ホームの背景・画像を作る',
+  effect: '画像を作る',
+  sticker: '画像を作る・グッズ・マイホーム',
+  room: 'マイホームの壁と床',
+  prop: '画像を作る・マイホーム',
+};
+
 export const RARITY: Record<Rarity, { label: string; colors: string[]; glow: string }> = {
   R: { label: 'R', colors: ['#DBEAFE', '#60A5FA'], glow: '#3B82F6' },
   SR: { label: 'SR', colors: ['#F5D0FE', '#A855F7'], glow: '#A855F7' },

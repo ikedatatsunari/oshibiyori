@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ALL_ITEMS, CATALOG_ITEMS, DECO_ITEMS, GACHA_ITEMS, seriesById, seriesPool } from '../src/lib/gacha/catalog.ts';
+import { ALL_ITEMS, CATALOG_ITEMS, DECO_ITEMS, GACHA_ITEMS, placeLabel, seriesById, seriesPool } from '../src/lib/gacha/catalog.ts';
 import {
   adoptLoginItems,
   assignLegacyOwned,
@@ -22,7 +22,7 @@ import {
   SHARD_GAIN,
   type GachaState,
 } from '../src/lib/gacha/engine.ts';
-import { ITEMS, ownedItemIds } from '../src/lib/items.ts';
+import { ITEM_USES, ITEMS, ownedItemIds } from '../src/lib/items.ts';
 import { bonusOf, bonusWeek, FIRST_WEEK, LOGIN_BASE, nextTier, RATE_TIERS, recordLogin, restoreLogin, tierOf, tomorrowBonus } from '../src/lib/login-bonus.ts';
 import { prizesOf } from '../src/lib/room-decor.ts';
 import { applyRoomTheme, pruneRoom, ROOM_THEMES } from '../src/lib/room3d.ts';
@@ -255,4 +255,9 @@ test('room items change the room without moving what is placed', () => {
   const r = applyRoomTheme(room, 'room-stage');
   assert.deepEqual([r.theme, r.floor, r.slots], ['room-stage', 'night', room.slots]);
   assert.equal(pruneRoom(r, [], []).theme, 'room-stage');
+});
+
+test('every item prize says where it is used; oshi goods do not', () => {
+  for (const it of deco) assert.equal(placeLabel(it), `使う場所：${ITEM_USES[it.deco!]}`);
+  for (const it of ALL_ITEMS) assert.equal(placeLabel(it), undefined);
 });

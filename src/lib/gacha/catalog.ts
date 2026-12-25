@@ -2,7 +2,7 @@
 // 弾を1つ足し、アイテムに series をつけて並べるだけで、新しいガチャになる（提供割合・図鑑・交換所も自動で増える）。
 // 将来はサーバーから同じ形のJSONを配って、iOSビルドなしで追加できるようにする。
 
-import { ITEM_TYPE_LABELS, ITEMS, type ItemType, type Rarity } from '../items.ts';
+import { ITEM_TYPE_LABELS, ITEM_USES, ITEMS, type ItemType, type Rarity } from '../items.ts';
 
 /** 0=R 1=SR 2=SSR 3=UR */
 export type GachaRarity = 0 | 1 | 2 | 3;
@@ -66,6 +66,11 @@ export const GACHA_TYPE_LABELS: Record<GachaType, string> = {
 /** 種類の名前（着せ替えのアイテムは、フレーム・背景などの細かい種類） */
 export function typeLabel(item: GachaItem): string {
   return item.deco ? ITEM_TYPE_LABELS[item.deco] : GACHA_TYPE_LABELS[item.type];
+}
+
+/** 着せ替えのアイテムの使う場所（ホームの背景エフェクトなどと名前が同じ物があるので、種類に添えて出す） */
+export function placeLabel(item: GachaItem): string | undefined {
+  return item.deco && `使う場所：${ITEM_USES[item.deco]}`;
 }
 
 /**

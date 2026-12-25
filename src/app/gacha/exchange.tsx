@@ -13,7 +13,7 @@ import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gach
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { formatYMD } from '@/lib/dates';
-import { ALTAR_BGS, GACHA_RARITIES, isShared, SHOP_ITEMS, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
+import { ALTAR_BGS, GACHA_RARITIES, isShared, SHOP_ITEMS, typeLabel, placeLabel, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import {
   activeBanners,
   buyAltarBg,
@@ -32,6 +32,7 @@ import {
   SHARD_GAIN,
   SHOP_ITEM_DIA,
 } from '@/lib/gacha/engine';
+import { ITEM_USES } from '@/lib/items';
 import { useStore } from '@/lib/store';
 
 export default function ExchangeScreen() {
@@ -87,7 +88,7 @@ export default function ExchangeScreen() {
     }
     const dupe = (owned[it.id] ?? 0) > 0;
     Alert.alert(`${it.name}と交換しますか？`, isShared(it.id)
-      ? `かけら${cost}個を使います。どの推しでも使えます。${dupe ? '\nもう持っているので、ダブりになり、かけらには戻りません。' : ''}`
+      ? `かけら${cost}個を使います。${typeLabel(it)}です（${placeLabel(it)}）。どの推しでも使えます。${dupe ? '\nもう持っているので、ダブりになり、かけらには戻りません。' : ''}`
       : `かけら${cost}個を使います。${who}の図鑑に入ります。${dupe ? `\n${who}はもう持っているので、ダブりになり、かけらには戻りません。` : ''}`, [
       { text: 'やめる', style: 'cancel' },
       {
@@ -224,7 +225,7 @@ export default function ExchangeScreen() {
             <View style={{ backgroundColor: '#FFFFFF10', borderRadius: 12, padding: 10, gap: 4 }}>
               <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>{deco ? '着せ替えは、どの推しでも使えます' : '同じ推しで同じグッズがダブると、かけらになります'}</Text>
               <Text style={{ color: '#FFFFFFAA', fontSize: 11, lineHeight: 16 }}>
-                ダブり1枚で R {SHARD_GAIN[0]}・SR {SHARD_GAIN[1]}・SSR {SHARD_GAIN[2]}・UR {SHARD_GAIN[3]}個。{deco ? '背景・ステッカー・お部屋などを、選んで手に入れられます。' : 'ダブったグッズもそのまま残ります（痛バに並びます）。期間限定のグッズは開催中だけ、誕生日・記念日のグッズはその推しの誕生日ガチャ・記念日ガチャのあいだだけ交換できます。'}
+                ダブり1枚で R {SHARD_GAIN[0]}・SR {SHARD_GAIN[1]}・SSR {SHARD_GAIN[2]}・UR {SHARD_GAIN[3]}個。{deco ? '背景・スタンプ・お部屋などを、選んで手に入れられます。' : 'ダブったグッズもそのまま残ります（痛バに並びます）。期間限定のグッズは開催中だけ、誕生日・記念日のグッズはその推しの誕生日ガチャ・記念日ガチャのあいだだけ交換できます。'}
               </Text>
             </View>
             {([3, 2, 1, 0] as GachaRarity[]).map((r) => {
@@ -350,7 +351,7 @@ function Owned() {
 
 function Cell({ item, oshi, w, have, done, dim, price, onPress }: { item: GachaItem; oshi?: Parameters<typeof GachaItemView>[0]['oshi']; w: number; have: number; done?: boolean; dim?: boolean; price: React.ReactNode; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}（${GACHA_RARITIES[item.rarity].label}）${have ? `、${have}個持っています` : ''}`} onPress={onPress} style={({ pressed }) => ({ width: w, gap: 4, opacity: dim ? 0.55 : 1, transform: [{ scale: pressed && !done ? 0.96 : 1 }] })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}（${GACHA_RARITIES[item.rarity].label}）${item.deco ? `、${typeLabel(item)}、${placeLabel(item)}` : ''}${have ? `、${have}個持っています` : ''}`} onPress={onPress} style={({ pressed }) => ({ width: w, gap: 4, opacity: dim ? 0.55 : 1, transform: [{ scale: pressed && !done ? 0.96 : 1 }] })}>
       <View>
         <GachaItemView item={item} oshi={oshi} w={w} />
         {have ? (
@@ -362,6 +363,13 @@ function Cell({ item, oshi, w, have, done, dim, price, onPress }: { item: GachaI
       <Text style={{ color: '#FFFFFFDD', fontSize: 11, fontWeight: '700' }} numberOfLines={1}>
         {item.name}
       </Text>
+      {item.deco ? (
+        // 使う場所が2行になる種類と並んでも、値段の高さがそろうようにする
+        <View style={{ minHeight: 40 }}>
+          <Text style={{ color: '#BFE3FF', fontSize: 10, lineHeight: 13, fontWeight: '700' }}>{typeLabel(item)}</Text>
+          <Text style={{ color: '#FFFFFFB3', fontSize: 10, lineHeight: 13 }}>{ITEM_USES[item.deco]}</Text>
+        </View>
+      ) : null}
       {price}
     </Pressable>
   );
