@@ -3,11 +3,13 @@
 import { useIsFocused } from 'expo-router';
 import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { AppState, Platform, View } from 'react-native';
+import { modelId } from 'expo-device';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { useReduceMotion } from '@/components/decor-art';
+import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 
 import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
@@ -428,7 +430,12 @@ export function Env({ intensity = 1 }: { intensity?: number }) {
 }
 
 /** 浮かぶきらめき（ゆっくり上がって消える） */
-export function Sparkles({ still = false, count = 40, area = [4, 3, 2], color = '#FFFFFF', center = [0, 1.5, 0], size = 0.08 }: { still?: boolean; count?: number; area?: [number, number, number]; color?: string; center?: [number, number, number]; size?: number }) {
+export function Sparkles(props: Parameters<typeof SparkleField>[0]) {
+  // 遅い機種では、きらめきを描かない
+  return useGlQuality() === 'low' ? null : <SparkleField {...props} />;
+}
+
+function SparkleField({ still = false, count = 40, area = [4, 3, 2], color = '#FFFFFF', center = [0, 1.5, 0], size = 0.08 }: { still?: boolean; count?: number; area?: [number, number, number]; color?: string; center?: [number, number, number]; size?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const seeds = useMemo(
     () =>
@@ -463,6 +470,54 @@ export function Sparkles({ still = false, count = 40, area = [4, 3, 2], color = 
       <planeGeometry args={[1, 1]} />
       <meshBasicMaterial map={sparkleTex()} color={color} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
     </instancedMesh>
+  );
+}
+
+/**
+ * たくさんの電球と、そのまわりのにじむ光。何個あっても、電球で1回・光で1回だけ描く。
+ * pulse: 時刻と番号から、光の大きさ（1がふつう）
+ */
+export function Bulbs({ points, colors, radius, halo, opacity = 0.85, overWall = false, pulse }: { points: [number, number, number][]; /** 交互に使う2色（電球・光） */ colors: { core: [string, string]; halo: [string, string] }; radius: number; halo: number; opacity?: number; /** 壁ぎわに置くとき、光が壁で切れないようにする */ overWall?: boolean; pulse?: (t: number, i: number) => number }) {
+  const core = useRef<THREE.InstancedMesh>(null);
+  const glow = useRef<THREE.InstancedMesh>(null);
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), s: new THREE.Vector3() }), []);
+  const [c0, c1] = colors.core;
+  const [h0, h1] = colors.halo;
+  useEffect(() => {
+    const c = [new THREE.Color(c0), new THREE.Color(c1)];
+    const h = [new THREE.Color(h0), new THREE.Color(h1)];
+    points.forEach((p, i) => {
+      core.current?.setMatrixAt(i, tmp.m.makeTranslation(...p));
+      core.current?.setColorAt(i, c[i % 2]);
+      glow.current?.setColorAt(i, h[i % 2]);
+    });
+    for (const mesh of [core.current, glow.current]) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }, [points, c0, c1, h0, h1, tmp]);
+  useFrame(({ clock, camera }) => {
+    const mesh = glow.current;
+    if (!mesh) return;
+    points.forEach((p, i) => {
+      tmp.m.compose(tmp.p.set(...p), camera.quaternion, tmp.s.setScalar(halo * Math.max(0.1, pulse?.(clock.elapsedTime, i) ?? 1)));
+      mesh.setMatrixAt(i, tmp.m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group>
+      <instancedMesh ref={core} args={[undefined, undefined, points.length]} frustumCulled={false}>
+        <icosahedronGeometry args={[radius, 2]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      {/* 壁ぎわの光は、奥行きを比べると壁で切れる。飾った物より先に描いて、物の前には出さない */}
+      <instancedMesh ref={glow} args={[undefined, undefined, points.length]} frustumCulled={false} renderOrder={overWall ? -5 : 0}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={radialTex()} transparent opacity={opacity} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={!overWall} toneMapped={false} />
+      </instancedMesh>
+    </group>
   );
 }
 
@@ -566,6 +621,40 @@ export function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; t
       if (timer) clearTimeout(timer);
     };
   }, [active, reduce, get, touchAtRef]);
+  return null;
+}
+
+/* ───────── 描き方（遅い機種では軽くする） ───────── */
+
+/** 一度軽くしたら、アプリを開いている間はそのまま（祭壇・痛バ・部屋で共通） */
+let quality: GlQuality = startQuality(modelId);
+const qualityWatchers = new Set<(q: GlQuality) => void>();
+
+/** いまの描き方。low のときは、映り込み・きらめき・にじむ光を減らす */
+export function useGlQuality(): GlQuality {
+  const [q, setQ] = useState(quality);
+  useEffect(() => {
+    qualityWatchers.add(setQ);
+    return () => {
+      qualityWatchers.delete(setQ);
+    };
+  }, []);
+  return q;
+}
+
+/** 指で回しているあいだ（毎フレーム描いているとき）の間隔を測り、遅さが続いたら軽くする */
+export function QualityWatch({ touchAtRef }: { touchAtRef: { current: number } }) {
+  const watch = useRef(slowWatch());
+  const opened = useRef(0);
+  useFrame((_, delta) => {
+    const now = Date.now();
+    opened.current ||= now;
+    // 開いてすぐは画像の読み込みで遅いので測らない。触っていないときは、わざとゆっくり描いているので測らない
+    if (quality === 'low' || now - opened.current < 4000 || now - touchAtRef.current > 1800) return;
+    if (!watch.current(delta * 1000)) return;
+    quality = 'low';
+    qualityWatchers.forEach((f) => f('low'));
+  });
   return null;
 }
 
@@ -702,6 +791,7 @@ export function Stage({
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
             <Clock lastRef={last} touchedRef={touched} />
             <Rig cam={cam} target={target} idle={!reduce} last={last} />
+            <QualityWatch touchAtRef={touchAt} />
             <RainbowFlow still={reduce} />
             {children}
           </Canvas>

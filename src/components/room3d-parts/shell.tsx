@@ -54,7 +54,9 @@ function trimSpecs(): { paint: BoxSpec[]; gold: BoxSpec[] } {
     { size: [SPAN, 0.014, 0.014], at: [SPAN / 2, DADO + 0.036, 0.062] },
     { size: [SPAN, 0.018, 0.014], at: [SPAN / 2, CEIL - 0.175, 0.052] },
   ];
-  return { paint, gold };
+  // 壁に付く裏と、部屋の外になる両はしは描かない
+  const seen = (b: BoxSpec): BoxSpec => ({ ...b, hide: b.size[0] === SPAN ? ['-z', '+x', '-x'] : ['-z'] });
+  return { paint: paint.map(seen), gold: gold.map(seen) };
 }
 
 export function Trims({ look }: { look: RoomLook }) {
@@ -86,15 +88,15 @@ const PATTERN = {
 };
 
 /** つやのある木の床。少し透けていて、下に置いた「逆さの部屋」が映り込みに見える */
-export function Floor({ look }: { look: RoomLook }) {
+export function Floor({ look, reflect }: { look: RoomLook; /** 下に「逆さの部屋」があるとき true */ reflect: boolean }) {
   const { color, pattern, roughness, opacity } = look.floor;
   const { src, tile } = PATTERN[pattern];
   const tex = useTex(src);
   const mat = useDisposable(
     useMemo(() => {
       const map = repeatTex(tex, SPAN / tile);
-      return new THREE.MeshStandardMaterial({ map, color: new THREE.Color(color).multiplyScalar(1.12), roughness, metalness: 0, transparent: true, opacity, envMapIntensity: 0.7 });
-    }, [tex, tile, color, roughness, opacity]),
+      return new THREE.MeshStandardMaterial({ map, color: new THREE.Color(color).multiplyScalar(1.12), roughness, metalness: 0, transparent: reflect, opacity: reflect ? opacity : 1, envMapIntensity: 0.7 });
+    }, [tex, tile, color, roughness, opacity, reflect]),
     true,
   );
   const edge = useDisposable(useMemo(() => gradientPlane(SPAN, 0.9, '#000000', '#000000', look.night ? 0.5 : 0.26, 0), [look.night]));
@@ -157,11 +159,11 @@ export function Window({ look, accent }: { look: RoomLook; accent: string }) {
         <mesh key={s} geometry={cloth} material={clothMat} position={[s * 0.86 + (s < 0 ? 0.1 : 0), -0.42, 0.2]} />
       ))}
       <mesh material={gold} position={[0, 1.03, 0.2]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.022, 0.022, 2.5, 12]} />
+        <cylinderGeometry args={[0.022, 0.022, 2.5, 8]} />
       </mesh>
       {[-1.27, 1.27].map((x) => (
         <mesh key={x} material={gold} position={[x, 1.03, 0.2]}>
-          <sphereGeometry args={[0.045, 16, 12]} />
+          <sphereGeometry args={[0.045, 12, 8]} />
         </mesh>
       ))}
     </group>

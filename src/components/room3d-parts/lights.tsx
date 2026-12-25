@@ -1,11 +1,10 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // 部屋の明かり：電球のガーランド・ハートのネオン・ライト
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 
 import { tone } from '../gacha/items';
-import { useFrame } from '../gacha3d/gl';
-import { heartShape, radialTex, starShape, useDisposable } from '../gacha3d/kit';
+import { Bulbs, heartShape, radialTex, starShape, useDisposable } from '../gacha3d/kit';
 import { CORNER } from './geometry';
 import type { RoomLook } from './look';
 
@@ -37,43 +36,13 @@ export function Garland({ color, playing, still, glow }: { color: string; playin
   const wire = useDisposable(useMemo(() => {
     const curve = new THREE.CurvePath<THREE.Vector3>();
     wires.slice(0, SWAGS).forEach((w) => curve.add(new THREE.CatmullRomCurve3(w)));
-    return new THREE.TubeGeometry(curve, 72, 0.008, 5, false);
+    return new THREE.TubeGeometry(curve, 48, 0.008, 4, false);
   }, [wires]));
   const wire2 = useDisposable(useMemo(() => {
     const curve = new THREE.CurvePath<THREE.Vector3>();
     wires.slice(SWAGS).forEach((w) => curve.add(new THREE.CatmullRomCurve3(w)));
-    return new THREE.TubeGeometry(curve, 72, 0.008, 5, false);
+    return new THREE.TubeGeometry(curve, 48, 0.008, 4, false);
   }, [wires]));
-  const core = useRef<THREE.InstancedMesh>(null);
-  const halo = useRef<THREE.InstancedMesh>(null);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }), []);
-  useEffect(() => {
-    const a = new THREE.Color(tone(color, 0.45));
-    const b = new THREE.Color('#FFE9B0');
-    const ga = new THREE.Color(color);
-    const gb = new THREE.Color('#FFC76A');
-    bulbs.forEach((p, i) => {
-      core.current?.setMatrixAt(i, tmp.m.makeTranslation(...p));
-      core.current?.setColorAt(i, i % 2 ? b : a);
-      halo.current?.setColorAt(i, i % 2 ? gb : ga);
-    });
-    for (const mesh of [core.current, halo.current]) {
-      if (!mesh) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
-  }, [bulbs, color, tmp]);
-  useFrame(({ clock, camera }) => {
-    const mesh = halo.current;
-    if (!mesh) return;
-    const t = clock.elapsedTime;
-    bulbs.forEach((p, i) => {
-      const k = still ? 0.5 : playing ? 0.62 + 0.42 * Math.sin(t * 6 + i * 0.9) : 0.5 + 0.08 * Math.sin(t * 1.6 + i * 1.7);
-      tmp.m.compose(tmp.p.set(...p), camera.quaternion, tmp.s.setScalar(Math.max(0.12, k) * (0.55 + 0.5 * glow)));
-      mesh.setMatrixAt(i, tmp.m);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  });
   return (
     <group>
       {[wire, wire2].map((g, i) => (
@@ -81,15 +50,15 @@ export function Garland({ color, playing, still, glow }: { color: string; playin
           <meshStandardMaterial color="#3A3040" roughness={0.6} />
         </mesh>
       ))}
-      <instancedMesh ref={core} args={[undefined, undefined, bulbs.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.044, 14, 10]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
-      {/* 光は壁より手前に広がるので、奥行きを比べると壁で切れる。飾った物より先に描いて、物の前には出さない */}
-      <instancedMesh ref={halo} args={[undefined, undefined, bulbs.length]} frustumCulled={false} renderOrder={-5}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={radialTex()} transparent opacity={0.85 * glow} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} toneMapped={false} />
-      </instancedMesh>
+      <Bulbs
+        points={bulbs}
+        colors={{ core: [tone(color, 0.45), '#FFE9B0'], halo: [color, '#FFC76A'] }}
+        radius={0.044}
+        halo={0.55 + 0.5 * glow}
+        opacity={0.85 * glow}
+        overWall
+        pulse={(t, i) => (still ? 0.5 : playing ? 0.62 + 0.42 * Math.sin(t * 6 + i * 0.9) : 0.5 + 0.08 * Math.sin(t * 1.6 + i * 1.7))}
+      />
     </group>
   );
 }
@@ -134,7 +103,7 @@ export function NeonSign({ shape, color, glow }: { shape: NeonShape; color: stri
   // 暗い壁では白く光る管、明るい壁では推し色のまま見せる
   const dark = glow > 0.9;
   const { tube, thin } = useMemo(() => {
-    const line = (w: number, r: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neonLine(shape, w), true), 130, r, 8, true);
+    const line = (w: number, r: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neonLine(shape, w), true), 96, r, 6, true);
     return { tube: line(0.66, 0.02), thin: line(0.42, 0.012) };
   }, [shape]);
   useDisposable(tube);

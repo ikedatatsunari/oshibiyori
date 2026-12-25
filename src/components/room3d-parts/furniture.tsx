@@ -47,7 +47,7 @@ function shelfGeometry() {
       ...BOARDS.slice(0, 3).map((y) => ({ size: [2.24, 0.016, 0.012] as [number, number, number], at: [0, y, 0.253] as [number, number, number] })),
       { size: [2.5, 0.016, 0.012], at: [0, 2.69, 0.314] },
     ]),
-    ...[-0.08, 0.08].map((x) => new THREE.SphereGeometry(0.026, 14, 10).translate(x, 0.335, 0.285)),
+    ...[-0.08, 0.08].map((x) => new THREE.SphereGeometry(0.026, 10, 7).translate(x, 0.335, 0.285)),
   ]);
   const leds = boxes(BOARDS.slice(1).map((y) => ({ size: [2.2, 0.012, 0.02] as [number, number, number], at: [0, y - 0.034, 0.2] as [number, number, number] })));
   return { wood, gold, leds };
@@ -67,10 +67,14 @@ export function Shelf({ look, accent, mirrored = false }: { look: RoomLook; acce
   return (
     <group position={[0, 0, SHELF_Z]}>
       <mesh geometry={geo.wood} material={wood} />
-      <mesh geometry={geo.gold} material={gold} />
-      <mesh geometry={geo.leds}>
-        <meshBasicMaterial color="#FFF3D6" toneMapped={false} />
-      </mesh>
+      {mirrored ? null : (
+        <>
+          <mesh geometry={geo.gold} material={gold} />
+          <mesh geometry={geo.leds}>
+            <meshBasicMaterial color="#FFF3D6" toneMapped={false} />
+          </mesh>
+        </>
+      )}
       {BOARDS.slice(0, 3).map((y) => (
         <group key={y} position={[0, y + 0.35, 0]}>
           <mesh geometry={back} position={[0, 0, -0.235]}>
@@ -98,7 +102,7 @@ export function Shelf({ look, accent, mirrored = false }: { look: RoomLook; acce
 
 function deskGeometry() {
   const leg = (x: number, z: number) => {
-    const g = new THREE.CylinderGeometry(0.036, 0.02, 0.7, 16);
+    const g = new THREE.CylinderGeometry(0.036, 0.02, 0.7, 12, 1, true);
     g.rotateZ(x > 0 ? 0.07 : -0.07);
     g.rotateX(z > 0 ? -0.07 : 0.07);
     return g.translate(x * 1.05, 0.37, z * 1.02);
@@ -112,9 +116,9 @@ function deskGeometry() {
     ...corners.map(([x, z]) => leg(x, z)),
   ]);
   const gold = merge([
-    ...corners.map(([x, z]) => new THREE.CylinderGeometry(0.026, 0.02, 0.09, 16).translate(x * 1.05 + Math.sign(x) * 0.022, 0.05, z * 1.02 + Math.sign(z) * 0.022)),
+    ...corners.map(([x, z]) => new THREE.CylinderGeometry(0.026, 0.02, 0.09, 12).translate(x * 1.05 + Math.sign(x) * 0.022, 0.05, z * 1.02 + Math.sign(z) * 0.022)),
     // 引き出しのつまみ（手前と右）
-    ...[-0.38, 0.38].map((z) => new THREE.SphereGeometry(0.022, 14, 10).translate(0.372, 0.695, z)),
+    ...[-0.38, 0.38].map((z) => new THREE.SphereGeometry(0.022, 10, 7).translate(0.372, 0.695, z)),
     boxes([
       { size: [0.012, 0.012, 1.44], at: [0.352, 0.642, 0] },
       { size: [0.012, 0.09, 0.012], at: [0.352, 0.695, 0] },
@@ -133,9 +137,9 @@ export function Desk({ look, accent, mirrored = false }: { look: RoomLook; accen
   return (
     <group position={DESK}>
       <mesh geometry={geo.wood} material={wood} />
-      <mesh geometry={geo.gold} material={gold} />
       {mirrored ? null : (
         <>
+          <mesh geometry={geo.gold} material={gold} />
           <mesh position={[0, 0.8065, 0]}>
             <boxGeometry args={[0.5, 0.005, 1.5]} />
             <meshStandardMaterial color={look.fabric} roughness={0.75} envMapIntensity={0.4} />
@@ -165,10 +169,10 @@ export function Rug({ look }: { look: RoomLook }) {
     <group position={[0.2, 0, 0.6]}>
       <SoftShadow w={3.7} d={3.7} pos={[0, 0.005, 0]} opacity={look.night ? 0.8 : 0.45} />
       <mesh material={mat} position={[0, 0.0195, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[1.45, 72]} />
+        <circleGeometry args={[1.45, 64]} />
       </mesh>
       <mesh position={[0, 0.01, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.7]}>
-        <torusGeometry args={[1.45, 0.014, 6, 72]} />
+        <torusGeometry args={[1.45, 0.014, 4, 64]} />
         <meshStandardMaterial color={tone(look.rug, 0.45)} roughness={1} />
       </mesh>
     </group>

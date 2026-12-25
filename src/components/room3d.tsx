@@ -22,7 +22,7 @@ import { SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 
 import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
-import { clamp, Env, FrameDriver, GLBoundary, Grab, releaseTexture, Sparkles, useVisible } from "./gacha3d/kit";
+import { clamp, Env, FrameDriver, GLBoundary, Grab, QualityWatch, releaseTexture, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
 import { Garland, NeonSign, RoomLights } from "./room3d-parts/lights";
@@ -221,6 +221,8 @@ export function Room3DView({
   const size = useRef({ w: 1, h: 1 });
   const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
   const { night } = look;
+  // 遅い機種では、床の映り込みと、きらめき・にじむ光をやめる
+  const reflect = useGlQuality() === "high";
 
   // 部屋から外したガチャ景品の画像は、テクスチャを片付ける（端末のメモリを返す）
   const shown = useRef<{ uris: string[] }>({ uris: [] });
@@ -303,11 +305,12 @@ export function Room3DView({
             <color attach="background" args={[look.bg]} />
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} />
+            <QualityWatch touchAtRef={touchAt} />
             <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />
             <Env intensity={look.light.env} />
             <RoomLights look={look} accent={accent} />
             <Suspense fallback={null}>
-              <Reflection look={look} accent={accent}>
+              {reflect ? <Reflection look={look} accent={accent}>
                 {SLOTS.map((s) => {
                   const it = room.slots[s.id];
                   // 映り込みは、床に立てた物だけ
@@ -317,10 +320,10 @@ export function Room3DView({
                     </Suspense>
                   ) : null;
                 })}
-              </Reflection>
+              </Reflection> : null}
               <Walls look={look} accent={accent} />
               <Trims look={look} />
-              <Floor look={look} />
+              <Floor look={look} reflect={reflect} />
               <Window look={look} accent={accent} />
               <Rug look={look} />
               <Shelf look={look} accent={accent} />

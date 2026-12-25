@@ -8,8 +8,11 @@ import type { Slot } from '@/lib/room3d';
 
 import { tone } from '../gacha/items';
 import { useFrame, type Src } from '../gacha3d/gl';
-import { aspectOf, clamp, radialTex, roundedRectShape, SoftShadow, useDisposable, useTex } from '../gacha3d/kit';
+import { aspectOf, clamp, radialTex, roundedRectShape, SoftShadow, useDisposable, useGlQuality, useTex } from '../gacha3d/kit';
 import { roomGold } from './gold';
+
+/** 飾った絵を描く順。舞う花びら・星（room-theme3d）や光の筋よりあとに描き、推しの顔に重ならないようにする */
+const ART_ORDER = 3;
 
 /** 床に映る絵の板。足もとだけ濃く、すぐに消える（顔まで映ると、床に別の顔があるように見える） */
 function footFade(w: number, h: number) {
@@ -36,15 +39,16 @@ export function Standee({ src, slot, base = true, border, accent, night, mirrore
     if (turn.current) turn.current.rotation.y = Math.atan2(camera.position.x - pos[0], camera.position.z - pos[2]);
   });
   const lift = base ? 0.04 : 0;
-  const card = useDisposable(useMemo(() => (border ? new THREE.ExtrudeGeometry(roundedRectShape(w + 0.07, h + 0.07, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 8 }) : null), [border, w, h]));
+  const card = useDisposable(useMemo(() => (border ? new THREE.ExtrudeGeometry(roundedRectShape(w + 0.07, h + 0.07, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 4 }) : null), [border, w, h]));
   const fade = useDisposable(useMemo(() => (mirrored ? footFade(w, ph) : null), [mirrored, w, ph]));
   const r = Math.max(0.12, w * 0.4);
   const floor = slot.kind === 'floor';
+  const low = useGlQuality() === 'low';
   return (
     <group position={pos}>
       <group ref={turn}>
         {/* 夜は、床に立てた物の後ろに推し色の光をにじませる */}
-        {floor && night && !mirrored ? (
+        {floor && night && !mirrored && !low ? (
           <mesh position={[0, lift + h * 0.5, -0.08]}>
             <planeGeometry args={[w * 2.1, h * 1.7]} />
             <meshBasicMaterial map={radialTex()} color={accent} transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
@@ -61,7 +65,7 @@ export function Standee({ src, slot, base = true, border, accent, night, mirrore
             <meshBasicMaterial map={tex} vertexColors transparent alphaTest={0.02} side={THREE.DoubleSide} toneMapped={false} />
           </mesh>
         ) : (
-        <mesh position={[0, lift + ph / 2 - sink, 0]}>
+        <mesh position={[0, lift + ph / 2 - sink, 0]} renderOrder={ART_ORDER}>
           <planeGeometry args={[w, ph]} />
           {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
           <meshBasicMaterial map={tex} transparent alphaTest={0.08} side={THREE.DoubleSide} toneMapped={false} />
@@ -76,11 +80,11 @@ export function Standee({ src, slot, base = true, border, accent, night, mirrore
             <meshBasicMaterial map={radialTex()} color={night ? tone(accent, 0.35) : '#000000'} transparent opacity={night ? 0.7 : 0.38} blending={night ? THREE.AdditiveBlending : THREE.NormalBlending} depthWrite={false} toneMapped={false} />
           </mesh>
           <mesh position={[0, 0.02, 0]}>
-            <cylinderGeometry args={[r, r * 1.04, 0.035, 48]} />
+            <cylinderGeometry args={[r, r * 1.04, 0.035, 36]} />
             <meshPhysicalMaterial color={tone(accent, 0.85)} transparent opacity={0.34} roughness={0.05} clearcoat={1} envMapIntensity={1.2} depthWrite={false} />
           </mesh>
           <mesh position={[0, 0.036, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[r, 0.006, 6, 56]} />
+            <torusGeometry args={[r, 0.006, 4, 40]} />
             <meshBasicMaterial color={night ? tone(accent, 0.6) : '#FFFFFF'} transparent opacity={0.85} toneMapped={false} />
           </mesh>
         </>
@@ -107,7 +111,7 @@ export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; acc
     useMemo(() => {
       const s = roundedRectShape(w + 0.13, h + 0.13, 0.035);
       s.holes.push(roundedRectShape(w + 0.02, h + 0.02, 0.01));
-      return new THREE.ExtrudeGeometry(s, { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 3, curveSegments: 8 });
+      return new THREE.ExtrudeGeometry(s, { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 2, curveSegments: 3 });
     }, [w, h]),
   );
   const metal = useDisposable(useMemo(() => roomGold(), []));
@@ -126,7 +130,7 @@ export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; acc
         <planeGeometry args={[w + 0.04, h + 0.04]} />
         <meshBasicMaterial color={night ? tone(accent, -0.72) : tone(accent, 0.86)} toneMapped={false} />
       </mesh>
-      <mesh position={[0, -down, 0.035]}>
+      <mesh position={[0, -down, 0.035]} renderOrder={ART_ORDER}>
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial map={tex} transparent alphaTest={0.08} toneMapped={false} />
       </mesh>

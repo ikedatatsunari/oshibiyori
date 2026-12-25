@@ -321,15 +321,30 @@ function Zipper({ trim, metal }: { trim: string; metal: THREE.Material }) {
   );
 }
 
-function Tag({ color, side }: { color: string; /** 窓が角まである形（四角）では、わきの縫い目にはさむ */ side: boolean }) {
-  const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.52, 0.2, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 }), []));
+/** ブランドのタグ。side: 窓が角まである形（四角）では、わきの縫い目からひもで下げる */
+function Tag({ color, side }: { color: string; side: boolean }) {
+  const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.52, side ? 0.27 : 0.2, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 }), [side]));
+  const cord = useDisposable(useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.33, 0.5, 0], [-0.2, 0.47, 0.02], [-0.05, 0.3, 0.03], [0, 0.09, 0.034]].map((p) => new THREE.Vector3(...p))), 24, 0.011, 6, false), []));
   const dark = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
+  const face = dark ? '#F4EEE6' : '#6B4A3A';
+  const ink = dark ? '#6B4A3A' : '#F7E9D7';
   return (
-    <group position={side ? [BW / 2 + 0.2, -0.72, 0] : [BW / 2 - 0.5, -BH / 2 + 0.24, ZF - 0.01]} scale={side ? 0.85 : 1}>
+    <group position={side ? [BW / 2 + 0.32, -0.55, 0] : [BW / 2 - 0.5, -BH / 2 + 0.24, ZF - 0.01]}>
       <mesh geometry={geo}>
-        <meshPhysicalMaterial color={dark ? '#F4EEE6' : '#6B4A3A'} roughness={0.5} clearcoat={0.4} />
+        <meshPhysicalMaterial color={face} roughness={0.5} clearcoat={0.4} />
       </mesh>
-      <TextPlane k="brand" h={0.11} color={dark ? '#6B4A3A' : '#F7E9D7'} z={0.032} />
+      {side ? (
+        <>
+          <mesh geometry={cord}>
+            <meshStandardMaterial color="#E9C46A" roughness={0.45} metalness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.09, 0.031]}>
+            <torusGeometry args={[0.024, 0.008, 6, 20]} />
+            <meshStandardMaterial color="#E9C46A" roughness={0.3} metalness={0.7} />
+          </mesh>
+        </>
+      ) : null}
+      <TextPlane k="brand" h={0.11} color={ink} y={side ? -0.035 : 0} z={0.032} />
     </group>
   );
 }

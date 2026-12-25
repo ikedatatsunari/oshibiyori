@@ -68,7 +68,7 @@ export function prizeArtFit(uri: unknown, aspect: number): { scale: number; drop
 }
 
 /** 景品の絵の描き方が変わったら上げる。部屋に飾った画像が、次に模様替えを開いたとき新しい絵になる */
-export const PRIZE_ART_VERSION = 3;
+export const PRIZE_ART_VERSION = 4;
 
 type ArtOshi = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
 const fileName = (uri?: string) => uri?.split('/').pop() ?? '';

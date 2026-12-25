@@ -11,6 +11,9 @@ export const SPAN = 16;
 export const DADO = 1.0;
 
 type Axis = 'x' | 'y' | 'z';
+/** 箱の面。+x から順に BoxGeometry の並び */
+const FACES = ['+x', '-x', '+y', '-y', '+z', '-z'] as const;
+type Face = (typeof FACES)[number];
 
 /** 木目の向き（grain）に沿って、実寸で絵が並ぶように UV を付ける */
 function grainUV(g: THREE.BufferGeometry, grain: Axis) {
@@ -32,14 +35,25 @@ function grainUV(g: THREE.BufferGeometry, grain: Axis) {
   return g;
 }
 
-export type BoxSpec = { size: [number, number, number]; at: [number, number, number]; grain?: Axis; /** 角の丸み（0なら直角） */ round?: number };
+export type BoxSpec = { size: [number, number, number]; at: [number, number, number]; grain?: Axis; /** 角の丸み（0なら直角） */ round?: number; /** 描かない面（壁に付いて見えない裏など） */ hide?: Face[] };
+
+/** 直角の箱から、見えない面を抜く（1面＝三角2つ＝頂点6つ） */
+function dropFaces(g: THREE.BufferGeometry, hide: Face[]) {
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = g.getAttribute(name);
+    const n = 6 * a.itemSize;
+    const keep = FACES.flatMap((f, i) => (hide.includes(f) ? [] : [a.array.slice(i * n, (i + 1) * n)]));
+    g.setAttribute(name, new THREE.BufferAttribute(Float32Array.from(keep.flatMap((x) => [...x])), a.itemSize));
+  }
+}
 
 /** たくさんの箱を1つの形にまとめる（描く回数を1回にする） */
 export function boxes(specs: BoxSpec[]): THREE.BufferGeometry {
-  const parts = specs.map(({ size: [w, h, d], at, grain = 'x', round = 0 }) => {
-    const box = round > 0 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(round, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
+  const parts = specs.map(({ size: [w, h, d], at, grain = 'x', round = 0, hide }) => {
+    const box = round > 0 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(round, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
     const g = box.index ? box.toNonIndexed() : box;
     if (g !== box) box.dispose();
+    if (hide && !round) dropFaces(g, hide);
     g.translate(...at);
     return grainUV(g, grain);
   });
@@ -59,7 +73,7 @@ export function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /** ひだのある布（カーテン）。上は細かく、下へいくほど広がる */
 export function drape(w: number, h: number, folds: number, depth = 0.045) {
-  const g = new THREE.PlaneGeometry(w, h, folds * 8, 6);
+  const g = new THREE.PlaneGeometry(w, h, folds * 6, 3);
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const t = 0.5 - p.getY(i) / h;
@@ -87,8 +101,8 @@ const bump = (v: number, at: number, width: number) => Math.exp(-(((v - at) / wi
  * ライトの計算をしないので軽く、選んだ壁の色がそのまま出る
  */
 export function litWall(y0: number, y1: number, { color, glow, glowPower, level }: WallLight) {
-  const cols = 44;
-  const rows = 20;
+  const cols = 22;
+  const rows = 12;
   const g = new THREE.PlaneGeometry(SPAN, y1 - y0, cols, rows);
   const p = g.getAttribute('position');
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;

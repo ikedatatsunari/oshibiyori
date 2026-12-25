@@ -47,7 +47,7 @@ const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as c
 export default function GachaScreen() {
   const { data, all, update } = useStore();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   useGachaFonts();
   // 引く推し（どの推しのグッズにするか）。図鑑・交換所・祭壇と同じ選択
   const [oshi, setPickOshi] = useGachaPick();
@@ -86,6 +86,11 @@ export default function GachaScreen() {
   const [run, setRun] = useState(0);
   const [sheet, setSheet] = useState<'odds' | 'book' | 'shop' | null>(null);
   const shards = g.shards ?? 0;
+  // 上の1行に入りきらないときは、見出しの「ガチャ」が切れないよう、かけらを省く（下の交換所でも見られる）
+  const digit = 8.6 * Math.min(fontScale, HEAD_SCALE);
+  const len = (n: number) => n.toLocaleString('ja-JP').length;
+  const shardsFit = width >= 273 + digit * (len(shards) + len(g.tickets) + len(diamonds(g)));
+
 
   const pay1 = payFor(g, 1, today);
   const pay10 = payFor(g, 10, today);
@@ -175,25 +180,27 @@ export default function GachaScreen() {
       <LinearGradient colors={['#02081599', '#02081522', '#020815EE']} locations={[0, 0.4, 1]} style={fill} />
 
       {/* 上：もどる・推し・チケット */}
-      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={() => router.back()} hitSlop={10} style={pill}>
           <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800', marginTop: -2 }}>‹</Text>
         </Pressable>
-        {oshi ? <OshiAvatar oshi={oshi} size={34} /> : null}
-        <Text style={{ flex: 1, color: '#FFF', fontWeight: '900', fontSize: 16 }} numberOfLines={1}>
+        {oshi && width >= 420 ? <OshiAvatar oshi={oshi} size={34} /> : null}
+        <Text maxFontSizeMultiplier={HEAD_SCALE} style={{ flexGrow: 1, flexShrink: 0, marginLeft: 4, color: '#FFF', fontWeight: '900', fontSize: 16 }} numberOfLines={1}>
           ガチャ
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`かけら${shards}個、交換所を開く`} onPress={() => router.push('/gacha/exchange')} style={[pill, { flexDirection: 'row', gap: 3, paddingHorizontal: 9 }]}>
-          <ShardIcon size={14} />
-          <Text style={{ color: '#C9FFF0', fontWeight: '900', fontSize: 14 }}>{shards.toLocaleString('ja-JP')}</Text>
-        </Pressable>
+        {shardsFit ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`かけら${shards}個、交換所を開く`} onPress={() => router.push('/gacha/exchange')} style={[pill, { flexDirection: 'row', gap: 3, paddingHorizontal: 9 }]}>
+            <ShardIcon size={14} />
+            <Text maxFontSizeMultiplier={HEAD_SCALE} style={{ color: '#C9FFF0', fontWeight: '900', fontSize: 14 }}>{shards.toLocaleString('ja-JP')}</Text>
+          </Pressable>
+        ) : null}
         <View style={[pill, { flexDirection: 'row', gap: 4, paddingHorizontal: 10 }]} accessibilityLabel={`チケット${g.tickets}枚`}>
           <Text style={{ fontSize: 12 }}>🎫</Text>
-          <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 14 }}>{g.tickets}</Text>
+          <Text maxFontSizeMultiplier={HEAD_SCALE} style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 14 }}>{g.tickets}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`ダイヤ${diamonds(g)}個、ショップを開く`} onPress={() => setSheet('shop')} style={[pill, { flexDirection: 'row', gap: 4, paddingLeft: 10, paddingRight: 4 }]}>
           <Text style={{ fontSize: 12 }}>💎</Text>
-          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 14 }}>{diamonds(g).toLocaleString('ja-JP')}</Text>
+          <Text maxFontSizeMultiplier={HEAD_SCALE} style={{ color: '#FFF', fontWeight: '900', fontSize: 14 }}>{diamonds(g).toLocaleString('ja-JP')}</Text>
           <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FF5C9A', alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#FFF', fontWeight: '900', marginTop: -1 }}>＋</Text>
           </View>
@@ -340,6 +347,8 @@ export default function GachaScreen() {
   );
 }
 
+/** 上の1行の字は、文字を大きくする設定でもここまで */
+const HEAD_SCALE = 1.15;
 const pill = { height: 36, minWidth: 36, borderRadius: 18, backgroundColor: '#FFFFFF1F', borderWidth: 1, borderColor: '#FFFFFF40', alignItems: 'center', justifyContent: 'center' } as const;
 
 function SubBtn({ label, onPress }: { label: string; onPress: () => void }) {
@@ -353,11 +362,12 @@ function SubBtn({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 function PullBtn({ title, sub, colors, ink, badge, onPress }: { title: string; sub: string; colors: [string, string, ...string[]]; ink: string; badge?: string; onPress: () => void }) {
+  const { width } = useWindowDimensions();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}、${sub}`} onPress={onPress} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
       <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ borderRadius: 18, paddingVertical: 12, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFFFFFAA', shadowColor: colors[1], shadowOpacity: 0.7, shadowRadius: 12 }}>
         <Text style={{ color: ink, fontWeight: '900', fontSize: 18 }}>{title}</Text>
-        <Text style={{ color: ink, fontWeight: '700', fontSize: 11, opacity: 0.85 }}>{sub}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: ink, fontWeight: '700', fontSize: width < 350 ? 9.5 : 11, opacity: 0.85 }}>{sub}</Text>
       </LinearGradient>
       {badge ? (
         <View style={{ position: 'absolute', top: -8, right: 10, backgroundColor: '#FF5C9A', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>

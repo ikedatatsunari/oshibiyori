@@ -108,6 +108,7 @@ function Drift({ img, n, s, speed, still }: { img: ItemImageName; n: number; s: 
       {seeds.map((d, i) => (
         <sprite
           key={i}
+          renderOrder={2}
           ref={(m) => {
             refs.current[i] = m;
           }}
@@ -160,7 +161,7 @@ function Beams({ colors, still }: { colors: string[]; still: boolean }) {
           position={BEAM_AT[i % BEAM_AT.length]}
           rotation={[0, 0, (i - 1) * 0.12]}>
           {cones.map((g, k) => (
-            <mesh key={k} geometry={g} position={[0, -2.1, 0]} renderOrder={4}>
+            <mesh key={k} geometry={g} position={[0, -2.1, 0]} renderOrder={1}>
               <meshBasicMaterial color={c} vertexColors transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} toneMapped={false} />
             </mesh>
           ))}

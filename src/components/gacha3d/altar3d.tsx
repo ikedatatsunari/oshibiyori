@@ -10,7 +10,7 @@ import { gachaItemById } from '@/lib/gacha/catalog';
 
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useTex, type StageHandle } from './kit';
+import { Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useTex, type StageHandle } from './kit';
 
 const W = 3.3;
 const D = 0.72;
@@ -67,68 +67,21 @@ function Velvet({ color, cloth, sheen }: { color: string; cloth: string; sheen: 
 
 /** 段の前のLED。推し色と電球色が交互にゆっくりまたたく */
 function Leds({ color, still }: { color: string; still: boolean }) {
-  const mats = useRef<THREE.MeshBasicMaterial[]>([]);
-  const bulbs = useMemo(() => {
-    const out: { p: [number, number, number]; c: string }[] = [];
-    for (let i = 0; i < 3; i++)
-      for (let k = 0; k < 17; k++) out.push({ p: [-W / 2 + 0.1 + (k * (W - 0.2)) / 16, tierTop(i) - 0.07, tierZ(i) + D / 2 + 0.012], c: k % 2 ? '#FFE9B0' : tone(color, 0.35) });
-    return out;
-  }, [color]);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    mats.current.forEach((m, i) => {
-      if (m) m.opacity = still ? 0.85 : 0.65 + 0.35 * Math.sin(t * 2.2 + i * 0.7);
-    });
-  });
-  return (
-    <group>
-      {bulbs.map((b, i) => (
-        <group key={i} position={b.p}>
-          <mesh>
-            <sphereGeometry args={[0.022, 10, 10]} />
-            <meshBasicMaterial color={b.c} toneMapped={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.01]}>
-            <planeGeometry args={[0.2, 0.2]} />
-            <meshBasicMaterial
-              ref={(m) => {
-                if (m) mats.current[i] = m;
-              }}
-              map={radialTex()}
-              color={b.c}
-              transparent
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              toneMapped={false}
-            />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
+  const points = useMemo(() => [0, 1, 2].flatMap((i) => Array.from({ length: 17 }, (_, k) => [-W / 2 + 0.1 + (k * (W - 0.2)) / 16, tierTop(i) - 0.07, tierZ(i) + D / 2 + 0.022] as [number, number, number])), []);
+  const lamp = tone(color, 0.35);
+  return <Bulbs points={points} colors={{ core: [lamp, '#FFE9B0'], halo: [lamp, '#FFE9B0'] }} radius={0.022} halo={0.2} opacity={0.9} pulse={still ? undefined : (t, i) => 0.85 + 0.25 * Math.sin(t * 2.2 + i * 0.7)} />;
 }
 
 /** 上の電球のガーランド */
 function Garland({ color }: { color: string }) {
   const pts = useMemo(() => Array.from({ length: 13 }, (_, i) => [-2 + (i * 4) / 12, 3.62 - Math.sin((i / 12) * Math.PI) * 0.3, -2.05] as [number, number, number]), []);
-  const wire = useDisposable(useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1] + 0.05, p[2]))), 64, 0.006, 4, false), [pts]));
+  const wire = useDisposable(useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1] + 0.05, p[2]))), 48, 0.006, 4, false), [pts]));
   return (
     <group>
       <mesh geometry={wire}>
         <meshStandardMaterial color="#2A2230" roughness={0.6} />
       </mesh>
-      {pts.map((p, i) => (
-        <group key={i} position={p}>
-          <mesh>
-            <sphereGeometry args={[0.045, 12, 12]} />
-            <meshBasicMaterial color={i % 2 ? '#FFE9B0' : tone(color, 0.4)} toneMapped={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.02]}>
-            <planeGeometry args={[0.42, 0.42]} />
-            <meshBasicMaterial map={radialTex()} color={i % 2 ? '#FFD27A' : color} transparent opacity={0.8} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </mesh>
-        </group>
-      ))}
+      <Bulbs points={pts} colors={{ core: [tone(color, 0.4), '#FFE9B0'], halo: [color, '#FFD27A'] }} radius={0.045} halo={0.42} opacity={0.8} />
     </group>
   );
 }
