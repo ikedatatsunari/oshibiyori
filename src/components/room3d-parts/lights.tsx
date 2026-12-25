@@ -32,7 +32,7 @@ function garlandPoints() {
 }
 
 /** 推し色と電球色が交互に並ぶガーランドライト。曲が流れていると明滅する */
-export function Garland({ color, playing, still, night }: { color: string; playing: boolean; still: boolean; night: boolean }) {
+export function Garland({ color, playing, still, glow }: { color: string; playing: boolean; still: boolean; /** にじみの強さ 0..1 */ glow: number }) {
   const { wires, bulbs } = useMemo(() => garlandPoints(), []);
   const wire = useDisposable(useMemo(() => {
     const curve = new THREE.CurvePath<THREE.Vector3>();
@@ -69,7 +69,7 @@ export function Garland({ color, playing, still, night }: { color: string; playi
     const t = clock.elapsedTime;
     bulbs.forEach((p, i) => {
       const k = still ? 0.5 : playing ? 0.62 + 0.42 * Math.sin(t * 6 + i * 0.9) : 0.5 + 0.08 * Math.sin(t * 1.6 + i * 1.7);
-      tmp.m.compose(tmp.p.set(...p), camera.quaternion, tmp.s.setScalar(Math.max(0.12, k) * (night ? 1.05 : 0.7)));
+      tmp.m.compose(tmp.p.set(...p), camera.quaternion, tmp.s.setScalar(Math.max(0.12, k) * (0.55 + 0.5 * glow)));
       mesh.setMatrixAt(i, tmp.m);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -88,14 +88,16 @@ export function Garland({ color, playing, still, night }: { color: string; playi
       {/* 光は壁より手前に広がるので、奥行きを比べると壁で切れる。飾った物より先に描いて、物の前には出さない */}
       <instancedMesh ref={halo} args={[undefined, undefined, bulbs.length]} frustumCulled={false} renderOrder={-5}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={radialTex()} transparent opacity={night ? 0.8 : 0.32} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} toneMapped={false} />
+        <meshBasicMaterial map={radialTex()} transparent opacity={0.85 * glow} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} toneMapped={false} />
       </instancedMesh>
     </group>
   );
 }
 
 /** 棚の上のハートのネオン（推し色） */
-export function NeonHeart({ color, night }: { color: string; night: boolean }) {
+export function NeonHeart({ color, glow }: { color: string; glow: number }) {
+  // 暗い壁では白く光る管、明るい壁では推し色のまま見せる
+  const dark = glow > 0.9;
   const { tube, thin } = useMemo(() => {
     const line = (w: number, r: number) => {
       const pts = heartShape(w).getSpacedPoints(72).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0));
@@ -109,13 +111,13 @@ export function NeonHeart({ color, night }: { color: string; night: boolean }) {
     <group position={[0, 3.12, CORNER + 0.16]}>
       <mesh position={[0, 0, -0.12]}>
         <planeGeometry args={[2.6, 1.9]} />
-        <meshBasicMaterial map={radialTex()} color={color} transparent opacity={night ? 0.95 : 0.4} blending={night ? THREE.AdditiveBlending : THREE.NormalBlending} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial map={radialTex()} color={color} transparent opacity={dark ? 0.95 : 0.45} blending={dark ? THREE.AdditiveBlending : THREE.NormalBlending} depthWrite={false} toneMapped={false} />
       </mesh>
       <mesh geometry={tube}>
-        <meshBasicMaterial color={tone(color, night ? 0.72 : 0.35)} toneMapped={false} />
+        <meshBasicMaterial color={tone(color, dark ? 0.72 : 0.35)} toneMapped={false} />
       </mesh>
       <mesh geometry={thin}>
-        <meshBasicMaterial color={night ? '#FFF3D6' : '#FFFFFF'} toneMapped={false} />
+        <meshBasicMaterial color={dark ? '#FFF3D6' : '#FFFFFF'} toneMapped={false} />
       </mesh>
       {[-0.2, 0.2].map((x) => (
         <mesh key={x} position={[x, -0.27, -0.01]}>

@@ -9,6 +9,10 @@ export type RoomLook = {
   night: boolean;
   wall: string;
   wallLevel: number;
+  /** 天井 */
+  ceiling: string;
+  /** 電飾・ネオンのにじみの強さ（明るい壁では白く飛ぶので弱める） */
+  glow: number;
   /** 腰壁・窓枠・幅木の塗り */
   paint: string;
   floor: { color: string; pattern: 'plank' | 'herringbone'; roughness: number; bump: number; opacity: number };
@@ -35,6 +39,8 @@ export function roomLook(room: Pick<Room3D, 'wall' | 'floor'>, accent: string): 
   return {
     night,
     wall: room.wall,
+    ceiling: darkWall ? tone(room.wall, 0.1) : night ? tone(room.wall, -0.45) : '#FFFFFF',
+    glow: darkWall ? 1 : night ? 0.5 : 0.36,
     wallLevel: darkWall ? 1.15 : night ? 0.62 : 1.0,
     paint: darkWall ? tone(room.wall, 0.14) : night ? tone(room.wall, 0.35) : '#FFFFFF',
     floor: {

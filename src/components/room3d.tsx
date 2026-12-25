@@ -326,8 +326,8 @@ export function Room3DView({
               <Desk look={look} accent={accent} />
             </Suspense>
             <WindowLight night={night} />
-            <Garland color={accent} playing={playing} still={still} night={night} />
-            <NeonHeart color={accent} night={night} />
+            <Garland color={accent} playing={playing} still={still} glow={look.glow} />
+            <NeonHeart color={accent} glow={look.glow} />
             {SLOTS.map((s) => {
               const it = room.slots[s.id];
               return it ? (

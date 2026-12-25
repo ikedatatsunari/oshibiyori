@@ -16,7 +16,7 @@ function footFade(w: number, h: number) {
   const g = new THREE.PlaneGeometry(w, h, 1, 12);
   const p = g.getAttribute('position');
   const cols = new Float32Array(p.count * 4);
-  for (let i = 0; i < p.count; i++) cols.set([1, 1, 1, Math.max(0, 1 - (p.getY(i) / h + 0.5) / 0.42) ** 1.4], i * 4);
+  for (let i = 0; i < p.count; i++) cols.set([1, 1, 1, Math.max(0, 1 - (p.getY(i) / h + 0.5) / 0.42) ** 1.4 * 0.65], i * 4);
   g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
   return g;
 }

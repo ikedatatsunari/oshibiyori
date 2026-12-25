@@ -18,9 +18,9 @@ const LEFT: [number, number, number] = [0, -Math.PI / 2, 0];
 /** 壁2面。明かりは色として焼き込んである。below: 床に映る分（上下を逆にして床の下に置く） */
 export function Walls({ look, accent }: { look: RoomLook; accent: string }) {
   const paper = useTex(require('../../../assets/room3d/wallpaper.jpg'));
-  const lamp = { glow: accent, glowPower: look.night ? 0.3 : 0.05 };
+  const lamp = { glow: accent, glowPower: look.night ? 0.3 * look.glow : 0.05 };
   const { wall, wallLevel, paint, night } = look;
-  const upper = useDisposable(useMemo(() => litWall(DADO, CEIL, { color: wall, level: wallLevel, ...lamp }), [wall, wallLevel, accent, night])); // eslint-disable-line react-hooks/exhaustive-deps -- lamp は accent と night で決まる
+  const upper = useDisposable(useMemo(() => litWall(DADO, CEIL, { color: wall, level: wallLevel, ...lamp }), [wall, wallLevel, accent, night, look.glow])); // eslint-disable-line react-hooks/exhaustive-deps -- lamp は accent と night で決まる
   const lower = useDisposable(useMemo(() => litWall(0, DADO, { color: paint, level: night ? 0.62 : 0.95, glow: accent, glowPower: night ? 0.12 : 0.02 }), [paint, night, accent]));
   const mat = useDisposable(useMemo(() => new THREE.MeshBasicMaterial({ map: repeatTex(paper, 1), vertexColors: true, toneMapped: false, side: THREE.DoubleSide }), [paper]), true);
   const flat = useDisposable(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }), []));
@@ -74,7 +74,7 @@ export function Trims({ look }: { look: RoomLook }) {
       </group>
       <mesh position={[SPAN / 2, CEIL, SPAN / 2]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[SPAN, SPAN]} />
-        <meshBasicMaterial color={look.paint} toneMapped={false} />
+        <meshBasicMaterial color={look.ceiling} toneMapped={false} />
       </mesh>
     </group>
   );
