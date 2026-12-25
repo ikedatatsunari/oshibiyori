@@ -87,14 +87,14 @@ const PATTERN = {
 
 /** つやのある木の床。少し透けていて、下に置いた「逆さの部屋」が映り込みに見える */
 export function Floor({ look }: { look: RoomLook }) {
-  const { color, pattern, roughness, bump, opacity } = look.floor;
+  const { color, pattern, roughness, opacity } = look.floor;
   const { src, tile } = PATTERN[pattern];
   const tex = useTex(src);
   const mat = useDisposable(
     useMemo(() => {
       const map = repeatTex(tex, SPAN / tile);
-      return new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: bump, color: new THREE.Color(color).multiplyScalar(1.12), roughness, metalness: 0, transparent: true, opacity, envMapIntensity: 0.7 });
-    }, [tex, tile, color, roughness, bump, opacity]),
+      return new THREE.MeshStandardMaterial({ map, color: new THREE.Color(color).multiplyScalar(1.12), roughness, metalness: 0, transparent: true, opacity, envMapIntensity: 0.7 });
+    }, [tex, tile, color, roughness, opacity]),
     true,
   );
   const edge = useDisposable(useMemo(() => gradientPlane(SPAN, 0.9, '#000000', '#000000', look.night ? 0.5 : 0.26, 0), [look.night]));

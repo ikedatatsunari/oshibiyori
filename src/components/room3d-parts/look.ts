@@ -15,7 +15,7 @@ export type RoomLook = {
   glow: number;
   /** 腰壁・窓枠・幅木の塗り */
   paint: string;
-  floor: { color: string; pattern: 'plank' | 'herringbone'; roughness: number; bump: number; opacity: number };
+  floor: { color: string; pattern: 'plank' | 'herringbone'; roughness: number; opacity: number };
   wood: string;
   /** 棚の背板 */
   back: string;
@@ -48,7 +48,6 @@ export function roomLook(room: Pick<Room3D, 'wall' | 'floor'>, accent: string): 
       color: room.floor === 'pink' ? '#EFA3BF' : floor,
       pattern: room.floor === 'pink' || nightFloor ? 'herringbone' : 'plank',
       roughness: nightFloor ? 0.3 : 0.34,
-      bump: nightFloor ? 0.2 : 0.6,
       opacity: nightFloor ? 0.8 : 0.88,
     },
     wood: night ? '#7A5443' : '#DDB282',

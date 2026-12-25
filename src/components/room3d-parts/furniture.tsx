@@ -19,7 +19,7 @@ export function useWood(color: string) {
   return useDisposable(
     useMemo(() => {
       const map = repeatTex(grain, 1);
-      return new THREE.MeshPhysicalMaterial({ map, color, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.25, envMapIntensity: 0.6 });
+      return new THREE.MeshStandardMaterial({ map, color, roughness: 0.36, envMapIntensity: 0.7 });
     }, [grain, color]),
     true,
   );
@@ -138,7 +138,7 @@ export function Desk({ look, accent, mirrored = false }: { look: RoomLook; accen
         <>
           <mesh position={[0, 0.8065, 0]}>
             <boxGeometry args={[0.5, 0.005, 1.5]} />
-            <meshPhysicalMaterial color={look.fabric} roughness={0.8} sheen={0.7} sheenColor={tone(accent, 0.4)} envMapIntensity={0.3} />
+            <meshStandardMaterial color={look.fabric} roughness={0.75} envMapIntensity={0.4} />
           </mesh>
           {[-0.235, 0.235].map((x) => (
             <mesh key={x} material={gold} position={[x, 0.8095, 0]}>
@@ -157,7 +157,7 @@ export function Rug({ look }: { look: RoomLook }) {
   const tex = useTex(require('../../../assets/room3d/rug.jpg'));
   const mat = useDisposable(
     useMemo(
-      () => new THREE.MeshPhysicalMaterial({ map: tex, bumpMap: tex, bumpScale: 1.6, color: new THREE.Color(look.rug).multiplyScalar(1.35), roughness: 1, sheen: 0.6, sheenRoughness: 0.6, sheenColor: new THREE.Color(tone(look.rug, 0.5)), envMapIntensity: 0.25 }),
+      () => new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 1.2, color: new THREE.Color(look.rug).multiplyScalar(1.5), roughness: 1, envMapIntensity: 0.4 }),
       [tex, look.rug],
     ),
   );
