@@ -8,11 +8,13 @@ import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
 import type { Pt } from '@/lib/itabag';
 import type { Itabag } from '@/lib/types';
+import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { Badge3D, TextPlane } from './items3d';
 import { Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
 import type { Src } from './gl';
+import type { ViewSession } from './viewer';
 
 export type Badge3DSpec = { src: Src; rim: MetalKind } | null;
 
@@ -377,6 +379,7 @@ export function BagScene({
   dark,
   still = false,
   oshiKey,
+  viewing = false,
 }: {
   shape: Itabag['shape'];
   color: string;
@@ -393,6 +396,8 @@ export function BagScene({
   still?: boolean;
   /** ガチャの痛バ: 缶バッジの推し（その推しの写真を「最近使った」にする）。グッズの痛バでは渡さない */
   oshiKey?: string;
+  /** 眺めている間は、空いた場所の輪を出さない */
+  viewing?: boolean;
 }) {
   const WW = winWidth(shape);
   const d = badgeD * WW;
@@ -433,7 +438,7 @@ export function BagScene({
                         <Badge3D src={b.src} rim={b.rim} d={d * 0.97} color={glow} />
                       </Suspense>
                     </group>
-                  ) : (
+                  ) : viewing ? null : (
                     <mesh position={[x, y, 0.008]}>
                       <ringGeometry args={[d * 0.42, d * 0.47, 40]} />
                       <meshBasicMaterial color={dark ? '#FFFFFF' : '#000000'} transparent opacity={dark ? 0.35 : 0.18} />
@@ -452,20 +457,58 @@ export function BagScene({
   );
 }
 
+const FOV = 38;
+/** 眺めるときの見せ方：全体から、窓、缶バッジを数か所（多いときは散らばった5か所） */
+export function bagViewScene(shape: Itabag['shape'], points: Pt[], badgeD: number, filled: number[]): ViewScene {
+  const WW = winWidth(shape);
+  const w = Math.max(0.95, badgeD * WW * 1.9);
+  const n = Math.min(5, filled.length);
+  const picks = Array.from({ length: n }, (_, k) => filled[Math.floor(((k + 0.5) * filled.length) / n)]);
+  // 四角は、わきに下げたタグまで入れる
+  const side = shape === 'square' ? 2.12 : BW / 2 + 0.05;
+  return {
+    fov: FOV,
+    at: [0, 0.68, 0],
+    yaw: 0,
+    pitch: 0.07,
+    tallPitch: 0.1,
+    must: [[-BW / 2 - 0.05, -BH / 2 - 0.1, ZF], [BW / 2 + 0.05, -BH / 2 - 0.1, ZF], [side, -0.6, 0], [-side, -0.6, 0], [-0.9, BH / 2 + 1.42, 0.3], [0.9, BH / 2 + 1.42, 0.3]],
+    limits: { yaw: [-0.95, 0.95], pitch: [-0.2, 0.55], near: 1.7 },
+    box: [[-1.4, -1.3, 0], [1.4, 2.4, ZF]],
+    stops: filled.length
+      ? [
+          { at: [0, WIN_Y, ZF], yaw: -0.3, pitch: 0.1, w: WW * 1.02, h: WW * 1.1 },
+          ...picks.map((i) => {
+            const [x, y] = toWin(points[i], WW);
+            return { at: [x, y, ZF] as [number, number, number], yaw: x > 0.1 ? 0.34 : -0.34, pitch: 0.12, w, h: w };
+          }),
+        ]
+      : [],
+  };
+}
+
 export function Bag3DView({
   height,
   bg,
   onFail,
   onReady,
   handle,
-  ...scene
+  session,
+  ...bag
 }: Parameters<typeof BagScene>[0] & {
   height: number;
   bg: string;
   onFail?: (message: string) => void;
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
+  /** 全画面で眺めている間だけ渡す */
+  session?: ViewSession | null;
 }) {
+  const { shape, points, badges, badgeD } = bag;
+  const filled = points.flatMap((_, i) => (badges[i] ? [i] : [])).join();
+  const spots = points.map((p) => `${p.x},${p.y}`).join();
+  // 中身が同じなら、眺めている途中でカメラを始めに戻さない
+  const scene = useMemo(() => bagViewScene(shape, points, badgeD, filled ? filled.split(',').map(Number) : []), [shape, badgeD, filled, spots]); // eslint-disable-line react-hooks/exhaustive-deps -- points は中身の文字列（spots）で比べる
   const still = useReduceMotion();
   return (
     <Stage
@@ -474,11 +517,13 @@ export function Bag3DView({
       start={{ yaw: 0, pitch: 0.06, r: 7.6 }}
       limits={{ yaw: [-0.95, 0.95], pitch: [-0.2, 0.5], r: [4.2, 9.6] }}
       target={[0, 0.62, 0]}
-      fov={38}
+      fov={FOV}
+      scene={scene}
+      session={session}
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <BagScene {...scene} still={still} />
+      <BagScene {...bag} still={still} viewing={!!session} />
     </Stage>
   );
 }

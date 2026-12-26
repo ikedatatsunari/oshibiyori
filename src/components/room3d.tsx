@@ -20,9 +20,11 @@ import { itemById } from "@/lib/items";
 import { pickSlot, type SlotOnScreen } from "@/lib/room-decor";
 import { SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
+import type { ViewScene, ViewStop } from "@/lib/view-mode";
 
 import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
-import { clamp, Env, FrameDriver, GLBoundary, Grab, QualityWatch, releaseTexture, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
+import { CanvasBox, clamp, Env, FrameDriver, GLBoundary, Grab, QualityWatch, releaseTexture, Sparkles, useGlQuality, useVisible, viewFps } from "./gacha3d/kit";
+import { useViewer, ViewRig, type ViewSession } from "./gacha3d/viewer";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
 import { Garland, NeonSign, RoomLights } from "./room3d-parts/lights";
@@ -174,6 +176,46 @@ function Reflection({ look, accent, children }: { look: RoomLook; accent: string
   );
 }
 
+const FOV = 42;
+/** 眺めるときの見せ方：部屋全体から、飾った物を場所ごとに見せる */
+export function roomViewScene(filled: string[]): ViewScene {
+  const has = SLOTS.filter((s) => filled.includes(s.id));
+  // 物のまん中と、端の点
+  const mid = (s: Slot): [number, number, number] => [s.pos[0], s.kind === "wall" ? s.pos[1] : s.pos[1] + s.h / 2, s.pos[2]];
+  const ends = has.flatMap((s) => {
+    const [x, y, z] = mid(s);
+    const k = s.h / 2;
+    return (s.face === "left" ? [[x, y, z - k], [x, y, z + k]] : [[x - k, y, z], [x + k, y, z]]).flatMap(([a, , c]) => [y - k, y + k].map((b) => [a, b, c] as [number, number, number]));
+  });
+  const near = (s: Slot): ViewStop => ({
+    at: mid(s),
+    yaw: s.kind === "floor" ? 0.62 : s.face === "left" ? 1.2 : 0.3,
+    pitch: s.kind === "floor" ? 0.1 : 0.05,
+    w: s.h * 1.25,
+    h: s.h * 1.5,
+  });
+  const group = (kind: Slot["kind"], stop: ViewStop) => (has.some((s) => s.kind === kind) ? [stop] : []);
+  const of = (kind: Slot["kind"]) => has.filter((s) => s.kind === kind).map(near);
+  return {
+    fov: FOV,
+    at: [-0.35, 1.45, -0.6],
+    yaw: 0.78,
+    pitch: 0.17,
+    tallPitch: 0.44,
+    // 棚と机は、何も飾っていなくても入れる
+    must: [...ends, [-1.2, 0, -2.6], [1.2, 2.6, -2.6], [2.3, 0.8, 1.4]],
+    limits: { yaw: [0.12, 1.45], pitch: [0.02, 0.6], near: 2.2 },
+    box: [[-2.8, 0.3, -2.8], [2.3, 3, 2]],
+    stops: [
+      ...of("floor"),
+      ...of("wall"),
+      // 床に立てた推しの頭ごしに見る
+      ...group("shelf", { at: [0, 1.55, -2.62], yaw: 0.3, pitch: 0.34, w: 2.15, h: 2.3 }),
+      ...group("desk", { at: [2.1, 1.05, 0.6], yaw: 0.5, pitch: 0.16, w: 1.5, h: 1.2 }),
+    ],
+  };
+}
+
 export type Room3DHandle = { snapshot: () => Promise<string | null> };
 
 export function Room3DView({
@@ -189,6 +231,7 @@ export function Room3DView({
   onFail,
   onReady,
   handle,
+  session,
 }: {
   room: Room3D;
   oshis: Oshi[];
@@ -206,6 +249,8 @@ export function Room3DView({
   /** 3秒ほど問題なく描けたら呼ばれる */
   onReady?: () => void;
   handle?: Ref<Room3DHandle | null>;
+  /** 全画面で眺めている間だけ渡す */
+  session?: ViewSession | null;
 }) {
   // 左の壁・手前と床・手前に飾った物まで、切れずに映る距離
   const cam = useRef<Cam>({ theta: 0.78, r: 8.5 });
@@ -217,12 +262,17 @@ export function Room3DView({
   useEffect(() => {
     touchAt.current = Date.now();
   }, [room, selected, height]);
+  const viewing = !!session;
+  const filled = SLOTS.flatMap((x) => (room.slots[x.id] ? [x.id] : [])).join();
+  const scene = useMemo(() => roomViewScene(filled.split(",")), [filled]);
+  const { gesture: viewGesture, stateRef, wide, stops } = useViewer(scene, session, touchAt, still);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
   const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
   const { night } = look;
   // 遅い機種では、床の映り込みと、きらめき・にじむ光をやめる
-  const reflect = useGlQuality() === "high";
+  const q = useGlQuality();
+  const reflect = q === "high";
 
   // 部屋から外したガチャ景品の画像は、テクスチャを片付ける（端末のメモリを返す）
   const shown = useRef<{ uris: string[] }>({ uris: [] });
@@ -238,6 +288,7 @@ export function Room3DView({
 
   const pan = usePanGesture({
     runOnJS: true,
+    enabled: !viewing,
     maxPointers: 1,
     activeOffsetX: [-8, 8],
     failOffsetY: [-14, 14],
@@ -255,6 +306,7 @@ export function Room3DView({
   });
   const pinch = usePinchGesture({
     runOnJS: true,
+    enabled: !viewing,
     onBegin: () => {
       touchAt.current = Date.now();
       start.current = { ...cam.current };
@@ -269,7 +321,7 @@ export function Room3DView({
   });
   const tap = useTapGesture({
     runOnJS: true,
-    enabled: !!onSelect,
+    enabled: !!onSelect && !viewing,
     maxDistance: 10,
     onActivate: (e) => {
       if (!cameraRef.current) return;
@@ -277,7 +329,7 @@ export function Room3DView({
       if (id) onSelect?.(id);
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, tap);
+  const gesture = useSimultaneousGestures(pan, pinch, tap, viewGesture);
 
   return (
     <GLBoundary onFail={onFail}>
@@ -288,13 +340,14 @@ export function Room3DView({
           }}
           style={{
             height,
-            borderRadius: 24,
+            borderRadius: viewing ? 0 : 24,
             overflow: "hidden",
             backgroundColor: look.bg,
           }}
         >
+          <CanvasBox session={session}>
           <Canvas
-            camera={{ position: [5, 3.5, 5], fov: 42 }}
+            camera={{ position: [5, 3.5, 5], fov: FOV }}
             gl={GL_PROPS}
             onCreated={({ gl }) => {
               setTimeout(() => onReady?.(), 3000);
@@ -304,9 +357,9 @@ export function Room3DView({
           >
             <color attach="background" args={[look.bg]} />
             <Grab grabRef={glRef} />
-            <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={viewFps(session, q)} />
             <QualityWatch touchAtRef={touchAt} />
-            <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />
+            {session ? <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={session.resting} still={still} /> : <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />}
             <Env intensity={look.light.env} />
             <RoomLights look={look} accent={accent} />
             <Suspense fallback={null}>
@@ -348,6 +401,7 @@ export function Room3DView({
                 ))
               : null}
           </Canvas>
+          </CanvasBox>
         </View>
       </GestureDetector>
     </GLBoundary>

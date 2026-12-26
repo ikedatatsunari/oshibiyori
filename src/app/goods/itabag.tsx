@@ -1,13 +1,15 @@
 import * as MediaLibrary from 'expo-media-library';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { lazy, Suspense, useRef, useState, type ComponentRef } from 'react';
+import { router, Stack } from 'expo-router';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import type { StageHandle } from '@/components/gacha3d/kit';
 import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
+import { FocusStatusBar } from '@/components/focus-status-bar';
+import { FlatViewer, useViewMode, ViewButton, ViewOverlay } from '@/components/view-mode';
 import { Button, Chip, Label, s } from '@/components/ui';
 import { badgeFrac } from '@/lib/bag-layout';
 import { autoFill, filledCount, liveItabag, slotPoints, usage } from '@/lib/itabag';
@@ -72,7 +74,7 @@ function Window({ shape, w, children }: { shape: Itabag['shape']; w: number; chi
 
 export default function ItabagScreen() {
   const { data, update } = useStore();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const goods = data.goods ?? [];
   // 消したグッズが置かれたままなら空きとして扱う（以前の版で消したもの）
   const bag = liveItabag(data.itabag, goods);
@@ -82,6 +84,13 @@ export default function ItabagScreen() {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<StageHandle | null>(null);
   const v3 = use3D();
+  // 全画面で眺める（3Dは作り直さず、いまの画面をそのまま広げる）
+  const full = useViewMode();
+  const viewing = full.on;
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (viewing) page.current?.scrollTo({ y: 0, animated: false });
+  }, [viewing]);
   const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const accent = mainOshi?.colors[0] ?? T.accent;
   // 変更は、画面に描いたときではなく、その場の最新の痛バに足す（続けて置いたとき前の分が消えないように）
@@ -134,14 +143,39 @@ export default function ItabagScreen() {
     );
   }
 
+  /** 平面のカバン。眺めている間は、空いた場所の点線を出さない */
+  const bagFlat = (
+    <>
+        {/* 持ち手 */}
+        <View style={{ position: 'absolute', top: 8, width: B * 0.46, height: B * 0.36, borderWidth: B * 0.035, borderColor: bag.color, borderRadius: B * 0.2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3 }} />
+        <View style={{ width: B * 0.92, paddingVertical: B * 0.07, borderRadius: B * 0.07, backgroundColor: bag.color, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, borderWidth: 1, borderColor: '#0001' }}>
+          <Window shape={bag.shape} w={win}>
+            {pts.map((p, i) => {
+              const g = goods.find((x) => x.id === slots[i]);
+              return (
+                <Pressable key={i} accessibilityRole="button" accessibilityLabel={g ? `${g.name}の位置` : '空いている位置'} onPress={() => setSel(sel === i ? null : i)} style={{ position: 'absolute', left: p.x * win - d / 2, top: p.y * win - d / 2 }}>
+                  {viewing && !g ? null : <Badge g={g} d={d} selected={!viewing && sel === i} />}
+                </Pressable>
+              );
+            })}
+          </Window>
+          <Text style={{ marginTop: 10, color: dark ? '#fff8' : '#0005', fontSize: 11, fontWeight: '700' }}>推し日和</Text>
+        </View>
+    </>
+  );
+
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 60 }]}>
+    <View style={s.screen} onAccessibilityEscape={viewing ? full.exit : undefined}>
+    <Stack.Screen options={{ headerShown: !viewing, gestureEnabled: !viewing, autoHideHomeIndicator: viewing }} />
+    <FocusStatusBar light={false} hidden={viewing} />
+    <ScrollView ref={page} scrollEnabled={!viewing} style={{ flex: 1 }} contentContainerStyle={viewing ? undefined : [s.content, { paddingBottom: 60 }]}>
       {v3.state === 'checking' ? (
         <View style={{ height: W * 1.05, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={s.sub}>3Dを準備しています…</Text>
         </View>
       ) : v3.on ? (
         <>
+          <View>
           <Load3DBoundary onFail={v3.fail}>
             <Suspense
               fallback={
@@ -150,7 +184,7 @@ export default function ItabagScreen() {
                 </View>
               }>
               <Bag3DView
-                height={W * 1.05}
+                height={viewing ? height : W * 1.05}
                 bg={T.bg}
                 shape={bag.shape}
                 color={bag.color}
@@ -163,33 +197,28 @@ export default function ItabagScreen() {
                   const g = goods.find((x) => x.id === id);
                   return g ? { src: g.imageUri, rim: 'silver' } : null;
                 })}
-                selected={sel}
+                selected={viewing ? null : sel}
                 onFail={v3.fail}
                 onReady={v3.ready}
                 handle={stage}
+                session={full.session}
               />
             </Suspense>
           </Load3DBoundary>
+          {viewing ? null : <ViewButton at="top" onPress={full.enter} />}
+          </View>
+          {viewing ? null : <>
           <Text style={[s.sub, { textAlign: 'center', fontSize: 12 }]}>なぞると回転・2本指で拡大・2回タップで正面</Text>
           <Label>配置（缶バッジをタップして入れ替え）</Label>
+          </>}
         </>
       ) : null}
+      {viewing ? null : <>
+      <View>
       <View ref={ref} collapsable={false} style={{ width: W, alignItems: 'center', paddingTop: B * 0.16, paddingBottom: 18, backgroundColor: T.bg }}>
-        {/* 持ち手 */}
-        <View style={{ position: 'absolute', top: 8, width: B * 0.46, height: B * 0.36, borderWidth: B * 0.035, borderColor: bag.color, borderRadius: B * 0.2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3 }} />
-        <View style={{ width: B * 0.92, paddingVertical: B * 0.07, borderRadius: B * 0.07, backgroundColor: bag.color, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, borderWidth: 1, borderColor: '#0001' }}>
-          <Window shape={bag.shape} w={win}>
-            {pts.map((p, i) => {
-              const g = goods.find((x) => x.id === slots[i]);
-              return (
-                <Pressable key={i} accessibilityRole="button" accessibilityLabel={g ? `${g.name}の位置` : '空いている位置'} onPress={() => setSel(sel === i ? null : i)} style={{ position: 'absolute', left: p.x * win - d / 2, top: p.y * win - d / 2 }}>
-                  <Badge g={g} d={d} selected={sel === i} />
-                </Pressable>
-              );
-            })}
-          </Window>
-          <Text style={{ marginTop: 10, color: dark ? '#fff8' : '#0005', fontSize: 11, fontWeight: '700' }}>推し日和</Text>
-        </View>
+        {bagFlat}
+      </View>
+      {v3.state === 'checking' || v3.on ? null : <ViewButton at="top" onPress={full.enter} />}
       </View>
 
       <Text style={{ textAlign: 'center', color: T.text, fontWeight: '800' }}>
@@ -259,6 +288,14 @@ export default function ItabagScreen() {
           </Pressable>
         </View>
       ) : null}
+      </>}
     </ScrollView>
+    {full.session && !v3.on && v3.state !== 'checking' ? (
+      <FlatViewer session={full.session} back={<View style={{ position: 'absolute', inset: 0, backgroundColor: T.bg }} />}>
+        <View style={{ width: W, alignItems: 'center', paddingTop: B * 0.16, paddingBottom: 18 }}>{bagFlat}</View>
+      </FlatViewer>
+    ) : null}
+    <ViewOverlay view={full} flat={!v3.on} />
+    </View>
   );
 }

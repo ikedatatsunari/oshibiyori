@@ -2,7 +2,7 @@
 // 3D 祭壇・痛バで共通に使う道具（テクスチャ・形・材質・ライト・回せる台）
 import { useIsFocused } from 'expo-router';
 import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { AppState, PixelRatio, Platform, View } from 'react-native';
 import { modelId } from 'expo-device';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import * as THREE from 'three';
@@ -10,9 +10,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { useReduceMotion } from '@/components/decor-art';
 import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
+import { renderScale, type ViewScene } from '@/lib/view-mode';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 
 import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
+import { useViewer, ViewRig, type ViewSession } from './viewer';
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -595,9 +597,9 @@ function Clock({ lastRef, touchedRef }: { lastRef: { current: number }; touchedR
  * 描く回数の調整。
  * - 画面を見ていない（ほかの画面に移った・アプリが裏）ときは描かない
  * - 触っている間と、離してから2秒は毎フレーム（60回/秒）
- * - 触っていないときは 24回/秒（ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
+ * - 触っていないときは idleFps（ふつうは 24回/秒。ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
  */
-export function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; touchAtRef: { current: number }; reduce: boolean }) {
+export function FrameDriver({ active, touchAtRef, reduce, idleFps = 24 }: { active: boolean; touchAtRef: { current: number }; reduce: boolean; idleFps?: number }) {
   const get = useThree((st) => st.get);
   useEffect(() => {
     const st = get();
@@ -612,7 +614,7 @@ export function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; t
       if (!live) return;
       get().invalidate();
       const since = Date.now() - touchAtRef.current;
-      const fps = since < 2000 ? 60 : reduce ? 4 : 24;
+      const fps = since < 2000 ? 60 : reduce ? 4 : idleFps;
       timer = setTimeout(tick, 1000 / fps);
     };
     tick();
@@ -620,7 +622,7 @@ export function FrameDriver({ active, touchAtRef, reduce }: { active: boolean; t
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [active, reduce, get, touchAtRef]);
+  }, [active, reduce, idleFps, get, touchAtRef]);
   return null;
 }
 
@@ -677,6 +679,21 @@ export function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | nu
   return null;
 }
 
+/** 眺めている間の、触っていないときの1秒のコマ数（長く触っていなければ減らして、熱と電池を抑える） */
+export function viewFps(session: ViewSession | null | undefined, q: GlQuality) {
+  return !session ? undefined : session.resting ? 12 : q === 'high' ? 30 : 24;
+}
+
+/**
+ * 3Dの画面の入れ物。眺めている間は、画面いっぱいの絵の点の数が多くなりすぎないよう、少し小さく描いて引きのばす。
+ * 中の3Dは作り直さない（同じ画面の大きさだけが変わる）
+ */
+export function CanvasBox({ session, children }: { session?: ViewSession | null; children: ReactNode }) {
+  const q = useGlQuality();
+  const k = session && Platform.OS !== 'web' ? renderScale(session.size, PixelRatio.get(), q) : 1;
+  return <View style={k < 1 && session ? { width: session.size.w * k, height: session.size.h * k, transformOrigin: 'top left', transform: [{ scale: 1 / k }] } : { flex: 1 }}>{children}</View>;
+}
+
 /**
  * 指で回せる3Dの台。1本指で左右・上下に回し、2本指で拡大、2回タップで元の向き。
  * 描画に失敗したら onFail を呼ぶ（呼び出し側で2Dに戻す）。
@@ -692,6 +709,8 @@ export function Stage({
   onFail,
   onReady,
   handle,
+  scene,
+  session,
   children,
 }: {
   height: number;
@@ -704,6 +723,10 @@ export function Stage({
   onFail?: (message: string) => void;
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
+  /** 眺めるときの見せ方 */
+  scene: ViewScene;
+  /** 全画面で眺めている間だけ渡す */
+  session?: ViewSession | null;
   children: ReactNode;
 }) {
   const cam = useRef<Orbit>({ ...start });
@@ -716,9 +739,12 @@ export function Stage({
   const visible = useVisible();
   // 最後に触った時刻（開いた直後も2秒は毎フレーム描いて、画像の読み込みを待つ）
   const touchAt = useRef(0);
+  const viewing = !!session;
   useEffect(() => {
     touchAt.current = Date.now();
-  }, []);
+  }, [viewing]);
+  const { gesture: viewGesture, stateRef, wide, stops } = useViewer(scene, session, touchAt, reduce);
+  const q = useGlQuality();
 
   useImperativeHandle(handle, () => ({
     snapshot: async () => (glRef.current ? snapshotGL(glRef.current) : null),
@@ -726,6 +752,7 @@ export function Stage({
 
   const pan = usePanGesture({
     runOnJS: true,
+    enabled: !viewing,
     maxPointers: 1,
     activeOffsetX: [-6, 6],
     // 縦になぞったときは画面のスクロールに譲る（横に動かし始めたら上下の角度も変えられる）
@@ -750,6 +777,7 @@ export function Stage({
   });
   const pinch = usePinchGesture({
     runOnJS: true,
+    enabled: !viewing,
     onBegin: () => {
       touched.current = true;
       touchAt.current = Date.now();
@@ -766,18 +794,20 @@ export function Stage({
   });
   const reset = useTapGesture({
     runOnJS: true,
+    enabled: !viewing,
     numberOfTaps: 2,
     onActivate: () => {
       touchAt.current = Date.now();
       cam.current = { ...start };
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, reset);
+  const gesture = useSimultaneousGestures(pan, pinch, reset, viewGesture);
 
   return (
     <GLBoundary onFail={onFail}>
       <GestureDetector gesture={gesture}>
-        <View style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: bg }}>
+        <View style={{ height, borderRadius: viewing ? 0 : radius, overflow: 'hidden', backgroundColor: bg }}>
+          <CanvasBox session={session}>
           <Canvas
             camera={{ position: [0, 2, 6], fov }}
             gl={GL_PROPS}
@@ -788,13 +818,14 @@ export function Stage({
             }}>
             <color attach="background" args={[bg]} />
             <Grab grabRef={glRef} />
-            <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} idleFps={viewFps(session, q)} />
             <Clock lastRef={last} touchedRef={touched} />
-            <Rig cam={cam} target={target} idle={!reduce} last={last} />
+            {session ? <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={session.resting} still={reduce} /> : <Rig cam={cam} target={target} idle={!reduce} last={last} />}
             <QualityWatch touchAtRef={touchAt} />
             <RainbowFlow still={reduce} />
             {children}
           </Canvas>
+          </CanvasBox>
         </View>
       </GestureDetector>
     </GLBoundary>
