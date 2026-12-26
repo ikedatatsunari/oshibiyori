@@ -17,6 +17,7 @@ import { DIA_SHOP_ON_SALE, DiaSync } from '@/lib/gacha/shop';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+import { trailTap, useTrail } from '@/lib/trail';
 
 import { takeLastCrash } from '../../modules/subject-cutout';
 
@@ -56,6 +57,7 @@ function useLoadProblemNotice() {
 
 function Root() {
   const { ready } = useStore();
+  useTrail();
   useNotificationRouting();
   useLastCrashReport();
   useLoadProblemNotice();
@@ -115,7 +117,7 @@ function Root() {
 
 export default function Layout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={trailTap}>
       <StoreProvider>
         <Root />
       </StoreProvider>

@@ -1,4 +1,5 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
+import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
@@ -22,6 +23,7 @@ import { PLUS_ON_SALE } from '@/lib/plus';
 import { restoreProgress } from '@/lib/restore';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+import { trailText } from '@/lib/trail';
 
 const APP_STORE_ID = '6845780869';
 const DAY_LABEL = (d: number) => (d === 0 ? '当日' : d === 1 ? '前日' : `${d}日前`);
@@ -195,6 +197,11 @@ export default function Settings() {
         <Row label="利用規約" onPress={() => router.push({ pathname: '/about', params: { doc: 'terms' } })} />
         <Row label="プライバシーポリシー" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy.html`)} />
         <Row label="ライセンス" onPress={() => router.push({ pathname: '/about', params: { doc: 'licenses' } })} />
+        <Row
+          label="動作の記録をコピー"
+          sub="固まった・おかしいと感じたとき、サポートに送ると原因を調べやすくなります。推しの名前や写真は入りません"
+          onPress={() => Clipboard.setStringAsync(trailText()).then(() => Alert.alert('コピーしました'), () => Alert.alert('コピーできませんでした'))}
+        />
       </Card>
       <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {Constants.expoConfig?.version ?? ''}</Text>
       <Tutorial visible={guide} onClose={() => setGuide(false)} />

@@ -9,6 +9,7 @@ import { DIA_ONE, diamonds, newGachaState, seeLoginNotice } from '@/lib/gacha/en
 import { bonusOf, bonusWeek, FIRST_WEEK, LOGIN_BASE, LOGIN_MILESTONES, nextTier, RATE_TIERS, rateDaysOf, shouldShowLoginBonus, tierOf, tomorrowBonus, type LoginBonus } from '@/lib/login-bonus';
 import { askReviewAtGoodMoment } from '@/lib/review';
 import { useStore } from '@/lib/store';
+import { trail } from '@/lib/trail';
 import type { LoginState } from '@/lib/types';
 
 import { ItemImg } from './decor';
@@ -51,6 +52,7 @@ export function LoginBonusOverlay() {
 
   useEffect(() => {
     if (!visible) return;
+    trail('ログインボーナスを表示');
     a.fade.setValue(0);
     a.pop.setValue(0);
     a.burst.setValue(0);
@@ -81,6 +83,7 @@ export function LoginBonusOverlay() {
   const canPull = diamonds(g) >= DIA_ONE;
 
   const done = (go?: boolean) => {
+    trail(go ? 'ログインボーナスからガチャへ' : 'ログインボーナスを閉じた');
     update((d) => (d.gacha ? { ...d, gacha: seeLoginNotice(d.gacha) } : d));
     // 1週間通ってくれた人にだけ、評価をお願いする
     if (login.total >= 7) askReviewAtGoodMoment(login.total);
