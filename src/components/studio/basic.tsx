@@ -25,7 +25,9 @@ const center = { alignItems: 'center', justifyContent: 'center' } as const;
 /** 背景の絵の上でも読めるように、文字のまわりに薄い影をつける */
 const lift = (c: Ctx) => (c.fg === '#FFFFFF' ? { textShadowColor: '#00000066', textShadowRadius: c.u(5), textShadowOffset: { width: 0, height: c.u(1) } } : { textShadowColor: '#FFFFFFAA', textShadowRadius: c.u(5), textShadowOffset: { width: 0, height: 0 } });
 const night: Layers['base'] = () => <LinearGradient colors={['#1B1430', '#0B0B14', '#120E22']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={fill} />;
-const dim = (o: string) => () => <View style={[fill, { backgroundColor: `#07060F${o}` }]} />;
+const dim = (o: string) => function Dim() {
+  return <View style={[fill, { backgroundColor: `#07060F${o}` }]} />;
+};
 const countOr = (c: Ctx, alt: string) => c.count || alt;
 
 /** 名前の帯（金の細いふちの札） */

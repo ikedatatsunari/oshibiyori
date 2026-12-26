@@ -26,7 +26,7 @@ export const EXTRA_FONTS = {
   NewTegomin: require('@expo-google-fonts/new-tegomin/400Regular/NewTegomin_400Regular.ttf'),
   YujiBoku: require('@expo-google-fonts/yuji-boku/400Regular/YujiBoku_400Regular.ttf'),
   WDXLLubrifont: require('@expo-google-fonts/wdxl-lubrifont-jp-n/400Regular/WDXLLubrifontJPN_400Regular.ttf'),
-  TrainOne: require('@expo-google-fonts/train-one/400Regular/TrainOne_400Regular.ttf'),
+  KaiseiTokumin: require('@expo-google-fonts/kaisei-tokumin/800ExtraBold/KaiseiTokumin_800ExtraBold.ttf'),
 };
 
 /**

@@ -107,7 +107,7 @@
 
 ## 「画像を作る」の新しいフォント10種（2026-12-26 追加）
 
-Yomogi、Kiwi Maru、Stick、Zen Kurenaido、Potta One、Kaisei Decol、New Tegomin、Yuji Boku、WDXL Lubrifont JP N、Train One。
+Yomogi、Kiwi Maru、Stick、Zen Kurenaido、Potta One、Kaisei Decol、New Tegomin、Yuji Boku、WDXL Lubrifont JP N、Kaisei Tokumin。
 どれもフォント本体は SIL Open Font License 1.1、入手元の @expo-google-fonts のパッケージは MIT。商用利用とアプリへの同梱ができる（フォント単体の販売は不可）。アプリ内の「ライセンス」にも表示している。
 
 ## そのほか

@@ -115,10 +115,10 @@ export const FONTS: FontDef[] = [
   { id: 'kurenaido', label: '紅道', family: 'ZenKurenaido', item: 'font-kurenaido' },
   { id: 'potta', label: 'ぽってり筆', family: 'PottaOne', item: 'font-potta' },
   { id: 'decol', label: '解星デコール', family: 'KaiseiDecol', item: 'font-decol' },
+  { id: 'tokumin', label: '解星 特ミン', family: 'KaiseiTokumin', item: 'font-tokumin' },
   { id: 'tegomin', label: 'テゴミン', family: 'NewTegomin', item: 'font-tegomin' },
   { id: 'yuji', label: '佑字 朴', family: 'YujiBoku', item: 'font-yuji' },
   { id: 'lubri', label: 'ルブリフォント', family: 'WDXLLubrifont', item: 'font-lubri' },
-  { id: 'train', label: 'トレイン', family: 'TrainOne', item: 'font-train' },
 ];
 
 /** 使えるもの（はじめからの物 ＋ 持っている景品） */

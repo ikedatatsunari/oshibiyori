@@ -146,10 +146,10 @@ export const ITEMS: Item[] = [
   { id: 'font-kurenaido', type: 'font', series: 'studio', name: '紅道', rarity: 'R' },
   { id: 'font-potta', type: 'font', series: 'studio', name: 'ぽってり筆', rarity: 'SR' },
   { id: 'font-decol', type: 'font', series: 'studio', name: '解星デコール', rarity: 'SR' },
+  { id: 'font-tokumin', type: 'font', series: 'studio', name: '解星 特ミン', rarity: 'SR' },
   { id: 'font-tegomin', type: 'font', series: 'studio', name: 'テゴミン', rarity: 'SR' },
-  { id: 'font-yuji', type: 'font', series: 'studio', name: '佑字 朴', rarity: 'SR' },
+  { id: 'font-yuji', type: 'font', series: 'studio', name: '佑字 朴', rarity: 'SSR' },
   { id: 'font-lubri', type: 'font', series: 'studio', name: 'ルブリフォント', rarity: 'SSR' },
-  { id: 'font-train', type: 'font', series: 'studio', name: 'トレイン', rarity: 'SSR' },
   // 背景（assets/studio/bg-*.webp）
   { id: 'bg-gingham', type: 'background', series: 'studio', name: 'ギンガムチェック', rarity: 'R', tint: true, colors: ['#FF7FAE', '#FFA9C9'], orn: ['ribbon'] },
   { id: 'bg-note', type: 'background', series: 'studio', name: '方眼ノート', rarity: 'R', colors: ['#FBF6EA', '#EFE5D0'], orn: ['love_letter'] },

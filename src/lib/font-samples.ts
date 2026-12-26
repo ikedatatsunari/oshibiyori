@@ -1,0 +1,23 @@
+// scripts/gen-font-samples.py が作るファイル（手で直さない）。フォントの見本の絵（白い文字。色は tintColor で付ける）
+export const FONT_SAMPLES: Record<string, { chip: number; big?: number; line?: number }> = {
+  zenmaru: { chip: require('../../assets/studio/font-zenmaru-chip.webp') },
+  mplus: { chip: require('../../assets/studio/font-mplus-chip.webp') },
+  dela: { chip: require('../../assets/studio/font-dela-chip.webp') },
+  reggae: { chip: require('../../assets/studio/font-reggae-chip.webp') },
+  rocknroll: { chip: require('../../assets/studio/font-rocknroll-chip.webp') },
+  yusei: { chip: require('../../assets/studio/font-yusei-chip.webp') },
+  hachimaru: { chip: require('../../assets/studio/font-hachimaru-chip.webp') },
+  dot: { chip: require('../../assets/studio/font-dot-chip.webp') },
+  mochiy: { chip: require('../../assets/studio/font-mochiy-chip.webp') },
+  rampart: { chip: require('../../assets/studio/font-rampart-chip.webp') },
+  yomogi: { chip: require('../../assets/studio/font-yomogi-chip.webp'), big: require('../../assets/studio/font-yomogi-big.webp'), line: require('../../assets/studio/font-yomogi-line.webp') },
+  kiwi: { chip: require('../../assets/studio/font-kiwi-chip.webp'), big: require('../../assets/studio/font-kiwi-big.webp'), line: require('../../assets/studio/font-kiwi-line.webp') },
+  stick: { chip: require('../../assets/studio/font-stick-chip.webp'), big: require('../../assets/studio/font-stick-big.webp'), line: require('../../assets/studio/font-stick-line.webp') },
+  kurenaido: { chip: require('../../assets/studio/font-kurenaido-chip.webp'), big: require('../../assets/studio/font-kurenaido-big.webp'), line: require('../../assets/studio/font-kurenaido-line.webp') },
+  potta: { chip: require('../../assets/studio/font-potta-chip.webp'), big: require('../../assets/studio/font-potta-big.webp'), line: require('../../assets/studio/font-potta-line.webp') },
+  decol: { chip: require('../../assets/studio/font-decol-chip.webp'), big: require('../../assets/studio/font-decol-big.webp'), line: require('../../assets/studio/font-decol-line.webp') },
+  tokumin: { chip: require('../../assets/studio/font-tokumin-chip.webp'), big: require('../../assets/studio/font-tokumin-big.webp'), line: require('../../assets/studio/font-tokumin-line.webp') },
+  tegomin: { chip: require('../../assets/studio/font-tegomin-chip.webp'), big: require('../../assets/studio/font-tegomin-big.webp'), line: require('../../assets/studio/font-tegomin-line.webp') },
+  yuji: { chip: require('../../assets/studio/font-yuji-chip.webp'), big: require('../../assets/studio/font-yuji-big.webp'), line: require('../../assets/studio/font-yuji-line.webp') },
+  lubri: { chip: require('../../assets/studio/font-lubri-chip.webp'), big: require('../../assets/studio/font-lubri-big.webp'), line: require('../../assets/studio/font-lubri-line.webp') },
+};
