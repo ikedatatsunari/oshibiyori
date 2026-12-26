@@ -180,6 +180,7 @@ const CHARA = { id: 'ryusei', name: '水ノ都 龍青' };
 const first = (): AppData => ({
   version: 1,
   starter: true,
+  charaFiles: [oshi('ryusei', CHARA.name).photoUri!, 'file:///c.png'],
   oshis: [{ ...oshi('ryusei', CHARA.name), cutoutUri: 'file:///c.png', decor: { frame: 'frame-ryusei', effect: 'fx-sparkle' } }],
   anniversaries: [],
   home: { room: 'room-ryusei', oshiIds: [], props: [] },

@@ -82,8 +82,9 @@ export function EquipDock({ item, oshi, session, armed, width }: { item: GachaIt
   const label = areaLabel(data, st.area, oshiId);
   const verb = st.area === 'altar' || st.area === 'room' ? '飾る' : '装備する';
   const undo = st.on && session.undoable(item);
+  // 「元に戻す」が使えるのは、この画面を閉じるまで
   const note = st.on
-    ? equippedNote(data, st)
+    ? `${equippedNote(data, st)}${undo ? '。あとで図鑑から外せます' : ''}`
     : st.blocked === 'full'
       ? '置き場所がいっぱいです。模様替えで空けると飾れます'
       : st.blocked === 'no-oshi'
@@ -108,7 +109,7 @@ export function EquipDock({ item, oshi, session, armed, width }: { item: GachaIt
           <Text numberOfLines={1} maxFontSizeMultiplier={DOCK_FONT} style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>
             {label}
           </Text>
-          <Text numberOfLines={2} maxFontSizeMultiplier={DOCK_FONT} style={{ color: st.on ? '#8EF0C4' : '#BFE3FF', fontWeight: '700', fontSize: 11, lineHeight: 15 }}>
+          <Text numberOfLines={3} maxFontSizeMultiplier={DOCK_FONT} style={{ color: st.on ? '#8EF0C4' : '#BFE3FF', fontWeight: '700', fontSize: 11, lineHeight: 15 }}>
             {st.on ? `✓ ${note}` : note}
           </Text>
         </View>

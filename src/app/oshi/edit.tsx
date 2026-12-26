@@ -10,7 +10,7 @@ import { CHARA } from '@/lib/chara';
 import { canAddOshi, countedOshis } from '@/lib/oshi-limit';
 import { removeOshiMessage } from '@/lib/oshi-ops';
 import { FREE_OSHIS, PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit } from '@/lib/plus';
-import { onlyChara } from '@/lib/starter';
+import { charaTouched, onlyChara } from '@/lib/starter';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -78,6 +78,7 @@ function EditOshiForm() {
   const [busy, setBusy] = useState(false);
   // 推しが龍青だけの間は、入れ替えて登録できる
   const [canSwap] = useState(() => !existing && onlyChara(data, CHARA.id));
+  const touched = canSwap && charaTouched(data, CHARA);
   // はじめての登録は、名前・写真・色だけですぐ終わるようにする
   const [more, setMore] = useState(!canSwap || group === '1');
   const [replace, setReplace] = useState(canSwap && (swap === '1' || first === '1'));
@@ -174,7 +175,9 @@ function EditOshiForm() {
             <View style={{ flex: 1 }}>
               <Text style={{ color: T.text, fontWeight: '700' }}>{CHARA.shortName}と入れ替える</Text>
               <Text style={s.sub}>
-                {replace ? `登録すると、${CHARA.shortName}の場所があなたの推しに変わります。飾りつけはそのままです。${CHARA.shortName}は設定からまた呼べます` : `${CHARA.shortName}も推しに残したまま登録します`}
+{!replace
+                  ? `${CHARA.shortName}も推しに残したまま登録します`
+                  : `登録すると、${CHARA.shortName}の場所があなたの推しに変わります。飾りつけと、${CHARA.shortName}で集めた景品・祭壇・ストーリーは、あなたの推しに引きつぎます。${touched ? `${CHARA.shortName}に自分で付けた写真・記念日・テーマソングなどは消えます。` : ''}${CHARA.shortName}は設定からまた呼べます`}
               </Text>
             </View>
             <Switch accessibilityLabel={`${CHARA.shortName}と入れ替える`} value={replace} onValueChange={setReplace} trackColor={{ true: T.accent }} />

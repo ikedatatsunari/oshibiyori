@@ -10,6 +10,7 @@ import { usePrizeArt } from '@/components/gacha/prize-art';
 import { useReduceMotion } from '@/components/decor-art';
 import { firstTab, Room3DEditor, type EditorTab } from '@/components/room3d-editor';
 import { useHomeSong } from '@/components/song-chip';
+import { RedrawPrizes } from '@/components/gacha/redraw-prizes';
 import { openView, ViewButton } from '@/components/view-mode';
 import { SwapOshiButton } from '@/components/swap-oshi-button';
 import { TabHeader } from '@/components/tab-header';
@@ -17,7 +18,7 @@ import { Button, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import { ownedItemIds } from '@/lib/items';
 import { tomorrowBonus } from '@/lib/login-bonus';
-import { emptySlots, replaceGachaRef } from '@/lib/room-decor';
+import { emptySlots, needsRedraw, replaceGachaRef } from '@/lib/room-decor';
 import { pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
 import { createGlGuard, useGlStart } from '@/lib/gl-guard';
@@ -93,6 +94,10 @@ export default function MyHome() {
   };
   // 景品の絵を作り直して画像が替わったら、「戻す」の記録も新しい画像にする
   const { make, host } = usePrizeArt((from, to) => setPast((p) => p.map((r) => replaceGachaRef(r, from, to))));
+  // 龍青と入れ替えたあと、部屋の景品を新しい推しの絵に作り直す。できるまでは出さない（写せなかった物は前の絵を出す）
+  const [kept, setKept] = useState<string[]>([]);
+  const redraw = needsRedraw(data.gacha?.art, room3d).filter((x) => !kept.includes(x.uri));
+  const shownRoom = redraw.length ? { ...room3d, slots: Object.fromEntries(Object.entries(room3d.slots).filter(([, v]) => !redraw.some((x) => x.uri === v?.ref))) } : room3d;
   const undo = () => {
     const back = past[past.length - 1];
     if (!back) return;
@@ -141,6 +146,7 @@ export default function MyHome() {
     <View style={s.screen}>
       {/* 景品を写す場所。すぐ下の、背景色のある部品の後ろに隠れる */}
       {host}
+      {ready && focused && redraw.length ? <RedrawPrizes list={redraw} make={make} onFail={(uri) => setKept((k) => [...k, uri])} /> : null}
       <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
       <TabHeader
         title={deco ? '模様替え' : 'マイホーム'}
@@ -176,7 +182,7 @@ export default function MyHome() {
           <LoadBoundary key={attempt} onFail={fail3d}>
             <Suspense fallback={loading}>
               <Room3DView
-                room={room3d}
+                room={shownRoom}
                 oshis={data.oshis}
                 goods={data.goods ?? []}
                 accent={accent}
@@ -200,7 +206,7 @@ export default function MyHome() {
               />
             </Suspense>
           </LoadBoundary>
-          {deco ? null : <ViewButton onPress={() => openView({ kind: 'room', props: { room: room3d, oshis: data.oshis, goods: data.goods ?? [], accent, playing }, song: playing ? mainOshi?.song : undefined })} />}
+          {deco ? null : <ViewButton onPress={() => openView({ kind: 'room', props: { room: shownRoom, oshis: data.oshis, goods: data.goods ?? [], accent, playing }, song: playing ? mainOshi?.song : undefined })} />}
           </View>
         )}
         {deco ? (

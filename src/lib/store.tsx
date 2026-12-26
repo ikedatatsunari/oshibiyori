@@ -117,7 +117,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         commit((d) => {
           const oshis = d.oshis.map((o) => fillChara(o, p));
           kept = oshis.find((o) => o.id === CHARA.id);
-          return { ...d, oshis };
+          const ours = [p.photoUri, p.cutoutUri].filter((u): u is string => !!u && (u === kept?.photoUri || u === kept?.cutoutUri));
+          return { ...d, oshis, ...(ours.length ? { charaFiles: [...(d.charaFiles ?? []), ...ours] } : {}) };
         });
         const used = [kept?.photoUri, kept?.widgetPhotoUri, kept?.cutoutUri, kept?.widgetCutoutUri];
         for (const u of [p.photoUri, p.widgetPhotoUri, p.cutoutUri, p.widgetCutoutUri]) if (u && !used.includes(u)) deleteFileQuietly(u);
@@ -208,7 +209,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       files = r.files;
       return r.data;
     });
-    files.forEach(deleteFileQuietly);
+    // 入れ替えたデータを書き終えてから、前の写真を消す（書く前に終わっても、龍青が写真なしで残らないように）
+    AsyncStorage.setItem(KEY, JSON.stringify(dataRef.current))
+      .then(() => files.forEach(deleteFileQuietly))
+      .catch(() => {});
   }, [commit]);
 
   const saveAnniversary = useCallback((a: Anniversary) => {

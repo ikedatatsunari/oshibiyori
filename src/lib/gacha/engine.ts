@@ -371,6 +371,33 @@ export function setAltarFor(s: GachaState, oshiId: string, altar: (string | null
   return { ...base, oshiAltar: { ...(base.oshiAltar ?? {}), [oshiId]: altar } };
 }
 
+/**
+ * from の推しの分を、すべて to の推しに移す（持ち物・祭壇・祭壇の背景・記念日カードの文字）。
+ * 移すだけなので、合計（owned）・かけら・ダイヤ・天井は変わらない。from の分は空になり、もう一度呼んでも何も起きない。
+ * to にもう分があるときは、持ち物は足し、祭壇・背景・文字は to のものを残す
+ */
+export function moveOshiGacha(raw: GachaState, from: string, to: string): GachaState {
+  if (from === to) return raw;
+  const s = assignLegacyOwned(raw, from);
+  const move = <V>(map: Record<string, V> | undefined, join: (mine: V | undefined, moved: V) => V): Record<string, V> | undefined => {
+    if (!map || !(from in map)) return map;
+    const { [from]: moved, ...rest } = map;
+    return { ...rest, [to]: join(rest[to], moved) };
+  };
+  const next: GachaState = {
+    ...s,
+    oshiOwned: move(s.oshiOwned, (mine, moved) => {
+      const sum = { ...mine };
+      for (const [id, n] of Object.entries(moved)) sum[id] = (sum[id] ?? 0) + n;
+      return sum;
+    }),
+    oshiAltar: move(s.oshiAltar, (mine, moved) => (mine?.some((x) => x) ? mine : moved)),
+  };
+  if (s.altarBg) next.altarBg = move(s.altarBg, (mine, moved) => mine ?? moved);
+  if (s.annivCardText) next.annivCardText = move(s.annivCardText, (mine, moved) => mine ?? moved);
+  return next;
+}
+
 /** アイテムを1つ足す（その推しの分と、合計。全推し共通のものは合計だけ） */
 function giveItem(s: GachaState, oshiId: string | undefined, id: string): GachaState {
   const owned = { ...s.owned, [id]: (s.owned[id] ?? 0) + 1 };

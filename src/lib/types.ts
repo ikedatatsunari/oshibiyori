@@ -213,6 +213,8 @@ export type AppData = {
   version: 1;
   /** はじめのホームを見本の飾りつけにする人（2026-12-27 からの初回起動で付く）。中身は lib/starter.ts */
   starter?: true;
+  /** 龍青に付けた同梱の写真・切り抜きの場所。違う写真になっていれば、自分で差し替えたと分かる */
+  charaFiles?: string[];
   /** 開くときに Face ID / パスコードを求める */
   lock?: boolean;
   /** 推し始めた日を 0 日目として数える（オフなら 1 日目） */

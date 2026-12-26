@@ -1,7 +1,8 @@
 // はじめて開いた人のホーム（龍青の見本の飾りつけ）と、龍青を自分の推しに入れ替える決まりごと。
 // 見本の飾りつけは保存せず、starter の印がある人にだけ毎回ここから作る。自分で変えた分だけが home.room3d・homeTheme に保存される。
 // ガチャの景品も見本に使うが、持ち物には足さない（図鑑・所持数・確率は変わらない）。使うのは SR まで
-import { prizeOfArt } from './room-decor.ts';
+import { moveOshiGacha } from './gacha/engine.ts';
+import { moveArt } from './room-decor.ts';
 import { removeOshi } from './oshi-ops.ts';
 import { defaultRoom, ROOM_THEMES } from './room3d.ts';
 import type { AppData, Decor, GoodsItem, HomeTheme, Oshi, Room3D, SlotItem } from './types.ts';
@@ -104,7 +105,7 @@ function sampleRoom(d: AppData, charaId: string): boolean {
 
 /** 入れ替えのボタンを出すか：龍青だけで、ホームも部屋も龍青も見本のままの間だけ（ガチャの結果からの装備では消えない） */
 export function offerSwap(d: AppData, chara: Chara): boolean {
-  return !!d.starter && onlyChara(d, chara.id) && d.oshis[0].name === chara.name && !d.oshis[0].heroUri && sampleTheme(d.homeTheme) && sampleRoom(d, chara.id);
+  return !!d.starter && onlyChara(d, chara.id) && !charaTouched(d, chara) && sampleTheme(d.homeTheme) && sampleRoom(d, chara.id);
 }
 
 /** 龍青に付けた、ガチャで当てたフレームとエフェクト。入れ替えた推しに引きつぐ（見本のまま・持っていない物は引きつがない） */
@@ -115,26 +116,59 @@ function wonDecor(d: AppData, charaId: string): Decor | undefined {
   return Object.keys(decor).length ? decor : undefined;
 }
 
+/** 龍青に、自分で付けた物があるか（入れ替えると消える物。写真・名前・テーマソング・記念日など） */
+export function charaTouched(d: AppData, chara: Chara): boolean {
+  const o = d.oshis.find((x) => x.id === chara.id);
+  if (!o) return false;
+  const ours = (uri?: string) => !uri || !!d.charaFiles?.includes(uri);
+  const seedDays = [`${chara.id}-bday`, `${chara.id}-start`];
+  return (
+    o.name !== chara.name || !ours(o.photoUri) || !ours(o.cutoutUri) || !!(o.heroUri || o.song || o.links || o.likes || o.countText) ||
+    d.anniversaries.some((a) => a.oshiId === chara.id && !seedDays.includes(a.id))
+  );
+}
+
 /**
  * 龍青を自分の推しに入れ替える。保存を押したときに1回で行い、途中のデータは作らない。
- * 飾りつけは残し、龍青が写っている所だけを新しい推しにする。龍青の記念日は消え、ガチャの記録は残る（removeOshi と同じ）。
+ * 飾りつけは残し、龍青が写っている所だけを新しい推しにする。龍青で集めた物（ガチャの景品・祭壇・ストーリー、記録やグッズに付けた推し）は新しい推しに移す。
+ * 龍青の記念日は消える。ふつうの削除（removeOshi）は、景品もストーリーも移さない。
  * 龍青がもういなければ、推しを足す・直すだけ（保存を2回押しても同じ結果）
  */
 export function swapChara(d: AppData, oshi: Oshi, charaId: string): { data: AppData; files: string[] } {
   const { data, files } = removeOshi(d, charaId);
+  if (data === d) {
+    // 2回目の保存。引きついだフレーム・エフェクトは残す
+    const decor = oshi.decor ?? d.oshis.find((o) => o.id === oshi.id)?.decor;
+    const saved = decor ? { ...oshi, decor } : oshi;
+    const has = d.oshis.some((o) => o.id === oshi.id);
+    return { data: { ...d, oshis: has ? d.oshis.map((o) => (o.id === oshi.id ? saved : o)) : [...d.oshis, saved] }, files };
+  }
   const others = data.oshis.filter((o) => o.id !== oshi.id);
   const decor = wonDecor(d, charaId);
-  const next: AppData = { ...data, oshis: [decor ? { ...oshi, decor: { ...decor, ...oshi.decor } } : oshi, ...others], homeOshiId: oshi.id };
-  if (data === d) return { data: { ...d, oshis: d.oshis.some((o) => o.id === oshi.id) ? d.oshis.map((o) => (o.id === oshi.id ? oshi : o)) : [...d.oshis, oshi] }, files };
+  const next: AppData = { ...data, oshis: [decor ? { ...oshi, decor: { ...decor, ...oshi.decor } } : oshi, ...others], homeOshiId: oshi.id, charaFiles: undefined };
 
   if (d.widgetOshiId === charaId) next.widgetOshiId = oshi.id;
   if (d.widgetStyle === 'ryusei') next.widgetStyle = undefined;
   const isChara = (v: { kind: string; ref: string }) => (v.kind === 'oshi' || v.kind === 'cutout') && v.ref === charaId;
-  const shows = (v: SlotItem) => isChara(v) || (v.kind === 'item' && v.ref === 'st-ryusei') || (v.kind === 'gacha' && prizeOfArt(d.gacha?.art, v.ref)?.oshiId === charaId);
+  const shows = (v: SlotItem) => isChara(v) || (v.kind === 'item' && v.ref === 'st-ryusei');
   if (d.home?.room3d) {
     const slots = Object.fromEntries(Object.entries(d.home.room3d.slots).map(([k, v]) => [k, v && shows(v) ? standing(oshi) : v]));
     next.home = { ...next.home!, room3d: { ...d.home.room3d, slots } };
   }
   if (d.goodsBoard) next.goodsBoard = d.goodsBoard.map((l) => (isChara(l) ? { ...l, ...standing(oshi) } : l));
+
+  const same = (id: string) => (id === charaId ? oshi.id : id);
+  const tagged = <T extends { oshiIds: string[] }>(list?: T[]) => list?.map((x) => (x.oshiIds.includes(charaId) ? { ...x, oshiIds: [...new Set(x.oshiIds.map(same))] } : x));
+  next.stories = d.stories?.map((c) => (c.oshiId === charaId ? { ...c, oshiId: oshi.id } : c));
+  next.logs = tagged(d.logs);
+  next.goods = tagged(d.goods);
+  next.lives = tagged(d.lives);
+  next.todos = d.todos?.map((t) => (t.oshiId === charaId ? { ...t, oshiId: oshi.id } : t));
+  if (data.gacha) {
+    const shown = new Set(Object.values(d.home?.room3d?.slots ?? {}).flatMap((v) => (v?.kind === 'gacha' ? [v.ref] : [])));
+    const { art, old } = moveArt(data.gacha.art, charaId, oshi.id, shown);
+    next.gacha = { ...moveOshiGacha(data.gacha, charaId, oshi.id), ...(art ? { art } : {}) };
+    files.push(...old);
+  }
   return { data: next, files };
 }

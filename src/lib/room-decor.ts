@@ -105,6 +105,35 @@ export function rememberArt(art: Record<string, string> | undefined, key: string
   return { art: next, old };
 }
 
+/** 入れ替えた推しの絵に、まだ作り直していない画像の印 */
+const REDRAW = 'redraw';
+
+/**
+ * from の推しで写した景品の画像を、to の推しのものにする。部屋に飾ってある物（shown）は、次に部屋を開いたとき
+ * to の絵に作り直す（needsRedraw）。飾っていない物は忘れて、その場所を old で返す
+ */
+export function moveArt(art: Record<string, string> | undefined, from: string, to: string, shown: ReadonlySet<string>): { art?: Record<string, string>; old: string[] } {
+  if (!art) return { old: [] };
+  const next: Record<string, string> = {};
+  const old: string[] = [];
+  for (const [k, v] of Object.entries(art)) {
+    const [itemId, oshiId] = k.split(':');
+    if (oshiId !== from) next[k] = v;
+    else if (shown.has(v)) next[`${artBase(itemId, to)}:${REDRAW}`] = v;
+    else old.push(v);
+  }
+  return { art: next, old };
+}
+
+/** 部屋に飾ってある画像のうち、入れ替えた推しの絵に作り直す物 */
+export function needsRedraw(art: Record<string, string> | undefined, room: Room3D): { uri: string; itemId: string; oshiId: string }[] {
+  const uris = new Set(Object.values(room.slots).flatMap((v) => (v?.kind === 'gacha' ? [v.ref] : [])));
+  return [...uris].flatMap((uri) => {
+    const hit = prizeOfArt(art, uri);
+    return hit?.key.endsWith(`:${REDRAW}`) ? [{ uri, itemId: hit.itemId, oshiId: hit.oshiId }] : [];
+  });
+}
+
 /** 部屋に飾った画像が、どの景品・どの推しのものか */
 export function prizeOfArt(art: Record<string, string> | undefined, uri: string): { itemId: string; oshiId: string; key: string } | undefined {
   const hit = Object.entries(art ?? {}).find(([, v]) => v === uri);
