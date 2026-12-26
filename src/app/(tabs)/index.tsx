@@ -1,41 +1,49 @@
-import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
+import { GachaBanner } from '@/components/gacha/banner';
+import { BackgroundArt } from '@/components/decor-art';
+import { FocusStatusBar } from '@/components/focus-status-bar';
+import { HomeIconButton } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
+import { OshiSwitcher } from '@/components/oshi-switcher';
 import { SongChip, useHomeSong } from '@/components/song-chip';
-import { FONTS } from '@/components/templates';
-import { Button, Card, OshiAvatar, s } from '@/components/ui';
+import { fontStyle } from '@/components/templates';
+import { Button, Card, s } from '@/components/ui';
 import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
-import { EXTRA_FONTS } from '@/lib/fonts';
-import { nextReward } from '@/lib/items';
+import { useAppFont } from '@/lib/fonts';
+import { tomorrowBonus } from '@/lib/login-bonus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
 
 const ACTIONS = [
-  { img: 'party_popper', label: '画像を作る', go: (id: string) => router.push({ pathname: '/create', params: { oshiId: id } }) },
-  { img: 'shopping_bags', label: 'グッズ', go: () => router.push('/goods') },
-  { img: 'love_letter', label: '記録する', go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
-  { img: 'ribbon', label: '飾り付け', go: (id: string) => router.push({ pathname: '/oshi/decorate', params: { id } }) },
-  { img: 'wrapped_gift', label: 'アイテム', go: () => router.push('/items') },
+  { kind: 'create', label: '画像を作る', go: (id: string) => router.push({ pathname: '/create', params: { oshiId: id } }) },
+  { kind: 'goods', label: 'グッズ', go: () => router.push('/goods') },
+  { kind: 'live', label: 'ライブ', go: () => router.push('/live') },
+  { kind: 'log', label: '記録する', go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
 ] as const;
 
 function FooterLinks({ color }: { color: string }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20, marginTop: 8 }}>
+    <View style={{ alignItems: 'center', gap: 10, marginTop: 8 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}>
       <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/support.html`)}>
         <Text style={{ color, fontSize: 12, textDecorationLine: 'underline' }}>サポート</Text>
       </Pressable>
       <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy.html`)}>
         <Text style={{ color, fontSize: 12, textDecorationLine: 'underline' }}>プライバシーポリシー</Text>
+      </Pressable>
+    </View>
+      <Pressable accessibilityRole="link" accessibilityHint="Oshibanaの書き出しデータを読み込む" onPress={() => router.push('/import')}>
+        <Text style={{ color, fontSize: 12, textDecorationLine: 'underline' }}>Oshibana から引っ越す</Text>
       </Pressable>
     </View>
   );
@@ -48,10 +56,7 @@ export default function Home() {
   const oshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const theme = data.homeTheme ?? { bg: oshi?.id === 'ryusei' ? 'ryusei' : 'oshi', effect: 'hearts' };
   const tc = themeColors(theme, oshi);
-  const fam = FONTS.find((f) => f.id === theme.font)?.family;
-  const fontKey = fam && fam in EXTRA_FONTS ? (fam as keyof typeof EXTRA_FONTS) : undefined;
-  const [fontReady] = useFonts(fontKey ? { [fontKey]: EXTRA_FONTS[fontKey] } : {});
-  const F = fam && (!fontKey || fontReady) ? { fontFamily: fam, fontWeight: 'normal' as const } : null;
+  const F = fontStyle(useAppFont(theme.font));
   const todos = openTodos(data.todos);
   useHomeSong(oshi, data.songAutoplay !== false && !!data.tutorialDone);
   const now = new Date();
@@ -72,33 +77,39 @@ export default function Home() {
   const next = mine[0];
   const birthday = mine.find((x) => x.anniversary.kind === 'birthday');
   const start = data.anniversaries.find((a) => a.oshiId === oshi.id && a.kind === 'oshi-start')?.date;
-  const reward = nextReward(data.login);
 
   return (
     <View style={{ flex: 1 }}>
       <LinearGradient colors={tc.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <FallingEffect kind={theme.effect} oshi={oshi} />
+      {theme.bgItem ? <BackgroundArt id={theme.bgItem} colors={oshi.colors} /> : null}
+      {/* 暗い背景（星空・ナイト・龍青コラボ）では時計・電池を白に */}
+      <FocusStatusBar light={tc.text === '#FFFFFF'} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
-        {/* 推しの切り替え */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, alignItems: 'center' }}>
-          {data.oshis.map((o) => (
-            <Pressable
-              key={o.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: o.id === oshi.id }}
-              accessibilityLabel={`${o.name}をホームに出す`}
-              onPress={() => update((d) => ({ ...d, homeOshiId: o.id }))}
-              style={{ opacity: o.id === oshi.id ? 1 : 0.6, transform: [{ scale: o.id === oshi.id ? 1 : 0.88 }] }}>
-              <OshiAvatar oshi={o} size={44} />
-            </Pressable>
-          ))}
-          <Pressable accessibilityRole="button" accessibilityLabel="推しを追加" onPress={() => router.push('/oshi/edit')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: tc.sub, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: tc.sub, fontSize: 22, marginTop: -2 }}>＋</Text>
-          </Pressable>
-        </ScrollView>
+        {/* 推しの切り替え（長押しで並び替え） */}
+        <OshiSwitcher
+          oshis={data.oshis}
+          current={oshi.id}
+          sub={tc.sub}
+          onSelect={(id) => update((d) => ({ ...d, homeOshiId: id }))}
+          onReorder={(ids) => update((d) => ({ ...d, oshis: ids.map((id) => d.oshis.find((o) => o.id === id)!).filter(Boolean) }))}
+        />
 
         <Pressable accessibilityRole="button" accessibilityLabel={`${oshi.name}の画面を開く`} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })}>
-          <OshiHero oshi={oshi} font={F} onPressCutout={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })} />
+          <OshiHero
+            oshi={oshi}
+            font={F}
+            onPressCutout={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })}
+            onPressEdit={() =>
+              Alert.alert('推しの写真を変える', undefined, [
+                { text: '写真を変える', onPress: () => router.push({ pathname: '/oshi/edit', params: { id: oshi.id } }) },
+                { text: '画像を作ってホームに飾る', onPress: () => router.push({ pathname: '/create', params: { oshiId: oshi.id } }) },
+                ...(oshi.heroUri
+                  ? [{ text: '作った画像をやめて元の写真に戻す', onPress: () => update((d) => ({ ...d, oshis: d.oshis.map((o) => (o.id === oshi.id ? { ...o, heroUri: undefined } : o)) })) }]
+                  : [{ text: oshi.cutoutUri ? '飛び出す画像を作り直す' : '切り抜いて飛び出させる', onPress: () => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } }) }]),
+                { text: 'キャンセル', style: 'cancel' as const },
+              ])
+            }
+          />
         </Pressable>
         <SongChip oshi={oshi} color={tc.text} card={tc.card} />
 
@@ -128,7 +139,10 @@ export default function Home() {
           </View>
         ) : null}
 
-        <OshiCard oshi={oshi} index={data.oshis.indexOf(oshi)} next={next} birthday={birthday} start={start} font={F} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })} />
+        <OshiCard oshi={oshi} fromZero={!!data.countFromZero} index={data.oshis.indexOf(oshi)} next={next} birthday={birthday} start={start} font={F} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })} />
+
+        {/* 推しカードガチャ（毎日1回無料） */}
+        <GachaBanner />
 
         {/* 推しのSNSと新着 */}
         <View style={{ gap: 10 }}>
@@ -140,21 +154,18 @@ export default function Home() {
         {/* すぐできること */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {ACTIONS.map((a) => (
-            <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={a.label} onPress={() => a.go(oshi.id)} style={{ alignItems: 'center', gap: 4, width: 64 }}>
-              <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: tc.card, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
-                <ItemImg name={a.img} size={38} />
-              </View>
+            <HomeIconButton key={a.label} kind={a.kind} label={a.label} onPress={() => a.go(oshi.id)}>
               <Text style={[{ fontSize: 11, color: tc.text, fontWeight: '700' }, F]}>{a.label}</Text>
-            </Pressable>
+            </HomeIconButton>
           ))}
         </View>
 
-        {reward ? (
+        {data.login ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/items')}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tc.card, borderRadius: 16, padding: 10 }}>
-              <ItemImg name="wrapped_gift" size={30} />
+              <ItemImg name="gem_stone" size={30} />
               <Text style={{ flex: 1, color: tc.text, fontSize: 12, fontWeight: '700' }}>
-                ログイン{data.login?.total ?? 0}日目 · あと{reward.inDays}日で「{reward.item.name}」（{reward.item.rarity}）
+                ログイン{data.login.total}日目 · 明日のログインボーナスは💎{tomorrowBonus(data.login).dia.toLocaleString('ja-JP')}
               </Text>
             </View>
           </Pressable>
@@ -182,6 +193,8 @@ export default function Home() {
         ) : null}
         <FooterLinks color={tc.sub} />
       </ScrollView>
+      {/* カードの上に重ねる（下に置くとカードに隠れて、すき間にしか見えなかった）。タップは下に通す */}
+      <FallingEffect kind={theme.effect} oshi={oshi} front />
     </View>
   );
 }

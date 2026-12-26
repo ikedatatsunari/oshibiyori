@@ -118,3 +118,44 @@ export async function storeGoodsImage(id: string, uri: string, isPng: boolean, w
   await new File(tmp).copy(file);
   return file.uri;
 }
+
+/** 「画像を作る」で作った画像をホームの写真として保存（最大1200px） */
+export async function storeHeroImage(oshiId: string, uri: string): Promise<string> {
+  const tmp = await resizePng(uri, 1200);
+  const file = new File(photosDir(), `hero-${oshiId}-${Date.now()}.png`);
+  await new File(tmp).copy(file);
+  return file.uri;
+}
+
+/**
+ * 保存済みの写真 URI を今のアプリのフォルダに合わせ直す。
+ * iOS はアップデートや復元でアプリのフォルダ名（UUID）が変わることがあり、
+ * 古い絶対パスのままだと読めない。今の Documents・photos・widget フォルダで同じファイルを探す。
+ */
+export function livePhotoUri(uri: string): string {
+  if (!uri.startsWith('file:')) return uri;
+  try {
+    if (new File(uri).exists) return uri;
+    const name = uri.split('/').pop();
+    if (!name) return uri;
+    // Documents の下のファイル（写真・テーマソングなど）は、同じ場所を今のフォルダで探す
+    const rel = uri.split('/Documents/')[1];
+    if (rel) {
+      const inDocs = new File(Paths.document, ...rel.split('/').map(decodeURIComponent));
+      if (inDocs.exists) return inDocs.uri;
+      const inPhotos = new File(new Directory(Paths.document, 'photos'), name);
+      if (inPhotos.exists) return inPhotos.uri;
+      return uri;
+    }
+    // それ以外はウィジェット用（App Group）。アプリ用の写真と同じ名前なので、photos では探さない
+    // （探すとウィジェットから読めない場所を指してしまう）
+    const wdir = widgetDir();
+    if (wdir) {
+      const inWidget = new File(wdir, name);
+      if (inWidget.exists) return inWidget.uri;
+    }
+  } catch {
+    // 調べられなければ元のまま
+  }
+  return uri;
+}

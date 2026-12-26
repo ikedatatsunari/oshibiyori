@@ -48,8 +48,10 @@ export function nextOccurrence(a: Pick<Anniversary, 'date' | 'repeatYearly'>, to
     const d = toLocalDate(base);
     return diffDays(t, d) >= 0 ? d : null;
   }
-  let d = occurrenceInYear(base, t.getFullYear());
-  if (diffDays(t, d) < 0) d = occurrenceInYear(base, t.getFullYear() + 1);
+  // 基準日が未来の年なら、その年より前には来ない
+  const year = Math.max(t.getFullYear(), base.y);
+  let d = occurrenceInYear(base, year);
+  if (diffDays(t, d) < 0) d = occurrenceInYear(base, year + 1);
   return d;
 }
 
@@ -59,9 +61,9 @@ export function daysUntil(a: Pick<Anniversary, 'date' | 'repeatYearly'>, today: 
   return next ? diffDays(startOfDay(today), next) : null;
 }
 
-/** 基準日から何日目か（基準日当日を 1 日目とする） */
-export function dayCountSince(date: string, today: Date): number {
-  return diffDays(toLocalDate(parseYMD(date)), startOfDay(today)) + 1;
+/** 基準日から何日目か（基準日当日を 1 日目とする。fromZero なら当日を 0 日目） */
+export function dayCountSince(date: string, today: Date, fromZero = false): number {
+  return diffDays(toLocalDate(parseYMD(date)), startOfDay(today)) + (fromZero ? 0 : 1);
 }
 
 /** 何回目の記念日か（誕生日なら年齢、デビューなら周年）。初回の当日は 0 */
@@ -107,7 +109,7 @@ function milestoneTitle(kind: Anniversary['kind'], n: number): string {
 }
 
 /** 推し始めた日・デビュー日から、キリ番の仮記念日を作る */
-export function milestonesOf(a: Anniversary): Anniversary[] {
+export function milestonesOf(a: Anniversary, fromZero = false): Anniversary[] {
   if (a.kind !== 'oshi-start' && a.kind !== 'debut') return [];
   if (a.milestone) return [];
   const base = toLocalDate(parseYMD(a.date));
@@ -116,16 +118,17 @@ export function milestonesOf(a: Anniversary): Anniversary[] {
     oshiId: a.oshiId,
     kind: a.kind,
     title: milestoneTitle(a.kind, n),
-    date: formatYMD(addDays(base, n - 1)),
+    date: formatYMD(addDays(base, fromZero ? n : n - 1)),
     repeatYearly: false,
     milestone: n,
     sourceId: a.id,
+    dateSetAt: a.dateSetAt,
   }));
 }
 
 /** 登録された記念日にキリ番を足したもの */
-export function withMilestones(list: Anniversary[]): Anniversary[] {
-  return [...list, ...list.flatMap(milestonesOf)];
+export function withMilestones(list: Anniversary[], fromZero = false): Anniversary[] {
+  return [...list, ...list.flatMap((a) => milestonesOf(a, fromZero))];
 }
 
 /** 指定月（month は 1〜12）に当たる記念日を日付ごとにまとめる */

@@ -1,0 +1,139 @@
+/* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
+// 飾った物：アクスタ風に立てる物（床・棚・机）と、額に入れて壁に掛ける物
+import { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+
+import { prizeArtFit } from '@/lib/room-decor';
+import type { Slot } from '@/lib/room3d';
+
+import { tone } from '../gacha/items';
+import { useFrame, type Src } from '../gacha3d/gl';
+import { aspectOf, clamp, radialTex, roundedRectShape, SoftShadow, useDisposable, useGlQuality, useTex } from '../gacha3d/kit';
+import { roomGold } from './gold';
+
+/** 飾った絵を描く順。舞う花びら・星（room-theme3d）や光の筋よりあとに描き、推しの顔に重ならないようにする */
+const ART_ORDER = 3;
+
+/** 床に映る絵の板。足もとだけ濃く、すぐに消える（顔まで映ると、床に別の顔があるように見える） */
+function footFade(w: number, h: number) {
+  const g = new THREE.PlaneGeometry(w, h, 1, 12);
+  const p = g.getAttribute('position');
+  const cols = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) cols.set([1, 1, 1, Math.max(0, 1 - (p.getY(i) / h + 0.5) / 0.42) ** 1.4 * 0.65], i * 4);
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
+  return g;
+}
+
+/** カメラの方を向くアクスタ風の立て看板 */
+export function Standee({ src, slot, base = true, border, accent, night, mirrored = false }: { src: Src; slot: Slot; base?: boolean; border?: boolean; accent: string; night: boolean; mirrored?: boolean }) {
+  const tex = useTex(src);
+  const { pos, h } = slot;
+  // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・高さに見せる）
+  const fit = prizeArtFit(src, aspectOf(tex));
+  const a = clamp(aspectOf(tex), 0.4, 1.6);
+  const ph = h * fit.scale;
+  const w = ph * a;
+  const sink = h * fit.drop;
+  const turn = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    if (turn.current) turn.current.rotation.y = Math.atan2(camera.position.x - pos[0], camera.position.z - pos[2]);
+  });
+  const lift = base ? 0.04 : 0;
+  const card = useDisposable(useMemo(() => (border ? new THREE.ExtrudeGeometry(roundedRectShape(w + 0.07, h + 0.07, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 4 }) : null), [border, w, h]));
+  const fade = useDisposable(useMemo(() => (mirrored ? footFade(w, ph) : null), [mirrored, w, ph]));
+  const r = Math.max(0.12, w * 0.4);
+  const floor = slot.kind === 'floor';
+  const low = useGlQuality() === 'low';
+  return (
+    <group position={pos}>
+      <group ref={turn}>
+        {/* 夜は、床に立てた物の後ろに推し色の光をにじませる */}
+        {floor && night && !mirrored && !low ? (
+          <mesh position={[0, lift + h * 0.5, -0.08]}>
+            <planeGeometry args={[w * 2.1, h * 1.7]} />
+            <meshBasicMaterial map={radialTex()} color={accent} transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          </mesh>
+        ) : null}
+        {card && !mirrored ? (
+          <mesh geometry={card} position={[0, lift + h / 2, -0.032]}>
+            <meshPhysicalMaterial color="#FFFFFF" roughness={0.18} clearcoat={1} emissive="#FFFFFF" emissiveIntensity={night ? 0.25 : 0.1} />
+          </mesh>
+        ) : null}
+        {mirrored ? (
+          // 床の映り込み：足もとほど濃く、上へいくほど消える。つやのある床より先に描く
+          <mesh geometry={fade ?? undefined} position={[0, lift + ph / 2 - sink, 0]} renderOrder={-20}>
+            <meshBasicMaterial map={tex} vertexColors transparent alphaTest={0.02} side={THREE.DoubleSide} toneMapped={false} />
+          </mesh>
+        ) : (
+        <mesh position={[0, lift + ph / 2 - sink, 0]} renderOrder={ART_ORDER}>
+          <planeGeometry args={[w, ph]} />
+          {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
+          <meshBasicMaterial map={tex} transparent alphaTest={0.08} side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+        )}
+      </group>
+      {mirrored ? null : base ? (
+        <>
+          {/* 足もとの光だまりと、透明アクリルの丸い台 */}
+          <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[r * 4, r * 3.2]} />
+            <meshBasicMaterial map={radialTex()} color={night ? tone(accent, 0.35) : '#000000'} transparent opacity={night ? 0.7 : 0.38} blending={night ? THREE.AdditiveBlending : THREE.NormalBlending} depthWrite={false} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0.02, 0]}>
+            <cylinderGeometry args={[r, r * 1.04, 0.035, 36]} />
+            <meshPhysicalMaterial color={tone(accent, 0.85)} transparent opacity={0.34} roughness={0.05} clearcoat={1} envMapIntensity={1.2} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0.036, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[r, 0.006, 4, 40]} />
+            <meshBasicMaterial color={night ? tone(accent, 0.6) : '#FFFFFF'} transparent opacity={0.85} toneMapped={false} />
+          </mesh>
+        </>
+      ) : (
+        // 台のない小物は、足もとに影をつけて浮いて見えないようにする
+        <SoftShadow w={w * 1.25} d={w * 0.6} pos={[0, 0.004, 0]} opacity={0.55} />
+      )}
+    </group>
+  );
+}
+
+const DEPTH = 0.05;
+
+/** 壁に掛ける額。金属の枠・台紙・壁に落ちる影・上からの明かり */
+export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; accent: string; night: boolean }) {
+  const tex = useTex(src);
+  const a = clamp(aspectOf(tex), 0.5, 1.6);
+  // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・位置に見せる）
+  const fit = prizeArtFit(src, aspectOf(tex));
+  const h = slot.h * fit.scale;
+  const w = h * a;
+  const down = slot.h * fit.center;
+  const frame = useDisposable(
+    useMemo(() => {
+      const s = roundedRectShape(w + 0.13, h + 0.13, 0.035);
+      s.holes.push(roundedRectShape(w + 0.02, h + 0.02, 0.01));
+      return new THREE.ExtrudeGeometry(s, { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 2, curveSegments: 3 });
+    }, [w, h]),
+  );
+  const metal = useDisposable(useMemo(() => roomGold(), []));
+  return (
+    <group position={slot.pos} rotation={slot.face === 'left' ? [0, Math.PI / 2, 0] : [0, 0, 0]}>
+      <mesh position={[0.05, -0.09, 0.004]}>
+        <planeGeometry args={[(w + 0.1) * 1.75, (h + 0.1) * 1.6]} />
+        <meshBasicMaterial map={radialTex()} color="#000000" transparent opacity={night ? 0.7 : 0.4} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, h * 0.4, 0.006]}>
+        <planeGeometry args={[w * 2.2, h * 1.7]} />
+        <meshBasicMaterial map={radialTex()} color="#FFE2B0" transparent opacity={night ? 0.34 : 0.3} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh geometry={frame} material={metal} position={[0, 0, 0.012]} />
+      <mesh position={[0, 0, 0.02]}>
+        <planeGeometry args={[w + 0.04, h + 0.04]} />
+        <meshBasicMaterial color={night ? tone(accent, -0.72) : tone(accent, 0.86)} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, -down, 0.035]} renderOrder={ART_ORDER}>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={tex} transparent alphaTest={0.08} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}

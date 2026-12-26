@@ -9,10 +9,15 @@ import { useEffect } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { GiftModal } from '@/components/gift-modal';
+import { AppLock } from '@/components/app-lock';
+import { LoginBonusOverlay } from '@/components/login-bonus';
+import { PlusSync } from '@/lib/iap';
+import { PLUS_ON_SALE } from '@/lib/plus';
+import { DIA_SHOP_ON_SALE, DiaSync } from '@/lib/gacha/shop';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+import { trailTap, useTrail } from '@/lib/trail';
 
 import { takeLastCrash } from '../../modules/subject-cutout';
 
@@ -41,10 +46,21 @@ function useLastCrashReport() {
   }, []);
 }
 
+// 保存データを読めなかったことを知らせる（何も言わずに空の画面にしない）
+function useLoadProblemNotice() {
+  const { loadProblem } = useStore();
+  useEffect(() => {
+    if (loadProblem === 'read') Alert.alert('データを読み込めませんでした', 'アプリを再起動してください。');
+    if (loadProblem === 'corrupt') Alert.alert('データが壊れていて読み込めませんでした', '初めから始めます。元のデータは端末に残してあります。');
+  }, [loadProblem]);
+}
+
 function Root() {
   const { ready } = useStore();
+  useTrail();
   useNotificationRouting();
   useLastCrashReport();
+  useLoadProblemNotice();
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
@@ -67,27 +83,43 @@ function Root() {
         <Stack.Screen name="anniversary/edit" options={{ title: '記念日', presentation: 'modal' }} />
         <Stack.Screen name="create" options={{ title: '画像を作る' }} />
         <Stack.Screen name="import" options={{ title: '引っ越し', presentation: 'modal' }} />
-        <Stack.Screen name="items" options={{ title: 'アイテム' }} />
+        <Stack.Screen name="items" options={{ title: 'ログインボーナスとアイテム' }} />
         <Stack.Screen name="log/edit" options={{ title: '推し活を記録', presentation: 'modal' }} />
-        <Stack.Screen name="oshi/decorate" options={{ title: '飾り付け', presentation: 'modal' }} />
         <Stack.Screen name="oshi/cutout" options={{ title: '切り抜き', presentation: 'modal' }} />
         <Stack.Screen name="goods/index" options={{ title: 'グッズコレクション' }} />
+        <Stack.Screen name="goods/itabag" options={{ title: "痛バ配置" }} />
+        <Stack.Screen name="goods/trade" options={{ title: "求・譲画像" }} />
+        <Stack.Screen name="kisekae" options={{ title: 'きせかえ' }} />
+        <Stack.Screen name="about" options={{ title: '' }} />
+        <Stack.Screen name="plus" options={{ title: "推し日和 Plus", presentation: "modal" }} />
+        <Stack.Screen name="live/index" options={{ title: "ライブ・遠征" }} />
+        <Stack.Screen name="live/[id]" options={{ title: "公演" }} />
+        <Stack.Screen name="live/edit" options={{ title: "公演", presentation: "modal" }} />
         <Stack.Screen name="goods/edit" options={{ title: 'グッズを追加', presentation: 'modal' }} />
         <Stack.Screen name="todo/edit" options={{ title: 'イベント追加', presentation: 'modal' }} />
         <Stack.Screen name="story/edit" options={{ title: 'ストーリーを書く', presentation: 'modal' }} />
         <Stack.Screen name="story/[oshiId]" options={{ title: 'ストーリー' }} />
         <Stack.Screen name="oshi/song" options={{ title: "テーマソング", presentation: "modal" }} />
         <Stack.Screen name="oshi/links" options={{ title: 'SNS・公式サイト', presentation: 'modal' }} />
+        <Stack.Screen name="gacha/index" options={{ headerShown: false, title: '推しカードガチャ' }} />
+        <Stack.Screen name="gacha/altar" options={{ title: 'マイ祭壇', headerTintColor: '#BFE3FF' }} />
+        {/* 眺める: 見出しなし・ふわっと切り替え。画面のはしからのスワイプでも戻れる */}
+        <Stack.Screen name="view" options={{ headerShown: false, title: '眺める', animation: 'fade', fullScreenGestureEnabled: false, autoHideHomeIndicator: true, contentStyle: { backgroundColor: '#07040C' } }} />
+        <Stack.Screen name="gacha/exchange" options={{ title: '交換所', headerTintColor: '#BFE3FF' }} />
       </Stack>
       <FirstRunTutorial />
-      <GiftModal />
+      <LoginBonusOverlay />
+      <AppLock />
+      {/* 課金の受け取りは保存データの読み込みが終わってから（読み込みで付与が上書きされて消えるのを防ぐ） */}
+      {PLUS_ON_SALE && ready ? <PlusSync /> : null}
+      {DIA_SHOP_ON_SALE && ready ? <DiaSync /> : null}
     </>
   );
 }
 
 export default function Layout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={trailTap}>
       <StoreProvider>
         <Root />
       </StoreProvider>

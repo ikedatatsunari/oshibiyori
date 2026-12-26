@@ -9,15 +9,21 @@ import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import type { Decor, Oshi } from '@/lib/types';
 
+import { DecoTile } from './gacha/deco-art';
+import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile, BackgroundArt, EffectArt } from './decor-art';
+
 type G = [string, string, ...string[]];
 const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[0] ?? '#FFFFFF']);
 
 /** 3Dアイテム画像 */
-export function ItemImg({ name, size, style }: { name?: string; size: number; style?: StyleProp<ViewStyle> }) {
+export function ItemImg({ name, size, style, tint }: { name?: string; size: number; style?: StyleProp<ViewStyle>; tint?: string }) {
   const src = name ? (ITEM_IMAGES[name as ItemImageName] ?? CHARA_IMAGES[name as CharaImageName]) : undefined;
   if (!src) return null;
-  return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" />;
+  return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" tintColor={tint} />;
 }
+
+/** 未獲得アイテムのシルエット色 */
+export const SILHOUETTE = '#1B1530';
 
 /** メタリックな色の並びを作る（明→暗→明で立体感） */
 function metal(colors: string[]): G {
@@ -33,11 +39,14 @@ export function FramedPhoto({
   size,
   frameId,
   round = true,
+  photo,
 }: {
   oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>;
   size: number;
   frameId?: string;
   round?: boolean;
+  /** 写真の描き方を差しかえる（画像を作るで、位置と大きさを調整した写真を入れる）。渡すのは窓の大きさ */
+  photo?: (size: number) => ReactNode;
 }) {
   const frame = itemById(frameId) ?? itemById('frame-simple')!;
   const pad = Math.max(5, size * 0.07);
@@ -54,14 +63,17 @@ export function FramedPhoto({
   ];
   return (
     <View
-      style={{ width: size, height: size, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
+      // 影は丸い形のとおりに落とす（角丸と不透明な下地があると、iOSは形どおりの影の輪郭を使う。下地は額縁の金属に隠れる）
+      style={{ width: size, height: size, borderRadius: radius, backgroundColor: (frame.colors ?? [])[1]?.slice(0, 7) ?? '#D9D2DE', shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.04 } }}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`${oshi.name}の写真`}>
       <LinearGradient colors={metal(frame.colors ?? ['#FFFFFF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: radius, padding: pad }}>
         {/* 内側の溝 */}
         <View style={{ flex: 1, borderRadius: radius - pad, padding: Math.max(1.5, size * 0.012), backgroundColor: '#0000002E' }}>
-          {oshi.photoUri ? (
+          {photo ? (
+            <View style={{ flex: 1, borderRadius: radius - pad, overflow: 'hidden' }}>{photo(inner - Math.max(1.5, size * 0.012) * 2)}</View>
+          ) : oshi.photoUri ? (
             <Image source={{ uri: oshi.photoUri }} style={{ flex: 1, borderRadius: radius - pad }} contentFit="cover" />
           ) : (
             <LinearGradient colors={fc} style={{ flex: 1, borderRadius: radius - pad, alignItems: 'center', justifyContent: 'center' }}>
@@ -69,13 +81,10 @@ export function FramedPhoto({
             </LinearGradient>
           )}
         </View>
-        {/* ツヤ */}
-        <LinearGradient
+        {/* 額縁のふちの細い光（写真には膜をかけず、元の色のまま見せる） */}
+        <View
           pointerEvents="none"
-          colors={['#FFFFFFAA', '#FFFFFF00']}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.5, y: 0.55 }}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius, borderWidth: Math.max(1, size * 0.014), borderTopColor: '#FFFFFFCC', borderLeftColor: '#FFFFFF88', borderRightColor: '#FFFFFF22', borderBottomColor: '#00000022' }}
         />
       </LinearGradient>
       {orn.map((o, i) => (
@@ -86,7 +95,7 @@ export function FramedPhoto({
 }
 
 /** 旧API: フレーム＋スタンプ（テンプレート用） */
-export function DecoratedPhoto({ oshi, size, decor, round = true }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean }) {
+export function DecoratedPhoto({ oshi, size, decor, round = true, photo }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean; photo?: (size: number) => ReactNode }) {
   const stickers = stickerImages(decor).slice(0, 3);
   const pos: ViewStyle[] = [
     { top: -size * 0.12, right: -size * 0.08 },
@@ -95,7 +104,7 @@ export function DecoratedPhoto({ oshi, size, decor, round = true }: { oshi: Pick
   ];
   return (
     <View style={{ width: size, height: size }}>
-      <FramedPhoto oshi={oshi} size={size} frameId={decor?.frame} round={round} />
+      <FramedPhoto oshi={oshi} size={size} frameId={decor?.frame} round={round} photo={photo} />
       {stickers.map((n, i) => (
         <ItemImg key={`${n}${i}`} name={n} size={size * 0.32} style={[{ position: 'absolute' }, pos[i]]} />
       ))}
@@ -114,12 +123,22 @@ export function DecorBackdrop({ colors, decor, style, children }: { colors: stri
   const bg = itemById(decor?.background);
   const fx = itemById(decor?.effect);
   const c = bg?.colors ? gradientColors(bg.colors) : gradientColors(colors);
+  // 絵のある背景・エフェクトはその絵で、ないものは3D画像を散らす
+  const bgArt = !!bg && hasArt(bg.id, ART_BACKGROUNDS);
+  const fxArt = !!fx && hasArt(fx.id, ART_EFFECTS);
+  const icons = [...(bgArt ? [] : (bg?.orn ?? [])), ...(fxArt ? [] : (fx?.orn ?? []))];
   return (
     <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ overflow: 'hidden' }, style]}>
-      <Scatter icons={[...(bg?.orn ?? []), ...(fx?.orn ?? [])]} />
+      {bgArt ? <BackgroundArt id={bg.id} colors={colors} /> : null}
+      <Scatter icons={icons} />
+      {fxArt ? <EffectArt id={fx.id} colors={colors} /> : null}
       {children}
     </LinearGradient>
   );
+}
+
+function hasArt(id: string, list: readonly string[]) {
+  return list.includes(id);
 }
 
 const SPOTS = [
@@ -149,10 +168,38 @@ export function Scatter({ icons, size = 22 }: { icons: string[]; size?: number }
 }
 
 /** どの種類のアイテムでも見た目を出す */
-export function ItemIcon({ item, size }: { item: Item; size: number }) {
+export function ItemIcon({ item, size, silhouette }: { item: Item; size: number; silhouette?: boolean }) {
+  if (silhouette) {
+    // 形だけ見せる（何がもらえるか気になるように）
+    if (item.type === 'frame') {
+      return (
+        <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size, borderWidth: size * 0.09, borderColor: SILHOUETTE }}>
+          {(item.orn ?? []).slice(0, 2).map((o, i) => (
+            <ItemImg key={i} name={o} size={size * 0.26} tint={SILHOUETTE} style={{ position: 'absolute', ...(i ? { bottom: -size * 0.06, left: -size * 0.06 } : { top: -size * 0.08, right: -size * 0.04 }) }} />
+          ))}
+        </View>
+      );
+    }
+    if (item.type === 'font') return <Text allowFontScaling={false} style={{ fontSize: size * 0.62, fontWeight: '900', color: SILHOUETTE }}>あ</Text>;
+    if (item.type === 'background' || item.type === 'room' || item.type === 'template') {
+      return (
+        <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, backgroundColor: SILHOUETTE, alignItems: 'center', justifyContent: 'center' }}>
+          <ItemImg name={item.orn?.[0]} size={size * 0.5} tint="#3A3155" />
+        </View>
+      );
+    }
+    return <ItemImg name={itemImage(item)} size={size} tint={SILHOUETTE} />;
+  }
   if (item.type === 'frame') {
     return <FramedPhoto oshi={{ name: '', colors: ['#FFE3EF', '#FFFFFF'] }} size={size * 0.9} frameId={item.id} />;
   }
+  if (item.type === 'background' && hasArt(item.id, ART_BACKGROUNDS)) {
+    return <ArtTile id={item.id} kind="background" size={size * 0.9} colors={item.colors} />;
+  }
+  if (item.type === 'effect' && hasArt(item.id, ART_EFFECTS)) {
+    return <ArtTile id={item.id} kind="effect" size={size * 0.9} />;
+  }
+  if (item.type === 'template' || item.type === 'font') return <DecoTile item={item} size={size} />;
   if (item.type === 'background' || item.type === 'room') {
     return (
       <LinearGradient colors={g(item.colors ?? ['#FFE3EF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#0000000F' }}>
@@ -164,41 +211,86 @@ export function ItemIcon({ item, size }: { item: Item; size: number }) {
 }
 
 /** レア度つきのカード（コレクション・受け取り演出用） */
-export function RarityCard({ item, size, owned = true }: { item: Item; size: number; owned?: boolean }) {
+export function RarityCard({ item, size, owned = true, locked }: { item: Item; size: number; owned?: boolean; locked?: string }) {
   const r = RARITY[item.rarity];
+  if (!owned) {
+    // 未獲得: 暗いカードにシルエット＋レア度だけ光らせる
+    return (
+      <View style={{ width: size, alignItems: 'center' }}>
+        <LinearGradient
+          colors={['#4A3F6B', '#241D3B', '#120E22']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, padding: 3, borderWidth: 1.5, borderColor: item.rarity === 'R' ? '#5B5378' : r.glow, shadowColor: r.glow, shadowOpacity: item.rarity === 'R' ? 0 : 0.5, shadowRadius: 8 }}>
+          <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: '#8B80B533', alignItems: 'center', justifyContent: 'center' }}>
+            <ItemIcon item={item} size={size * 0.66} silhouette />
+            <Text style={{ position: 'absolute', fontSize: size * 0.3, fontWeight: '900', color: '#FFFFFF2E' }}>？</Text>
+          </View>
+          <View style={{ position: 'absolute', top: 4, left: 6, backgroundColor: r.glow, borderRadius: 6, paddingHorizontal: 5 }}>
+            <Text style={{ color: '#fff', fontSize: Math.max(9, size * 0.12), fontWeight: '900' }}>{r.label}</Text>
+          </View>
+          {locked ? (
+            <View style={{ position: 'absolute', bottom: 5, alignSelf: 'center', backgroundColor: '#000000AA', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: Math.max(9, size * 0.11), fontWeight: '800' }}>{locked}</Text>
+            </View>
+          ) : null}
+        </LinearGradient>
+      </View>
+    );
+  }
+  const look = CARD_LOOK[item.rarity];
   return (
     <View style={{ width: size, alignItems: 'center', gap: 4 }}>
-      <LinearGradient
-        colors={owned ? g(r.colors) : ['#E5E7EB', '#D1D5DB']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          width: size,
-          height: size * 1.15,
-          borderRadius: size * 0.16,
-          padding: 3,
-          shadowColor: owned ? r.glow : '#000',
-          shadowOpacity: owned ? 0.45 : 0.1,
-          shadowRadius: owned && item.rarity !== 'N' ? 10 : 4,
-          shadowOffset: { width: 0, height: 3 },
-        }}>
-        <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: owned ? '#FFFFFFE6' : '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
-          {owned ? <ItemIcon item={item} size={size * 0.72} /> : <Text style={{ fontSize: size * 0.34, opacity: 0.35 }}>？</Text>}
-          <LinearGradient
-            pointerEvents="none"
-            colors={['#FFFFFF99', '#FFFFFF00']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.6, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: size * 0.14 }}
-          />
-        </View>
-        <View style={{ position: 'absolute', top: 4, left: 6, backgroundColor: owned ? r.glow : '#9CA3AF', borderRadius: 6, paddingHorizontal: 5 }}>
-          <Text style={{ color: '#fff', fontSize: Math.max(9, size * 0.12), fontWeight: '900' }}>{r.label}</Text>
-        </View>
-      </LinearGradient>
+      <View style={{ width: size, height: size * 1.15, borderRadius: size * 0.16, shadowColor: r.glow, shadowOpacity: item.rarity === 'R' ? 0.18 : 0.5, shadowRadius: item.rarity === 'R' ? 4 : 10, shadowOffset: { width: 0, height: 3 } }}>
+        {/* 金属のふち（明→暗→明で立体に） */}
+        <LinearGradient colors={look.rim} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: size * 0.16, padding: Math.max(2.5, size * 0.035) }}>
+          <View style={{ flex: 1, borderRadius: size * 0.13, overflow: 'hidden', borderWidth: 1, borderColor: '#FFFFFFCC', alignItems: 'center', justifyContent: 'center' }}>
+            <LinearGradient colors={look.face} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            <ItemIcon item={item} size={size * 0.72} />
+            {/* ツヤ */}
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FFFFFF99', '#FFFFFF00']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.6, y: 0.5 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          </View>
+        </LinearGradient>
+        {/* SR以上は角で星が光る */}
+        {look.stars.map((p, k) => (
+          <Text key={k} allowFontScaling={false} style={{ position: 'absolute', ...p, fontSize: size * (k ? 0.11 : 0.16), color: '#FFFFFF', textShadowColor: r.glow, textShadowRadius: 4 }}>
+            ✦
+          </Text>
+        ))}
+        {/* レア度の札 */}
+        <LinearGradient
+          colors={look.tag}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ position: 'absolute', top: size * 0.05, left: size * 0.06, borderRadius: 6, paddingHorizontal: 5, borderWidth: 1, borderColor: '#FFFFFFB0' }}>
+          <Text style={{ color: '#FFFFFF', fontSize: Math.max(9, size * 0.12), fontWeight: '900', fontStyle: 'italic', textShadowColor: '#00000033', textShadowRadius: 2 }}>{r.label}</Text>
+        </LinearGradient>
+      </View>
     </View>
   );
 }
+
+/** レア度ごとのカードの見た目（ふち・面・札・星） */
+const CARD_LOOK: Record<Item['rarity'], { rim: G; face: G; tag: G; stars: ViewStyle[] }> = {
+  R: { rim: ['#DBEAFE', '#60A5FA', '#2563EB', '#93C5FD', '#EFF6FF'], face: ['#FFFFFF', '#EAF3FF'], tag: ['#93C5FD', '#2563EB'], stars: [] },
+  SR: { rim: ['#FAE8FF', '#C084FC', '#7E22CE', '#E9D5FF', '#FDF4FF'], face: ['#FFFFFF', '#F7EDFF'], tag: ['#D8B4FE', '#7E22CE'], stars: [{ top: -6, right: -2 }] },
+  SSR: { rim: ['#FFF6C9', '#F2C75C', '#B8841F', '#FFE9A3', '#D9A23A'], face: ['#FFFFFF', '#FFF6DF'], tag: ['#F2C75C', '#B8841F'], stars: [{ top: -6, right: -2 }] },
+  UR: {
+    rim: ['#FDE68A', '#F472B6', '#818CF8', '#5EEAD4', '#FDE68A', '#F472B6'],
+    face: ['#FFF7E0', '#FFEAF4', '#ECEBFF', '#E6FFF9'],
+    tag: ['#FDE68A', '#F59E0B', '#F472B6'],
+    stars: [
+      { top: -7, right: -3 },
+      { bottom: -3, left: -2 },
+    ],
+  },
+};
 
 const OUTLINE_DIRS = [
   [1, 0],
