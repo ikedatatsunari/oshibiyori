@@ -5,16 +5,18 @@ import { useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { joinTrail, trailLine } from './trail-lines';
+import { addTrail, isStageScreen, joinTrail, START, TAP, trailLine } from './trail-lines';
 
 const KEY = 'trail-v1';
-/** 起動してからこの間だけ、タップと処理の止まりも記録する */
+/** タップと処理の止まりは、起動してからこの間と、3Dのある画面にいる間だけ記録する */
 const WATCH_MS = 3 * 60 * 1000;
 const TICK_MS = 500;
 const STALL_MS = 1500;
 const started = Date.now();
+let onStage = false;
+const watching = () => onStage || Date.now() - started <= WATCH_MS;
 
-let lines: string[] = [trailLine(new Date(), '── 起動')];
+let lines: string[] = [trailLine(new Date(), START)];
 let loaded = false;
 const save = () => {
   if (loaded) AsyncStorage.setItem(KEY, lines.join('\n')).catch(() => {});
@@ -28,7 +30,7 @@ AsyncStorage.getItem(KEY)
   });
 
 export function trail(what: string) {
-  lines = joinTrail(null, [...lines, trailLine(new Date(), what)]);
+  lines = addTrail(lines, trailLine(new Date(), what));
   save();
 }
 
@@ -38,31 +40,18 @@ let lastTap = 0;
 /** 画面に触れたことが届いているか（場所は記録しない）。続けて触れたときは2秒に1回だけ残す */
 export function trailTap() {
   const now = Date.now();
-  if (now - started > WATCH_MS || now - lastTap < 2000) return;
+  if (!watching() || now - lastTap < 2000) return;
   lastTap = now;
-  trail('タップ');
-}
-
-/** when の間、処理が止まっていた時間を記録する（3Dを使う画面用。起動してからの時間に関係なく見張る） */
-export function useStallWatch(when: boolean, label: string) {
-  useEffect(() => {
-    if (!when) return;
-    let last = Date.now();
-    const timer = setInterval(() => {
-      const now = Date.now();
-      const late = now - last - TICK_MS;
-      last = now;
-      if (late > STALL_MS && AppState.currentState === 'active') trail(`${label} 処理が${(late / 1000).toFixed(1)}秒止まった`);
-    }, TICK_MS);
-    return () => clearInterval(timer);
-  }, [when, label]);
+  trail(TAP);
 }
 
 /** 画面の移動・アプリの出入り・処理の止まりを記録する。ルートに1つだけ置く */
 export function useTrail() {
   const screen = useSegments().join('/');
+  const stage = isStageScreen(screen);
   useEffect(() => trail(`画面 ${screen || '(tabs)'}`), [screen]);
   useEffect(() => {
+    onStage = stage;
     let last = Date.now();
     const sub = AppState.addEventListener('change', (s) => {
       last = Date.now();
@@ -73,11 +62,11 @@ export function useTrail() {
       const late = now - last - TICK_MS;
       last = now;
       if (late > STALL_MS && AppState.currentState === 'active') trail(`処理が${(late / 1000).toFixed(1)}秒止まった`);
-      if (now - started > WATCH_MS) clearInterval(timer);
+      if (!watching()) clearInterval(timer);
     }, TICK_MS);
     return () => {
       sub.remove();
       clearInterval(timer);
     };
-  }, []);
+  }, [stage]);
 }

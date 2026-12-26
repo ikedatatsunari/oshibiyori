@@ -20,7 +20,7 @@ import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
 import { markBroken, markOk, markProbing, markReady, readGlError, readGlState, saveGlError } from '@/lib/gl-guard';
 import { useStore } from '@/lib/store';
-import { trail, useStallWatch } from '@/lib/trail';
+import { trail } from '@/lib/trail';
 import { useHideTabBar } from '@/lib/tab-bar';
 import { T } from '@/lib/theme';
 import type { HomeState, Room3D } from '@/lib/types';
@@ -102,7 +102,6 @@ export default function MyHome() {
   const w = width - 32;
   const ready = gl === 'ready';
   const deco = ready && editing;
-  useStallWatch(deco && focused, '模様替え');
   // 模様替えの間は下のタブを隠して、部屋と飾る物を広く見せる
   useHideTabBar(deco && focused);
 

@@ -12,6 +12,7 @@ import { useReduceMotion } from '@/components/decor-art';
 import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 import { trail } from '@/lib/trail';
+import { beatText } from '@/lib/trail-lines';
 
 import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
 
@@ -689,16 +690,40 @@ export function FixedGL({ base, scale, children }: { base: { w: number; h: numbe
   return <View style={{ width: gl.w, height: gl.h, transformOrigin: 'top left', transform: [{ scale: k }] }}>{children}</View>;
 }
 
-/** 3Dができた時と、最初のコマを描いた時を「動作の記録」に残す（固まったとき、どこまで進んだかを調べるため） */
-export function FirstFrame({ label, onFrame }: { label: string; onFrame?: () => void }) {
-  const n = useRef(0);
+const BEAT_MS = 10_000;
+/**
+ * 3Dの様子を「動作の記録」に残す：できた時・最初のコマを描いた時・見ている間は10秒ごとのコマ数と、コマの間がいちばん空いた時間。
+ * 固まったとき、行が止まれば処理ごと、0コマなら絵だけ、間が長ければ描く重さ、と見分けるため。
+ */
+export function FrameLog({ label, active, onFrame }: { label: string; active: boolean; onFrame?: () => void }) {
+  const drawn = useRef(0);
+  const beat = useRef({ frames: 0, last: 0, longest: 0 });
   useEffect(() => {
     trail(`3D ${label} できた`);
     return () => trail(`3D ${label} 片付けた`);
   }, [label]);
+  useEffect(() => {
+    if (!active) return;
+    let from = Date.now();
+    const b = beat.current;
+    const reset = () => Object.assign(b, { frames: 0, last: from, longest: 0 });
+    reset();
+    const timer = setInterval(() => {
+      const now = Date.now();
+      trail(beatText(label, now - from, b.frames, Math.max(b.longest, now - b.last)));
+      from = now;
+      reset();
+    }, BEAT_MS);
+    return () => clearInterval(timer);
+  }, [label, active]);
   useFrame(() => {
+    const now = Date.now();
+    const b = beat.current;
+    b.frames++;
+    b.longest = Math.max(b.longest, now - b.last);
+    b.last = now;
     // 2回目に呼ばれた時点で、1コマ目は描き終わっている
-    if (++n.current !== 2) return;
+    if (++drawn.current !== 2) return;
     trail(`3D ${label} 描けた`);
     onFrame?.();
   });
@@ -833,7 +858,7 @@ export function Stage({
               setTimeout(() => onReady?.(), 3000);
             }}>
             <color attach="background" args={[bg]} />
-            <FirstFrame label={label} />
+            <FrameLog label={label} active={visible} />
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
             <Clock lastRef={last} touchedRef={touched} />

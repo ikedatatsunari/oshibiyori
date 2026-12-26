@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { cameraPos, clampLook, doubleTapLook, follow, renderScale, stopLook, SWAY, tourLook, wideLook, zoomLook, type Look, type Size, type ViewScene } from '@/lib/view-mode';
 
 import { Canvas, GL_PROPS, useFrame } from './gl';
-import { FirstFrame, FixedGL, FrameDriver, GLBoundary, QualityWatch, RainbowFlow, useGlQuality, useVisible } from './kit';
+import { FixedGL, FrameDriver, FrameLog, GLBoundary, QualityWatch, RainbowFlow, useGlQuality, useVisible } from './kit';
 
 /** 眺める画面（app/view.tsx）から渡すもの */
 export type ViewSession = {
@@ -194,7 +194,7 @@ export function ViewStage({ session, scene, bg, exposure = 1.05, children }: { s
                 gl.toneMappingExposure = exposure;
               }}>
               <color attach="background" args={[bg]} />
-              <FirstFrame label="眺める" onFrame={onFrame} />
+              <FrameLog label="眺める" active={visible} onFrame={onFrame} />
               {/* 長く触っていなければコマを減らして、熱と電池を抑える */}
               <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={resting ? 12 : q === 'high' ? 30 : 24} />
               <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={resting} still={still} />

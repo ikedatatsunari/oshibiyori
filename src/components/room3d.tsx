@@ -23,7 +23,7 @@ import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 import type { ViewScene, ViewStop } from "@/lib/view-mode";
 
 import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
-import { clamp, Env, FirstFrame, FixedGL, FrameDriver, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
+import { clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
 import { ViewStage, type ViewSession } from "./gacha3d/viewer";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
@@ -414,7 +414,7 @@ export function Room3DView({
             }}
           >
             <color attach="background" args={[look.bg]} />
-            <FirstFrame label="部屋" />
+            <FrameLog label="部屋" active={visible} />
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} />
             <QualityWatch touchAtRef={touchAt} />

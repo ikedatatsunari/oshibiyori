@@ -27,7 +27,7 @@ import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha
 import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { prizesOf } from '@/lib/room-decor';
 import { useStore } from '@/lib/store';
-import { trail, useStallWatch } from '@/lib/trail';
+import { trail } from '@/lib/trail';
 import { T } from '@/lib/theme';
 
 const ROWS = ['上の段', '中の段', '下の段'];
@@ -87,7 +87,6 @@ export default function AltarScreen() {
   const oshi3D = oshi && faceKey && noPhotoFace?.key === faceKey ? { ...oshi, photoUri: noPhotoFace.uri } : oshi;
 
   const deco = editing && tab === 'altar';
-  useStallWatch(deco, '飾りつけ');
   const write = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
   const setAltar = (next: (string | null)[]) => {
     setPast((p) => [...p.slice(-19), altar]);

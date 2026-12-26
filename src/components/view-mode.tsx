@@ -9,7 +9,7 @@ import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { playSong } from '@/lib/song-player';
-import { trail, useStallWatch } from '@/lib/trail';
+import { trail } from '@/lib/trail';
 import type { ThemeSong } from '@/lib/types';
 import { awakeKeeper, clampFlat, zoomFlat, type Flat, type Size } from '@/lib/view-mode';
 
@@ -82,7 +82,6 @@ export function ViewScreen() {
       restMs: REST_MS,
     }),
   );
-  useStallWatch(true, '眺める');
 
   useEffect(() => {
     if (!t) leave();
