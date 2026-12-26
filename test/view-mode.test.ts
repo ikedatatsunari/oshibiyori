@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clampFlat, clampLook, doubleTapLook, project, renderScale, stopLook, SWAY, TOUR, tourLook, wideLook, zoomFlat, zoomLook, type Vec3, type ViewScene } from '../src/lib/view-mode.ts';
+import { awakeKeeper, clampFlat, clampLook, doubleTapLook, project, renderScale, stopLook, SWAY, TOUR, tourLook, wideLook, zoomFlat, zoomLook, type Vec3, type ViewScene } from '../src/lib/view-mode.ts';
 
 const scene: ViewScene = {
   fov: 40,
@@ -98,4 +98,37 @@ test('眺める（平面）: 拡大した分だけ動かせて、画面の外へ
   const f = zoomFlat({ scale: 1, x: 0, y: 0 }, 9, { x: 393, y: 426 }, { x: 393, y: 426 }, content, size);
   assert.equal(f.scale, 4);
   close(f.x, -(393 * 3) / 2);
+});
+
+test('眺める: 画面を消さない設定は、離れたら必ず外れ、離れたあとに付くこともない', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let on = false;
+  let rests = 0;
+  const k = awakeKeeper({ on: () => (on = true), off: () => (on = false), onRest: () => rests++, restMs: 1000 });
+  // 入る前に離れ、あとから幕の終わりや指の動きが届いた
+  k.close();
+  k.touch();
+  assert.equal(on, false);
+  // 眺めている途中で離れた
+  k.open();
+  assert.equal(on, true);
+  k.close();
+  assert.equal(on, false);
+  k.touch();
+  t.mock.timers.tick(5000);
+  assert.equal(on, false);
+  assert.equal(rests, 0);
+  // 触らないと外れ、触るとまた付き、触っている間は続く
+  k.open();
+  t.mock.timers.tick(900);
+  k.touch();
+  t.mock.timers.tick(900);
+  assert.equal(on, true);
+  t.mock.timers.tick(100);
+  assert.equal(on, false);
+  assert.equal(rests, 1);
+  k.touch();
+  assert.equal(on, true);
+  k.close();
+  assert.equal(on, false);
 });

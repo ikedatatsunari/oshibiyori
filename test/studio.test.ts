@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { CATALOG_ITEMS, GACHA_ITEMS, isShared, seriesById, seriesPool, SHARED_SERIES } from '../src/lib/gacha/catalog.ts';
 import { activeBanners, exchangeable, exchangeItem, newGachaState, oddsTable, ownedFor, pull, restoreGacha, SHARD_COST, SHARD_GAIN } from '../src/lib/gacha/engine.ts';
 import { ITEMS, ownedItemIds } from '../src/lib/items.ts';
-import { exportScale, fitText, FONTS, monthGrid, movePhoto, ownedFirst, PHOTO_VIEW, TEMPLATES, unlocked, verticalChars } from '../src/lib/studio.ts';
+import { exportOwned, exportScale, fitText, FONTS, monthGrid, movePhoto, ownedFirst, PHOTO_VIEW, TEMPLATES, trialIds, unlocked, verticalChars } from '../src/lib/studio.ts';
 
 const studio = seriesPool(seriesById('studio')!);
 
@@ -109,4 +109,39 @@ test('series text matches the number of prizes, and every bundled image exists',
   const src = readFileSync(new URL('../src/components/studio/art.tsx', import.meta.url), 'utf8');
   for (const m of src.matchAll(/require\('\.\.\/\.\.\/\.\.\/(assets\/studio\/[^']+)'\)/g)) assert.ok(readFileSync(new URL(`../${m[1]}`, import.meta.url)).length > 0, m[1]);
   for (const i of ITEMS.filter((x) => x.series === 'studio' && (x.type === 'background' || x.type === 'effect'))) assert.ok(src.includes(`'${i.id}'`), i.id);
+});
+
+test('exporting: an item still on trial is never turned into an image', async () => {
+  assert.deepEqual(trialIds(['tpl-scrap', undefined, 'bg-lace', 'fx-petal'], new Set(['fx-petal'])), ['tpl-scrap', 'bg-lace']);
+  let trying: string[] = [];
+  let log: string[] = [];
+  const run = (prepare = async () => true) => {
+    log = [];
+    return exportOwned({
+      trying: () => trying,
+      guide: () => log.push('guide'),
+      prepare: async () => {
+        log.push('prepare');
+        return prepare();
+      },
+      shoot: async () => {
+        log.push('shoot');
+        return 'image';
+      },
+    });
+  };
+  assert.equal(await run(), 'image');
+  assert.deepEqual(log, ['prepare', 'shoot']);
+  // はじめからお試し中なら、許可も聞かずに案内だけ
+  trying = ['tpl-museum'];
+  assert.equal(await run(), null);
+  assert.deepEqual(log, ['guide']);
+  // 用意の間にお試しの物へ替えられたら、写さずに案内
+  trying = [];
+  assert.equal(await run(async () => { trying = ['bg-stained']; return true; }), null);
+  assert.deepEqual(log, ['prepare', 'guide']);
+  // 許可されなかったら写さない
+  trying = [];
+  assert.equal(await run(async () => false), null);
+  assert.deepEqual(log, ['prepare']);
 });

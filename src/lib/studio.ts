@@ -167,3 +167,25 @@ export function movePhoto(v: PhotoView, d: Partial<Record<'x' | 'y' | 'zoom', nu
   const lim = (n: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, n)) * 100) / 100;
   return { x: lim(v.x + (d.x ?? 0), -1, 1), y: lim(v.y + (d.y ?? 0), -1, 1), zoom: lim(v.zoom + (d.zoom ?? 0), 1, 3) };
 }
+
+/** 画像に使っている物のうち、まだ持っていない物（お試し中の物）の id */
+export function trialIds(used: (string | undefined)[], owned: ReadonlySet<string>): string[] {
+  return used.filter((id): id is string => !!id && !owned.has(id));
+}
+
+/**
+ * 画像を書き出す。お試し中の物があれば、何もせずに案内（guide）だけを出して null を返す。
+ * 書き出しの用意（prepare。写真の許可や、選択枠を外す待ち時間）の間にお試しの物へ替えられることもあるので、写す直前にもう一度確かめる。
+ * prepare が false を返したときも null（写さない）
+ */
+export async function exportOwned<T>(o: { trying: () => readonly unknown[]; guide: () => void; prepare: () => Promise<boolean>; shoot: () => Promise<T> }): Promise<T | null> {
+  const stop = () => {
+    if (!o.trying().length) return false;
+    o.guide();
+    return true;
+  };
+  if (stop()) return null;
+  if (!(await o.prepare())) return null;
+  if (stop()) return null;
+  return o.shoot();
+}

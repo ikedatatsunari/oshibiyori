@@ -2,7 +2,7 @@ import * as MediaLibrary from 'expo-media-library';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, PixelRatio, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
@@ -19,7 +19,7 @@ import { itemById, itemImage, ITEMS, ownedItemIds, RARITY, type Item, type Rarit
 import { deleteFileQuietly, storeHeroImage } from '@/lib/photos';
 import { askReviewAtGoodMoment } from '@/lib/review';
 import { useOshi, useStore } from '@/lib/store';
-import { exportScale, FONTS, movePhoto, ownedFirst, PHOTO_VIEW, templateDef, TEMPLATES, type PhotoView, type TemplateKind } from '@/lib/studio';
+import { exportOwned, exportScale, FONTS, movePhoto, ownedFirst, PHOTO_VIEW, templateDef, TEMPLATES, trialIds, type PhotoView, type TemplateKind } from '@/lib/studio';
 import { T } from '@/lib/theme';
 
 let stampSeq = 0;
@@ -84,6 +84,17 @@ export default function Create() {
   // 中身が同じなら同じ物を渡す（見本28枚を、文字を動かすたびに描き直さない）
   const shown = useMemo(() => oshi && { ...oshi, decor: { ...oshi.decor, frame: frameId || undefined, background: bgId || undefined, effect: fxId || undefined } }, [oshi, frameId, bgId, fxId]);
 
+  // まだ持っていない物は「お試し」で見られる。画像にするのは、当てるか交換してから
+  const def = templateDef(kind);
+  const trying = trialIds([def.item, FONTS.find((f) => f.id === font)?.item, frameId, bgId, fxId === 'none' ? undefined : fxId], owned)
+    .map((id) => itemById(id))
+    .filter((i): i is Item => !!i);
+  // 書き出しの途中で選び直されても分かるように、いま画面に出ている物を控えておく
+  const tryingNow = useRef(trying);
+  useLayoutEffect(() => {
+    tryingNow.current = trying;
+  });
+
   if (!oshi || !shown) {
     // 通知などから、もういない推しの画面を開いたとき
     if (!ready) return null;
@@ -102,14 +113,10 @@ export default function Create() {
   };
   const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
 
-  const def = templateDef(kind);
   const cur = texts.find((x) => x.id === sel);
   const anniversary = mine.find((a) => a.id === annId);
 
-  // まだ持っていない物は「お試し」で見られる。画像にするのは、当てるか交換してから
-  const trying = [def.item, FONTS.find((f) => f.id === font)?.item, frameId, bgId, fxId === 'none' ? undefined : fxId]
-    .map((id) => (id && !owned.has(id) ? itemById(id) : undefined))
-    .filter((i): i is Item => !!i);
+  const seeGacha = () => router.push({ pathname: '/gacha', params: { series: tryingNow.current[0]?.series ?? 'deco' } });
   const clearTrial = () => {
     if (def.item && !owned.has(def.item)) setKind('celebrate');
     if (trying.some((i) => i.type === 'font')) setFont('default');
@@ -133,19 +140,32 @@ export default function Create() {
   };
   const patch = (p: Partial<TextLayer>) => setTexts((l) => l.map((x) => (x.id === sel ? { ...x, ...p } : x)));
 
-  const capture = async () => {
-    // 選択枠や入力欄が写らないよう外してから書き出す
-    setSel(null);
-    setEditing(null);
-    setTexts((l) => l.filter((x) => x.img || x.text.trim()));
-    await new Promise((r) => setTimeout(r, 120));
-    return captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
-  };
+  /** 画像にする。お試し中の物があれば、何もせずガチャへ案内して null を返す。allow は書き出す前の許可の確認 */
+  const capture = (allow?: () => Promise<boolean>) =>
+    exportOwned({
+      trying: () => tryingNow.current,
+      guide: () =>
+        Alert.alert('お試し中の物があります', `${tryingNow.current.map((i) => i.name).join('、')}は、ガチャで当てるか、かけらで交換すると画像にできます。`, [
+          { text: 'とじる', style: 'cancel' },
+          { text: 'ガチャを見る', onPress: seeGacha },
+        ]),
+      prepare: async () => {
+        if (allow && !(await allow())) return false;
+        // 選択枠や入力欄が写らないよう外してから書き出す
+        setSel(null);
+        setEditing(null);
+        setTexts((l) => l.filter((x) => x.img || x.text.trim()));
+        await new Promise((r) => setTimeout(r, 120));
+        return true;
+      },
+      shoot: () => captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' }),
+    });
 
   const setAsHome = async () => {
     setBusy(true);
     try {
       const uri = await capture();
+      if (!uri) return;
       const saved = await storeHeroImage(oshi.id, uri);
       const prev = oshi.heroUri;
       update((d) => ({ ...d, homeOshiId: oshi.id, oshis: d.oshis.map((o) => (o.id === oshi.id ? { ...o, heroUri: saved } : o)) }));
@@ -164,13 +184,13 @@ export default function Create() {
   const save = async () => {
     setBusy(true);
     try {
-      // 写真への「追加のみ」の許可。ライブラリ全体の閲覧許可は求めない
-      const perm = await MediaLibrary.requestPermissionsAsync(true);
-      if (!perm.granted) {
-        Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');
-        return;
-      }
-      const uri = await capture();
+      const uri = await capture(async () => {
+        // 写真への「追加のみ」の許可。ライブラリ全体の閲覧許可は求めない
+        const perm = await MediaLibrary.requestPermissionsAsync(true);
+        if (!perm.granted) Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');
+        return perm.granted;
+      });
+      if (!uri) return;
       await MediaLibrary.Asset.create(uri);
       Alert.alert('保存しました', kind === 'wallpaper' || kind === 'ryusei-wall' ? '写真アプリから壁紙に設定できます。' : '写真アプリに保存しました。');
       askReviewAtGoodMoment(data.login?.total ?? 0);
@@ -185,6 +205,7 @@ export default function Create() {
     setBusy(true);
     try {
       const uri = await capture();
+      if (!uri) return;
       await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
       askReviewAtGoodMoment(data.login?.total ?? 0);
     } catch {
@@ -421,7 +442,7 @@ export default function Create() {
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="はずす" kind="secondary" onPress={clearTrial} style={{ flex: 1, paddingVertical: 12 }} />
-              <Button title="ガチャを見る" onPress={() => router.push({ pathname: '/gacha', params: { series: trying[0].series ?? 'deco' } })} style={{ flex: 1.4, paddingVertical: 12 }} />
+              <Button title="ガチャを見る" onPress={seeGacha} style={{ flex: 1.4, paddingVertical: 12 }} />
             </View>
           </>
         ) : (

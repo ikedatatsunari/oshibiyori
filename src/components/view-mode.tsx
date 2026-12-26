@@ -1,12 +1,13 @@
 // 全画面で「眺める」。入口のボタン、眺めている間の戻るボタンと案内、暗くしてから切り替える幕、平面の絵用の拡大。
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { clampFlat, zoomFlat, type Flat, type Size } from '@/lib/view-mode';
+import { awakeKeeper, clampFlat, zoomFlat, type Flat, type Size } from '@/lib/view-mode';
 
 import type { ViewSession } from './gacha3d/viewer';
 
@@ -28,7 +29,17 @@ export function useViewMode() {
   const [curtain] = useState(() => new Animated.Value(0));
   const reader = useRef(false);
   const busy = useRef(false);
-  const timers = useRef<{ hide?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({});
+  /** この画面が前に出ているか。離れたあとに幕の動きが終わっても、眺め始めない */
+  const here = useRef(false);
+  const timers = useRef<{ hide?: ReturnType<typeof setTimeout>; open?: ReturnType<typeof setTimeout> }>({});
+  const [awake] = useState(() =>
+    awakeKeeper({
+      on: () => void activateKeepAwakeAsync(AWAKE).catch(ignore),
+      off: () => void deactivateKeepAwake(AWAKE).catch(ignore),
+      onRest: () => setResting(true),
+      restMs: REST_MS,
+    }),
+  );
 
   const show = useCallback((v: boolean) => {
     clearTimeout(timers.current.hide);
@@ -37,27 +48,46 @@ export function useViewMode() {
     if (v && !reader.current) timers.current.hide = setTimeout(() => setControls(false), HIDE_MS);
   }, []);
   const touch = useCallback(() => {
-    clearTimeout(timers.current.rest);
     setResting(false);
-    activateKeepAwakeAsync(AWAKE).catch(ignore);
-    timers.current.rest = setTimeout(() => {
-      setResting(true);
-      deactivateKeepAwake(AWAKE).catch(ignore);
-    }, REST_MS);
-  }, []);
+    awake.touch();
+  }, [awake]);
+
+  // 画面を離れたとき・片付いたときは、幕の途中でも必ず終わりにする
+  useFocusEffect(
+    useCallback(() => {
+      const t = timers.current;
+      here.current = true;
+      return () => {
+        here.current = false;
+        clearTimeout(t.hide);
+        clearTimeout(t.open);
+        curtain.stopAnimation();
+        curtain.setValue(0);
+        busy.current = false;
+        awake.close();
+        setOn(false);
+      };
+    }, [awake, curtain]),
+  );
 
   // 幕を下ろしてから、画面の広さを変える
   const change = (next: boolean) => {
-    if (busy.current) return;
+    if (busy.current || !here.current) return;
     busy.current = true;
     Haptics.selectionAsync().catch(ignore);
-    Animated.timing(curtain, { toValue: 1, duration: 160, useNativeDriver: true }).start(() => {
+    Animated.timing(curtain, { toValue: 1, duration: 160, useNativeDriver: true }).start(({ finished }) => {
+      // 途中で離れると finished = false で呼ばれる。すぐ戻ってきていても、眺め始めない
+      if (!finished || !here.current) {
+        busy.current = false;
+        return;
+      }
       setOn(next);
       if (next) {
         show(true);
-        touch();
-      }
-      setTimeout(() => {
+        setResting(false);
+        awake.open();
+      } else awake.close();
+      timers.current.open = setTimeout(() => {
         busy.current = false;
         Animated.timing(curtain, { toValue: 0, duration: 520, useNativeDriver: true }).start();
       }, 180);
@@ -84,8 +114,6 @@ export function useViewMode() {
     return () => {
       sub.remove();
       clearTimeout(t.hide);
-      clearTimeout(t.rest);
-      deactivateKeepAwake(AWAKE).catch(ignore);
     };
   }, [on, show, touch]);
 

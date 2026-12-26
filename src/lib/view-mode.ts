@@ -163,3 +163,33 @@ export function zoomFlat(from: Flat, scale: number, a: { x: number; y: number },
   const [cx, cy] = [size.w / 2, size.h / 2];
   return clampFlat({ scale: s, x: b.x - cx - (a.x - cx - from.x) * k, y: b.y - cy - (a.y - cy - from.y) * k }, content, size);
 }
+
+/**
+ * 眺めている間だけ、画面が自動で消えないようにする。
+ * open してから close するまでの間しか on にしない。幕の途中で画面を離れ、あとから touch が届いても on にはならない。
+ */
+export function awakeKeeper(o: { on: () => void; off: () => void; /** 長く触っていないとき */ onRest: () => void; restMs: number }) {
+  let live = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const touch = () => {
+    if (!live) return;
+    clearTimeout(timer);
+    o.on();
+    timer = setTimeout(() => {
+      o.off();
+      o.onRest();
+    }, o.restMs);
+  };
+  return {
+    open() {
+      live = true;
+      touch();
+    },
+    touch,
+    close() {
+      clearTimeout(timer);
+      if (live) o.off();
+      live = false;
+    },
+  };
+}
