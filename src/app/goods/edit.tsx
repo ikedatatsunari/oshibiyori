@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 
 import { CutoutSticker } from '@/components/decor';
 import { Button, Card, Chip, Field, Label, s } from '@/components/ui';
-import { goodsLeft, removeGoods, saveGoods } from '@/lib/goods';
+import { goodsFullNote, goodsLeft, removeGoods, saveGoods } from '@/lib/goods';
 import { deleteFileQuietly, pickPhoto, storeGoodsImage, takePhoto } from '@/lib/photos';
 import { FREE_GOODS, PLUS_ON_SALE } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
@@ -31,16 +31,13 @@ function GoodsEditGate() {
 /** グッズの上限に達したときの案内（登録済みのグッズはそのまま。追加だけ止める） */
 function GoodsLimitNotice() {
   const { data } = useStore();
-  const count = data.goods?.length ?? 0;
-  // 上限を超えて登録済みの人は、下回るまで何個消せばよいかを伝える
-  const over = count - FREE_GOODS;
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { alignItems: 'stretch', paddingTop: 32, gap: 16 }]}>
       <View style={{ alignItems: 'center', gap: 10 }}>
         <Text style={{ fontSize: 56 }}>🛍️</Text>
-        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>無料版で登録できるグッズは{FREE_GOODS}個までです</Text>
+        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>グッズの登録は無料で{FREE_GOODS}個まで</Text>
         <Text style={[s.sub, { textAlign: 'center', lineHeight: 20 }]}>
-          {over > 0 ? `いま${count}個登録しています。${over + 1}個削除すると、また1個追加できます。` : '登録済みのグッズを削除すると、また追加できます。'}
+          {goodsFullNote(data.goods?.length ?? 0)}
         </Text>
       </View>
       <Card style={{ gap: 6 }}>
@@ -109,7 +106,7 @@ function GoodsEditForm() {
       if (!saved) {
         // 入力している間に Plus が終わったなど。入力はこの画面に残す
         deleteFileQuietly(imageUri);
-        Alert.alert('グッズを追加できませんでした', `無料版で登録できるグッズは${FREE_GOODS}個までです。登録済みのグッズを削除すると、また追加できます。`);
+        Alert.alert('グッズを追加できませんでした', `グッズの登録は無料で${FREE_GOODS}個までです。${goodsFullNote(data.goods?.length ?? 0)}`);
         return;
       }
       router.back();

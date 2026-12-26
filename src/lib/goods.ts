@@ -15,6 +15,12 @@ export function goodsLeft(d: GoodsData): number {
   return Math.max(0, FREE_GOODS - (d.goods?.length ?? 0));
 }
 
+/** 無料の上限に達した人への、また追加できるようになる条件の文。超えて登録済みなら、何個削除すればよいかも伝える */
+export function goodsFullNote(count: number): string {
+  const over = count - FREE_GOODS;
+  return over > 0 ? `いま${count}個なので、${over + 1}個削除するとまた追加できます。` : '登録済みのグッズを削除すると、また追加できます。';
+}
+
 /**
  * グッズを保存する。グッズを増やすときは必ずここを通す。
  * 登録済みのグッズの変更はいつでもできる。新しいグッズは上限に達していると足さず、d をそのまま返す。

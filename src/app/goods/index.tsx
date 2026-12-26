@@ -9,7 +9,7 @@ import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
 import { Button, Chip, s } from '@/components/ui';
-import { goodsLeft } from '@/lib/goods';
+import { goodsFullNote, goodsLeft } from '@/lib/goods';
 import { ownedItemIds } from '@/lib/items';
 import { FREE_GOODS } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
@@ -122,7 +122,7 @@ export default function GoodsScreen() {
             </View>
             {goods.length && left !== Infinity ? (
               <Text style={[s.sub, { fontSize: 12 }]}>
-                {left > 0 ? `あと${left}個登録できます（無料版は${FREE_GOODS}個まで）` : `無料版で登録できる${FREE_GOODS}個に達しています。削除すると、また追加できます。`}
+                {left > 0 ? `あと${left}個登録できます（無料版は${FREE_GOODS}個まで）` : `グッズの登録は無料で${FREE_GOODS}個までです。${goodsFullNote(goods.length)}`}
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { goodsLeft, removeGoods, saveGoods } from '../src/lib/goods.ts';
+import { goodsFullNote, goodsLeft, removeGoods, saveGoods } from '../src/lib/goods.ts';
 import { oshisFromSkus } from '../src/lib/plus.ts';
 import { restoreProgress } from '../src/lib/restore.ts';
 import type { AppData, GoodsItem } from '../src/lib/types.ts';
@@ -52,6 +52,11 @@ test('12個登録済みの人: 全部残り、直せる。10個を下回るま�
   d = removeGoods(removeGoods(d, 'g0'), 'g1');
   assert.equal(goodsLeft(d), 0);
   assert.equal(goodsLeft(removeGoods(d, 'g2')), 1);
+});
+
+test('案内: 10個なら「削除すると」、12個なら「3個削除すると」また追加できる', () => {
+  assert.match(goodsFullNote(10), /^登録済みのグッズを削除すると/);
+  assert.match(goodsFullNote(12), /いま12個なので、3個削除すると/);
 });
 
 test('削除したグッズは、ボード・痛バ・譲の一覧からも外れる。ほかのグッズはそのまま', () => {
