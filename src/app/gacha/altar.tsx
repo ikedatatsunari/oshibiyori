@@ -203,7 +203,8 @@ export default function AltarScreen() {
         {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す。
             写すのは3Dを表示しているときだけ（2D表示・平面になった端末では写さない） */}
         {bdayKey ? <BdayFaces capKey={bdayKey} gone={faceGone} oshi={oshi} ready={fontsReady && focused && v3.on} onDone={setFaces} /> : null}
-        {(v3.on || v3.state === 'checking') && faceKey && oshi ? <NoPhotoFace capKey={faceKey} oshi={oshi} onDone={setNoPhotoFace} /> : null}
+        {/* 写し始めるのは3Dが開いてから。写したあとは、タブを替えて確かめている間も残す（写し直さない） */}
+        {(v3.on || (v3.state === 'checking' && noPhotoFace)) && faceKey && oshi ? <NoPhotoFace capKey={faceKey} oshi={oshi} onDone={setNoPhotoFace} /> : null}
 
         {deco ? null : tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>

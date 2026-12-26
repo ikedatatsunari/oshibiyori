@@ -58,7 +58,8 @@ export function useTrail() {
       last = Date.now();
       trail(`アプリ ${s}`);
     });
-    const low = AppState.addEventListener('memoryWarning', () => trail('メモリ警告'));
+    // ブラウザ版にはメモリ警告がなく、何も返らない
+    const low: { remove(): void } | undefined = AppState.addEventListener('memoryWarning', () => trail('メモリ警告'));
     const timer = setInterval(() => {
       const now = Date.now();
       const late = now - last - TICK_MS;
@@ -68,7 +69,7 @@ export function useTrail() {
     }, TICK_MS);
     return () => {
       sub.remove();
-      low.remove();
+      low?.remove();
       clearInterval(timer);
     };
   }, [stage]);
