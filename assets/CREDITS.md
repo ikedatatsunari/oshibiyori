@@ -110,6 +110,10 @@
 Yomogi、Kiwi Maru、Stick、Zen Antique、Potta One、Kaisei Decol、New Tegomin、Yuji Boku、WDXL Lubrifont JP N、Hina Mincho。
 どれもフォント本体は SIL Open Font License 1.1、入手元の @expo-google-fonts のパッケージは MIT。商用利用とアプリへの同梱ができる（フォント単体の販売は不可）。アプリ内の「ライセンス」にも表示している。
 
+## 眺める機能で使う部品（2026-12-26 追加）
+
+- expo-keep-awake（眺めている間、画面を消さない）: Expo の公式の部品、MIT License。商用利用とアプリへの同梱ができる。もともと Expo 本体が使っている物を、package.json に明記した。アプリ内の「ライセンス」では Expo の項目に含めて表示している。
+
 ## そのほか
 
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。
