@@ -45,10 +45,10 @@ type Upload = (...args: unknown[]) => unknown;
 type Uploads = { texImage2D: Upload; texSubImage2D: Upload };
 
 /**
- * 画像ファイルを描画に渡す直前に、読めるかをもう一度確かめる。読めなければその1枚を渡さない（そこだけ何も映らない）。
+ * 画像ファイルを描画に渡す直前に、読めるかをもう一度確かめる。読めなければその1枚を渡さず、onSkip で知らせる（呼び出し側で代わりの絵にする）。
  * 読み込んだあとにファイルが消えることと、眺める画面が同じ画像を読み直すことがあるため。
  */
-export function guardUploads(gl: Uploads, readable: (uri: string, width: number, height: number) => boolean, onSkip: () => void) {
+export function guardUploads(gl: Uploads, readable: (uri: string, width: number, height: number) => boolean, onSkip: (uri: string) => void) {
   for (const name of ['texImage2D', 'texSubImage2D'] as const) {
     const send = gl[name];
     gl[name] = function (this: unknown, ...args: unknown[]) {
@@ -56,7 +56,7 @@ export function guardUploads(gl: Uploads, readable: (uri: string, width: number,
       // three は幅・高さ・形式・型・画像の順に渡す
       const [w, h] = args.slice(-5, -3).map(Number);
       if (typeof uri === 'string' && !(uri.startsWith('file://') && readable(uri, w, h))) {
-        onSkip();
+        onSkip(uri);
         return undefined;
       }
       return send.apply(gl, args);

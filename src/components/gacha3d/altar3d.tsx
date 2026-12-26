@@ -11,7 +11,7 @@ import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useTex, type StageHandle } from './kit';
+import { BoardColor, Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, usePicture, useTex, type StageHandle } from './kit';
 import { ViewStage, type ViewSession } from './viewer';
 
 const W = 3.3;
@@ -91,7 +91,7 @@ function Garland({ color }: { color: string }) {
 /** 推しの写真の額（いちばん上の段の奥） */
 function Portrait({ oshi }: { oshi?: Oshi3D }) {
   const c = oshiColor3D(oshi);
-  const tex = useTex(photoSrc3D(oshi));
+  const tex = usePicture(photoSrc3D(oshi));
   const frame = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(1.12, 1.12, 0.09), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 }), []));
   const gold = useDisposable(useMemo(() => metalMaterial('gold', c), [c]));
   const photo = useDisposable(useMemo(() => coverUV(new THREE.PlaneGeometry(0.92, 0.92), aspectOf(tex), 1, 0.6), [tex]));
@@ -193,7 +193,7 @@ function PickRing({ pos }: { pos: [number, number, number] }) {
   );
 }
 
-function Slot({ id, i, oshi, selected, still, face, viewing }: { id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string; viewing: boolean }) {
+function Slot({ id, i, oshi, selected, still, face, onFaceGone, viewing }: { onFaceGone?: (src: string) => void; id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string; viewing: boolean }) {
   const pos = altarSlotPos(i);
   const it = gachaItemById(id ?? undefined);
   return (
@@ -213,7 +213,7 @@ function Slot({ id, i, oshi, selected, still, face, viewing }: { id: string | nu
           </mesh>
           <group position={[0, 0.03, 0]} rotation={[-0.09, 0, 0]} scale={ITEM_SCALE}>
             <Suspense fallback={null}>
-              <Item3D item={it} oshi={oshi} face={face} />
+              <Item3D item={it} oshi={oshi} face={face} onFaceGone={onFaceGone} />
             </Suspense>
           </group>
         </group>
@@ -268,7 +268,7 @@ export function altar3DLook(bg: string | undefined, c: string): Altar3DLook {
   }
 }
 
-export function AltarScene({ ids, oshi, selected, still = false, bg, faces, viewing = false }: { /** 眺めている間は、空いた枠の輪を出さない */ viewing?: boolean; ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean; bg?: string; faces?: Record<string, string> }) {
+export function AltarScene({ ids, oshi, selected, still = false, bg, faces, onFaceGone, viewing = false }: { onFaceGone?: (src: string) => void; /** 眺めている間は、空いた枠の輪を出さない */ viewing?: boolean; ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean; bg?: string; faces?: Record<string, string> }) {
   const c = oshiColor3D(oshi);
   const look = altar3DLook(bg, c);
   // この推しの写真・切り抜きを「最近使った」にする（前の推しの分はここで片付く）
@@ -280,7 +280,7 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, view
     retainOshiTextures(oshiKey, [photo, cut, sticker]);
   }, [oshiKey, photo, cut, sticker]);
   return (
-    <>
+    <BoardColor value={c}>
       <Env intensity={0.6} />
       <ambientLight intensity={0.35} />
       <hemisphereLight args={['#FFF4E6', tone(c, -0.5), 0.45]} />
@@ -314,10 +314,10 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, view
         </>
       ) : null}
       {ids.slice(0, 9).map((id, i) => (
-        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} face={id ? faces?.[id] : undefined} viewing={viewing} />
+        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} face={id ? faces?.[id] : undefined} onFaceGone={onFaceGone} viewing={viewing} />
       ))}
       <Sparkles still={still} count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={look.sparkle} size={0.09} />
-    </>
+    </BoardColor>
   );
 }
 
@@ -362,6 +362,7 @@ export function Altar3DView({
   oshi,
   bg,
   faces,
+  onFaceGone,
   width,
   fullHeight,
   height,
@@ -376,6 +377,8 @@ export function Altar3DView({
   bg?: string;
   /** 誕生日カードなど、2Dの絵を写した画像（アイテムの id → 画像） */
   faces?: Record<string, string>;
+  /** 写した画像が読めなかった（写し直す） */
+  onFaceGone?: (src: string) => void;
   width: number;
   /** 3Dの高さ（途中で変えない） */
   fullHeight: number;
@@ -415,7 +418,7 @@ export function Altar3DView({
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} faces={faces} />
+      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} faces={faces} onFaceGone={onFaceGone} />
     </Stage>
   );
 }

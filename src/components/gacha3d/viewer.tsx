@@ -9,8 +9,10 @@ import * as THREE from 'three';
 
 import { cameraPos, clampLook, doubleTapLook, follow, renderScale, stopLook, SWAY, tourLook, wideLook, zoomLook, type Look, type Size, type ViewScene } from '@/lib/view-mode';
 
+import { useVisible } from '@/lib/use-visible';
+
 import { Canvas, GL_PROPS, protectGL, useFrame } from './gl';
-import { FixedGL, FrameDriver, FrameLog, GLBoundary, QualityWatch, RainbowFlow, useGlQuality, useVisible } from './kit';
+import { FixedGL, FrameDriver, FrameLog, GLBoundary, QualityWatch, RainbowFlow, useGlQuality } from './kit';
 
 /** 眺める画面（app/view.tsx）から渡すもの */
 export type ViewSession = {

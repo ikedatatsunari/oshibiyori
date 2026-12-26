@@ -12,7 +12,7 @@ import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { Badge3D, TextPlane } from './items3d';
-import { Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
+import { BoardColor, Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
 import type { Src } from './gl';
 import { ViewStage, type ViewSession } from './viewer';
 
@@ -406,7 +406,7 @@ export function BagScene({
     if (oshiKey) retainOshiTextures(oshiKey, badgeSrcKey ? badgeSrcKey.split('\n') : []);
   }, [oshiKey, badgeSrcKey]);
   return (
-    <>
+    <BoardColor value={glow}>
       <Env intensity={dark ? 0.9 : 0.7} />
       <ambientLight intensity={dark ? 0.4 : 0.35} />
       <hemisphereLight args={['#FFFFFF', dark ? '#1B2A4A' : '#F3DCE6', dark ? 0.5 : 0.45]} />
@@ -453,7 +453,7 @@ export function BagScene({
         </Suspense>
       </group>
       {dark ? <Sparkles still={still} count={30} area={[5, 4, 1.5]} center={[0, 0.6, -0.8]} color={tone(glow, 0.6)} size={0.1} /> : null}
-    </>
+    </BoardColor>
   );
 }
 

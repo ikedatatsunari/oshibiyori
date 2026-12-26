@@ -82,7 +82,7 @@ export default function ItabagScreen() {
   const [sel, setSel] = useState<number | null>(null);
   const ref = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<StageHandle | null>(null);
-  const v3 = use3D();
+  const v3 = use3D('itabag');
   const mainOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const accent = mainOshi?.colors[0] ?? T.accent;
   // 変更は、画面に描いたときではなく、その場の最新の痛バに足す（続けて置いたとき前の分が消えないように）

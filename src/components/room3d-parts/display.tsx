@@ -8,7 +8,7 @@ import type { Slot } from '@/lib/room3d';
 
 import { tone } from '../gacha/items';
 import { useFrame, type Src } from '../gacha3d/gl';
-import { aspectOf, clamp, radialTex, roundedRectShape, SoftShadow, useDisposable, useGlQuality, useTex } from '../gacha3d/kit';
+import { aspectOf, clamp, radialTex, roundedRectShape, SoftShadow, useDisposable, useGlQuality, usePicture } from '../gacha3d/kit';
 import { roomGold } from './gold';
 
 /** 飾った絵を描く順。舞う花びら・星（room-theme3d）や光の筋よりあとに描き、推しの顔に重ならないようにする */
@@ -26,7 +26,7 @@ function footFade(w: number, h: number) {
 
 /** カメラの方を向くアクスタ風の立て看板 */
 export function Standee({ src, slot, base = true, border, accent, night, mirrored = false }: { src: Src; slot: Slot; base?: boolean; border?: boolean; accent: string; night: boolean; mirrored?: boolean }) {
-  const tex = useTex(src);
+  const tex = usePicture(src);
   const { pos, h } = slot;
   // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・高さに見せる）
   const fit = prizeArtFit(src, aspectOf(tex));
@@ -100,7 +100,7 @@ const DEPTH = 0.05;
 
 /** 壁に掛ける額。金属の枠・台紙・壁に落ちる影・上からの明かり */
 export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; accent: string; night: boolean }) {
-  const tex = useTex(src);
+  const tex = usePicture(src);
   const a = clamp(aspectOf(tex), 0.5, 1.6);
   // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・位置に見せる）
   const fit = prizeArtFit(src, aspectOf(tex));

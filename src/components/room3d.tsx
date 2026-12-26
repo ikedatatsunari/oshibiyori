@@ -23,7 +23,8 @@ import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 import type { ViewScene, ViewStop } from "@/lib/view-mode";
 
 import { Canvas, GL_PROPS, protectGL, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
-import { clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
+import { BoardColor, clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality } from "./gacha3d/kit";
+import { useVisible } from "@/lib/use-visible";
 import { ViewStage, type ViewSession } from "./gacha3d/viewer";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
@@ -225,7 +226,7 @@ function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomVie
   // 遅い機種では、床の映り込みと、きらめき・にじむ光をやめる
   const reflect = useGlQuality() === "high";
   return (
-    <>
+    <BoardColor value={accent}>
       <Env intensity={look.light.env} />
       <RoomLights look={look} accent={accent} />
       <Suspense fallback={null}>
@@ -261,7 +262,7 @@ function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomVie
         ) : null;
       })}
       <Sparkles still={still} count={night ? 30 : 14} area={SPARKLE_AREA} center={SPARKLE_CENTER} color={night ? tone(accent, 0.65) : "#FFFFFF"} size={0.08} />
-    </>
+    </BoardColor>
   );
 }
 

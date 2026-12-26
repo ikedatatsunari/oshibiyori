@@ -5,8 +5,9 @@ import { Component, useState, type ReactNode } from 'react';
 import { createGlGuard, useGlStart } from '@/lib/gl-guard';
 import { trail } from '@/lib/trail';
 
-// 記録は3Dマイホームとは別に持つので、どちらかで落ちても、もう片方の3Dは止めない
-const guard = createGlGuard('gacha');
+// 記録は場所ごとに別に持つ（マイホームも別）。どこかで落ちても、ほかの場所の3Dは止めない。
+// ガチャの痛バは、写した絵を貼るのは祭壇と同じ、カバンの形はグッズの痛バと同じで、どちらとも違う理由で落ちうるので分ける
+const guards = { altar: createGlGuard('altar'), 'gacha-bag': createGlGuard('gacha-bag'), itabag: createGlGuard('itabag') };
 /** 平面を選んだ。アプリを閉じるまで覚え、次に開いたときはまた3Dから始める */
 let flat = false;
 
@@ -15,9 +16,9 @@ export type View3D = 'checking' | 'on' | 'off' | 'broken';
 /**
  * 'on' なら3Dを出す。'off' は利用者が平面を選んだとき、'broken' は続けて落ちた・描けなかったとき。
  */
-export function use3D() {
+export function use3D(place: keyof typeof guards) {
   const [off, setOff] = useState(flat);
-  const { state, error, ready, fail, retry } = useGlStart(guard, !off);
+  const { state, error, ready, fail, retry } = useGlStart(guards[place], !off);
   const view: View3D = off ? 'off' : state;
   return {
     state: view,

@@ -1,114 +1,131 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nativeBuildVersion } from 'expo-application';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { opensIn3D, parseStart, type GlStart } from './gl-start';
+import { freshStart, hidden, missed, opensIn3D, parseStart, shown, type GlStart } from './gl-start';
 import { trail } from './trail';
+import { useVisible } from './use-visible';
 
-/** 最初のコマを描いてからこの間、落ちずに動けば「落ち着いた」とみなす（写した画像が後から3Dに入るのを待つ） */
-const CALM_MS = 8000;
 const build = nativeBuildVersion ?? '';
 
 /**
- * 3Dで落ちたあと、開くたびに落ち続けるのを防ぐ見張り。
- * 3Dを出す直前に回数を足して保存し、落ち着いたら 0 に戻す。アプリごと落ちると足したまま残る。
+ * 3Dで落ちたあと、開くたびに落ち続けるのを防ぐ見張り（場所ごとに1つ）。
+ * 3Dを見せている間だけ「見せている」印を端末に残し、画面を離れる・アプリを裏に回すと消す。
+ * アプリごと落ちると印が残るので、次の起動で1回と数える。
  * いつもは3Dから始め、続けて落ちたときだけ、しばらく平面から始める（gl-start.ts）。
  */
-export function createGlGuard(place: string) {
+export function createGlGuard(place: 'altar' | 'gacha-bag' | 'itabag' | 'room') {
   // 以前の版の「3Dで落ちた」「平面を選んだ」の記録は引きずらない
   const key = `gl-start-v1-${place}`;
   let rec: GlStart | null = null;
   /** この起動の間に描けなかった理由。もう一度試すまで開かない */
   let failed: string | null = null;
-  let before: number | null = null;
+  /** いま開いている3Dが最初のコマを描いたか。描いていれば、見せている間の始まりの時刻 */
+  let drawn = false;
+  let drawnAt = 0;
+  // 前の書き込みが終わってから次を書く（印を消す・付けるの順番が入れ替わらないように）
+  let writes: Promise<unknown> = Promise.resolve();
   const put = (next: GlStart) => {
     rec = next;
-    return AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => {});
+    writes = writes.then(() => AsyncStorage.setItem(key, JSON.stringify(next))).catch(() => {});
+    return writes;
   };
-  return {
+  const load = async () => {
+    const raw = await AsyncStorage.getItem(key).catch(() => null);
+    if (rec) return rec;
+    const next = parseStart(raw, build);
+    if (next.misses && raw !== JSON.stringify(next)) trail(`3D ${place} 前は途中で終わった（続けて${next.misses}回）`);
+    put(next);
+    return next;
+  };
+  const guard = {
     failed: () => failed,
-    /** 3Dを開いてよければ、回数を足してから true */
+    /** 3Dを開いてよければ、印を残してから true */
     async begin(): Promise<boolean> {
-      rec ??= parseStart(await AsyncStorage.getItem(key).catch(() => null), build);
-      if (failed !== null || !opensIn3D(rec, Date.now())) {
-        trail(`3D ${place} 平面から始める（${failed !== null ? '描けなかった' : `続けて${rec.misses}回`}）`);
+      const now = rec ?? (await load());
+      if (failed !== null || !opensIn3D(now, Date.now())) {
+        trail(`3D ${place} 平面から始める（${failed !== null ? '描けなかった' : `続けて${now.misses}回`}）`);
         return false;
       }
-      before ??= rec.misses;
-      await put({ build, misses: before + 1, at: Date.now() });
+      drawn = false;
+      guard.show();
+      await writes;
       return true;
     },
-    /** 落ち着いた */
-    calm() {
-      if (before === null || failed !== null) return;
-      before = null;
-      put({ build, misses: 0, at: 0 });
+    /** 見えている */
+    show() {
+      if (!rec || rec.open !== null || failed !== null) return;
+      drawnAt = Date.now();
+      put(shown(rec, drawnAt));
     },
-    /** 落ち着く前に、ふつうに画面やアプリを離れた。落ちたとは数えない */
-    leave() {
-      if (before === null || !rec || failed !== null) return;
-      put({ ...rec, misses: before });
-      before = null;
+    /** ふつうに画面やアプリを離れた。落ちたとは数えない */
+    hide() {
+      if (!rec || rec.open === null) return;
+      put(hidden(rec, drawn ? Date.now() - drawnAt : 0));
+    },
+    /** 最初のコマを描けた */
+    ready() {
+      drawn = true;
+      drawnAt = Date.now();
     },
     /** 描けなかった（アプリは動いている） */
     fail(message: string) {
+      if (failed === null && rec) put(missed(rec, Date.now()));
       failed = message.slice(0, 300);
-      before = null;
     },
     /** 利用者が3Dを選んだ */
     retry() {
       failed = null;
-      before = null;
-      rec = { build, misses: 0, at: 0 };
+      rec = freshStart(build);
     },
   };
+  return guard;
 }
 export type GlGuard = ReturnType<typeof createGlGuard>;
 
 /** 3Dを出してよいか。on の間だけ3Dを出す */
 export function useGlStart(guard: GlGuard, wanted = true) {
-  const [state, setState] = useState<'checking' | 'on' | 'broken'>('checking');
-  const [error, setError] = useState<string | null>(guard.failed);
+  const visible = useVisible();
+  const [checked, setChecked] = useState<{ guard: GlGuard; state: 'on' | 'broken' } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 場所（guard）が替わった直後は、その場所の記録を読み終えるまで待つ
+  const state = checked?.guard === guard ? checked.state : 'checking';
   useEffect(() => {
     if (!wanted) return;
     let live = true;
     guard.begin().then((ok) => {
-      if (live) setState(ok ? 'on' : 'broken');
-      else guard.leave();
+      if (live) setChecked({ guard, state: ok ? 'on' : 'broken' });
+      else guard.hide();
     });
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background') guard.leave();
+    // 裏に回ると処理がすぐ止まることがあるので、画面の描き直しを待たずに印を消す
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') guard.hide();
     });
     return () => {
       live = false;
       sub.remove();
-      if (timer.current) clearTimeout(timer.current);
-      guard.leave();
-      setState('checking');
+      guard.hide();
+      setChecked(null);
     };
   }, [guard, wanted, attempt]);
-  /** 最初のコマを描けた */
-  const ready = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(guard.calm, CALM_MS);
-  }, [guard]);
+  useEffect(() => {
+    if (state !== 'on') return;
+    if (visible) guard.show();
+    else guard.hide();
+  }, [guard, state, visible]);
   const fail = useCallback(
     (message: string) => {
       trail(`3Dの失敗 ${message.slice(0, 80)}`);
       guard.fail(message);
-      setError(message);
-      setState('broken');
+      setChecked({ guard, state: 'broken' });
     },
     [guard],
   );
   const retry = useCallback(() => {
     guard.retry();
-    setError(null);
-    setState('checking');
+    setChecked(null);
     setAttempt((n) => n + 1);
   }, [guard]);
-  return { state, error, attempt, ready, fail, retry };
+  return { state, error: state === 'broken' ? guard.failed() : null, attempt, ready: guard.ready, fail, retry } as const;
 }

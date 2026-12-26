@@ -21,6 +21,7 @@ import { openView, ViewButton } from '@/components/view-mode';
 import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
 import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view';
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
+import { needsShot, nextShot, type Shot } from '@/lib/image-tries';
 import { noPhotoSrc } from '@/lib/oshi-photo';
 import { deleteFileQuietly } from '@/lib/photos';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
@@ -69,7 +70,7 @@ export default function AltarScreen() {
   const [rootH, setRootH] = useState(0);
   const shot = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<StageHandle | null>(null);
-  const v3 = use3D();
+  const v3 = use3D(tab === 'altar' ? 'altar' : 'gacha-bag');
   const altar = view.ids;
   const W = width - 28;
   const c = oshiMain(oshi);
@@ -77,6 +78,13 @@ export default function AltarScreen() {
   const layout = gachaBagLayout(view.badges.length, heart);
   // 誕生日カードの絵（2Dの絵を画像にして、3Dのカード面に貼る）
   const [faces, setFaces] = useState<Record<string, string>>({});
+  // 写した絵が3Dで読めなかったら、立体のカードで見せながら写し直す（回数の上限は image-tries.ts）
+  const [faceGone, setFaceGone] = useState(0);
+  const onFaceGone = useCallback((uri: string) => {
+    trail('カードの絵を読めなかった');
+    setFaces((f) => Object.fromEntries(Object.entries(f).filter(([, u]) => u !== uri)));
+    setFaceGone((n) => n + 1);
+  }, [setFaces]);
   // 写し直すのは、飾っている誕生日カード・推しの写真・名前・色・誕生日が変わったときだけ（中身の文字列で比べる）
   const birthday = data.anniversaries.find((a) => a.oshiId === oshiId && a.kind === 'birthday')?.date;
   // 記念日カードの文字（記念日の名前・◯周年）が変わったときも写し直す
@@ -174,7 +182,7 @@ export default function AltarScreen() {
           <Load3DBoundary key={tab} onFail={v3.fail}>
             <Suspense fallback={<Loading3D h={W * 1.15} />}>
               {tab === 'altar' ? (
-                <Altar3DView ids={view.ids} oshi={oshi3D} bg={view.bg} faces={faces} width={W} fullHeight={W * 1.15} height={stageH} selected={deco ? slot : null} onFail={v3.fail} onReady={v3.ready} handle={stage} />
+                <Altar3DView ids={view.ids} oshi={oshi3D} bg={view.bg} faces={faces} onFaceGone={onFaceGone} width={W} fullHeight={W * 1.15} height={stageH} selected={deco ? slot : null} onFail={v3.fail} onReady={v3.ready} handle={stage} />
               ) : (
                 <Bag3DView width={W} height={W * 1.1} {...bag3D} onFail={v3.fail} onReady={v3.ready} handle={stage} />
               )}
@@ -194,8 +202,8 @@ export default function AltarScreen() {
         {v3.on && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
         {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す。
             写すのは3Dを表示しているときだけ（2D表示・平面になった端末では写さない） */}
-        {v3.state !== 'checking' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsReady && focused && v3.on} onDone={setFaces} /> : null}
-        {v3.on && faceKey && oshi ? <NoPhotoFace capKey={faceKey} oshi={oshi} onDone={setNoPhotoFace} /> : null}
+        {bdayKey ? <BdayFaces capKey={bdayKey} gone={faceGone} oshi={oshi} ready={fontsReady && focused && v3.on} onDone={setFaces} /> : null}
+        {(v3.on || v3.state === 'checking') && faceKey && oshi ? <NoPhotoFace capKey={faceKey} oshi={oshi} onDone={setNoPhotoFace} /> : null}
 
         {deco ? null : tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -313,15 +321,16 @@ function NoPhotoFace({ capKey, oshi, onDone }: { capKey: string; oshi: GachaOshi
  * 誕生日カードの絵を画像にする（画面の外で2Dのカードを描いて写す）。
  * - 写すのは capKey（飾っている誕生日カード・推しの写真・名前・色・誕生日）が変わったときだけ
  * - フォントと写真を読み込んでから写す。失敗したら一度だけ写し直す
+ * - 写した絵を3Dが読めなかったとき（gone が増えたとき）も、上限まで写し直す
  * - 前の画像ファイルは、新しい画像に替えたときと、この部品が消えるときに消す
  * - 写せないときは何も渡さず、3Dではトレカの形になる
  */
-function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: GachaOshi; ready: boolean; onDone: (m: Record<string, string>) => void }) {
+function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone: number; oshi?: GachaOshi; ready: boolean; onDone: (m: Record<string, string>) => void }) {
   const refs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
-  const last = useRef<{ key: string; files: Record<string, string> }>({ key: '', files: {} });
+  const last = useRef<Shot & { files: Record<string, string> }>({ key: '', gone: 0, shots: 0, files: {} });
   const ids = bdayIdsOfKey(capKey);
   useEffect(() => {
-    if (!ready || last.current.key === capKey) return;
+    if (!ready || !needsShot(last.current, capKey, gone)) return;
     let live = true;
     (async () => {
       await preload(oshi);
@@ -363,8 +372,7 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
       }
       const old = last.current.files;
       // 入れ物は替えずに中身だけ替える（下の片付けが同じ入れ物を見ているため）
-      last.current.key = capKey;
-      last.current.files = out;
+      Object.assign(last.current, nextShot(last.current, capKey, gone), { files: out });
       onDone(out);
       // 3Dが新しい画像に替えてから、前の画像ファイルを消す
       setTimeout(() => Object.values(old).forEach((u) => deleteFileQuietly(u)), 3000);
@@ -372,7 +380,7 @@ function BdayFaces({ capKey, oshi, ready, onDone }: { capKey: string; oshi?: Gac
     return () => {
       live = false;
     };
-  }, [capKey, ready, oshi, onDone]);
+  }, [capKey, gone, ready, oshi, onDone]);
   // この部品が消える（画面を出る・誕生日カードを外す）ときは画像も消す
   useEffect(() => {
     const box = last.current;

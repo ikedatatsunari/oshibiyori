@@ -1,8 +1,7 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // 3D 祭壇・痛バで共通に使う道具（テクスチャ・形・材質・ライト・回せる台）
-import { useIsFocused } from 'expo-router';
-import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { Component, createContext, use, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
+import { Platform, View } from 'react-native';
 import { modelId } from 'expo-device';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import * as THREE from 'three';
@@ -10,17 +9,22 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { useReduceMotion } from '@/components/decor-art';
 import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
+import { createRereads } from '@/lib/image-tries';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 import { trail } from '@/lib/trail';
 import { beatText, beatWait } from '@/lib/trail-lines';
+import { useVisible } from '@/lib/use-visible';
 
-import { Canvas, GL_PROPS, loadTexture, protectGL, snapshotGL, useFrame, useThree, type Src } from './gl';
+import { Canvas, GL_PROPS, loadTexture, onImageGone, placeholderTex, protectGL, snapshotGL, useFrame, useThree, type Src } from './gl';
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /* ───────── テクスチャ ───────── */
 
-const texCache = new Map<Src, Promise<THREE.Texture>>();
+/** 画像ごとのテクスチャ。読み直しても読めなかった画像は null */
+const texCache = new Map<Src, Promise<THREE.Texture | null>>();
+const rereads = createRereads();
+const texWatchers = new Set<() => void>();
 
 /**
  * もう使わない画像のテクスチャを片付ける（端末のメモリを返す）。
@@ -30,7 +34,8 @@ export function releaseTexture(src: Src) {
   const p = texCache.get(src);
   if (!p) return;
   texCache.delete(src);
-  p.then((t) => t.dispose()).catch(() => {});
+  rereads.forget(src);
+  p.then((t) => t?.dispose()).catch(() => {});
 }
 
 /** 推しの写真・切り抜きのテクスチャを残しておく推しの人数（いま見ている推し＋直前の2人） */
@@ -71,6 +76,7 @@ function colorTexture(hex: string): THREE.Texture {
       const t = (x + (n - 1 - y)) / (2 * (n - 1));
       if (t < 0.5) k.copy(light).lerp(base, t * 2);
       else k.copy(base).lerp(dark, (t - 0.5) * 2);
+      k.convertLinearToSRGB();
       data.set([k.r * 255, k.g * 255, k.b * 255, 255], (y * n + x) * 4);
     }
   const tex = new THREE.DataTexture(data, n, n);
@@ -80,14 +86,58 @@ function colorTexture(hex: string): THREE.Texture {
   return tex;
 }
 
-/** 画像のテクスチャ（Suspense で待つ。同じ画像は1回だけ読む） */
-export function useTex(src: Src) {
-  let p = texCache.get(src);
-  if (!p) {
-    p = typeof src === 'string' && src.startsWith(NO_PHOTO_PREFIX) ? Promise.resolve(colorTexture(src.slice(NO_PHOTO_PREFIX.length))) : loadTexture(src);
-    texCache.set(src, p);
+async function readTex(src: Src): Promise<THREE.Texture | null> {
+  if (typeof src === 'string' && src.startsWith(NO_PHOTO_PREFIX)) return colorTexture(src.slice(NO_PHOTO_PREFIX.length));
+  for (;;) {
+    const t = await loadTexture(src);
+    if (t || !rereads.take(src)) return t;
   }
-  return use(p);
+}
+
+function texOf(src: Src) {
+  let p = texCache.get(src);
+  if (!p) texCache.set(src, (p = readTex(src)));
+  return p;
+}
+
+// 描画に渡す直前に読めないと分かった画像も、読み込みの失敗と同じに扱う（読み直して、だめなら代わりの絵にする）
+onImageGone((src) => {
+  const old = texCache.get(src);
+  if (!old) return;
+  texCache.set(src, rereads.take(src) ? readTex(src) : Promise.resolve(null));
+  texWatchers.forEach((f) => f());
+  // 差し替わる前に片付けると、同じ読めない画像をもう一度渡そうとする
+  setTimeout(() => old.then((t) => t?.dispose()).catch(() => {}), 3000);
+});
+const watchTex = (f: () => void) => {
+  texWatchers.add(f);
+  return () => void texWatchers.delete(f);
+};
+
+const NO_IMAGE = Promise.resolve(null);
+/** 画像のテクスチャ（Suspense で待つ。同じ画像は1回だけ読む）。読めない画像と、src がないときは null */
+export function useImage(src: Src | undefined): THREE.Texture | null {
+  const now = useCallback(() => (src === undefined ? NO_IMAGE : texOf(src)), [src]);
+  return use(useSyncExternalStore(watchTex, now, now));
+}
+
+let blank: THREE.Texture | null = null;
+/** 布・木目・文字など、アプリに同梱の画像のテクスチャ */
+export function useTex(src: Src): THREE.Texture {
+  return useImage(src) ?? (blank ??= placeholderTex());
+}
+
+/** 読めない写真の代わりに出す板の色（祭壇・痛バは推しの色、部屋はメインの推しの色） */
+export const BoardColor = createContext('#FF8FB8');
+const boards = new Map<string, THREE.Texture>();
+/** 推しの写真や飾った物の絵。読めないときは、白い無地ではなく推しの色の板にする */
+export function usePicture(src: Src): THREE.Texture {
+  const color = use(BoardColor);
+  const tex = useImage(src);
+  if (tex) return tex;
+  let board = boards.get(color);
+  if (!board) boards.set(color, (board = colorTexture(color)));
+  return board;
 }
 
 /**
@@ -658,17 +708,6 @@ export function QualityWatch({ touchAtRef }: { touchAtRef: { current: number } }
     qualityWatchers.forEach((f) => f('low'));
   });
   return null;
-}
-
-/** 画面が見えているか（この画面を開いていて、アプリが前にある） */
-export function useVisible() {
-  const focused = useIsFocused();
-  const [fg, setFg] = useState(AppState.currentState === 'active' || AppState.currentState == null);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => setFg(st === 'active'));
-    return () => sub.remove();
-  }, []);
-  return focused && fg;
 }
 
 export function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | null } }) {

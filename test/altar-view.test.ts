@@ -70,7 +70,7 @@ test('誕生日カードの写し直し: 写真・名前・色・誕生日・飾
 
 test('祭壇の画面: 誕生日カードは目印（capKey）が変わったときだけ写し、古い画像ファイルを消す', () => {
   const src = readFileSync(new URL('../src/app/gacha/altar.tsx', import.meta.url), 'utf8');
-  assert.match(src, /last\.current\.key === capKey\) return/);
+  assert.match(src, /!needsShot\(last\.current, capKey, gone\)\) return/);
   assert.match(src, /deleteFileQuietly/);
   assert.match(src, /<BdayFaces capKey=\{bdayKey\}/);
 });

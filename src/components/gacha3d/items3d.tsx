@@ -2,7 +2,7 @@
 // ガチャのアイテム（トレカ・缶バッジ・チェキ・うちわ・デコシール）を立体で作る。
 // 画像ファイルを増やさず、推しの写真・切り抜き・推し色と、前もって作った文字の画像から組み立てる。
 // どれも「幅およそ1・高さおよそ1.4、原点は下の真ん中、正面は +z」にそろえてある。
-import { Suspense, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 
 import { tone } from '@/components/gacha/items';
@@ -14,7 +14,7 @@ import { TEXT3D, type Text3DKey } from '@/lib/text3d';
 import type { Oshi } from '@/lib/types';
 
 import type { Src } from './gl';
-import { aspectOf, AURA, coverUV, glossyPrint, metalMaterial, radialTex, rainbowAuraTex, rainbowBandTex, roundedRectShape, sparkleTex, starShape, useDisposable, useTex, type MetalKind } from './kit';
+import { aspectOf, AURA, coverUV, glossyPrint, metalMaterial, radialTex, rainbowAuraTex, rainbowBandTex, roundedRectShape, sparkleTex, starShape, useDisposable, useImage, usePicture, useTex, type MetalKind } from './kit';
 
 export type Oshi3D = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
 
@@ -32,7 +32,7 @@ export const cutoutSrc3D = (o?: Oshi3D, sticker = false): Src | undefined => {
 
 /** 写真を貼った板（はみ出して埋める） */
 function PhotoPlane({ src, w, h, z = 0, y = 0, x = 0, gloss = true, focusY = 0.5 }: { src: Src; w: number; h: number; z?: number; y?: number; x?: number; gloss?: boolean; focusY?: number }) {
-  const tex = useTex(src);
+  const tex = usePicture(src);
   const geo = useDisposable(useMemo(() => coverUV(new THREE.PlaneGeometry(w, h), aspectOf(tex), w / h, focusY), [tex, w, h, focusY]));
   const mat = useDisposable(useMemo(() => (gloss ? glossyPrint(tex) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })), [tex, gloss]));
   return <mesh geometry={geo} material={mat} position={[x, y, z]} />;
@@ -40,7 +40,7 @@ function PhotoPlane({ src, w, h, z = 0, y = 0, x = 0, gloss = true, focusY = 0.5
 
 /** 写真を丸く貼った板 */
 function PhotoDisc({ src, r, z = 0, y = 0, x = 0 }: { src: Src; r: number; z?: number; y?: number; x?: number }) {
-  const tex = useTex(src);
+  const tex = usePicture(src);
   const geo = useDisposable(useMemo(() => coverUV(new THREE.CircleGeometry(r, 48), aspectOf(tex), 1, 0.55), [tex, r]));
   const mat = useDisposable(useMemo(() => glossyPrint(tex), [tex]));
   return <mesh geometry={geo} material={mat} position={[x, y, z]} />;
@@ -48,7 +48,7 @@ function PhotoDisc({ src, r, z = 0, y = 0, x = 0 }: { src: Src; r: number; z?: n
 
 /** 切り抜き（透過画像）を、はみ出さずに入る大きさで立てる。下ぞろえ */
 function CutoutPlane({ src, maxW, maxH, x = 0, y = 0, z = 0, center = false }: { src: Src; maxW: number; maxH: number; x?: number; y?: number; z?: number; center?: boolean }) {
-  const tex = useTex(src);
+  const tex = usePicture(src);
   const a = aspectOf(tex);
   const h = Math.min(maxH, maxW / a);
   const w = h * a;
@@ -132,7 +132,7 @@ const RARITY_LINE = ['#0B3A6B', '#2B3448', '#5A3A00', '#7A3DB8'];
 
 /** 缶バッジ（直径 d、中心が原点、正面 +z）。少しふくらんだ面に写真、巻き込んだ金属のふち、裏はピン */
 export function Badge3D({ src, rim, d, color }: { src: Src; rim: MetalKind; d: number; color: string }) {
-  const tex = useTex(src);
+  const tex = usePicture(src);
   const R = d / 2;
   // 虹のふちは少し太くして、並べたときも虹とわかるようにする
   const shiny = rim === 'aurora' || rim === 'holo';
@@ -194,7 +194,9 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const mat = useDisposable(useMemo(() => (rimTint ? new THREE.MeshPhysicalMaterial({ color: rimTint, metalness: 0.75, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.08 }) : metalMaterial(kind, c)), [kind, c, rimTint]));
   const cw = w * 0.88;
   const ch = h * 0.9;
-  const cut = cutoutSrc3D(oshi);
+  // 切り抜きが読めないときは、写真で見せる
+  const cutSrc = cutoutSrc3D(oshi);
+  const cut = useImage(cutSrc) ? cutSrc : undefined;
   const band = useDisposable(useMemo(() => {
     const g = new THREE.PlaneGeometry(cw, ch * 0.22, 1, 4);
     const pos = g.getAttribute('position');
@@ -309,9 +311,18 @@ function CardStars({ w, h, z }: { w: number; h: number; z: number }) {
 
 /* ───────── 絵を貼るカード（誕生日カード） ───────── */
 
+/** 写した絵を貼ったカード。絵が読めなければ instead（立体のカード）を見せて、知らせる */
+function FaceCard({ item, src, instead, onGone }: { item: GachaItem; src: string; instead: ReactNode; onGone?: (src: string) => void }) {
+  const tex = useImage(src);
+  const gone = !tex;
+  useEffect(() => {
+    if (gone) onGone?.(src);
+  }, [gone, src, onGone]);
+  return tex ? <FaceCard3D item={item} tex={tex} /> : instead;
+}
+
 /** 2Dで描いたカードの絵（画像）を、厚みのあるカードの表に貼る */
-function FaceCard3D({ item, src }: { item: GachaItem; src: Src }) {
-  const tex = useTex(src);
+function FaceCard3D({ item, tex }: { item: GachaItem; tex: THREE.Texture }) {
   const w = 1;
   const h = 1.4;
   const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(w - 0.012, h - 0.012, 0.05), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 }), []));
@@ -558,7 +569,8 @@ function Sticker3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const holo = item.set === 'holo';
   const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(sw, sh, 0.045), { depth: 0.008, bevelEnabled: false, curveSegments: 8 }), [sw, sh]));
   const mat = useDisposable(useMemo(() => (holo ? metalMaterial('holo', c) : new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', roughness: 0.4, clearcoat: 0.6 })), [holo, c]));
-  const cut = cutoutSrc3D(oshi, true);
+  const cutSrc = cutoutSrc3D(oshi, true);
+  const cut = useImage(cutSrc) ? cutSrc : undefined;
   const imgs = STICKER_SETS[item.set ?? 'heart'];
   return (
     <group position={[0, sh / 2, 0]} rotation={[0, 0, 0.035]}>
@@ -613,7 +625,7 @@ function Emoji({ name, size }: { name: ItemImageName; size: number }) {
 export const BADGE_RIM: Record<NonNullable<GachaItem['rim']>, MetalKind> = { oshi: 'oshi', holo: 'holo', gold: 'gold', aurora: 'aurora' };
 
 /** アイテム1つ（幅およそ1、原点は下の真ん中）。缶バッジは小さなイーゼルに立てる */
-export function Item3D({ item, oshi, face }: { item: GachaItem; oshi?: Oshi3D; face?: Src }) {
+export function Item3D({ item, oshi, face, onFaceGone }: { item: GachaItem; oshi?: Oshi3D; face?: string; /** 写した絵が読めなかった */ onFaceGone?: (src: string) => void }) {
   const c = oshiColor3D(oshi);
   let body;
   if (item.type === 'frame') body = <Card3D item={item} oshi={oshi} />;
@@ -646,7 +658,7 @@ export function Item3D({ item, oshi, face }: { item: GachaItem; oshi?: Oshi3D; f
       {/* 2Dの絵を写した画像があれば、それをカードの表に貼る。画像を読み込む間は、立体のまま見せておく（消えて見えないように） */}
       {face ? (
         <Suspense fallback={body}>
-          <FaceCard3D item={item} src={face} />
+          <FaceCard item={item} src={face} instead={body} onGone={onFaceGone} />
         </Suspense>
       ) : (
         body
