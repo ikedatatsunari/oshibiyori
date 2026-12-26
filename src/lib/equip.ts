@@ -5,9 +5,13 @@ import { ALL_ITEMS, gachaItemById, type GachaItem } from './gacha/catalog.ts';
 import { altarFor, newGachaState, ownedFor, setAltarFor } from './gacha/engine.ts';
 import { itemById, ownedItemIds } from './items.ts';
 import { autoPlan } from './room-decor.ts';
-import { applyRoomTheme, defaultRoom, pruneRoom, SLOTS, WALLS } from './room3d.ts';
+import { applyRoomTheme, pruneRoom, SLOTS, WALLS } from './room3d.ts';
+import { currentRoom, currentTheme } from './starter.ts';
 import { FONTS } from './studio.ts';
 import type { AppData, Decor, HomeState, HomeTheme, Oshi, Room3D, SlotItem } from './types.ts';
+
+/** 公式キャラの推しID（lib/chara.ts の CHARA.id。chara.ts は画像を読み込むので、計算だけのここでは使わない） */
+const CHARA_ID = 'ryusei';
 
 /* ───────── いまの状態（まだ何も選んでいない人の、はじめの状態も含む） ───────── */
 
@@ -15,17 +19,16 @@ export function homeOshiOf(d: AppData): Oshi | undefined {
   return d.oshis.find((o) => o.id === d.homeOshiId) ?? d.oshis[0];
 }
 
+/** いまのホームの着せ替え。初回の人は見本（lib/starter.ts）が土台なので、装備しても見本の飾りは残る */
 export function homeThemeOf(d: AppData): HomeTheme {
-  return d.homeTheme ?? { bg: homeOshiOf(d)?.id === 'ryusei' ? 'ryusei' : 'oshi', effect: 'hearts' };
+  return currentTheme(d, homeOshiOf(d), CHARA_ID);
 }
 
 const DEFAULT_HOME: HomeState = { room: 'room-pink', oshiIds: [], props: [] };
-const DEFAULT_PROPS = ['prop-plant', 'prop-bear', 'prop-cake', 'prop-headphone', 'prop-guitar'];
 
-/** マイホームに出す部屋（消えたグッズや推しは除く） */
+/** マイホームに出す部屋（消えたグッズや推しは除く。初回の人は見本の部屋が土台） */
 export function roomOf(d: AppData): Room3D {
-  const goods = d.goods ?? [];
-  return pruneRoom(d.home?.room3d ?? defaultRoom(d.oshis, goods, ownedItemIds(d), DEFAULT_PROPS), d.oshis, goods);
+  return pruneRoom(currentRoom(d, ownedItemIds(d), CHARA_ID), d.oshis, d.goods ?? []);
 }
 
 /* ───────── どこに装備するか ───────── */
@@ -202,6 +205,8 @@ function weakest<K>(list: { at: K; rarity: number }[], keep: readonly unknown[])
   return (free.length ? free : list).reduce<{ at: K; rarity: number } | undefined>((a, x) => (!a || x.rarity <= a.rarity ? x : a), undefined)?.at;
 }
 
+/** はじめから持っているアイテム（ガチャに出ない物）も含めたレア度 */
+const itemRank = (id: string | undefined) => ['R', 'SR', 'SSR', 'UR'].indexOf(itemById(id)?.rarity ?? 'R');
 const rarityOf = (id: string | null | undefined) => gachaItemById(id ?? undefined)?.rarity ?? -1;
 
 /** oshiId: 推しのグッズを引いた推し。keep: いま装備したばかりの場所。to: 祭壇で置きたい枠 */
@@ -229,7 +234,7 @@ export function equipState(d: AppData, item: GachaItem, oshiId: string, keep: re
     const now = SLOTS.find((s) => sameSpot(room.slots[s.id], me))?.id;
     if (now) return { area, on: true, at: now, plan: null };
     // 空きがなければ、アイテムどうしで入れかえる（推しの写真・自分のグッズ・景品には触らない）
-    const items = SLOTS.filter((s) => room.slots[s.id]?.kind === 'item').map((s) => ({ at: s.id, rarity: rarityOf(room.slots[s.id]?.ref) }));
+    const items = SLOTS.filter((s) => room.slots[s.id]?.kind === 'item').map((s) => ({ at: s.id, rarity: itemRank(room.slots[s.id]?.ref) }));
     const at = autoPlan(room, [item], 1)[0]?.slotId ?? weakest(items, keep);
     if (!at) return blocked('full');
     const before = room.slots[at];

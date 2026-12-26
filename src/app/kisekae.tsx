@@ -1,27 +1,35 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ART_BACKGROUNDS, ArtTile } from '@/components/decor-art';
-import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
+import { ItemImg } from '@/components/decor';
+import { HOME_EFFECTS, MAX_HOME_STICKERS, themeColors } from '@/components/home-parts';
 import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
+import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
-import { homeOshiOf, homeThemeOf } from '@/lib/equip';
 import { ITEMS, ownedItemIds } from '@/lib/items';
+import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { FONTS, unlocked } from '@/lib/studio';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
 
 export default function Kisekae() {
+  const { ready } = useStore();
+  return ready ? <KisekaeBody /> : null;
+}
+
+function KisekaeBody() {
   const { data, all, update } = useStore();
   const current = data.widgetStyle ?? 'gradient';
   const items = upcoming(all, new Date());
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
   const next = oshi ? items.find((x) => x.anniversary.oshiId === oshi.id) : undefined;
 
-  const homeOshi = homeOshiOf(data);
-  const ht = homeThemeOf(data);
+  const homeOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
+  const ht: HomeTheme = currentTheme(data, homeOshi, CHARA.id);
   const setHt = (p: Partial<HomeTheme>) => update((d) => ({ ...d, homeTheme: { ...(d.homeTheme ?? ht), ...p } }));
   const BGS: { id: HomeTheme['bg']; label: string }[] = [
     { id: 'oshi', label: '推しカラー' },
@@ -31,7 +39,17 @@ export default function Kisekae() {
   ];
   // 持っている背景アイテム（絵のあるもの）
   const ownedIds = new Set(ownedItemIds(data));
-  const bgItems = ITEMS.filter((i) => i.type === 'background' && ownedIds.has(i.id) && ART_BACKGROUNDS.includes(i.id));
+  // まだ持っていない見本の飾り（はじめのホーム）。この画面を開いている間は、外しても戻せる
+  const [samples] = useState(() => [ht.bgItem, ...(ht.stickers ?? [])].filter((id) => !!id && !ownedIds.has(id)));
+  const usable = (id: string) => ownedIds.has(id) || samples.includes(id);
+  const nameOf = (i: { id: string; name: string }) => (ownedIds.has(i.id) ? i.name : `${i.name}（見本）`);
+  const bgItems = ITEMS.filter((i) => i.type === 'background' && usable(i.id) && ART_BACKGROUNDS.includes(i.id));
+  const stickers = ITEMS.filter((i) => i.type === 'sticker' && usable(i.id));
+  const picked = ht.stickers ?? [];
+  const toggleSticker = (id: string) => {
+    const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-MAX_HOME_STICKERS);
+    setHt({ stickers: next.length ? next : undefined });
+  };
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]}>
@@ -54,16 +72,31 @@ export default function Kisekae() {
         {bgItems.map((i) => {
           const sel = ht.bgItem === i.id;
           return (
-            <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`背景 ${i.name}`} onPress={() => setHt({ bgItem: i.id })} style={{ alignItems: 'center', gap: 4 }}>
+            <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`背景 ${nameOf(i)}`} onPress={() => setHt({ bgItem: i.id })} style={{ alignItems: 'center', gap: 4 }}>
               <View style={{ borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : 'transparent', padding: 1 }}>
                 <ArtTile id={i.id} kind="background" size={64} colors={i.tint ? homeOshi?.colors : i.colors} />
               </View>
-              <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{i.name}</Text>
+              <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{nameOf(i)}</Text>
             </Pressable>
           );
         })}
       </ScrollView>
-      <Text style={{ color: T.sub, fontSize: 12 }}>背景とフォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
+      <Label>推しのまわりのスタンプ（{MAX_HOME_STICKERS}つまで）</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {stickers.map((i) => {
+          const sel = picked.includes(i.id);
+          return (
+            <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`スタンプ ${nameOf(i)}`} onPress={() => toggleSticker(i.id)} style={{ alignItems: 'center', gap: 4 }}>
+              <View style={{ width: 64, height: 64, borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : T.line, backgroundColor: T.card, alignItems: 'center', justifyContent: 'center' }}>
+                <ItemImg name={i.img} size={44} />
+              </View>
+              <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{nameOf(i)}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {samples.length ? <Text style={{ color: T.sub, fontSize: 12 }}>（見本）は、はじめのホームの飾りです。外してこの画面を閉じると、次はガチャで当てたときに使えます</Text> : null}
+      <Text style={{ color: T.sub, fontSize: 12 }}>背景・スタンプ・フォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {HOME_EFFECTS.map((e) => (

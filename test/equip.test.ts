@@ -5,6 +5,7 @@ import { canUndo, equip, equipArea, equipState, homeThemeOf, revertChange, roomO
 import { ALL_ITEMS, CATALOG_ITEMS, DECO_ITEMS, gachaItemById, type GachaItem } from '../src/lib/gacha/catalog.ts';
 import { altarFor, newGachaState } from '../src/lib/gacha/engine.ts';
 import { SLOTS } from '../src/lib/room3d.ts';
+import { offerSwap, STARTER_THEME, starterRoom, swapChara } from '../src/lib/starter.ts';
 import { FONTS } from '../src/lib/studio.ts';
 import type { AppData, Oshi, SlotItem } from '../src/lib/types.ts';
 
@@ -172,4 +173,61 @@ test('元に戻す: ほかの画面で変えたあとは、その変更を消さ
 
 test('着せ替えの8種類は、どれもどこかに装備される', () => {
   assert.deepEqual([...new Set(DECO_ITEMS.map(equipArea))].sort(), ['bg', 'effect', 'font', 'frame', 'room', 'template', 'theme']);
+});
+
+/** 初回起動の人（龍青の見本のホーム）。着せ替えのアイテムと、龍青のグッズを全部当てた */
+const CHARA = { id: 'ryusei', name: '水ノ都 龍青' };
+const first = (): AppData => ({
+  version: 1,
+  starter: true,
+  oshis: [{ ...oshi('ryusei', CHARA.name), cutoutUri: 'file:///c.png', decor: { frame: 'frame-ryusei', effect: 'fx-sparkle' } }],
+  anniversaries: [],
+  home: { room: 'room-ryusei', oshiIds: [], props: [] },
+  gacha: { ...newGachaState(), owned: all(CATALOG_ITEMS), oshiOwned: { ryusei: all(ALL_ITEMS) }, oshiAltar: {} },
+});
+
+test('初回の人: 装備しても見本の飾りは残り、元に戻すと見本のまま（保存もしない）に戻る。入れ替えのボタンも消えない', () => {
+  for (const item of CATALOG_ITEMS) {
+    const d = first();
+    // 見本ですでに使っている物は、外すまで何もしない
+    if (equipState(d, item, 'ryusei').on) continue;
+    const r = equip(d, {}, item, 'ryusei');
+    assert.equal(equipState(r.data, item, 'ryusei').on, true, item.id);
+    assert.equal(offerSwap(r.data, CHARA), true, item.id);
+    const { bgItem, font, ...rest } = homeThemeOf(r.data);
+    assert.deepEqual({ ...rest, bgItem: STARTER_THEME.bgItem }, STARTER_THEME, item.id);
+    assert.ok(bgItem && (equipArea(item) === 'font') === !!font);
+    const [was, now] = [starterRoom(d.oshis, [], 'ryusei').slots, roomOf(r.data).slots];
+    const changed = Object.keys(was).filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
+    assert.equal(changed.length, equipArea(item) === 'room' ? 1 : 0, item.id);
+    // 龍青の写真・切り抜き・ちびキャラには触らない
+    for (const k of changed) assert.ok(was[k]!.kind === 'item' && was[k]!.ref !== 'st-ryusei');
+    const back = unequip(r.data, r.log, item, 'ryusei').data;
+    assert.equal(back.homeTheme, undefined, item.id);
+    assert.equal(back.home?.room3d, undefined, item.id);
+  }
+});
+
+test('初回の人: 全部続けて装備しても、入れ替えのボタンは出たまま。自分で飾りを外したり色を替えたりすると消える', () => {
+  let d = first();
+  let log: EquipLog = {};
+  for (const item of CATALOG_ITEMS) ({ data: d, log } = equip(d, log, item, 'ryusei'));
+  assert.equal(offerSwap(d, CHARA), true);
+  const room = roomOf(d);
+  assert.equal(offerSwap({ ...d, home: { ...d.home!, room3d: { ...room, slots: { ...room.slots, 'floor-c': undefined } } } }, CHARA), false);
+  assert.equal(offerSwap({ ...d, home: { ...d.home!, room3d: { ...room, wall: '#FFFFFF', theme: undefined } } }, CHARA), false);
+  assert.equal(offerSwap({ ...d, homeTheme: { ...homeThemeOf(d), effect: 'snow' } }, CHARA), false);
+});
+
+test('初回の人: 装備してから自分の推しに入れ替えると、当てたフレーム・背景・部屋は残り、見本の枠は付かない', () => {
+  let s = equip(first(), {}, it('frame-gold'), 'ryusei');
+  s = equip(s.data, s.log, it('bg-starry'), 'ryusei');
+  s = equip(s.data, s.log, it('prop-crystal'), 'ryusei');
+  const next = swapChara(s.data, oshi('me', 'みお'), 'ryusei').data;
+  assert.equal(next.oshis[0].decor?.frame, 'frame-gold');
+  assert.equal(next.homeTheme!.bgItem, 'bg-starry');
+  assert.ok(Object.values(roomOf(next).slots).some((v) => v?.ref === 'prop-crystal'));
+  const plain = first();
+  plain.gacha = newGachaState();
+  assert.equal(swapChara(plain, oshi('me', 'みお'), 'ryusei').data.oshis[0].decor, undefined);
 });

@@ -13,14 +13,16 @@ import { HomeIconButton } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { OshiSwitcher } from '@/components/oshi-switcher';
+import { SwapOshiButton } from '@/components/swap-oshi-button';
 import { SongChip, useHomeSong } from '@/components/song-chip';
 import { fontStyle } from '@/components/templates';
 import { Button, Card, s } from '@/components/ui';
+import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
-import { homeThemeOf } from '@/lib/equip';
 import { useAppFont } from '@/lib/fonts';
 import { tomorrowBonus } from '@/lib/login-bonus';
+import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
@@ -55,7 +57,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const list = useMemo(() => upcoming(all, new Date()), [all]);
   const oshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
-  const theme = homeThemeOf(data);
+  const theme = currentTheme(data, oshi, CHARA.id);
   const tc = themeColors(theme, oshi);
   const F = fontStyle(useAppFont(theme.font));
   const todos = openTodos(data.todos);
@@ -99,6 +101,7 @@ export default function Home() {
           <OshiHero
             oshi={oshi}
             font={F}
+            stickers={theme.stickers}
             onPressCutout={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })}
             onPressEdit={() =>
               Alert.alert('推しの写真を変える', undefined, [
@@ -112,6 +115,7 @@ export default function Home() {
             }
           />
         </Pressable>
+        <SwapOshiButton />
         <SongChip oshi={oshi} color={tc.text} card={tc.card} />
 
         {/* 今日やること */}
