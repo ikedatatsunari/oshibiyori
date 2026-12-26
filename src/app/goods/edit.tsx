@@ -4,7 +4,9 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 
 import { CutoutSticker } from '@/components/decor';
 import { Button, Card, Chip, Field, Label, s } from '@/components/ui';
+import { goodsFullNote, goodsLeft, removeGoods, saveGoods } from '@/lib/goods';
 import { deleteFileQuietly, pickPhoto, storeGoodsImage, takePhoto } from '@/lib/photos';
+import { FREE_GOODS, PLUS_ON_SALE } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { GoodsItem } from '@/lib/types';
@@ -13,6 +15,45 @@ import { canCutout, cutoutSubject } from '../../../modules/subject-cutout';
 const PRESETS = ['アクスタ', '缶バッジ', 'ぬい', 'ブロマイド', 'チェキ', 'アクキー', 'タオル', 'うちわ', 'CD', 'ペンライト'];
 
 export default function GoodsEdit() {
+  const { ready } = useStore();
+  // 保存データを読み終える前には上限を判定しない
+  return ready ? <GoodsEditGate /> : null;
+}
+
+function GoodsEditGate() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { data } = useStore();
+  // 開いたときに一度だけ判定する（10個目を保存した直後や、削除した直後に、画面が切り替わって見えないように）
+  const [blocked] = useState(() => !data.goods?.some((g) => g.id === id) && goodsLeft(data) === 0);
+  return blocked ? <GoodsLimitNotice /> : <GoodsEditForm />;
+}
+
+/** グッズの上限に達したときの案内（登録済みのグッズはそのまま。追加だけ止める） */
+function GoodsLimitNotice() {
+  const { data } = useStore();
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { alignItems: 'stretch', paddingTop: 32, gap: 16 }]}>
+      <View style={{ alignItems: 'center', gap: 10 }}>
+        <Text style={{ fontSize: 56 }}>🛍️</Text>
+        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>グッズの登録は無料で{FREE_GOODS}個まで</Text>
+        <Text style={[s.sub, { textAlign: 'center', lineHeight: 20 }]}>
+          {goodsFullNote(data.goods?.length ?? 0)}
+        </Text>
+      </View>
+      <Card style={{ gap: 6 }}>
+        <Text style={{ color: T.text, fontSize: 13 }}>・登録済みのグッズは、そのまま見たり、直したり、飾ったりできます</Text>
+        <Text style={{ color: T.text, fontSize: 13 }}>・同じグッズは「個数」を増やしても1個と数えます</Text>
+        <Text style={{ color: T.text, fontSize: 13 }}>・ガチャで当てたグッズは数に入りません</Text>
+        {PLUS_ON_SALE ? <Text style={{ color: T.text, fontSize: 13 }}>・推し日和 Plus なら、グッズの登録は上限なしです</Text> : null}
+      </Card>
+      <Button title="登録したグッズを見る" onPress={() => router.dismissTo({ pathname: '/goods', params: { view: 'list' } })} />
+      {PLUS_ON_SALE ? <Button title="Plus を見る" kind="secondary" onPress={() => router.replace('/plus')} /> : null}
+      <Button title="もどる" kind="secondary" onPress={() => router.back()} />
+    </ScrollView>
+  );
+}
+
+function GoodsEditForm() {
   const { id, preset } = useLocalSearchParams<{ id?: string; preset?: string }>();
   const { data, update } = useStore();
   const prev = data.goods?.find((g) => g.id === id);
@@ -21,6 +62,7 @@ export default function GoodsEdit() {
   const [oshiIds, setOshiIds] = useState<string[]>(prev?.oshiIds ?? (data.homeOshiId ? [data.homeOshiId] : []));
   const [img, setImg] = useState<{ uri: string; cutout: boolean; width: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const left = goodsLeft(data);
   const shown = img?.uri ?? prev?.imageUri;
   const shownCut = img ? img.cutout : (prev?.cutout ?? false);
 
@@ -55,7 +97,18 @@ export default function GoodsEdit() {
         if (prev) deleteFileQuietly(prev.imageUri);
       }
       const item: GoodsItem = { id: gid, name: name.trim(), count, imageUri, cutout: shownCut, oshiIds, createdAt: prev?.createdAt ?? new Date().toISOString() };
-      update((d) => ({ ...d, goods: prev ? (d.goods ?? []).map((g) => (g.id === gid ? item : g)) : [item, ...(d.goods ?? [])] }));
+      let saved = false;
+      update((d) => {
+        const next = saveGoods(d, item);
+        saved = next !== d;
+        return next;
+      });
+      if (!saved) {
+        // 入力している間に Plus が終わったなど。入力はこの画面に残す
+        deleteFileQuietly(imageUri);
+        Alert.alert('グッズを追加できませんでした', `グッズの登録は無料で${FREE_GOODS}個までです。${goodsFullNote(data.goods?.length ?? 0)}`);
+        return;
+      }
       router.back();
     } catch {
       Alert.alert('保存できませんでした', 'もう一度お試しください。');
@@ -73,14 +126,7 @@ export default function GoodsEdit() {
         style: 'destructive',
         onPress: () => {
           deleteFileQuietly(prev.imageUri);
-          update((d) => ({
-            ...d,
-            goods: (d.goods ?? []).filter((g) => g.id !== prev.id),
-            goodsBoard: (d.goodsBoard ?? []).filter((l) => l.ref !== prev.id),
-            // 痛バ・譲の一覧に置いたままにしない
-            itabag: d.itabag ? { ...d.itabag, slots: d.itabag.slots.map((x) => (x === prev.id ? null : x)) } : d.itabag,
-            trade: d.trade ? { ...d.trade, give: d.trade.give.filter((x) => x.id !== prev.id) } : d.trade,
-          }));
+          update((d) => removeGoods(d, prev.id));
           router.back();
         },
       },
@@ -126,6 +172,7 @@ export default function GoodsEdit() {
         </>
       ) : null}
 
+      {!prev && left !== Infinity ? <Text style={[s.sub, { textAlign: 'center' }]}>あと{left}個登録できます（無料版は{FREE_GOODS}個まで）</Text> : null}
       <Button title="保存" onPress={save} disabled={busy || !name.trim() || !shown} />
       {prev ? <Button title="削除" kind="danger" onPress={remove} /> : null}
     </ScrollView>

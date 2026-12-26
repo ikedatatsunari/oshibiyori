@@ -1,6 +1,6 @@
 import * as MediaLibrary from 'expo-media-library';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -9,7 +9,9 @@ import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
 import { Button, Chip, s } from '@/components/ui';
+import { goodsFullNote, goodsLeft } from '@/lib/goods';
 import { ownedItemIds } from '@/lib/items';
+import { FREE_GOODS } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { GoodsItem, Layer } from '@/lib/types';
@@ -42,13 +44,16 @@ function autoLayout(goods: GoodsItem[], cur: Layer[]): Layer[] {
 export default function GoodsScreen() {
   const { data, update } = useStore();
   const { width } = useWindowDimensions();
-  const [mode, setMode] = useState<'board' | 'list'>('board');
+  // 上限の案内から「登録したグッズを見る」で来たときは、削除しやすいように一覧を開く
+  const mode = useLocalSearchParams<{ view?: string }>().view === 'list' ? 'list' : 'board';
+  const setMode = (view: 'board' | 'list') => router.setParams({ view });
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState<string | undefined>();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const goods = data.goods ?? [];
   const board = autoLayout(goods, (data.goodsBoard ?? []).filter((l) => l.kind !== 'goods' || goods.some((g) => g.id === l.ref)));
   const setBoard = (l: Layer[]) => update((d) => ({ ...d, goodsBoard: l }));
+  const left = goodsLeft(data);
   const total = goods.reduce((n, g) => n + g.count, 0);
   const w = width - 32;
   const h = w / ASPECT;
@@ -115,6 +120,11 @@ export default function GoodsScreen() {
               <Text style={{ fontSize: 34, fontWeight: '900', color: T.accent }}>{total}</Text>
               <Text style={{ color: T.sub, marginBottom: 6 }}>点・{goods.length}種類</Text>
             </View>
+            {goods.length && left !== Infinity ? (
+              <Text style={[s.sub, { fontSize: 12 }]}>
+                {left > 0 ? `あと${left}個登録できます（無料版は${FREE_GOODS}個まで）` : `グッズの登録は無料で${FREE_GOODS}個までです。${goodsFullNote(goods.length)}`}
+              </Text>
+            ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Chip label="🧸 ボード" selected={mode === 'board'} onPress={() => setMode('board')} />
               <Chip label="📋 一覧" selected={mode === 'list'} onPress={() => setMode('list')} />

@@ -37,7 +37,10 @@ export function planChangeMessage(newOshis: number, currentOshis?: number | null
     return `次の更新日から推し${newOshis}人のプランに変わります。それまでは今のプラン（推し${currentOshis}人まで）のまま使えます。`;
   }
   if (currentOshis && newOshis === currentOshis) return `推し${newOshis}人のプランをご利用中です。`;
-  return `推しを${newOshis}人まで登録できるようになりました。ありがとうございます！`;
+  // グッズの上限は、無料版から Plus に入ったときに外れる（プランを上げたときは、もう外れている）
+  return currentOshis
+    ? `推しを${newOshis}人まで登録できるようになりました。ありがとうございます！`
+    : `推しを${newOshis}人まで、グッズは上限なしで登録できるようになりました。ありがとうございます！`;
 }
 
 /** いま登録できる推しの上限（無料は FREE_OSHIS、Plus はプランの人数） */
@@ -47,15 +50,18 @@ export function oshiLimit(plusOshis?: number | null): number {
 
 /**
  * Plus 向けに作った遠征モード・割り勘精算を出すか。
- * 2026-12-21 ユーザー決定: Plus は最初は推しの登録上限の解除だけ。ほかの機能は付けない（遠征・割り勘は今回は出さない）
+ * 2026-12-21 ユーザー決定: 遠征・割り勘は今回は出さない
  */
 export const PLUS_EXTRAS = false;
 /** 無料で登録できる推しの数（同梱のサンプル推しは数えない）。Plus はプランの人数まで */
 export const FREE_OSHIS = 2;
+/** 無料で登録できるグッズの数（2026-12-26 ユーザー決定）。Plus はどのプランでも上限なし。数え方は lib/goods.ts */
+export const FREE_GOODS = 10;
 
-/** Plus の特典（2026-12-21 ユーザー決定: 推しの登録数を増やすことだけ） */
+/** Plus の特典（2026-12-21 ユーザー決定: 推しの登録数、2026-12-26 ユーザー決定: グッズの上限なし） */
 export const PLUS_FEATURES: { icon: string; title: string; body: string }[] = [
   { icon: '💞', title: '推しの登録数を増やす', body: `無料版は${FREE_OSHIS}人まで。Plus なら10人・20人・30人の3つのプランから選べます` },
+  { icon: '🛍️', title: 'グッズの登録が上限なしに', body: `無料版は${FREE_GOODS}個まで。Plus ならどのプランでも、好きなだけ登録できます` },
 ];
 
 /** 無料体験の長さ（App Store の「お試しオファー」から作る）。無料体験でなければ null */

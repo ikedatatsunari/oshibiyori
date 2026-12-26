@@ -44,11 +44,13 @@ test('Plus のプランごとの上限: 10人・20人・30人', () => {
   assert.equal(oshisLeft(many(3), 10, SAMPLE), 7);
 });
 
-test('Plus の特典は推しの登録数だけ（痛バ配置・遠征・割り勘は入れない）', () => {
+test('Plus の特典は推しの登録数とグッズの上限なし（痛バ配置・遠征・割り勘は入れない）', () => {
   const text = PLUS_FEATURES.map((f) => f.title + f.body).join('\n');
-  assert.equal(PLUS_FEATURES.length, 1);
+  assert.equal(PLUS_FEATURES.length, 2);
   assert.doesNotMatch(text, /痛バ|遠征|割り勘|無制限/);
   assert.match(text, /10人・20人・30人/);
+  assert.match(text, /グッズの登録が上限なし/);
+  assert.match(text, /無料版は10個まで/);
   assert.equal(PLUS_EXTRAS, false);
 });
 
