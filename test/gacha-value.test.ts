@@ -368,7 +368,7 @@ test('記念日: UR確定の配布はやめ、記念日の当日だけ「記念�
   // 当日だけ（前の日・次の日は出ない）
   assert.deepEqual(activeBanners('2027-08-10', [], GACHA_SERIES, ann).map((b) => [b.series.id, b.oshiId, b.until]), [['vol1', undefined, undefined], ['anniv', 'a', '2027-08-10'], ['deco', undefined, undefined], ['studio', undefined, undefined]]);
   assert.equal(activeBanners('2027-08-09', [], GACHA_SERIES, ann).length, 3);
-  assert.equal(activeBanners('2027-08-11', [], GACHA_SERIES, ann).length, 2);
+  assert.equal(activeBanners('2027-08-11', [], GACHA_SERIES, ann).length, 3);
   // 2/29 の記念日は、うるう年でない年は 2/28
   assert.equal(activeBanners('2027-02-28', [], GACHA_SERIES, ann).some((b) => b.series.id === 'anniv' && b.oshiId === 'b'), true);
   // 誕生日ガチャと同じ日なら、誕生日 → 記念日の順
