@@ -183,14 +183,14 @@ export default function AltarScreen() {
               )}
             </Suspense>
           </Load3DBoundary>
-          {plain ? <ViewButton onPress={full.enter} /> : null}
+          {plain ? <ViewButton at={tab === 'bag' ? 'top' : 'bottom'} onPress={full.enter} /> : null}
           </View>
         ) : viewing ? null : (
           <View>
           <View ref={shot} collapsable={false} style={{ borderRadius: 18, overflow: 'hidden' }}>
             {tab === 'altar' ? <Altar ids={view.ids} oshi={oshi} bg={view.bg} selected={deco ? slot : null} onSlot={(i) => (editing ? setSlot(i) : start(i))} /> : <Bag badges={view.badges} oshi={oshi} heart={heart} />}
           </View>
-          {plain ? <ViewButton onPress={full.enter} /> : null}
+          {plain ? <ViewButton at={tab === 'bag' ? 'top' : 'bottom'} onPress={full.enter} /> : null}
           </View>
         )}
         {v3.on && plain ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}

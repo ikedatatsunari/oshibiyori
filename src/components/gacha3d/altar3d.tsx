@@ -290,8 +290,8 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, view
       <pointLight position={[2.2, 1.2, 1.2]} intensity={0.35} decay={0} distance={5} color={tone(c, 0.3)} />
 
       <Wall wallTop={look.wallTop} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.5]}>
-        <planeGeometry args={[14, 10]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 2.5]}>
+        <planeGeometry args={[14, 16]} />
         <meshStandardMaterial color="#060409" roughness={0.6} metalness={0.05} envMapIntensity={0.2} />
       </mesh>
       <SoftShadow w={4.6} d={3.2} pos={[0, 0.002, -0.7]} opacity={0.6} />
@@ -329,11 +329,12 @@ export function altarViewScene(ids: (string | null)[]): ViewScene {
     at: [0, 1.7, -0.7],
     yaw: 0,
     pitch: 0.27,
+    tallPitch: 0.36,
     must: [[-1.78, 0, 0.36], [1.78, 0, 0.36], [-1.82, 1.4, 0.2], [1.82, 1.4, 0.2], [-0.6, 3.4, -1.86], [0.6, 3.4, -1.86]],
     limits: { yaw: [-0.62, 0.62], pitch: [0.02, 0.62], near: 2 },
     box: [[-1.6, 0.4, -1.9], [1.6, 3, 0.2]],
     stops: [
-      { at: [0, 2.72, -1.8], yaw: 0.12, pitch: 0.06, w: 1.7, h: 1.7 },
+      { at: [0, 2.72, -1.8], yaw: 0.12, pitch: 0.4, w: 1.7, h: 1.7 },
       ...order.map((i) => {
         const [x, y, z] = altarSlotPos(i);
         return { at: [x, y + 0.42, z] as [number, number, number], yaw: x ? -Math.sign(x) * 0.22 : 0.18, pitch: 0.16, w: 1.2, h: 1.3 };

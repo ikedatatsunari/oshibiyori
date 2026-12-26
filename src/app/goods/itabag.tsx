@@ -205,7 +205,7 @@ export default function ItabagScreen() {
               />
             </Suspense>
           </Load3DBoundary>
-          {viewing ? null : <ViewButton onPress={full.enter} />}
+          {viewing ? null : <ViewButton at="top" onPress={full.enter} />}
           </View>
           {viewing ? null : <>
           <Text style={[s.sub, { textAlign: 'center', fontSize: 12 }]}>なぞると回転・2本指で拡大・2回タップで正面</Text>
@@ -218,7 +218,7 @@ export default function ItabagScreen() {
       <View ref={ref} collapsable={false} style={{ width: W, alignItems: 'center', paddingTop: B * 0.16, paddingBottom: 18, backgroundColor: T.bg }}>
         {bagFlat}
       </View>
-      {v3.state === 'checking' || v3.on ? null : <ViewButton onPress={full.enter} />}
+      {v3.state === 'checking' || v3.on ? null : <ViewButton at="top" onPress={full.enter} />}
       </View>
 
       <Text style={{ textAlign: 'center', color: T.text, fontWeight: '800' }}>

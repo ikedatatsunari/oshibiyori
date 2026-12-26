@@ -9,6 +9,8 @@ export type ViewScene = {
   at: Vec3;
   yaw: number;
   pitch: number;
+  /** 縦に長い画面で全体を見せるときの pitch（上から見るほど、縦の広さを使える） */
+  tallPitch: number;
   /** 全体を見せるとき、画面から切れてはいけない点 */
   must: Vec3[];
   limits: { yaw: [number, number]; pitch: [number, number]; near: number };
@@ -62,8 +64,20 @@ export const SWAY = { yaw: 0.1, pitch: 0.02 };
 
 /** 全体が入る見え方。ゆれても端が切れない距離にする */
 export function wideLook(s: ViewScene, size: Size): Look {
-  const r = Math.max(...[-SWAY.yaw, 0, SWAY.yaw].map((k) => fitDistance(s.must, s.at, s.yaw + k, s.pitch, s.fov, size)));
-  return { yaw: s.yaw, pitch: s.pitch, r: Math.max(r, s.limits.near), at: s.at };
+  const pitch = mix(s.pitch, s.tallPitch, lim((size.h / size.w - 1.2) / 0.9, 0, 1));
+  const { right, up } = axes(s.yaw, pitch);
+  let look: Look = { yaw: s.yaw, pitch, r: 0, at: s.at };
+  // 距離を決めては、映った範囲のまん中が画面のまん中に来るように、見る点をずらす
+  for (let i = 0; i < 5; i++) {
+    const r = Math.max(s.limits.near, ...[-SWAY.yaw, 0, SWAY.yaw].map((k) => fitDistance(s.must, look.at, s.yaw + k, pitch, s.fov, size)));
+    look = { ...look, r };
+    if (i === 4) break;
+    const seen = s.must.map((p) => project(p, look, s.fov, size));
+    const off = (k: 'x' | 'y') => ((Math.max(...seen.map((p) => p[k])) + Math.min(...seen.map((p) => p[k]))) / 2) * tanHalf(s.fov) * r * (k === 'x' ? size.w / size.h : 1);
+    const [dx, dy] = [off('x'), off('y')];
+    look = { ...look, at: look.at.map((v, j) => v + right[j] * dx + up[j] * dy) as Vec3 };
+  }
+  return look;
 }
 
 export function stopLook(s: ViewScene, p: ViewStop, size: Size): Look {
@@ -75,7 +89,7 @@ export function stopLook(s: ViewScene, p: ViewStop, size: Size): Look {
 export function clampLook(l: Look, s: ViewScene, wide: Look): Look {
   const r = lim(l.r, s.limits.near, Math.max(s.limits.near, wide.r * 1.06));
   const free = wide.r > s.limits.near ? lim((wide.r - r) / ((wide.r - s.limits.near) * 0.35), 0, 1) : 0;
-  const at = l.at.map((v, i) => mix(s.at[i], lim(v, s.box[0][i], s.box[1][i]), free)) as Vec3;
+  const at = l.at.map((v, i) => mix(wide.at[i], lim(v, s.box[0][i], s.box[1][i]), free)) as Vec3;
   return { yaw: lim(l.yaw, ...s.limits.yaw), pitch: lim(l.pitch, ...s.limits.pitch), r, at };
 }
 

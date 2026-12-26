@@ -53,6 +53,10 @@ export function useViewMode() {
     Haptics.selectionAsync().catch(ignore);
     Animated.timing(curtain, { toValue: 1, duration: 160, useNativeDriver: true }).start(() => {
       setOn(next);
+      if (next) {
+        show(true);
+        touch();
+      }
       setTimeout(() => {
         busy.current = false;
         Animated.timing(curtain, { toValue: 0, duration: 520, useNativeDriver: true }).start();
@@ -69,8 +73,6 @@ export function useViewMode() {
         show(true);
       })
       .catch(ignore);
-    show(true);
-    touch();
     AccessibilityInfo.announceForAccessibility('全画面で眺めています。戻るには「もどる」を押します');
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
@@ -111,15 +113,15 @@ function Corners({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** 3D（または平面の絵）の右下に重ねる「眺める」ボタン */
-export function ViewButton({ onPress }: { onPress: () => void }) {
+/** 3D（または平面の絵）の右のすみに重ねる「眺める」ボタン。飾った物に重ならない方に置く */
+export function ViewButton({ onPress, at = 'bottom' }: { onPress: () => void; at?: 'top' | 'bottom' }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="全画面で眺める"
       hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => ({ position: 'absolute', right: 12, bottom: 12, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#160F22CC', borderWidth: 1, borderColor: '#FFFFFF55', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+      style={({ pressed }) => ({ position: 'absolute', right: 12, [at]: 12, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#160F22CC', borderWidth: 1, borderColor: '#FFFFFF55', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
       <Corners size={14} color="#FFFFFF" />
       <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
         眺める
@@ -167,7 +169,7 @@ export function FlatViewer({ session, back, children }: { session: ViewSession; 
   const [natural, setNatural] = useState<Size | null>(null);
   const [v] = useState(() => ({ scale: new Animated.Value(1), x: new Animated.Value(0), y: new Animated.Value(0) }));
   const now = useRef<Flat>({ scale: 1, x: 0, y: 0 });
-  const from = useRef<{ f: Flat; at: { x: number; y: number }; fingers: number }>({ f: now.current, at: { x: 0, y: 0 }, fingers: 0 });
+  const from = useRef<{ f: Flat; at: { x: number; y: number }; fingers: number }>({ f: { scale: 1, x: 0, y: 0 }, at: { x: 0, y: 0 }, fingers: 0 });
   // 画面に入る、いちばん大きい倍率
   const fit = natural ? Math.min(size.w / natural.w, (size.h - insets.top - insets.bottom - 24) / natural.h) : 1;
   const content = natural ? { w: natural.w * fit, h: natural.h * fit } : size;

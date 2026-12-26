@@ -22,7 +22,7 @@ const WAIT = { open: 0, wide: 6, close: 20 };
 
 type State = { goal: Look; cur: Look | null; fingers: number; since: number; wait: number; tour: number; from: Look; at: { x: number; y: number } };
 
-export function useViewer(scene: ViewScene, session: ViewSession | null | undefined, touchAt: { current: number }, still: boolean) {
+export function useViewer(scene: ViewScene, session: ViewSession | null | undefined, touchAtRef: { current: number }, still: boolean) {
   const w = session?.size.w ?? 1;
   const h = session?.size.h ?? 1;
   const size = useMemo(() => ({ w, h }), [w, h]);
@@ -37,19 +37,19 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
     s.goal = s.cur ?? s.goal;
     s.from = s.goal;
     s.since = 0;
-    touchAt.current = Date.now();
+    touchAtRef.current = Date.now();
   };
   const move = (l: Look) => {
     st.current.goal = clampLook(l, scene, wide);
     st.current.since = 0;
-    touchAt.current = Date.now();
+    touchAtRef.current = Date.now();
   };
   const release = () => {
     const s = st.current;
     s.since = 0;
     s.tour = 0;
     s.wait = s.goal.r < wide.r * 0.85 ? WAIT.close : WAIT.wide;
-    touchAt.current = Date.now();
+    touchAtRef.current = Date.now();
   };
 
   const turn = (dx: number, dy: number) => {
@@ -122,20 +122,19 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
   });
   const taps = useExclusiveGestures(twice, once);
   const gesture = useSimultaneousGestures(pan, pinch, taps);
-  return { gesture, state: st, wide, stops };
+  return { gesture, stateRef: st, wide, stops };
 }
 
 /** 眺めている間のカメラ。still（視差効果を減らす）のときは、指で動かした分だけ動く */
-export function ViewRig({ viewer, resting, still }: { viewer: Pick<ReturnType<typeof useViewer>, 'state' | 'wide' | 'stops'>; resting: boolean; still: boolean }) {
-  const { state, wide, stops } = viewer;
+export function ViewRig({ stateRef, wide, stops, resting, still }: { stateRef: { current: State }; wide: Look; stops: Look[]; resting: boolean; still: boolean }) {
   const clock = useRef(0);
   // 眺め始めたときと、画面の大きさが変わったときは、全体から見せる
   useEffect(() => {
-    const s = state.current;
+    const s = stateRef.current;
     Object.assign(s, { goal: wide, cur: null, fingers: 0, since: 0, wait: WAIT.open, tour: 0 });
-  }, [state, wide]);
+  }, [stateRef, wide]);
   useFrame(({ camera }, delta) => {
-    const s = state.current;
+    const s = stateRef.current;
     // 画面を離れていた間の時間は進めない
     const dt = Math.min(delta, 0.1);
     if (!s.cur) {

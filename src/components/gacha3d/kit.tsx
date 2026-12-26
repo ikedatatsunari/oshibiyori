@@ -743,7 +743,7 @@ export function Stage({
   useEffect(() => {
     touchAt.current = Date.now();
   }, [viewing]);
-  const viewer = useViewer(scene, session, touchAt, reduce);
+  const { gesture: viewGesture, stateRef, wide, stops } = useViewer(scene, session, touchAt, reduce);
   const q = useGlQuality();
 
   useImperativeHandle(handle, () => ({
@@ -801,7 +801,7 @@ export function Stage({
       cam.current = { ...start };
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, reset, viewer.gesture);
+  const gesture = useSimultaneousGestures(pan, pinch, reset, viewGesture);
 
   return (
     <GLBoundary onFail={onFail}>
@@ -820,7 +820,7 @@ export function Stage({
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} idleFps={viewFps(session, q)} />
             <Clock lastRef={last} touchedRef={touched} />
-            {session ? <ViewRig viewer={viewer} resting={session.resting} still={reduce} /> : <Rig cam={cam} target={target} idle={!reduce} last={last} />}
+            {session ? <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={session.resting} still={reduce} /> : <Rig cam={cam} target={target} idle={!reduce} last={last} />}
             <QualityWatch touchAtRef={touchAt} />
             <RainbowFlow still={reduce} />
             {children}

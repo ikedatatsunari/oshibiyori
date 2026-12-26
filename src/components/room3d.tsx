@@ -201,6 +201,7 @@ export function roomViewScene(filled: string[]): ViewScene {
     at: [-0.35, 1.45, -0.6],
     yaw: 0.78,
     pitch: 0.17,
+    tallPitch: 0.44,
     // 棚と机は、何も飾っていなくても入れる
     must: [...ends, [-1.2, 0, -2.6], [1.2, 2.6, -2.6], [2.3, 0.8, 1.4]],
     limits: { yaw: [0.12, 1.45], pitch: [0.02, 0.6], near: 2.2 },
@@ -208,7 +209,8 @@ export function roomViewScene(filled: string[]): ViewScene {
     stops: [
       ...of("floor"),
       ...of("wall"),
-      ...group("shelf", { at: [0, 1.55, -2.62], yaw: 0.3, pitch: 0.08, w: 2.15, h: 2.3 }),
+      // 床に立てた推しの頭ごしに見る
+      ...group("shelf", { at: [0, 1.55, -2.62], yaw: 0.3, pitch: 0.34, w: 2.15, h: 2.3 }),
       ...group("desk", { at: [2.1, 1.05, 0.6], yaw: 0.5, pitch: 0.16, w: 1.5, h: 1.2 }),
     ],
   };
@@ -263,7 +265,7 @@ export function Room3DView({
   const viewing = !!session;
   const filled = SLOTS.flatMap((x) => (room.slots[x.id] ? [x.id] : [])).join();
   const scene = useMemo(() => roomViewScene(filled.split(",")), [filled]);
-  const viewer = useViewer(scene, session, touchAt, still);
+  const { gesture: viewGesture, stateRef, wide, stops } = useViewer(scene, session, touchAt, still);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
   const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
@@ -327,7 +329,7 @@ export function Room3DView({
       if (id) onSelect?.(id);
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, tap, viewer.gesture);
+  const gesture = useSimultaneousGestures(pan, pinch, tap, viewGesture);
 
   return (
     <GLBoundary onFail={onFail}>
@@ -357,7 +359,7 @@ export function Room3DView({
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={viewFps(session, q)} />
             <QualityWatch touchAtRef={touchAt} />
-            {session ? <ViewRig viewer={viewer} resting={session.resting} still={still} /> : <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />}
+            {session ? <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={session.resting} still={still} /> : <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />}
             <Env intensity={look.light.env} />
             <RoomLights look={look} accent={accent} />
             <Suspense fallback={null}>

@@ -471,6 +471,7 @@ export function bagViewScene(shape: Itabag['shape'], points: Pt[], badgeD: numbe
     at: [0, 0.68, 0],
     yaw: 0,
     pitch: 0.07,
+    tallPitch: 0.1,
     must: [[-BW / 2 - 0.05, -BH / 2 - 0.1, ZF], [BW / 2 + 0.05, -BH / 2 - 0.1, ZF], [side, -0.6, 0], [-side, -0.6, 0], [-0.9, BH / 2 + 1.42, 0.3], [0.9, BH / 2 + 1.42, 0.3]],
     limits: { yaw: [-0.95, 0.95], pitch: [-0.2, 0.55], near: 1.7 },
     box: [[-1.4, -1.3, 0], [1.4, 2.4, ZF]],

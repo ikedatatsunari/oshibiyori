@@ -8,6 +8,7 @@ const scene: ViewScene = {
   at: [0, 1.7, -0.7],
   yaw: 0,
   pitch: 0.27,
+  tallPitch: 0.4,
   must: [[-1.8, 0, 0.36], [1.8, 0, 0.36], [-0.6, 3.4, -1.86], [0.6, 3.4, -1.86]],
   limits: { yaw: [-0.6, 0.6], pitch: [0, 0.6], near: 2 },
   box: [[-1.6, 0.4, -1.9], [1.6, 3, 0.2]],
@@ -48,7 +49,7 @@ test('眺める: 2本指で寄ると、指の下の物が指の下に残る', ()
 test('眺める: 引くと必ず全体の真ん中へ戻り、寄りすぎ・回しすぎは止まる', () => {
   const wide = wideLook(scene, SIZES[1]);
   const out = clampLook({ yaw: 9, pitch: -9, r: 99, at: [9, 9, 9] }, scene, wide);
-  assert.deepEqual(out.at, scene.at);
+  assert.deepEqual(out.at, wide.at);
   assert.equal(out.yaw, 0.6);
   assert.equal(out.pitch, 0);
   close(out.r, wide.r * 1.06);
