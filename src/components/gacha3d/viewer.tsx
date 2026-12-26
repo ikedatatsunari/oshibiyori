@@ -1,16 +1,26 @@
-// 全画面で眺めるときの、指の操作とカメラの動き（祭壇・痛バ・マイホームで共通）。
-// 3Dの画面は作り直さず、いま映っている画面をそのまま広げて、カメラだけをこちらに替える。
-import { useEffect, useMemo, useRef } from 'react';
-import { usePanGesture, usePinchGesture, useSimultaneousGestures, useExclusiveGestures, useTapGesture } from 'react-native-gesture-handler';
+/* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
+// 全画面で眺めるときの3D・指の操作・カメラの動き（祭壇・痛バ・マイホームで共通）。
+// ふだんの3Dには手を付けず、眺める画面（app/view.tsx）に専用の3Dを新しく作る。大きさははじめから全画面で、途中で変えない。
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { PixelRatio, Platform, View } from 'react-native';
+import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useExclusiveGestures, useTapGesture } from 'react-native-gesture-handler';
 
-import { cameraPos, clampLook, doubleTapLook, follow, stopLook, SWAY, tourLook, wideLook, zoomLook, type Look, type Size, type ViewScene } from '@/lib/view-mode';
+import * as THREE from 'three';
 
-import { useFrame } from './gl';
+import { cameraPos, clampLook, doubleTapLook, follow, renderScale, stopLook, SWAY, tourLook, wideLook, zoomLook, type Look, type Size, type ViewScene } from '@/lib/view-mode';
 
-/** 眺めている間に画面側から渡すもの（components/view-mode.tsx の useViewMode が作る） */
+import { Canvas, GL_PROPS, useFrame } from './gl';
+import { FirstFrame, FixedGL, FrameDriver, GLBoundary, QualityWatch, RainbowFlow, useGlQuality, useVisible } from './kit';
+
+/** 眺める画面（app/view.tsx）から渡すもの */
 export type ViewSession = {
-  /** 画面の大きさ */
+  /** 画面の大きさ（途中で変えない） */
   size: Size;
+  /** 「視差効果を減らす」のとき true */
+  still: boolean;
+  /** 最初のコマが描けた */
+  onFrame: () => void;
+  onFail: (message: string) => void;
   /** 長く触っていないとき true（自動の動きを止める） */
   resting: boolean;
   onTouch: () => void;
@@ -22,14 +32,11 @@ const WAIT = { open: 0, wide: 6, close: 20 };
 
 type State = { goal: Look; cur: Look | null; fingers: number; since: number; wait: number; tour: number; from: Look; at: { x: number; y: number } };
 
-export function useViewer(scene: ViewScene, session: ViewSession | null | undefined, touchAtRef: { current: number }, still: boolean) {
-  const w = session?.size.w ?? 1;
-  const h = session?.size.h ?? 1;
-  const size = useMemo(() => ({ w, h }), [w, h]);
+function useViewer(scene: ViewScene, session: ViewSession, touchAtRef: { current: number }) {
+  const { size, still } = session;
   const wide = useMemo(() => wideLook(scene, size), [scene, size]);
   const stops = useMemo(() => scene.stops.map((p) => stopLook(scene, p, size)), [scene, size]);
   const st = useRef<State>({ goal: wide, cur: null, fingers: 0, since: 0, wait: WAIT.open, tour: 0, from: wide, at: { x: 0, y: 0 } });
-  const on = !!session;
 
   const grab = () => {
     const s = st.current;
@@ -60,11 +67,10 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
   };
   const pan = usePanGesture({
     runOnJS: true,
-    enabled: on,
     maxPointers: 1,
     minDistance: 4,
     onActivate: () => {
-      session?.onTouch();
+      session.onTouch();
       st.current.fingers = 1;
       grab();
     },
@@ -82,9 +88,8 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
   });
   const pinch = usePinchGesture({
     runOnJS: true,
-    enabled: on,
     onActivate: (e) => {
-      session?.onTouch();
+      session.onTouch();
       st.current.fingers = 2;
       grab();
       st.current.at = { x: e.focalX, y: e.focalY };
@@ -103,10 +108,9 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
   });
   const twice = useTapGesture({
     runOnJS: true,
-    enabled: on,
     numberOfTaps: 2,
     onActivate: (e) => {
-      session?.onTouch();
+      session.onTouch();
       grab();
       move(doubleTapLook(st.current.goal, { x: e.x, y: e.y }, scene, wide, size));
       release();
@@ -114,10 +118,9 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
   });
   const once = useTapGesture({
     runOnJS: true,
-    enabled: on,
     onActivate: () => {
-      session?.onTouch();
-      session?.onTap();
+      session.onTouch();
+      session.onTap();
     },
   });
   const taps = useExclusiveGestures(twice, once);
@@ -126,7 +129,7 @@ export function useViewer(scene: ViewScene, session: ViewSession | null | undefi
 }
 
 /** 眺めている間のカメラ。still（視差効果を減らす）のときは、指で動かした分だけ動く */
-export function ViewRig({ stateRef, wide, stops, resting, still }: { stateRef: { current: State }; wide: Look; stops: Look[]; resting: boolean; still: boolean }) {
+function ViewRig({ stateRef, wide, stops, resting, still }: { stateRef: { current: State }; wide: Look; stops: Look[]; resting: boolean; still: boolean }) {
   const clock = useRef(0);
   // 眺め始めたときと、画面の大きさが変わったときは、全体から見せる
   useEffect(() => {
@@ -163,4 +166,45 @@ export function ViewRig({ stateRef, wide, stops, resting, still }: { stateRef: {
     camera.lookAt(...s.cur.at);
   });
   return null;
+}
+
+/** 眺める画面いっぱいの3D。中身（scene の点に合わせた祭壇・痛バ・部屋）を children で渡す */
+export function ViewStage({ session, scene, bg, exposure = 1.05, children }: { session: ViewSession; scene: ViewScene; bg: string; exposure?: number; children: ReactNode }) {
+  const { size, still, resting, onFrame, onFail } = session;
+  const visible = useVisible();
+  const q = useGlQuality();
+  // 開いた直後も2秒は毎フレーム描いて、画像の読み込みを待つ
+  const touchAt = useRef(0);
+  useEffect(() => {
+    touchAt.current = Date.now();
+  }, []);
+  const { gesture, stateRef, wide, stops } = useViewer(scene, session, touchAt);
+  // 画面いっぱいの絵の点の数が多くなりすぎないよう、少し小さく描いて引きのばす
+  const k = Platform.OS === 'web' ? 1 : renderScale(size, PixelRatio.get(), q);
+  return (
+    <GLBoundary onFail={onFail}>
+      <GestureDetector gesture={gesture}>
+        <View style={{ width: size.w, height: size.h, overflow: 'hidden', backgroundColor: bg }}>
+          <FixedGL base={{ w: size.w * k, h: size.h * k }} scale={(gl) => size.w / gl.w}>
+            <Canvas
+              camera={{ position: [0, 2, 6], fov: scene.fov }}
+              gl={GL_PROPS}
+              onCreated={({ gl }) => {
+                gl.toneMapping = THREE.ACESFilmicToneMapping;
+                gl.toneMappingExposure = exposure;
+              }}>
+              <color attach="background" args={[bg]} />
+              <FirstFrame label="眺める" onFrame={onFrame} />
+              {/* 長く触っていなければコマを減らして、熱と電池を抑える */}
+              <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={resting ? 12 : q === 'high' ? 30 : 24} />
+              <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={resting} still={still} />
+              <QualityWatch touchAtRef={touchAt} />
+              <RainbowFlow still={still} />
+              {children}
+            </Canvas>
+          </FixedGL>
+        </View>
+      </GestureDetector>
+    </GLBoundary>
+  );
 }

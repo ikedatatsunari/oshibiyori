@@ -43,6 +43,21 @@ export function trailTap() {
   trail('タップ');
 }
 
+/** when の間、処理が止まっていた時間を記録する（3Dを使う画面用。起動してからの時間に関係なく見張る） */
+export function useStallWatch(when: boolean, label: string) {
+  useEffect(() => {
+    if (!when) return;
+    let last = Date.now();
+    const timer = setInterval(() => {
+      const now = Date.now();
+      const late = now - last - TICK_MS;
+      last = now;
+      if (late > STALL_MS && AppState.currentState === 'active') trail(`${label} 処理が${(late / 1000).toFixed(1)}秒止まった`);
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [when, label]);
+}
+
 /** 画面の移動・アプリの出入り・処理の止まりを記録する。ルートに1つだけ置く */
 export function useTrail() {
   const screen = useSegments().join('/');

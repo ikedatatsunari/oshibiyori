@@ -12,7 +12,7 @@ import type { ViewScene } from '@/lib/view-mode';
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
 import { Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useTex, type StageHandle } from './kit';
-import type { ViewSession } from './viewer';
+import { ViewStage, type ViewSession } from './viewer';
 
 const W = 3.3;
 const D = 0.72;
@@ -321,6 +321,8 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, view
   );
 }
 
+const FOV = 40;
+const BG = '#07040C';
 /** 眺めるときの見せ方：全体から、推しの写真、飾った物を1つずつ（上の段から左右に折り返す） */
 export function altarViewScene(ids: (string | null)[]): ViewScene {
   const order = [0, 1, 2, 5, 4, 3, 6, 7, 8].filter((i) => gachaItemById(ids[i] ?? undefined));
@@ -342,19 +344,31 @@ export function altarViewScene(ids: (string | null)[]): ViewScene {
     ],
   };
 }
-const FOV = 40;
+
+export type AltarViewProps = { ids: (string | null)[]; oshi?: Oshi3D; bg?: string; faces?: Record<string, string> };
+
+/** 全画面で眺める祭壇（ふだんの祭壇とは別に、新しく開く3D） */
+export function AltarFull({ ids, session, ...rest }: AltarViewProps & { session: ViewSession }) {
+  const scene = useMemo(() => altarViewScene(ids), [ids]);
+  return (
+    <ViewStage session={session} scene={scene} bg={BG}>
+      <AltarScene ids={ids} {...rest} still={session.still} viewing />
+    </ViewStage>
+  );
+}
 
 export function Altar3DView({
   ids,
   oshi,
   bg,
   faces,
+  width,
+  fullHeight,
   height,
   selected,
   onFail,
   onReady,
   handle,
-  session,
 }: {
   ids: (string | null)[];
   oshi?: Oshi3D;
@@ -362,16 +376,16 @@ export function Altar3DView({
   bg?: string;
   /** 誕生日カードなど、2Dの絵を写した画像（アイテムの id → 画像） */
   faces?: Record<string, string>;
+  width: number;
+  /** 3Dの高さ（途中で変えない） */
+  fullHeight: number;
+  /** 見せる高さ */
   height: number;
   selected?: number | null;
   onFail?: (message: string) => void;
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
-  /** 全画面で眺めている間だけ渡す */
-  session?: ViewSession | null;
 }) {
-  const filled = ids.map((x) => x ?? '').join();
-  const scene = useMemo(() => altarViewScene(filled.split(',')), [filled]);
   const still = useReduceMotion();
   // 誕生日カードの画像が替わったら、前の画像のテクスチャを片付ける。3Dを閉じるときは全部片付ける
   const shown = useRef<{ uris: string[] }>({ uris: [] });
@@ -389,18 +403,19 @@ export function Altar3DView({
   }, []);
   return (
     <Stage
+      label="祭壇"
+      width={width}
+      fullHeight={fullHeight}
       height={height}
-      bg="#07040C"
+      bg={BG}
       start={{ yaw: 0, pitch: 0.34, r: 6.6 }}
       limits={{ yaw: [-0.7, 0.7], pitch: [0.0, 0.6], r: [3.8, 8.6] }}
       target={[0, 1.45, -0.8]}
       fov={FOV}
-      scene={scene}
-      session={session}
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} faces={faces} viewing={!!session} />
+      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} faces={faces} />
     </Stage>
   );
 }

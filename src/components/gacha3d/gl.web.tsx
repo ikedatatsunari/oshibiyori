@@ -2,8 +2,13 @@
 import '@/lib/polyfills';
 import { Asset } from 'expo-asset';
 import * as THREE from 'three';
+import { Canvas as WebCanvas } from '@react-three/fiber';
+import { createElement, type ComponentProps } from 'react';
 
-export { Canvas, useFrame, useThree } from '@react-three/fiber';
+export { useFrame, useThree } from '@react-three/fiber';
+
+/** iPhone と同じく、縮めて見せても3Dの大きさを変えない（拡大・縮小の前の大きさを使う） */
+export const Canvas = (p: ComponentProps<typeof WebCanvas>) => createElement(WebCanvas, { resize: { offsetSize: true }, ...p });
 
 export type Src = string | number;
 

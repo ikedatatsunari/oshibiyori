@@ -103,6 +103,8 @@ function Root() {
         <Stack.Screen name="oshi/links" options={{ title: 'SNS・公式サイト', presentation: 'modal' }} />
         <Stack.Screen name="gacha/index" options={{ headerShown: false, title: '推しカードガチャ' }} />
         <Stack.Screen name="gacha/altar" options={{ title: 'マイ祭壇', headerTintColor: '#BFE3FF' }} />
+        {/* 眺める: 見出しなし・ふわっと切り替え。画面のはしからのスワイプでも戻れる */}
+        <Stack.Screen name="view" options={{ headerShown: false, title: '眺める', animation: 'fade', fullScreenGestureEnabled: false, autoHideHomeIndicator: true, contentStyle: { backgroundColor: '#07040C' } }} />
         <Stack.Screen name="gacha/exchange" options={{ title: '交換所', headerTintColor: '#BFE3FF' }} />
       </Stack>
       <FirstRunTutorial />

@@ -93,6 +93,6 @@ test('3D: 見ていない推しの写真は片付け、誕生日カードは3D�
   assert.match(kit, /OSHI_TEXTURE_KEEP = 3/);
   assert.match(altar3d, /retainOshiTextures\(oshiKey/);
   assert.match(bag3d, /retainOshiTextures\(oshiKey/);
-  assert.match(screen, /oshiKey=\{oshiId\}/);
+  assert.match(screen, /oshiKey: oshiId/);
   assert.match(screen, /ready=\{fontsReady && focused && v3\.on\}/);
 });

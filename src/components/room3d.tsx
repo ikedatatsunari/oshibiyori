@@ -23,8 +23,8 @@ import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 import type { ViewScene, ViewStop } from "@/lib/view-mode";
 
 import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
-import { CanvasBox, clamp, Env, FrameDriver, GLBoundary, Grab, QualityWatch, releaseTexture, Sparkles, useGlQuality, useVisible, viewFps } from "./gacha3d/kit";
-import { useViewer, ViewRig, type ViewSession } from "./gacha3d/viewer";
+import { clamp, Env, FirstFrame, FixedGL, FrameDriver, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
+import { ViewStage, type ViewSession } from "./gacha3d/viewer";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
 import { Garland, NeonSign, RoomLights } from "./room3d-parts/lights";
@@ -177,6 +177,7 @@ function Reflection({ look, accent, children }: { look: RoomLook; accent: string
 }
 
 const FOV = 42;
+const EXPOSURE = 1.1;
 /** 眺めるときの見せ方：部屋全体から、飾った物を場所ごとに見せる */
 export function roomViewScene(filled: string[]): ViewScene {
   const has = SLOTS.filter((s) => filled.includes(s.id));
@@ -216,6 +217,66 @@ export function roomViewScene(filled: string[]): ViewScene {
   };
 }
 
+export type RoomViewProps = { room: Room3D; oshis: Oshi[]; goods: GoodsItem[]; accent: string; playing: boolean };
+
+/** 部屋の中身（明かり・壁・床・家具・飾った物） */
+function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomViewProps & { still: boolean; look: RoomLook }) {
+  const { night } = look;
+  // 遅い機種では、床の映り込みと、きらめき・にじむ光をやめる
+  const reflect = useGlQuality() === "high";
+  return (
+    <>
+      <Env intensity={look.light.env} />
+      <RoomLights look={look} accent={accent} />
+      <Suspense fallback={null}>
+        {reflect ? <Reflection look={look} accent={accent}>
+          {SLOTS.map((s) => {
+            const it = room.slots[s.id];
+            // 映り込みは、床に立てた物だけ
+            return it && s.kind === "floor" ? (
+              <Suspense key={s.id} fallback={null}>
+                <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} mirrored />
+              </Suspense>
+            ) : null;
+          })}
+        </Reflection> : null}
+        <Walls look={look} accent={accent} />
+        <Trims look={look} />
+        <Floor look={look} reflect={reflect} />
+        <Window look={look} accent={accent} />
+        <Rug look={look} />
+        <Shelf look={look} accent={accent} />
+        <Desk look={look} accent={accent} />
+      </Suspense>
+      <WindowLight night={night} />
+      <Garland color={accent} playing={playing} still={still} glow={look.glow} />
+      <NeonSign shape={neonOf(room.theme)} color={accent} glow={look.glow} />
+      <RoomTheme3D id={room.theme} still={still} />
+      {SLOTS.map((s) => {
+        const it = room.slots[s.id];
+        return it ? (
+          <Suspense key={s.id} fallback={null}>
+            <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} />
+          </Suspense>
+        ) : null;
+      })}
+      <Sparkles still={still} count={night ? 30 : 14} area={SPARKLE_AREA} center={SPARKLE_CENTER} color={night ? tone(accent, 0.65) : "#FFFFFF"} size={0.08} />
+    </>
+  );
+}
+
+/** 全画面で眺める部屋（ふだんの部屋とは別に、新しく開く3D） */
+export function RoomFull({ session, ...props }: RoomViewProps & { session: ViewSession }) {
+  const { room, accent } = props;
+  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
+  const scene = useMemo(() => roomViewScene(SLOTS.flatMap((x) => (room.slots[x.id] ? [x.id] : []))), [room.slots]);
+  return (
+    <ViewStage session={session} scene={scene} bg={look.bg} exposure={EXPOSURE}>
+      <RoomScene {...props} still={session.still} look={look} />
+    </ViewStage>
+  );
+}
+
 export type Room3DHandle = { snapshot: () => Promise<string | null> };
 
 export function Room3DView({
@@ -224,6 +285,8 @@ export function Room3DView({
   goods,
   accent,
   playing,
+  width,
+  fullHeight,
   height,
   selected,
   onSelect,
@@ -231,13 +294,16 @@ export function Room3DView({
   onFail,
   onReady,
   handle,
-  session,
 }: {
   room: Room3D;
   oshis: Oshi[];
   goods: GoodsItem[];
   accent: string;
   playing: boolean;
+  width: number;
+  /** 3Dの高さ（途中で変えない） */
+  fullHeight: number;
+  /** 見せる高さ。低くすると、3Dの大きさは変えずに全体を縮めて見せる（模様替え中） */
   height: number;
   /** 選んでいる置き場所。null なら選ばない（壁・床を選んでいるとき） */
   selected?: string | null;
@@ -249,8 +315,6 @@ export function Room3DView({
   /** 3秒ほど問題なく描けたら呼ばれる */
   onReady?: () => void;
   handle?: Ref<Room3DHandle | null>;
-  /** 全画面で眺めている間だけ渡す */
-  session?: ViewSession | null;
 }) {
   // 左の壁・手前と床・手前に飾った物まで、切れずに映る距離
   const cam = useRef<Cam>({ theta: 0.78, r: 8.5 });
@@ -262,17 +326,9 @@ export function Room3DView({
   useEffect(() => {
     touchAt.current = Date.now();
   }, [room, selected, height]);
-  const viewing = !!session;
-  const filled = SLOTS.flatMap((x) => (room.slots[x.id] ? [x.id] : [])).join();
-  const scene = useMemo(() => roomViewScene(filled.split(",")), [filled]);
-  const { gesture: viewGesture, stateRef, wide, stops } = useViewer(scene, session, touchAt, still);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
   const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
-  const { night } = look;
-  // 遅い機種では、床の映り込みと、きらめき・にじむ光をやめる
-  const q = useGlQuality();
-  const reflect = q === "high";
 
   // 部屋から外したガチャ景品の画像は、テクスチャを片付ける（端末のメモリを返す）
   const shown = useRef<{ uris: string[] }>({ uris: [] });
@@ -288,7 +344,6 @@ export function Room3DView({
 
   const pan = usePanGesture({
     runOnJS: true,
-    enabled: !viewing,
     maxPointers: 1,
     activeOffsetX: [-8, 8],
     failOffsetY: [-14, 14],
@@ -306,7 +361,6 @@ export function Room3DView({
   });
   const pinch = usePinchGesture({
     runOnJS: true,
-    enabled: !viewing,
     onBegin: () => {
       touchAt.current = Date.now();
       start.current = { ...cam.current };
@@ -321,7 +375,7 @@ export function Room3DView({
   });
   const tap = useTapGesture({
     runOnJS: true,
-    enabled: !!onSelect && !viewing,
+    enabled: !!onSelect,
     maxDistance: 10,
     onActivate: (e) => {
       if (!cameraRef.current) return;
@@ -329,7 +383,9 @@ export function Room3DView({
       if (id) onSelect?.(id);
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, tap, viewGesture);
+  const gesture = useSimultaneousGestures(pan, pinch, tap);
+  const full = { w: width, h: fullHeight };
+  const box = shrink(full, height);
 
   return (
     <GLBoundary onFail={onFail}>
@@ -339,69 +395,38 @@ export function Room3DView({
             size.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height };
           }}
           style={{
-            height,
-            borderRadius: viewing ? 0 : 24,
+            width: box.w,
+            height: box.h,
+            alignSelf: "center",
+            borderRadius: 24,
             overflow: "hidden",
             backgroundColor: look.bg,
           }}
         >
-          <CanvasBox session={session}>
+          <FixedGL base={full} scale={(gl) => box.h / gl.h}>
           <Canvas
             camera={{ position: [5, 3.5, 5], fov: FOV }}
             gl={GL_PROPS}
             onCreated={({ gl }) => {
               setTimeout(() => onReady?.(), 3000);
               gl.toneMapping = THREE.ACESFilmicToneMapping;
-              gl.toneMappingExposure = 1.1;
+              gl.toneMappingExposure = EXPOSURE;
             }}
           >
             <color attach="background" args={[look.bg]} />
+            <FirstFrame label="部屋" />
             <Grab grabRef={glRef} />
-            <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={viewFps(session, q)} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} />
             <QualityWatch touchAtRef={touchAt} />
-            {session ? <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={session.resting} still={still} /> : <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />}
-            <Env intensity={look.light.env} />
-            <RoomLights look={look} accent={accent} />
-            <Suspense fallback={null}>
-              {reflect ? <Reflection look={look} accent={accent}>
-                {SLOTS.map((s) => {
-                  const it = room.slots[s.id];
-                  // 映り込みは、床に立てた物だけ
-                  return it && s.kind === "floor" ? (
-                    <Suspense key={s.id} fallback={null}>
-                      <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} mirrored />
-                    </Suspense>
-                  ) : null;
-                })}
-              </Reflection> : null}
-              <Walls look={look} accent={accent} />
-              <Trims look={look} />
-              <Floor look={look} reflect={reflect} />
-              <Window look={look} accent={accent} />
-              <Rug look={look} />
-              <Shelf look={look} accent={accent} />
-              <Desk look={look} accent={accent} />
-            </Suspense>
-            <WindowLight night={night} />
-            <Garland color={accent} playing={playing} still={still} glow={look.glow} />
-            <NeonSign shape={neonOf(room.theme)} color={accent} glow={look.glow} />
-            <RoomTheme3D id={room.theme} still={still} />
-            {SLOTS.map((s) => {
-              const it = room.slots[s.id];
-              return it ? (
-                <Suspense key={s.id} fallback={null}>
-                  <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} />
-                </Suspense>
-              ) : null;
-            })}
-            <Sparkles still={still} count={night ? 30 : 14} area={SPARKLE_AREA} center={SPARKLE_CENTER} color={night ? tone(accent, 0.65) : "#FFFFFF"} size={0.08} />
+            <Rig cam={cam} cameraRef={cameraRef} idle={!still && !onSelect} touchAtRef={touchAt} />
+            <RoomScene room={room} oshis={oshis} goods={goods} accent={accent} playing={playing} still={still} look={look} />
             {onSelect && selected !== null
               ? SLOTS.map((sl) => (
                   <Marker key={`${sl.id}-${selected === sl.id}`} slot={sl} selected={selected === sl.id} filled={!!room.slots[sl.id]} still={still} />
                 ))
               : null}
           </Canvas>
-          </CanvasBox>
+          </FixedGL>
         </View>
       </GestureDetector>
     </GLBoundary>

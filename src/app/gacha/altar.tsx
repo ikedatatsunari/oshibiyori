@@ -17,7 +17,7 @@ import { PrizeTile, TILE_FONT_MAX, tileWidth } from '@/components/gacha/prize-ti
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import type { StageHandle } from '@/components/gacha3d/kit';
 import { Load3DBoundary, use3D } from '@/components/gacha3d/use3d';
-import { FlatViewer, useViewMode, ViewButton, ViewOverlay } from '@/components/view-mode';
+import { openView, ViewButton } from '@/components/view-mode';
 import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
 import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view';
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
@@ -27,6 +27,7 @@ import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha
 import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { prizesOf } from '@/lib/room-decor';
 import { useStore } from '@/lib/store';
+import { trail, useStallWatch } from '@/lib/trail';
 import { T } from '@/lib/theme';
 
 const ROWS = ['上の段', '中の段', '下の段'];
@@ -69,9 +70,6 @@ export default function AltarScreen() {
   const shot = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<StageHandle | null>(null);
   const v3 = use3D();
-  // 全画面で眺める（3Dは作り直さず、いまの画面をそのまま広げる）
-  const full = useViewMode();
-  const viewing = full.on;
   const altar = view.ids;
   const W = width - 28;
   const c = oshiMain(oshi);
@@ -89,12 +87,14 @@ export default function AltarScreen() {
   const oshi3D = oshi && faceKey && noPhotoFace?.key === faceKey ? { ...oshi, photoUri: noPhotoFace.uri } : oshi;
 
   const deco = editing && tab === 'altar';
+  useStallWatch(deco, '飾りつけ');
   const write = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
   const setAltar = (next: (string | null)[]) => {
     setPast((p) => [...p.slice(-19), altar]);
     write(next);
   };
   const put = (id: string | null) => {
+    trail(id ? '祭壇に置く' : '祭壇から外す');
     Haptics.selectionAsync().catch(() => {});
     const next = [...altar];
     next[slot] = id;
@@ -104,6 +104,7 @@ export default function AltarScreen() {
     const empty = altar.findIndex((x) => !gachaItemById(x ?? undefined));
     setSlot(at ?? (empty >= 0 ? empty : 0));
     setPast([]);
+    trail('飾りつけを始めた');
     setEditing(true);
   };
   const undo = () => {
@@ -118,14 +119,27 @@ export default function AltarScreen() {
   useEffect(() => {
     if (deco) page.current?.scrollTo({ y: flat ? Math.floor(slot / 3) * (((W - 40) / 3) * 1.4 + 32) : 0, animated: false });
   }, [deco, flat, slot, W]);
-  useEffect(() => {
-    if (viewing) page.current?.scrollTo({ y: 0, animated: false });
-  }, [viewing]);
-  /** ふだんの画面（飾りつけ中でも、眺めている間でもない） */
-  const plain = !deco && !viewing;
   // 飾りつけ中は、下の棚に使う高さを残した中でいちばん大きく見せる
   const trayMin = Math.max(320, height * 0.38) + insets.bottom;
-  const stageH = viewing ? height : deco ? Math.max(180, Math.min(W * 1.15, (rootH || height - 100) - trayMin)) : W * 1.15;
+  const stageH = deco ? Math.max(180, Math.min(W * 1.15, (rootH || height - 100) - trayMin)) : W * 1.15;
+  // 痛バの3D（ふだんの画面と、眺める画面で同じ物を見せる）
+  const bag3D = {
+    bg: '#0A1633',
+    shape: layout.shape,
+    color: tone(c, -0.18),
+    trim: tone(c, -0.5),
+    glow: c,
+    dark: true,
+    oshiKey: oshiId,
+    points: layout.points,
+    badgeD: badgeFrac(layout.shape, layout.size),
+    badges: layout.points.map((_, i) => (view.badges[i] ? { src: oshi3D?.photoUri ?? noPhotoSrc(oshi3D) ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null)),
+  };
+  const enjoy = () => {
+    if (v3.on) openView(tab === 'altar' ? { kind: 'altar', props: { ids: view.ids, oshi: oshi3D, bg: view.bg, faces } } : { kind: 'bag', props: bag3D });
+    else if (tab === 'altar') openView({ kind: 'flat', back: <AltarBackdrop bg={view.bg} color={c} />, node: <Altar ids={view.ids} oshi={oshi} bg={view.bg} selected={null} viewing /> });
+    else openView({ kind: 'flat', back: <LinearGradient colors={BAG_BACK} style={fill} />, node: <Bag badges={view.badges} oshi={oshi} heart={heart} viewing /> });
+  };
   const save = async () => {
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
@@ -141,12 +155,12 @@ export default function AltarScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#050913' }} onAccessibilityEscape={viewing ? full.exit : undefined} onLayout={(e) => setRootH(e.nativeEvent.layout.height)}>
-      <Stack.Screen options={{ headerShown: !viewing, gestureEnabled: !viewing, autoHideHomeIndicator: viewing, title: deco ? '祭壇の飾りつけ' : tab === 'altar' ? 'マイ祭壇' : '痛バ', headerStyle: { backgroundColor: '#050913' }, headerTitleStyle: { color: '#FFF', fontWeight: '800' } }} />
-      <FocusStatusBar light hidden={viewing} />
-      <ScrollView ref={page} scrollEnabled={!viewing && (!deco || flat)} style={deco ? { flexGrow: 0, height: stageH + 14 } : { flex: 1 }} contentContainerStyle={viewing ? undefined : deco ? { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 10 } : { padding: 14, gap: 14, paddingBottom: 60 }}>
-        {!plain ? null : <OshiChips oshis={data.oshis} value={oshiId} onChange={setSel} />}
-        {!plain ? null : <View style={{ flexDirection: 'row', backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 3 }}>
+    <View style={{ flex: 1, backgroundColor: '#050913' }} onLayout={(e) => setRootH(e.nativeEvent.layout.height)}>
+      <Stack.Screen options={{ title: deco ? '祭壇の飾りつけ' : tab === 'altar' ? 'マイ祭壇' : '痛バ', headerStyle: { backgroundColor: '#050913' }, headerTitleStyle: { color: '#FFF', fontWeight: '800' } }} />
+      <FocusStatusBar light />
+      <ScrollView ref={page} scrollEnabled={!deco || flat} style={deco ? { flexGrow: 0, height: stageH + 14 } : { flex: 1 }} contentContainerStyle={deco ? { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 10 } : { padding: 14, gap: 14, paddingBottom: 60 }}>
+        {deco ? null : <OshiChips oshis={data.oshis} value={oshiId} onChange={setSel} />}
+        {deco ? null : <View style={{ flexDirection: 'row', backgroundColor: '#FFFFFF14', borderRadius: 12, padding: 3 }}>
           {(['altar', 'bag'] as const).map((k) => (
             <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={{ flex: 1, paddingVertical: 9, borderRadius: 10, backgroundColor: tab === k ? '#FFFFFF' : 'transparent', alignItems: 'center' }}>
               <Text style={{ fontWeight: '800', color: tab === k ? '#0A1633' : '#FFFFFFCC' }}>{k === 'altar' ? 'マイ祭壇' : '痛バ'}</Text>
@@ -161,46 +175,30 @@ export default function AltarScreen() {
           <Load3DBoundary key={tab} onFail={v3.fail}>
             <Suspense fallback={<Loading3D h={W * 1.15} />}>
               {tab === 'altar' ? (
-                <Altar3DView ids={view.ids} oshi={oshi3D} bg={view.bg} faces={faces} height={stageH} selected={deco ? slot : null} onFail={v3.fail} onReady={v3.ready} handle={stage} session={full.session} />
+                <Altar3DView ids={view.ids} oshi={oshi3D} bg={view.bg} faces={faces} width={W} fullHeight={W * 1.15} height={stageH} selected={deco ? slot : null} onFail={v3.fail} onReady={v3.ready} handle={stage} />
               ) : (
-                <Bag3DView
-                  height={viewing ? height : W * 1.1}
-                  bg="#0A1633"
-                  shape={layout.shape}
-                  color={tone(c, -0.18)}
-                  trim={tone(c, -0.5)}
-                  glow={c}
-                  dark
-                  oshiKey={oshiId}
-                  points={layout.points}
-                  badgeD={badgeFrac(layout.shape, layout.size)}
-                  badges={layout.points.map((_, i) => (view.badges[i] ? { src: oshi3D?.photoUri ?? noPhotoSrc(oshi3D) ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null))}
-                  onFail={v3.fail}
-                  onReady={v3.ready}
-                  handle={stage}
-                  session={full.session}
-                />
+                <Bag3DView width={W} height={W * 1.1} {...bag3D} onFail={v3.fail} onReady={v3.ready} handle={stage} />
               )}
             </Suspense>
           </Load3DBoundary>
-          {plain ? <ViewButton at={tab === 'bag' ? 'top' : 'bottom'} onPress={full.enter} /> : null}
+          {deco ? null : <ViewButton at={tab === 'bag' ? 'top' : 'bottom'} onPress={enjoy} />}
           </View>
-        ) : viewing ? null : (
+        ) : (
           <View>
           <View ref={shot} collapsable={false} style={{ borderRadius: 18, overflow: 'hidden' }}>
             {tab === 'altar' ? <Altar ids={view.ids} oshi={oshi} bg={view.bg} selected={deco ? slot : null} onSlot={(i) => (editing ? setSlot(i) : start(i))} /> : <Bag badges={view.badges} oshi={oshi} heart={heart} />}
           </View>
-          {plain ? <ViewButton at={tab === 'bag' ? 'top' : 'bottom'} onPress={full.enter} /> : null}
+          {deco ? null : <ViewButton at={tab === 'bag' ? 'top' : 'bottom'} onPress={enjoy} />}
           </View>
         )}
-        {v3.on && plain ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}
-        {v3.on && plain && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
+        {v3.on && !deco ? <Text style={{ color: '#FFFFFF88', fontSize: 12, textAlign: 'center' }}>なぞると回転・2本指で拡大・2回タップで正面</Text> : null}
+        {v3.on && tab === 'bag' && view.badges.length === 0 ? <Text style={{ color: '#FFFFFFCC', fontWeight: '800', textAlign: 'center' }}>缶バッジを集めて飾ろう</Text> : null}
         {/* 誕生日カードの画像は、この画面にいる間は残す（タブ・2D/3Dを替えても写し直さない）。画面を出ると消す。
             写すのは3Dを表示しているときだけ（2D表示・平面になった端末では写さない） */}
         {v3.state !== 'checking' && bdayKey ? <BdayFaces capKey={bdayKey} oshi={oshi} ready={fontsReady && focused && v3.on} onDone={setFaces} /> : null}
         {v3.on && faceKey && oshi ? <NoPhotoFace capKey={faceKey} oshi={oshi} onDone={setNoPhotoFace} /> : null}
 
-        {!plain ? null : tab === 'altar' ? (
+        {deco ? null : tab === 'altar' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Btn label="飾りつける" onPress={() => start()} />
             <Btn label="画像で保存" onPress={save} />
@@ -211,7 +209,7 @@ export default function AltarScreen() {
             <Btn label="画像で保存" onPress={save} />
           </View>
         )}
-        {plain && tab === 'altar' ? (
+        {!deco && tab === 'altar' ? (
           <View style={{ gap: 8 }}>
             <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>背景</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -241,12 +239,12 @@ export default function AltarScreen() {
             </ScrollView>
           </View>
         ) : null}
-        {!plain ? null : (
+        {deco ? null : (
           <Text style={{ color: '#FFFFFF88', fontSize: 12, lineHeight: 18 }}>
             {tab === 'altar' ? 'この推しで当てたグッズを飾れます。マイホームの「模様替え」から3Dの部屋にも飾れます。' : 'この推しで当てた缶バッジを、ダブりも含めて全部並べます。ガチャで缶バッジを集めると、カバンがにぎやかになります。'}
           </Text>
         )}
-        {!plain ? null : <View3DSwitch state={v3.state} error={v3.error} onChange={v3.set} />}
+        {deco ? null : <View3DSwitch state={v3.state} error={v3.error} onChange={v3.set} />}
       </ScrollView>
 
       {deco ? (
@@ -259,16 +257,13 @@ export default function AltarScreen() {
           put={put}
           onAuto={() => setAltar(autoAltar(g, ALL_ITEMS, oshiId))}
           onUndo={past.length ? undo : undefined}
-          onDone={() => setEditing(false)}
+          onDone={() => {
+            trail('飾りつけを終えた');
+            setEditing(false);
+          }}
           bottom={insets.bottom}
         />
       ) : null}
-      {full.session && flat && v3.state !== 'checking' ? (
-        <FlatViewer key={tab} session={full.session} back={tab === 'altar' ? <AltarBackdrop bg={view.bg} color={c} /> : <LinearGradient colors={BAG_BACK} style={fill} />}>
-          {tab === 'altar' ? <Altar ids={view.ids} oshi={oshi} bg={view.bg} selected={null} viewing /> : <Bag badges={view.badges} oshi={oshi} heart={heart} viewing />}
-        </FlatViewer>
-      ) : null}
-      <ViewOverlay view={full} flat={flat} />
     </View>
   );
 }

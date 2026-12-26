@@ -1,37 +1,79 @@
-// 全画面で「眺める」。入口のボタン、眺めている間の戻るボタンと案内、暗くしてから切り替える幕、平面の絵用の拡大。
+// 全画面で「眺める」。入口のボタン、眺める画面の中身（3Dか平面の絵）、もどるボタンと案内。
+// 眺める画面は別の画面（app/view.tsx）として開く。ふだんの画面の3D・見出し・タブの大きさは、眺めても変わらない。
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { playSong } from '@/lib/song-player';
+import { trail, useStallWatch } from '@/lib/trail';
+import type { ThemeSong } from '@/lib/types';
 import { awakeKeeper, clampFlat, zoomFlat, type Flat, type Size } from '@/lib/view-mode';
 
+import { useReduceMotion } from './decor-art';
+import { FocusStatusBar } from './focus-status-bar';
+import type { AltarViewProps } from './gacha3d/altar3d';
+import type { BagViewProps } from './gacha3d/bag3d';
 import type { ViewSession } from './gacha3d/viewer';
+import type { RoomViewProps } from './room3d';
+
+const AltarFull = lazy(() => import('./gacha3d/altar3d').then((m) => ({ default: m.AltarFull })));
+const BagFull = lazy(() => import('./gacha3d/bag3d').then((m) => ({ default: m.BagFull })));
+const RoomFull = lazy(() => import('./room3d').then((m) => ({ default: m.RoomFull })));
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const AWAKE = 'view-mode';
 /** 触らずに眺めていられる長さ。これを過ぎると動きを止め、画面が自動で消えるのも元に戻す */
 export const REST_MS = 5 * 60_000;
-/** ボタンと案内が自動で消えるまで */
+/** ボタンと案内がうすくなるまで */
 const HIDE_MS = 4500;
+/** 3Dがこの時間で描けなければ、戻り方を知らせる */
+const SLOW_MS = 10_000;
 
 const ignore = () => {};
 
-/** 「眺める」の始まりと終わり。session を3Dに渡すと、その3Dが全画面用の動きになる */
-export function useViewMode() {
-  const { width: w, height: h } = useWindowDimensions();
-  const [on, setOn] = useState(false);
+/** 何を眺めるか。押したときの飾りつけをそのまま渡す */
+export type ViewTarget =
+  | { kind: 'altar'; props: AltarViewProps }
+  | { kind: 'bag'; props: BagViewProps }
+  | { kind: 'room'; props: RoomViewProps; /** 流れていたテーマソング（眺めている間も続ける） */ song?: ThemeSong }
+  /** 平面で表示しているとき。back は後ろに画面いっぱいに敷く物 */
+  | { kind: 'flat'; node: ReactNode; back: ReactNode };
+
+let target: ViewTarget | null = null;
+let openedAt = 0;
+
+/** 眺める画面を開く */
+export function openView(t: ViewTarget) {
+  // 続けて押しても、画面は1つだけ開く
+  if (Date.now() - openedAt < 1200) return;
+  openedAt = Date.now();
+  target = t;
+  trail(`眺める ${t.kind} を押した`);
+  Haptics.selectionAsync().catch(ignore);
+  router.push('/view');
+}
+
+const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** 眺める画面。もどるボタンは3Dとは別に置き、3Dが動かなくてもいつでも押せる */
+export function ViewScreen() {
+  const [t] = useState(() => target);
+  const win = useWindowDimensions();
+  // 3Dの大きさは、開いたときの画面の大きさのまま変えない
+  const [size] = useState<Size>(() => ({ w: win.width, h: win.height }));
+  const insets = useSafeAreaInsets();
+  const still = useReduceMotion();
+  const [phase, setPhase] = useState<'wait' | 'slow' | 'live' | 'failed'>(t?.kind === 'flat' ? 'live' : 'wait');
+  // 3Dを開き直した回数
+  const [attempt, setAttempt] = useState(0);
   const [resting, setResting] = useState(false);
-  const [controls, setControls] = useState(true);
-  const [curtain] = useState(() => new Animated.Value(0));
-  const reader = useRef(false);
-  const busy = useRef(false);
-  /** この画面が前に出ているか。離れたあとに幕の動きが終わっても、眺め始めない */
-  const here = useRef(false);
-  const timers = useRef<{ hide?: ReturnType<typeof setTimeout>; open?: ReturnType<typeof setTimeout> }>({});
+  const [bright, setBright] = useState(true);
+  const [reader, setReader] = useState(false);
+  const [fade] = useState(() => new Animated.Value(1));
   const [awake] = useState(() =>
     awakeKeeper({
       on: () => void activateKeepAwakeAsync(AWAKE).catch(ignore),
@@ -40,88 +82,135 @@ export function useViewMode() {
       restMs: REST_MS,
     }),
   );
+  useStallWatch(true, '眺める');
 
-  const show = useCallback((v: boolean) => {
-    clearTimeout(timers.current.hide);
-    setControls(v);
-    // 読み上げを使っているときは、戻るボタンを隠さない
-    if (v && !reader.current) timers.current.hide = setTimeout(() => setControls(false), HIDE_MS);
+  useEffect(() => {
+    if (!t) leave();
+  }, [t]);
+  useEffect(() => {
+    trail('眺める画面を開いた');
+    AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(ignore);
+    AccessibilityInfo.announceForAccessibility('全画面で眺めています。戻るには「もどる」を押します');
+    return () => trail('眺める画面を閉じた');
   }, []);
+  useFocusEffect(
+    useCallback(() => {
+      awake.open();
+      return () => awake.close();
+    }, [awake]),
+  );
+  // 前の画面が曲を止めたあとに、続きを流す（戻ったら前の画面が受け持つ）
+  const song = t?.kind === 'room' ? t.song : undefined;
+  useEffect(() => {
+    if (!song) return;
+    const timer = setTimeout(() => void playSong(song), 400);
+    return () => clearTimeout(timer);
+  }, [song]);
+  useEffect(() => {
+    if (phase !== 'wait') return;
+    const timer = setTimeout(() => {
+      trail('眺める 3Dがまだ描けない');
+      setPhase('slow');
+    }, SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
   const touch = useCallback(() => {
     setResting(false);
     awake.touch();
   }, [awake]);
-
-  // 画面を離れたとき・片付いたときは、幕の途中でも必ず終わりにする
-  useFocusEffect(
-    useCallback(() => {
-      const t = timers.current;
-      here.current = true;
-      return () => {
-        here.current = false;
-        clearTimeout(t.hide);
-        clearTimeout(t.open);
-        curtain.stopAnimation();
-        curtain.setValue(0);
-        busy.current = false;
-        awake.close();
-        setOn(false);
-      };
-    }, [awake, curtain]),
-  );
-
-  // 幕を下ろしてから、画面の広さを変える
-  const change = (next: boolean) => {
-    if (busy.current || !here.current) return;
-    busy.current = true;
-    Haptics.selectionAsync().catch(ignore);
-    Animated.timing(curtain, { toValue: 1, duration: 160, useNativeDriver: true }).start(({ finished }) => {
-      // 途中で離れると finished = false で呼ばれる。すぐ戻ってきていても、眺め始めない
-      if (!finished || !here.current) {
-        busy.current = false;
-        return;
-      }
-      setOn(next);
-      if (next) {
-        show(true);
-        setResting(false);
-        awake.open();
-      } else awake.close();
-      timers.current.open = setTimeout(() => {
-        busy.current = false;
-        Animated.timing(curtain, { toValue: 0, duration: 520, useNativeDriver: true }).start();
-      }, 180);
-    });
-  };
-
+  // アプリに戻ったときは、戻り方をもう一度はっきり見せる
   useEffect(() => {
-    if (!on) return;
-    const t = timers.current;
-    AccessibilityInfo.isScreenReaderEnabled()
-      .then((v) => {
-        reader.current = v;
-        show(true);
-      })
-      .catch(ignore);
-    AccessibilityInfo.announceForAccessibility('全画面で眺めています。戻るには「もどる」を押します');
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') {
-        // アプリに戻ったときは、眺めている所のまま、戻り方をもう一度見せる
-        show(true);
-        touch();
-      }
+      if (st !== 'active') return;
+      setBright(true);
+      touch();
     });
-    return () => {
-      sub.remove();
-      clearTimeout(t.hide);
-    };
-  }, [on, show, touch]);
+    return () => sub.remove();
+  }, [touch]);
+  // 絵が出てからしばらくすると案内を消し、もどるボタンはうすくする（消さないので、いつでも押せる）
+  const show = bright || reader || phase !== 'live';
+  useEffect(() => {
+    Animated.timing(fade, { toValue: show ? 1 : 0, duration: show ? 180 : 600, useNativeDriver: true }).start();
+    if (!show || reader || phase !== 'live') return;
+    const timer = setTimeout(() => setBright(false), HIDE_MS);
+    return () => clearTimeout(timer);
+  }, [fade, show, reader, phase]);
 
-  const tap = useCallback(() => show(!controls || reader.current), [show, controls]);
-  const session = useMemo<ViewSession | null>(() => (on ? { size: { w, h }, resting, onTouch: touch, onTap: tap } : null), [on, w, h, resting, touch, tap]);
-  return { on, session, controls, curtain, enter: () => change(true), exit: () => change(false) };
+  const session = useMemo<ViewSession>(
+    () => ({
+      size,
+      still,
+      resting,
+      onTouch: touch,
+      onTap: () => setBright((b) => !b),
+      onFrame: () => setPhase('live'),
+      onFail: (m) => {
+        trail(`眺める 3Dの失敗 ${m.slice(0, 80)}`);
+        setPhase('failed');
+      },
+    }),
+    [size, still, resting, touch],
+  );
+  if (!t) return null;
+  const flat = t.kind === 'flat';
+  return (
+    <View onAccessibilityEscape={leave} style={{ flex: 1, backgroundColor: '#07040C', overflow: 'hidden' }}>
+      <FocusStatusBar light hidden />
+      <View style={{ position: 'absolute', top: 0, left: 0, width: size.w, height: size.h }}>
+        <Suspense key={attempt} fallback={null}>
+          {phase === 'failed' ? null : t.kind === 'altar' ? (
+            <AltarFull {...t.props} session={session} />
+          ) : t.kind === 'bag' ? (
+            <BagFull {...t.props} session={session} />
+          ) : t.kind === 'room' ? (
+            <RoomFull {...t.props} session={session} />
+          ) : (
+            <FlatViewer session={session} back={t.back}>
+              {t.node}
+            </FlatViewer>
+          )}
+        </Suspense>
+      </View>
+      {phase === 'live' ? null : (
+        <View style={{ ...fill, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 18, backgroundColor: '#07040C' }}>
+          <Text style={{ color: '#FFFFFFCC', fontWeight: '700', textAlign: 'center', lineHeight: 22 }}>
+            {phase === 'wait' ? '準備しています…' : phase === 'slow' ? '準備に時間がかかっています。\n「もどる」で前の画面に戻れます。' : '全画面の3Dを開けませんでした。\n「もどる」で前の画面に戻れます。'}
+          </Text>
+          {phase === 'failed' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                trail('眺める もう一度開く');
+                setAttempt((n) => n + 1);
+                setPhase('wait');
+              }}
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 22, borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF66' }}>
+              <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', fontWeight: '800' }}>もう一度</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 14) + 14, alignItems: 'center', opacity: fade }}>
+        {phase === 'live' ? (
+          <View style={{ backgroundColor: '#160F22CC', borderRadius: 18, paddingHorizontal: 18, paddingVertical: 10 }}>
+            <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{flat ? '2本指で拡大・なぞって動かす' : 'なぞって回す・2本指で寄る・2回タップで近くへ'}</Text>
+          </View>
+        ) : null}
+      </Animated.View>
+      <Animated.View style={{ position: 'absolute', top: Math.max(insets.top, 14) + 6, right: 16, opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="もどる"
+          hitSlop={14}
+          onPress={leave}
+          style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#160F22CC', borderWidth: 1, borderColor: '#FFFFFF44', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+          <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', fontSize: 14, fontWeight: '800' }}>✕ もどる</Text>
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
 }
-export type ViewMode = ReturnType<typeof useViewMode>;
 
 /** 四すみのかぎ（全画面の印） */
 function Corners({ size, color }: { size: number; color: string }) {
@@ -158,40 +247,8 @@ export function ViewButton({ onPress, at = 'bottom' }: { onPress: () => void; at
   );
 }
 
-/** 眺めている間に重ねる、戻るボタンと使い方。しばらくすると消え、画面をタップするとまた出る */
-export function ViewOverlay({ view, flat = false }: { view: ViewMode; flat?: boolean }) {
-  const insets = useSafeAreaInsets();
-  const [fade] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    Animated.timing(fade, { toValue: view.controls ? 1 : 0, duration: view.controls ? 180 : 450, useNativeDriver: true }).start();
-  }, [fade, view.controls]);
-  return (
-    <>
-      {view.on ? (
-        <Animated.View pointerEvents={view.controls ? 'box-none' : 'none'} style={{ ...fill, opacity: fade }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="もどる"
-            hitSlop={12}
-            onPress={view.exit}
-            style={({ pressed }) => ({ position: 'absolute', top: Math.max(insets.top, 14) + 6, right: 16, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#160F22CC', borderWidth: 1, borderColor: '#FFFFFF44', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-            <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', fontSize: 14, fontWeight: '800' }}>✕ もどる</Text>
-          </Pressable>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 14) + 14, alignItems: 'center' }}>
-            <View style={{ backgroundColor: '#160F22CC', borderRadius: 18, paddingHorizontal: 18, paddingVertical: 10, gap: 3 }}>
-              <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{flat ? '2本指で拡大・なぞって動かす' : 'なぞって回す・2本指で寄る・2回タップで近くへ'}</Text>
-              <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFFFFFBB', fontSize: 12, textAlign: 'center' }}>画面をタップすると「もどる」が出ます</Text>
-            </View>
-          </View>
-        </Animated.View>
-      ) : null}
-      <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#07040C', opacity: view.curtain }} />
-    </>
-  );
-}
-
 /** 平面で表示しているときの全画面。2本指で拡大し、拡大した所をなぞって動かす */
-export function FlatViewer({ session, back, children }: { session: ViewSession; /** 後ろに画面いっぱいに敷く物 */ back: ReactNode; children: ReactNode }) {
+function FlatViewer({ session, back, children }: { session: ViewSession; back: ReactNode; children: ReactNode }) {
   const { size } = session;
   const insets = useSafeAreaInsets();
   const [natural, setNatural] = useState<Size | null>(null);

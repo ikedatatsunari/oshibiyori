@@ -2,7 +2,7 @@
 // 3D 祭壇・痛バで共通に使う道具（テクスチャ・形・材質・ライト・回せる台）
 import { useIsFocused } from 'expo-router';
 import { Component, use, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AppState, PixelRatio, Platform, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { modelId } from 'expo-device';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import * as THREE from 'three';
@@ -10,11 +10,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { useReduceMotion } from '@/components/decor-art';
 import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
-import { renderScale, type ViewScene } from '@/lib/view-mode';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
+import { trail } from '@/lib/trail';
 
 import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
-import { useViewer, ViewRig, type ViewSession } from './viewer';
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -679,19 +678,37 @@ export function Grab({ grabRef }: { grabRef: { current: THREE.WebGLRenderer | nu
   return null;
 }
 
-/** 眺めている間の、触っていないときの1秒のコマ数（長く触っていなければ減らして、熱と電池を抑える） */
-export function viewFps(session: ViewSession | null | undefined, q: GlQuality) {
-  return !session ? undefined : session.resting ? 12 : q === 'high' ? 30 : 24;
+/**
+ * 3D（GLView）の入れ物。中の3Dは、はじめに開いたときの大きさのまま最後まで変えず、見せる大きさだけを拡大・縮小で変える。
+ * iPhone の expo-gl は、動いているあいだに GLView の大きさが変わると描く先を作り直し、そこで絵が止まる・固まるおそれがある。
+ * base: 3Dの大きさ（はじめの1回だけ使う）、scale: 見せる倍率
+ */
+export function FixedGL({ base, scale, children }: { base: { w: number; h: number }; scale: (gl: { w: number; h: number }) => number; children: ReactNode }) {
+  const [gl] = useState(base);
+  const k = scale(gl);
+  return <View style={{ width: gl.w, height: gl.h, transformOrigin: 'top left', transform: [{ scale: k }] }}>{children}</View>;
 }
 
-/**
- * 3Dの画面の入れ物。眺めている間は、画面いっぱいの絵の点の数が多くなりすぎないよう、少し小さく描いて引きのばす。
- * 中の3Dは作り直さない（同じ画面の大きさだけが変わる）
- */
-export function CanvasBox({ session, children }: { session?: ViewSession | null; children: ReactNode }) {
-  const q = useGlQuality();
-  const k = session && Platform.OS !== 'web' ? renderScale(session.size, PixelRatio.get(), q) : 1;
-  return <View style={k < 1 && session ? { width: session.size.w * k, height: session.size.h * k, transformOrigin: 'top left', transform: [{ scale: 1 / k }] } : { flex: 1 }}>{children}</View>;
+/** 3Dができた時と、最初のコマを描いた時を「動作の記録」に残す（固まったとき、どこまで進んだかを調べるため） */
+export function FirstFrame({ label, onFrame }: { label: string; onFrame?: () => void }) {
+  const n = useRef(0);
+  useEffect(() => {
+    trail(`3D ${label} できた`);
+    return () => trail(`3D ${label} 片付けた`);
+  }, [label]);
+  useFrame(() => {
+    // 2回目に呼ばれた時点で、1コマ目は描き終わっている
+    if (++n.current !== 2) return;
+    trail(`3D ${label} 描けた`);
+    onFrame?.();
+  });
+  return null;
+}
+
+/** 高さ height に縮めて見せるときの、3Dの倍率と幅 */
+export function shrink(full: { w: number; h: number }, height: number) {
+  const k = Math.min(1, height / full.h);
+  return { k, w: full.w * k, h: full.h * k };
 }
 
 /**
@@ -699,6 +716,9 @@ export function CanvasBox({ session, children }: { session?: ViewSession | null;
  * 描画に失敗したら onFail を呼ぶ（呼び出し側で2Dに戻す）。
  */
 export function Stage({
+  label,
+  width,
+  fullHeight,
   height,
   radius = 24,
   bg,
@@ -709,10 +729,14 @@ export function Stage({
   onFail,
   onReady,
   handle,
-  scene,
-  session,
   children,
 }: {
+  /** 動作の記録に残す名前 */
+  label: string;
+  width: number;
+  /** 3Dの高さ（途中で変えない） */
+  fullHeight: number;
+  /** 見せる高さ。低くすると、3Dの大きさは変えずに全体を縮めて見せる（飾りつけ中） */
   height: number;
   radius?: number;
   bg: string;
@@ -723,10 +747,6 @@ export function Stage({
   onFail?: (message: string) => void;
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
-  /** 眺めるときの見せ方 */
-  scene: ViewScene;
-  /** 全画面で眺めている間だけ渡す */
-  session?: ViewSession | null;
   children: ReactNode;
 }) {
   const cam = useRef<Orbit>({ ...start });
@@ -739,12 +759,9 @@ export function Stage({
   const visible = useVisible();
   // 最後に触った時刻（開いた直後も2秒は毎フレーム描いて、画像の読み込みを待つ）
   const touchAt = useRef(0);
-  const viewing = !!session;
   useEffect(() => {
     touchAt.current = Date.now();
-  }, [viewing]);
-  const { gesture: viewGesture, stateRef, wide, stops } = useViewer(scene, session, touchAt, reduce);
-  const q = useGlQuality();
+  }, []);
 
   useImperativeHandle(handle, () => ({
     snapshot: async () => (glRef.current ? snapshotGL(glRef.current) : null),
@@ -752,7 +769,6 @@ export function Stage({
 
   const pan = usePanGesture({
     runOnJS: true,
-    enabled: !viewing,
     maxPointers: 1,
     activeOffsetX: [-6, 6],
     // 縦になぞったときは画面のスクロールに譲る（横に動かし始めたら上下の角度も変えられる）
@@ -777,7 +793,6 @@ export function Stage({
   });
   const pinch = usePinchGesture({
     runOnJS: true,
-    enabled: !viewing,
     onBegin: () => {
       touched.current = true;
       touchAt.current = Date.now();
@@ -794,20 +809,21 @@ export function Stage({
   });
   const reset = useTapGesture({
     runOnJS: true,
-    enabled: !viewing,
     numberOfTaps: 2,
     onActivate: () => {
       touchAt.current = Date.now();
       cam.current = { ...start };
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, reset, viewGesture);
+  const gesture = useSimultaneousGestures(pan, pinch, reset);
+  const full = { w: width, h: fullHeight };
+  const box = shrink(full, height);
 
   return (
     <GLBoundary onFail={onFail}>
       <GestureDetector gesture={gesture}>
-        <View style={{ height, borderRadius: viewing ? 0 : radius, overflow: 'hidden', backgroundColor: bg }}>
-          <CanvasBox session={session}>
+        <View style={{ width: box.w, height: box.h, alignSelf: 'center', borderRadius: radius, overflow: 'hidden', backgroundColor: bg }}>
+          <FixedGL base={full} scale={(gl) => box.h / gl.h}>
           <Canvas
             camera={{ position: [0, 2, 6], fov }}
             gl={GL_PROPS}
@@ -817,15 +833,16 @@ export function Stage({
               setTimeout(() => onReady?.(), 3000);
             }}>
             <color attach="background" args={[bg]} />
+            <FirstFrame label={label} />
             <Grab grabRef={glRef} />
-            <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} idleFps={viewFps(session, q)} />
+            <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
             <Clock lastRef={last} touchedRef={touched} />
-            {session ? <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={session.resting} still={reduce} /> : <Rig cam={cam} target={target} idle={!reduce} last={last} />}
+            <Rig cam={cam} target={target} idle={!reduce} last={last} />
             <QualityWatch touchAtRef={touchAt} />
             <RainbowFlow still={reduce} />
             {children}
           </Canvas>
-          </CanvasBox>
+          </FixedGL>
         </View>
       </GestureDetector>
     </GLBoundary>

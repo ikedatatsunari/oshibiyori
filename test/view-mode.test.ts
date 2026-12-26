@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -131,4 +132,13 @@ test('眺める: 画面を消さない設定は、離れたら必ず外れ、離
   assert.equal(on, true);
   k.close();
   assert.equal(on, false);
+});
+
+test('動いている3Dの大きさを途中で変えない（iPhoneで絵が止まる・固まるおそれがあるため）', () => {
+  const read = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  // 3Dは必ず、大きさを固定する入れ物の中に置く
+  for (const p of ['components/gacha3d/kit.tsx', 'components/gacha3d/viewer.tsx', 'components/room3d.tsx']) assert.match(read(p), /<FixedGL [^\n]*>\s*<Canvas/, p);
+  // 飾りつけ・模様替えで変わるのは、見せる高さだけ
+  assert.match(read('app/gacha/altar.tsx'), /fullHeight=\{W \* 1\.15\} height=\{stageH\}/);
+  assert.match(read('app/(tabs)/myhome.tsx'), /fullHeight=\{w \* 1\.2\}\s*height=\{roomH\}/);
 });

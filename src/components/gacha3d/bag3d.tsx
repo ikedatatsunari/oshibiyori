@@ -14,7 +14,7 @@ import { useFrame } from './gl';
 import { Badge3D, TextPlane } from './items3d';
 import { Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
 import type { Src } from './gl';
-import type { ViewSession } from './viewer';
+import { ViewStage, type ViewSession } from './viewer';
 
 export type Badge3DSpec = { src: Src; rim: MetalKind } | null;
 
@@ -487,43 +487,51 @@ export function bagViewScene(shape: Itabag['shape'], points: Pt[], badgeD: numbe
   };
 }
 
+export type BagViewProps = Omit<Parameters<typeof BagScene>[0], 'selected' | 'still' | 'viewing'> & { bg: string };
+
+/** 全画面で眺める痛バ（ふだんの痛バとは別に、新しく開く3D） */
+export function BagFull({ bg, session, ...bag }: BagViewProps & { session: ViewSession }) {
+  const { shape, points, badges, badgeD } = bag;
+  const scene = useMemo(() => bagViewScene(shape, points, badgeD, points.flatMap((_, i) => (badges[i] ? [i] : []))), [shape, points, badges, badgeD]);
+  return (
+    <ViewStage session={session} scene={scene} bg={bg}>
+      <BagScene {...bag} still={session.still} viewing />
+    </ViewStage>
+  );
+}
+
 export function Bag3DView({
+  width,
   height,
   bg,
   onFail,
   onReady,
   handle,
-  session,
-  ...bag
+  ...scene
 }: Parameters<typeof BagScene>[0] & {
+  width: number;
   height: number;
   bg: string;
   onFail?: (message: string) => void;
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
-  /** 全画面で眺めている間だけ渡す */
-  session?: ViewSession | null;
 }) {
-  const { shape, points, badges, badgeD } = bag;
-  const filled = points.flatMap((_, i) => (badges[i] ? [i] : [])).join();
-  const spots = points.map((p) => `${p.x},${p.y}`).join();
-  // 中身が同じなら、眺めている途中でカメラを始めに戻さない
-  const scene = useMemo(() => bagViewScene(shape, points, badgeD, filled ? filled.split(',').map(Number) : []), [shape, badgeD, filled, spots]); // eslint-disable-line react-hooks/exhaustive-deps -- points は中身の文字列（spots）で比べる
   const still = useReduceMotion();
   return (
     <Stage
+      label="痛バ"
+      width={width}
+      fullHeight={height}
       height={height}
       bg={bg}
       start={{ yaw: 0, pitch: 0.06, r: 7.6 }}
       limits={{ yaw: [-0.95, 0.95], pitch: [-0.2, 0.5], r: [4.2, 9.6] }}
       target={[0, 0.62, 0]}
       fov={FOV}
-      scene={scene}
-      session={session}
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <BagScene {...bag} still={still} viewing={!!session} />
+      <BagScene {...scene} still={still} />
     </Stage>
   );
 }
