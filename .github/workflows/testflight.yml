@@ -20,8 +20,10 @@ jobs:
     timeout-minutes: 30
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      # 送る下書きリリース（ビルド32 = 1.1.0 run 14）
-      RELEASE_TAG: ios-1.1.0-run14
+      # 送る下書きリリース（ビルド33 = 1.1.0 run 15）と、その中身の版・ビルド番号（違えば送らない）
+      RELEASE_TAG: ios-1.1.0-run15
+      EXPECT_VERSION: '1.1.0'
+      EXPECT_BUILD: '33'
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +41,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "$RELEASE_TAG" --pattern app.ipa --dir "$RUNNER_TEMP"
+
+      - name: Check the ipa is the expected version and build
+        run: |
+          python3 - <<'PY'
+          import os, plistlib, re, zipfile
+          z = zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'], 'app.ipa'))
+          name = next(n for n in z.namelist() if re.fullmatch(r'Payload/[^/]+\.app/Info\.plist', n))
+          info = plistlib.loads(z.read(name))
+          v, b = info.get('CFBundleShortVersionString'), info.get('CFBundleVersion')
+          print(f'ipa: version {v}, build {b}')
+          if (v, b) != (os.environ['EXPECT_VERSION'], os.environ['EXPECT_BUILD']):
+              raise SystemExit('版かビルド番号が違うので送りません')
+          PY
 
       - name: Make sure the App Store Connect key is chosen for sending (team key, nothing else changes)
         run: node scripts/asc-key-for-submit.mjs @tatsunaris-team/oshi-kinenbi jp.oshikinenbi.app Expo
