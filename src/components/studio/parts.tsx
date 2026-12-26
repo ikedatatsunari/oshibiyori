@@ -179,13 +179,13 @@ export function T({
 }
 
 /** 文字の両わきに細い線を引く（見出しの飾り） */
-export function RuleText({ ctx, children, size, color, spacing = 2 }: { ctx: Ctx; children: string; size: number; color: string; spacing?: number }) {
+export function RuleText({ ctx, children, size, color, spacing = 2, style }: { ctx: Ctx; children: string; size: number; color: string; spacing?: number; style?: StyleProp<TextStyle> }) {
   const { u } = ctx;
   const line = <View style={{ width: u(22), height: Math.max(1, u(1)), backgroundColor: color, opacity: 0.7 }} />;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(7) }}>
       {line}
-      <Text allowFontScaling={false} numberOfLines={1} style={[{ color, fontSize: u(size), lineHeight: u(size * 1.36), letterSpacing: u(spacing), fontWeight: '800' }, ctx.F]}>{children}</Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={[{ color, fontSize: u(size), lineHeight: u(size * 1.36), letterSpacing: u(spacing), fontWeight: '800' }, ctx.F, style]}>{children}</Text>
       {line}
     </View>
   );

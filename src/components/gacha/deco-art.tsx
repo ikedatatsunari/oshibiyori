@@ -118,6 +118,7 @@ function Screen({ deco, oshi, w, tier, photo = true }: { deco: Item; oshi?: Gach
 function effectBase(id: string, c: string): G {
   if (NIGHT_EFFECTS.includes(id)) return ['#1E1B4B', '#3B1C7A', '#0A1633'];
   if (id === 'fx-snow') return ['#5A8FD0', '#A9CFF5', '#E4F1FF'];
+  if (['fx-bubble', 'fx-petal', 'fx-feather', 'fx-prism'].includes(id)) return [tone(c, 0.3), tone(c, -0.35)];
   return [tone(c, 0.85), tone(c, 0.6)];
 }
 

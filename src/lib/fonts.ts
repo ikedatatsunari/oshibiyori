@@ -20,13 +20,13 @@ export const EXTRA_FONTS = {
   Yomogi: require('@expo-google-fonts/yomogi/400Regular/Yomogi_400Regular.ttf'),
   KiwiMaru: require('@expo-google-fonts/kiwi-maru/500Medium/KiwiMaru_500Medium.ttf'),
   Stick: require('@expo-google-fonts/stick/400Regular/Stick_400Regular.ttf'),
-  ZenKurenaido: require('@expo-google-fonts/zen-kurenaido/400Regular/ZenKurenaido_400Regular.ttf'),
+  ZenAntique: require('@expo-google-fonts/zen-antique/400Regular/ZenAntique_400Regular.ttf'),
   PottaOne: require('@expo-google-fonts/potta-one/400Regular/PottaOne_400Regular.ttf'),
   KaiseiDecol: require('@expo-google-fonts/kaisei-decol/700Bold/KaiseiDecol_700Bold.ttf'),
   NewTegomin: require('@expo-google-fonts/new-tegomin/400Regular/NewTegomin_400Regular.ttf'),
   YujiBoku: require('@expo-google-fonts/yuji-boku/400Regular/YujiBoku_400Regular.ttf'),
   WDXLLubrifont: require('@expo-google-fonts/wdxl-lubrifont-jp-n/400Regular/WDXLLubrifontJPN_400Regular.ttf'),
-  KaiseiTokumin: require('@expo-google-fonts/kaisei-tokumin/800ExtraBold/KaiseiTokumin_800ExtraBold.ttf'),
+  HinaMincho: require('@expo-google-fonts/hina-mincho/400Regular/HinaMincho_400Regular.ttf'),
 };
 
 /**

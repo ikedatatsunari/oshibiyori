@@ -81,9 +81,9 @@ export function splitName(name: string): [string, string] {
     acc += clusterUnits(chars[i - 1]);
     const prev = chars[i - 1];
     const cur = chars[i];
-    const nice = prev === ' ' || prev === '・' || prev === '　' || cur === '（' || cur === '(' || cur === '・';
+    const nice = prev === ' ' || prev === '・' || prev === '　' || cur === '（' || cur === '(';
     // 小さい「ぁ・ッ」や「ー」「）」などは行の頭に置かない（行頭禁則）
-    const bad = /[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶーｧ-ｯｰ、。，．）」』】!?！？]/.test(cur) || /[（「『【]/.test(prev);
+    const bad = /[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶーｧ-ｯｰ、。，．・）」』】!?！？]/.test(cur) || /[（「『【]/.test(prev);
     if (bad) continue;
     const score = Math.abs(acc - total / 2) - (nice ? total * 0.15 : 0);
     if (score < bestScore) {

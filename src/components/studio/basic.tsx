@@ -23,7 +23,7 @@ export type Layers = {
 
 const center = { alignItems: 'center', justifyContent: 'center' } as const;
 /** 背景の絵の上でも読めるように、文字のまわりに薄い影をつける */
-const lift = (c: Ctx) => (c.fg === '#FFFFFF' ? { textShadowColor: '#00000066', textShadowRadius: c.u(5), textShadowOffset: { width: 0, height: c.u(1) } } : { textShadowColor: '#FFFFFFAA', textShadowRadius: c.u(5), textShadowOffset: { width: 0, height: 0 } });
+const lift = (c: Ctx) => (c.hasBg && c.fg === '#FFFFFF' ? { textShadowColor: `${darken(c.colors[0], 0.62)}E6`, textShadowRadius: c.u(4.5), textShadowOffset: { width: 0, height: c.u(0.6) } } : c.fg === '#FFFFFF' ? { textShadowColor: '#00000066', textShadowRadius: c.u(5), textShadowOffset: { width: 0, height: c.u(1) } } : { textShadowColor: '#FFFFFFAA', textShadowRadius: c.u(5), textShadowOffset: { width: 0, height: 0 } });
 const night: Layers['base'] = () => <LinearGradient colors={['#1B1430', '#0B0B14', '#120E22']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={fill} />;
 const dim = (o: string) => function Dim() {
   return <View style={[fill, { backgroundColor: `#07060F${o}` }]} />;
@@ -34,7 +34,7 @@ const countOr = (c: Ctx, alt: string) => c.count || alt;
 function Ribbon({ c, children, w, size, bg, ink }: { c: Ctx; children: string; w: number; size: number; bg: G; ink: string }) {
   return (
     <LinearGradient colors={bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: c.u(99), paddingHorizontal: c.u(16), paddingVertical: c.u(4), borderWidth: c.u(1.2), borderColor: '#FFFFFFD0', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: c.u(7), shadowOffset: { width: 0, height: c.u(3) } }}>
-      <T ctx={c} size={size} width={w} color={ink}>{children}</T>
+      <T ctx={c} size={size} width={w} color={ink} lines={2}>{children}</T>
     </LinearGradient>
   );
 }
@@ -50,7 +50,7 @@ const celebrate: Layers = {
           <Ribbon c={c} w={210} size={21} bg={[lighten(c.colors[0], 0.12), c.colors[0]]} ink={readableTextColor(c.colors[0])}>{c.oshi.name}</Ribbon>
         </View>
         {c.sub ? <T ctx={c} size={14.5} width={280} color={c.fg} weight="800" style={lift(c)}>{c.sub}</T> : null}
-        {c.dateText ? <RuleText ctx={c} size={12} color={c.fg}>{c.dateText}</RuleText> : null}
+        {c.dateText ? <RuleText ctx={c} size={12} color={c.fg} style={lift(c)}>{c.dateText}</RuleText> : null}
       </View>
     );
   },
@@ -64,9 +64,9 @@ const countdown: Layers = {
       <View style={[fill, center, { gap: u(3) }]}>
         <Photo ctx={c} size={u(128)} radius={u(30)} />
         <View style={{ height: u(8) }} />
-        <T ctx={c} size={16} width={286} color={c.fg} weight="800" lines={2} style={lift(c)}>{`${c.oshi.name}の${c.anniversary?.title ?? '記念日'}まで`}</T>
+        <T ctx={c} size={16} width={286} color={c.fg} weight="800" lines={2} style={lift(c)}>{c.anniversary ? `${c.oshi.name}の${c.anniversary.title}まで` : `${c.oshi.name}に会えてよかった`}</T>
         <T ctx={c} size={today ? 62 : 84} width={280} color={c.fg} style={[lift(c), { lineHeight: u(today ? 78 : 98) }]}>{c.days === null ? '♡' : today ? 'TODAY' : `${c.days}`}</T>
-        {c.days === null ? null : <RuleText ctx={c} size={14} color={c.fg} spacing={3}>{today ? 'おめでとう！' : 'DAYS TO GO'}</RuleText>}
+        {c.days === null ? null : <RuleText ctx={c} size={14} color={c.fg} spacing={3} style={lift(c)}>{today ? 'おめでとう！' : 'DAYS TO GO'}</RuleText>}
         {c.dateText ? <T ctx={c} size={12.5} width={260} color={c.fg} weight="700" spacing={1} style={lift(c)}>{c.dateText}</T> : null}
       </View>
     );
@@ -82,7 +82,7 @@ const wallpaper: Layers = {
         <Photo ctx={c} size={u(192)} radius={u(96)} />
         <View style={{ height: u(2) }} />
         <T ctx={c} size={25} width={268} color={c.fg} lines={2} style={lift(c)}>{c.oshi.name}</T>
-        {c.count ? <RuleText ctx={c} size={13.5} color={c.fg} spacing={0.6}>{c.count}</RuleText> : null}
+        {c.count ? <RuleText ctx={c} size={13.5} color={c.fg} spacing={0.6} style={lift(c)}>{c.count}</RuleText> : null}
       </View>
     );
   },
@@ -105,7 +105,7 @@ const polaroid: Layers = {
           </View>
           <View style={{ alignItems: 'center' }}>
             <T ctx={c} size={19} width={214} color="#2B2233" weight="800">{c.anniversary ? c.sub || c.anniversary.title : c.oshi.name}</T>
-            <T ctx={c} size={11.5} width={214} color="#7A6E85" weight="600">{`${c.oshi.name} · ${ymd(c.date)}`}</T>
+            <T ctx={c} size={11.5} width={214} color="#7A6E85" weight="600">{c.anniversary ? `${c.oshi.name} · ${ymd(c.date)}` : ymd(c.date)}</T>
           </View>
         </View>
         <Tape w={u(96)} color={lighten(c.colors[0], 0.35)} style={{ top: u(18), transform: [{ rotate: '-8deg' }] }} />
@@ -124,7 +124,7 @@ const ticket: Layers = {
     const no = String(c.date.getTime() / 864e5 | 0).slice(-6);
     return (
       <View style={{ flex: 1, padding: u(13) }}>
-        <View style={{ flex: 1, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: u(9), shadowOffset: { width: 0, height: u(5) } }}>
+        <View style={{ flex: 1, borderRadius: u(12), shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: u(9), shadowOffset: { width: 0, height: u(5) } }}>
           <View style={{ flex: 1, flexDirection: 'row', backgroundColor: '#FFFDF8', borderRadius: u(12), overflow: 'hidden' }}>
             <Texture src={TX.paper} opacity={0.4} />
             <LinearGradient colors={[c.colors[0], c.colors[c.colors.length - 1]]} style={{ width: u(11) }} />
@@ -132,7 +132,7 @@ const ticket: Layers = {
               <T ctx={c} size={11.5} width={188} color={ink} spacing={2} align="left">{c.head}</T>
               <View>
                 <T ctx={c} size={27} width={188} color="#2B2233" align="left" lines={2}>{c.oshi.name}</T>
-                <T ctx={c} size={12.5} width={188} color="#2B2233" weight="700" align="left">{c.anniversary?.title ?? 'SPECIAL DAY'}</T>
+                <T ctx={c} size={12.5} width={188} color="#2B2233" weight="700" align="left">{c.anniversary?.title ?? '推し活チケット'}</T>
               </View>
               <View style={{ flexDirection: 'row', gap: u(12) }}>
                 {[['DATE', ymd(c.date)], ['SEAT', '最前列'], ['No.', no]].map(([a, b]) => (
@@ -177,7 +177,7 @@ const header: Layers = {
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: u(24), gap: u(14) }}>
         {/* 左下はプロフィール画像が重なるので空けておく */}
         <View style={{ alignItems: 'flex-end' }}>
-          <T ctx={c} size={25} width={214} color={c.fg} align="right" style={lift(c)}>{c.oshi.name}</T>
+          <T ctx={c} size={25} width={214} color={c.fg} align="right" lines={2} style={lift(c)}>{c.oshi.name}</T>
           <T ctx={c} size={12} width={214} color={c.fg} weight="700" align="right" style={lift(c)}>{countOr(c, '推し活中')}</T>
         </View>
         <Photo ctx={c} size={u(84)} radius={u(42)} />
@@ -197,7 +197,7 @@ const tcg: Layers = {
             <View style={{ flex: 1, borderRadius: u(10), overflow: 'hidden', borderWidth: u(1), borderColor: '#FFFFFFCC' }}>
               <LinearGradient colors={['#FFFFFF', lighten(c.colors[0], 0.86)]} style={fill} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: u(11), paddingTop: u(6) }}>
-                <T ctx={c} size={19} width={182} color="#2B2233" align="left">{c.oshi.name}</T>
+                <View><T ctx={c} size={19} width={182} color="#2B2233" align="left" lines={2}>{c.oshi.name}</T></View>
                 <LinearGradient colors={['#FFF1B8', '#E3A92E', '#FFE9A3']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: u(6), paddingHorizontal: u(8), borderWidth: u(0.8), borderColor: '#FFFFFF' }}>
                   <Text allowFontScaling={false} style={{ color: '#5A3A00', fontSize: u(13), lineHeight: u(19), fontWeight: '900', fontStyle: 'italic' }}>SSR</Text>
                 </LinearGradient>
@@ -263,9 +263,9 @@ const uchiwa: Layers = {
       <View>
         {/* 切り文字: 太い白ふちと、その外の色ふち */}
         {[[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].map(([x, y], i) => (
-          <View key={i} style={{ position: 'absolute', left: u(x * 3.4), top: u(y * 3.4) }}><T ctx={c} size={size} width={262} color="#FFFFFF">{t}</T></View>
+          <View key={i} style={{ position: 'absolute', left: u(x * 3.4), top: u(y * 3.4) }}><T ctx={c} size={size} width={262} color="#FFFFFF" lines={2}>{t}</T></View>
         ))}
-        <T ctx={c} size={size} width={262} color={col} style={{ textShadowColor: '#0003', textShadowRadius: u(1), textShadowOffset: { width: u(1.5), height: u(2) } }}>{t}</T>
+        <T ctx={c} size={size} width={262} color={col} lines={2} style={{ textShadowColor: '#0003', textShadowRadius: u(1), textShadowOffset: { width: u(1.5), height: u(2) } }}>{t}</T>
       </View>
     );
     return (
@@ -315,8 +315,8 @@ const neon: Layers = {
           <Pic ctx={c} w={u(140)} h={u(140)} style={{ borderRadius: u(70) }} />
         </View>
         <View>
-          <View style={{ position: 'absolute' }}><T ctx={c} size={34} width={292} color={a} style={glow(a, 18)}>{c.oshi.name}</T></View>
-          <T ctx={c} size={34} width={292} color="#FFFFFF" style={glow(a, 8)}>{c.oshi.name}</T>
+          <View style={{ position: 'absolute' }}><T ctx={c} size={34} width={292} color={a} lines={2} style={glow(a, 18)}>{c.oshi.name}</T></View>
+          <T ctx={c} size={34} width={292} color="#FFFFFF" lines={2} style={glow(a, 8)}>{c.oshi.name}</T>
         </View>
         <T ctx={c} size={16} width={280} color={b} weight="800" spacing={1} style={glow(b, 9)}>{countOr(c, 'LOVE FOREVER')}</T>
       </View>
@@ -373,7 +373,7 @@ const letter: Layers = {
             <View style={{ position: 'absolute', left: u(8), right: u(8), top: u(8), bottom: u(8), borderWidth: u(1), borderColor: lighten(c.colors[0], 0.35), borderRadius: u(2) }} />
           </View>
           {Array.from({ length: 9 }, (_, i) => <View key={i} style={{ position: 'absolute', left: u(26), right: u(26), top: u(94 + i * 26), height: Math.max(1, u(0.7)), backgroundColor: '#D9C7AE' }} />)}
-          <View style={{ position: 'absolute', left: u(26), top: u(38) }}><T ctx={c} size={23} width={232} color={ink} weight="800" align="left">{`${c.oshi.name}へ`}</T></View>
+          <View style={{ position: 'absolute', left: u(26), top: u(30), height: u(42), justifyContent: 'center' }}><T ctx={c} size={23} width={232} color={ink} weight="800" align="left" lines={2}>{`${c.oshi.name}へ`}</T></View>
           <Text allowFontScaling={false} style={[{ position: 'absolute', left: u(27), right: u(26), top: u(70), color: ink, fontSize: u(15), lineHeight: u(26), fontWeight: '500' }, c.F]}>{text}</Text>
           <View style={{ position: 'absolute', left: u(26), bottom: u(24) }}>
             <Text allowFontScaling={false} style={[{ color: '#8A7A68', fontSize: u(11.5), lineHeight: u(18) }, c.F]}>{ymd(c.date)}</Text>
@@ -392,7 +392,7 @@ const story: Layers = {
     const { u } = c;
     return (
       <View style={[fill, { alignItems: 'center' }]}>
-        <View style={{ marginTop: u(40) }}><RuleText ctx={c} size={12.5} color={c.fg}>{ymd(c.date)}</RuleText></View>
+        <View style={{ marginTop: u(40) }}><RuleText ctx={c} size={12.5} color={c.fg} style={lift(c)}>{ymd(c.date)}</RuleText></View>
         <View style={{ marginTop: u(12), borderRadius: u(24), backgroundColor: '#FFFFFF', padding: u(5), shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: u(14), shadowOffset: { width: 0, height: u(8) } }}>
           <Pic ctx={c} w={u(220)} h={u(268)} style={{ borderRadius: u(19) }} />
         </View>
@@ -439,11 +439,11 @@ const bday: Layers = {
         <View style={{ marginTop: u(30) }}><T ctx={c} size={30} width={290} color={c.fg} spacing={0.6} style={lift(c)}>Happy Birthday</T></View>
         <Photo ctx={c} size={u(158)} radius={u(79)} />
         <View style={{ marginTop: u(3) }}><T ctx={c} size={24} width={196} color={c.fg} lines={2} style={lift(c)}>{c.oshi.name}</T></View>
-        <T ctx={c} size={13} width={180} color={c.fg} weight="800" style={lift(c)}>{c.anniversary?.kind === 'birthday' ? c.sub : c.dateText || 'おめでとう！'}</T>
-        {item('birthday_cake', 78, { bottom: u(10), left: u(10) })}
-        {item('wrapped_gift', 60, { bottom: u(12), right: u(12) })}
-        <ItemImg name="balloon" size={u(70)} style={{ position: 'absolute', top: u(74), right: u(6) }} />
-        <ItemImg name="party_popper" size={u(46)} style={{ position: 'absolute', top: u(92), left: u(14) }} />
+        <T ctx={c} size={13} width={174} color={c.fg} weight="800" style={lift(c)}>{c.anniversary?.kind === 'birthday' ? c.sub : c.dateText || 'おめでとう！'}</T>
+        {item('birthday_cake', 64, { bottom: u(12), left: u(6) })}
+        {item('wrapped_gift', 54, { bottom: u(14), right: u(8) })}
+        <ItemImg name="balloon" size={u(66)} style={{ position: 'absolute', top: u(112), right: u(2) }} />
+        <ItemImg name="party_popper" size={u(46)} style={{ position: 'absolute', top: u(118), left: u(12) }} />
       </View>
     );
   },
@@ -475,7 +475,7 @@ const stage: Layers = {
         <View style={{ marginTop: u(12) }}><T ctx={c} size={30} width={290} color="#FFFFFF" lines={2} style={{ textShadowColor: c.colors[0], textShadowRadius: u(12) }}>{c.oshi.name}</T></View>
         <T ctx={c} size={14} width={280} color={lighten(c.colors[0], 0.55)} weight="800" spacing={1}>{countOr(c, 'ON STAGE')}</T>
         <ItemImg name="microphone" size={u(62)} style={{ position: 'absolute', bottom: u(20), left: u(16), transform: [{ rotate: '-20deg' }] }} />
-        <ItemImg name="musical_notes" size={u(44)} style={{ position: 'absolute', bottom: u(28), right: u(20) }} />
+        <ItemImg name="glowing_star" size={u(44)} style={{ position: 'absolute', bottom: u(28), right: u(20) }} />
       </View>
     );
   },

@@ -10,6 +10,7 @@ import { lighten, readableTextColor } from '@/lib/colors';
 import { yearsAt } from '@/lib/dates';
 import { monthGrid, verticalChars, type TemplateKind } from '@/lib/studio';
 
+import { textUnits } from '@/lib/gacha/text-fit';
 import { TX, Tape } from './art';
 import { Bars, type Layers } from './basic';
 import { Cutout, darken, fill, inkOf, Pic, T, Texture, ymd, type Ctx, type G } from './parts';
@@ -69,7 +70,7 @@ const scrap: Layers = {
 /** 記念日カレンダー: 上が写真、下がその月のカレンダー。記念日に丸 */
 const calendar: Layers = {
   body: (c) => {
-    const { u, w } = c;
+    const { u, w, h } = c;
     const y = c.date.getFullYear();
     const mo = c.date.getMonth() + 1;
     const weeks = monthGrid(y, mo);
@@ -82,7 +83,7 @@ const calendar: Layers = {
         <Pic ctx={c} w={w} h={u(206)} />
         <LinearGradient colors={['#00000000', '#00000080']} style={{ position: 'absolute', left: 0, right: 0, top: u(120), height: u(86) }} />
         {c.fx}
-        <View style={{ position: 'absolute', left: u(16), top: u(162) }}><T ctx={c} size={25} width={196} color="#FFFFFF" align="left" style={{ textShadowColor: '#0008', textShadowRadius: u(5) }}>{c.oshi.name}</T></View>
+        <View style={{ position: 'absolute', left: u(16), bottom: h - u(196) }}><T ctx={c} size={25} width={196} color="#FFFFFF" align="left" lines={2} style={{ textShadowColor: '#0008', textShadowRadius: u(5) }}>{c.oshi.name}</T></View>
         <View style={{ position: 'absolute', top: u(206), left: 0, right: 0, bottom: 0, overflow: 'hidden', backgroundColor: '#FFFEFB' }}>
           <Texture src={TX.paper} opacity={0.55} />
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u(18), paddingTop: u(5) }}>
@@ -136,8 +137,11 @@ const news: Layers = {
     const { u } = c;
     const ink = '#231E1A';
     const title = c.anniversary ? c.anniversary.title : '尊すぎる';
+    // 名前が長いと見出しが2行になるので、そのぶん写真を低くする
+    const long = textUnits(c.oshi.name) > 13;
+    const ph = long ? 192 : 214;
     const big = verticalChars(title, 8);
-    const vs = Math.min(38, 204 / big.length);
+    const vs = Math.min(38, (ph - 10) / big.length);
     const lead = c.days === 0 ? '本日ついに当日！' : c.days === null ? '本日も絶好調' : `あと${c.days}日に迫る`;
     const body = `【推し活部】${c.oshi.name}の${c.anniversary?.title ?? '魅力'}をめぐり、全国のファンから喜びの声が相次いでいる。取材に応じたファンは「毎日が幸せ。出会えたことに感謝しかない」と涙ながらに語った。専門家は「この尊さは観測史上最大」と分析。部屋に祭壇を設ける動きも広がっており、関係者は「ペンライトの準備を」と呼びかけている。`;
     const col = (t: string, wd: number) => <Text allowFontScaling={false} style={{ width: u(wd), color: ink, fontSize: u(6.6), lineHeight: u(10.2), fontWeight: '500', textAlign: 'justify' }}>{t}</Text>;
@@ -156,11 +160,11 @@ const news: Layers = {
           </View>
           <View style={{ height: u(2), backgroundColor: ink, marginTop: u(3) }} />
           <View style={{ height: Math.max(1, u(0.7)), backgroundColor: ink, marginTop: u(1.5) }} />
-          <View style={{ marginTop: u(4) }}><T ctx={c} size={34} width={292} color={ink}>{`${c.oshi.name}、${lead}`}</T></View>
+          <View style={{ marginTop: u(4) }}><T ctx={c} size={long ? 33 : 30} width={292} color={ink} lines={2}>{`${c.oshi.name}、${lead}`}</T></View>
           <View style={{ flexDirection: 'row', gap: u(8), marginTop: u(5) }}>
             <View style={{ width: u(236) }}>
               <View>
-                <Pic ctx={c} w={u(236)} h={u(214)} />
+                <Pic ctx={c} w={u(236)} h={u(ph)} />
                 <LinearGradient colors={['#6B4A2A2E', '#2A1A0A38']} style={fill} />
                 {c.fx}
                 <View style={[fill, { borderWidth: u(1.2), borderColor: ink }]} />
@@ -168,7 +172,7 @@ const news: Layers = {
               <Text allowFontScaling={false} numberOfLines={1} style={{ color: ink, fontSize: u(6.8), lineHeight: u(12), fontWeight: '600' }}>▲ファンに笑顔で応える{c.oshi.name}（{c.date.getMonth() + 1}月、推し活部撮影）</Text>
             </View>
             {/* 白抜きのたて見出し */}
-            <View style={{ width: u(48), height: u(226), backgroundColor: ink, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: u(48), height: u(ph + 12), backgroundColor: ink, alignItems: 'center', justifyContent: 'center' }}>
               {big.map((ch, i) => <Text key={i} allowFontScaling={false} style={[{ color: '#FFFFFF', fontSize: u(vs * 0.86), lineHeight: u(vs), fontWeight: '900', textAlign: 'center' }, c.F, ch === 'ー' || ch === '〜' ? { transform: [{ rotate: '90deg' }] } : null]}>{ch}</Text>)}
             </View>
           </View>
@@ -201,6 +205,7 @@ const fourcut: Layers = {
   body: (c) => {
     const { u } = c;
     const a = c.colors[0];
+    const footInk = readableTextColor(c.colors[c.colors.length - 1]);
     const z = (k: number) => Math.min(3, c.view.zoom * k);
     const shots: { v: { zoom?: number; x?: number; y?: number }; tone: G }[] = [
       { v: {}, tone: ['#FFFFFF1F', '#FFFFFF00'] },
@@ -224,8 +229,8 @@ const fourcut: Layers = {
             </View>
           ))}
           <View style={{ alignItems: 'center', marginTop: -u(1) }}>
-            <T ctx={c} size={23} width={196} color={readableTextColor(a)}>{c.oshi.name}</T>
-            <T ctx={c} size={10.5} width={196} color={readableTextColor(a)} weight="700" spacing={0.6}>{`${ymd(c.date)}${c.anniversary ? `  ${c.anniversary.title}` : ''}`}</T>
+            <T ctx={c} size={23} width={196} color={footInk} lines={2}>{c.oshi.name}</T>
+            <T ctx={c} size={10.5} width={196} color={footInk} weight="700" spacing={0.6}>{`${ymd(c.date)}${c.anniversary ? `  ${c.anniversary.title}` : ''}`}</T>
           </View>
         </View>
         <ItemImg name="sparkles" size={u(40)} style={{ position: 'absolute', right: u(4), top: u(6) }} />
@@ -395,7 +400,7 @@ const acsta: Layers = {
         {/* 差しこみの金具のかわりの、手前の名札 */}
         <View style={{ position: 'absolute', left: u(50), top: u(by + 27), width: u(220), alignItems: 'center' }}>
           <LinearGradient colors={['#FFFFFFFA', lighten(a, 0.84)]} style={{ borderRadius: u(9), paddingHorizontal: u(14), paddingVertical: u(4), borderWidth: u(1.2), borderColor: '#FFFFFF', ...shadow(c, 0.8, 0.3) }}>
-            <T ctx={c} size={22} width={186} color={inkOf(a)}>{c.oshi.name}</T>
+            <T ctx={c} size={22} width={186} color={inkOf(a)} lines={2}>{c.oshi.name}</T>
             <T ctx={c} size={10.5} width={186} color="#6B5F78" weight="700">{c.count || '今日もここにいてくれる'}</T>
           </LinearGradient>
         </View>
@@ -522,7 +527,7 @@ const museum: Layers = {
         {/* 真ちゅうの銘板 */}
         <View style={{ position: 'absolute', left: u(70), top: u(fy + FH + 5), width: u(180), alignItems: 'center' }}>
           <LinearGradient colors={['#FFF3C4', '#D9A94A', '#F7DC8A', '#B8842A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: u(3), paddingHorizontal: u(12), paddingVertical: u(2), borderWidth: u(0.8), borderColor: '#FFF6D0', ...shadow(c, 0.6, 0.5) }}>
-            <T ctx={c} size={17} width={150} color="#3A2404" style={{ textShadowColor: '#FFF6D0', textShadowRadius: 0.1, textShadowOffset: { width: 0, height: u(0.7) } }}>{c.oshi.name}</T>
+            <T ctx={c} size={17} width={150} color="#3A2404" lines={2} style={{ textShadowColor: '#FFF6D0', textShadowRadius: 0.1, textShadowOffset: { width: 0, height: u(0.7) } }}>{c.oshi.name}</T>
             <T ctx={c} size={8.6} width={150} color="#4A300A" weight="700">{`《${c.anniversary?.title ?? '最愛'}》 ${c.date.getFullYear()}年${years > 0 ? `　${years}${c.anniversary?.kind === 'birthday' ? '歳' : '周年'}` : ''}`}</T>
           </LinearGradient>
         </View>

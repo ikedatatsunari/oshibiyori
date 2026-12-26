@@ -19,7 +19,7 @@ const TERMS: { h: string; p: string }[] = [
 
 const LICENSES: { name: string; license: string; by: string }[] = [
   { name: 'Fluent Emoji（3Dアイテムの画像）', license: 'MIT License', by: 'Microsoft Corporation' },
-  { name: 'Zen Maru Gothic / M PLUS Rounded 1c / Dela Gothic One / Reggae One / RocknRoll One / Yusei Magic / Hachi Maru Pop / DotGothic16 / Mochiy Pop One / Rampart One / Yomogi / Kiwi Maru / Stick / Zen Kurenaido / Potta One / Kaisei Decol / New Tegomin / Yuji Boku / WDXL Lubrifont JP N / Kaisei Tokumin', license: 'SIL Open Font License 1.1', by: '各フォントの作者（Google Fonts）' },
+  { name: 'Zen Maru Gothic / M PLUS Rounded 1c / Dela Gothic One / Reggae One / RocknRoll One / Yusei Magic / Hachi Maru Pop / DotGothic16 / Mochiy Pop One / Rampart One / Yomogi / Kiwi Maru / Stick / Zen Antique / Potta One / Kaisei Decol / New Tegomin / Yuji Boku / WDXL Lubrifont JP N / Hina Mincho', license: 'SIL Open Font License 1.1', by: '各フォントの作者（Google Fonts）' },
   { name: 'React / React Native', license: 'MIT License', by: 'Meta Platforms, Inc.' },
   { name: 'Expo', license: 'MIT License', by: '650 Industries, Inc.' },
   { name: 'three.js', license: 'MIT License', by: 'three.js authors' },

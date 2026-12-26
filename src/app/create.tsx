@@ -78,8 +78,13 @@ export default function Create() {
   const [bgPick, setBgPick] = useState<string | undefined>(undefined);
   const [fxPick, setFxPick] = useState<string | undefined>(undefined);
   const owned = useMemo(() => new Set(ownedItemIds(data)), [data]);
+  const frameId = frame ?? oshi?.decor?.frame;
+  const bgId = bgPick ?? oshi?.decor?.background;
+  const fxId = fxPick ?? oshi?.decor?.effect;
+  // 中身が同じなら同じ物を渡す（見本28枚を、文字を動かすたびに描き直さない）
+  const shown = useMemo(() => oshi && { ...oshi, decor: { ...oshi.decor, frame: frameId || undefined, background: bgId || undefined, effect: fxId || undefined } }, [oshi, frameId, bgId, fxId]);
 
-  if (!oshi) {
+  if (!oshi || !shown) {
     // 通知などから、もういない推しの画面を開いたとき
     if (!ready) return null;
     return (
@@ -98,10 +103,6 @@ export default function Create() {
   const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
 
   const def = templateDef(kind);
-  const frameId = frame ?? oshi.decor?.frame;
-  const bgId = bgPick ?? oshi.decor?.background;
-  const fxId = fxPick ?? oshi.decor?.effect;
-  const shown = { ...oshi, decor: { ...oshi.decor, frame: frameId || undefined, background: bgId || undefined, effect: fxId || undefined } };
   const cur = texts.find((x) => x.id === sel);
   const anniversary = mine.find((a) => a.id === annId);
 
@@ -201,8 +202,8 @@ export default function Create() {
         {ownedFirst(TEMPLATES, owned).map((t) => {
           const it = itemById(t.item);
           return (
-            <Tile key={t.kind} label={t.label} selected={kind === t.kind} item={it} locked={!!it && !owned.has(it.id)} onPress={() => setKind(t.kind)} w={84} h={104}>
-              <TemplateThumb kind={t.kind} oshi={shown} w={80} h={100} anniversary={anniversary} today={today} photo={photo} />
+            <Tile key={t.kind} label={t.label} selected={kind === t.kind} item={it} locked={!!it && !owned.has(it.id)} onPress={() => setKind(t.kind)} h={104}>
+              <TemplateThumb kind={t.kind} oshi={shown} w={tileWidth(width) - 4} h={100} anniversary={anniversary} today={today} photo={photo} />
             </Tile>
           );
         })}
@@ -251,7 +252,7 @@ export default function Create() {
           </Tile>
           {ofType('background', (i) => ART_BACKGROUNDS.includes(i.id)).map((b) => (
             <Tile key={b.id} label={b.name} item={b} locked={!owned.has(b.id)} selected={bgId === b.id} onPress={() => setBgPick(b.id)}>
-              <ArtTile id={b.id} kind="background" size={68} colors={b.tint ? oshi.colors : b.colors} />
+              <ArtTile id={b.id} kind="background" size={tileWidth(width) - 5} colors={b.tint ? oshi.colors : b.colors} />
             </Tile>
           ))}
         </Row>
@@ -269,7 +270,7 @@ export default function Create() {
         </Tile>
         {ofType('effect', (i) => ART_EFFECTS.includes(i.id)).map((f) => (
           <Tile key={f.id} label={f.name} item={f} locked={!owned.has(f.id)} selected={fxId === f.id} onPress={() => setFxPick(f.id)}>
-            <ArtTile id={f.id} kind="effect" size={68} colors={oshi.colors} />
+            <ArtTile id={f.id} kind="effect" size={tileWidth(width) - 5} colors={oshi.colors} />
           </Tile>
         ))}
       </Row>
@@ -435,19 +436,24 @@ export default function Create() {
   );
 }
 
+/** 4つずつ並べる（横に送らず、ひと目で選べる） */
+const TILE_GAP = 10;
+const tileWidth = (screen: number) => Math.floor((screen - 32 - TILE_GAP * 3) / 4);
+
 function Row({ children }: { children: ReactNode }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
       {children}
-    </ScrollView>
+    </View>
   );
 }
 
 /** 見本つきの選ぶ札。まだ持っていない物は、鍵とレア度をつけて「お試し」できる */
-function Tile({ label, selected, item, locked, onPress, w = 74, h = 74, children }: { label: string; selected: boolean; item?: Item; locked?: boolean; onPress: () => void; w?: number; h?: number; children: ReactNode }) {
+function Tile({ label, selected, item, locked, onPress, h, children }: { label: string; selected: boolean; item?: Item; locked?: boolean; onPress: () => void; h?: number; children: ReactNode }) {
+  const w = tileWidth(useWindowDimensions().width);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${label}${locked ? `（お試し。${item?.rarity}、ガチャで当たります）` : ''}`} onPress={onPress} style={{ width: w, alignItems: 'center', gap: 4 }}>
-      <View style={{ width: w, height: h, borderRadius: 14, borderWidth: 2.5, borderColor: selected ? T.accent : 'transparent', backgroundColor: '#F3EAF1', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: w, height: h ?? w, borderRadius: 14, borderWidth: 2.5, borderColor: selected ? T.accent : 'transparent', backgroundColor: '#F3EAF1', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
         {children}
         {item && !item.basic ? <Rare r={item.rarity} locked={!!locked} /> : null}
       </View>

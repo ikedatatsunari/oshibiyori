@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { memo, useMemo, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { View } from 'react-native';
 
 import { gradientColors, readableTextColor } from '@/lib/colors';
@@ -12,7 +12,7 @@ import { Scatter } from './decor';
 import { ART_BACKGROUNDS, ART_EFFECTS, BackgroundArt, EffectArt } from './decor-art';
 import { Glint } from './gacha/card-frame';
 import { BASIC, type Layers } from './studio/basic';
-import { Depth, fill, ymd, type Ctx } from './studio/parts';
+import { darken, Depth, fill, ymd, type Ctx } from './studio/parts';
 import { PREMIUM } from './studio/premium';
 
 export { FONTS, TEMPLATES, type TemplateKind } from '@/lib/studio';
@@ -114,7 +114,8 @@ export function TemplateView({ kind, oshi, anniversary, today, font, k = 1, phot
         <>
           <LinearGradient colors={ground} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
           <BackgroundArt id={bgId} colors={oshi.colors} />
-          {L.veil?.(ctx)}
+          {/* 白い文字が、明るい柄の上でも読めるように上下を少し暗くする */}
+          {L.veil ? L.veil(ctx) : ctx.fg === '#FFFFFF' ? <LinearGradient colors={bg.tint ? [`${darken(own[0], 0.5)}66`, `${darken(own[0], 0.5)}1F`, `${darken(own[0], 0.5)}80`] : ['#0A081840', '#0A081800', '#0A08185C']} locations={[0, 0.42, 0.85]} style={fill} /> : null}
         </>
       ) : L.base ? (
         L.base(ctx)
@@ -128,7 +129,7 @@ export function TemplateView({ kind, oshi, anniversary, today, font, k = 1, phot
         effect('back')
       ) : fxId ? (
         <Scatter icons={itemById(fxId)?.orn ?? []} size={(small ? 12 : 18) * k} />
-      ) : (
+      ) : kind === 'film' || kind === 'record' ? null : (
         SPARKLES.map(([x, y, s], i) => <Glint key={i} s={s * k * (small ? 0.8 : 1.2)} style={{ left: x * w - s * k * 0.6, top: y * h - s * k * 0.6 }} />)
       )}
       {L.body(ctx)}
@@ -139,9 +140,9 @@ export function TemplateView({ kind, oshi, anniversary, today, font, k = 1, phot
 }
 
 /** 一覧の見本（幅 w に合わせて小さく描く） */
-export function TemplateThumb({ kind, oshi, w, h, anniversary, today, photo }: { kind: TemplateKind; oshi: Oshi; w: number; h?: number; anniversary?: Anniversary; today?: Date; photo?: PhotoView }) {
+export const TemplateThumb = memo(function TemplateThumb({ kind, oshi, w, h, anniversary, today, photo }: { kind: TemplateKind; oshi: Oshi; w: number; h?: number; anniversary?: Anniversary; today?: Date; photo?: PhotoView }) {
   const now = useMemo(() => new Date(), []);
   const { size } = templateDef(kind);
   const k = Math.min(w / size.w, (h ?? Infinity) / size.h);
   return <TemplateView kind={kind} oshi={oshi} anniversary={anniversary} today={today ?? now} k={k} photo={photo} />;
-}
+});

@@ -152,11 +152,11 @@ def bg_gingham():
 def bg_note():
     x, y = grid(W, H)
     fib = noise(W, H, 5, 11, 3) * .5 + noise(W, H, 260, 12, 4) * .5
-    base = mix(hexc('#FBF6EA'), hexc('#EFE5D0'), fib * .75)
+    base = mix(hexc('#FFFCF3'), hexc('#F7EFDD'), fib * .75)
     line = lambda t, p, wd: np.exp(-((((t + p / 2) % p) - p / 2) / wd) ** 2)
     p = W / 27
     g = np.maximum(line(x, p, 1.0), line(y, p, 1.0)) * (.55 + .45 * noise(W, H, 40, 13, 3))
-    base = mix(base, hexc('#8FB6CF'), g * .5)
+    base = mix(base, hexc('#8FB6CF'), g * .62)
     g5 = np.maximum(line(x, p * 9, 1.3), line(y, p * 9, 1.3))
     base = mix(base, hexc('#6E9CBC'), g5 * .30)
     # とじ穴（左）と、めくれた右下のかげ
@@ -165,7 +165,7 @@ def bg_note():
         d = np.hypot(x - W * .045, y - cy)
         base = mix(base, hexc('#B9AD95'), smooth(26, 14, np.hypot(x - W * .045 - 3, y - cy - 5)) * .55)
         base = mix(base, hexc('#6B5F4E'), smooth(17, 15, d))
-    base *= (1 - .16 * smooth(.35, 1.0, (x / W) * .6 + (y / H) * .6))[..., None]
+    base *= (1 - .06 * smooth(.35, 1.0, (x / W) * .6 + (y / H) * .6))[..., None]
     base = mix(base, hexc('#FFFFFF'), .35 * np.exp(-((x / W - .25) ** 2 + (y / H - .12) ** 2) * 5))
     save('bg-note', base)
 
@@ -737,7 +737,7 @@ def fx_komorebi():
     sh = np.clip(near * .62 + far * .42, 0, 1)
     x, y = grid(w, h)
     c = np.exp(-(((x / w - .5) / .30) ** 2 + ((y / h - .50) / .26) ** 2))
-    dark = sh * .44 * (1 - .72 * c)
+    dark = sh * .24 * (1 - .9 * c)
     beam = np.clip(np.sin((x * .8 + y * .38) / 62 + noise(w, h, 300, 242, 2) * 2), 0, 1) ** 2 * smooth(1.25, 0, x / w * .55 + y / h)
     warm = np.clip((1 - sh) * (.30 * smooth(1.1, 0, x / w * .5 + y / h) + .10) + beam * .22, 0, 1) * (1 - .6 * c)
     a = warm + dark * (1 - warm)
@@ -773,6 +773,7 @@ def fx_prism():
         c = hexc(['#9BE8FF', '#FFC2E8', '#FFF2B0', '#C9B6FF', '#B8FFD9'][i % 5])
         col = col * (1 - m[..., None]) + c * m[..., None]
         al = al + m * (1 - al)
+    al *= 1 - .74 * np.exp(-(((x / w - .5) / .28) ** 2 + ((y / h - .42) / .24) ** 2))  # 顔のあたりは薄く
     save('fx-prism', np.clip(col / np.maximum(al, 1e-3)[..., None], 0, 1), al * .92, q=80)
 
 
@@ -913,7 +914,7 @@ def tx_paper():
     gy, gx = np.gradient(blur(n, 2.2))
     cre = np.clip((gx + gy) * 14, -1, 1)
     f = noise(w, h, 4, 312, 2) - .5
-    st = smooth(.62, 1, noise(w, h, 380, 313, 5)) * .10
+    st = smooth(.62, 1, noise(w, h, 380, 313, 5)) * .025
     save_shade('tx-paper', np.clip(cre, 0, 1) * .22 + np.clip(f, 0, 1) * .10, np.clip(-cre, 0, 1) * .20 + np.clip(-f, 0, 1) * .10 + st, q=74)
 
 
