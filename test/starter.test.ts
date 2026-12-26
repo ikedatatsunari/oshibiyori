@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { itemById, ownedItemIds } from '../src/lib/items.ts';
 import { pruneRoom, SLOTS } from '../src/lib/room3d.ts';
-import { needsRedraw } from '../src/lib/room-decor.ts';
+import { countRedraw, needsRedraw, prizeOfArt, REDRAW_MAX, rememberArt } from '../src/lib/room-decor.ts';
 import { removeOshi } from '../src/lib/oshi-ops.ts';
 import { charaTouched, currentRoom, currentTheme, offerSwap, onlyChara, STARTER_THEME, starterRoom, swapChara } from '../src/lib/starter.ts';
 import { altarBgFor, altarFor, collectionProgress, newGachaState, ownedFor, pull, type GachaState } from '../src/lib/gacha/engine.ts';
@@ -233,4 +233,33 @@ test('no swap button once 龍青 has a photo, song or anniversary of the user', 
   for (const p of [{ photoUri: 'file:///p/mine.jpg' }, { cutoutUri: 'file:///p/mine.png' }, { song: { title: 's' } }]) assert.equal(offerSwap(withOshi(p), CHARA), false, JSON.stringify(p));
   const d = first();
   assert.equal(offerSwap({ ...d, anniversaries: [...d.anniversaries, { ...d.anniversaries[0], id: 'mine' }] }, CHARA), false);
+});
+
+test('swapChara: 龍青 placed freely in the 2D room becomes the new oshi in the same place', () => {
+  const at = { x: 0.3, y: 0.6, s: 1.2, r: 5 };
+  const layers = [{ key: 'a', kind: 'oshi' as const, ref: 'ryusei', ...at }, { key: 'b', kind: 'cutout' as const, ref: 'ryusei', ...at }, { key: 'c', kind: 'item' as const, ref: 'prop-plant', ...at }];
+  const { data } = swapChara({ ...first(), home: { oshiIds: ['ryusei'], props: [], layers } }, mine, 'ryusei');
+  assert.deepEqual(data.home!.layers, [{ key: 'a', kind: 'oshi', ref: 'me', ...at }, { key: 'b', kind: 'oshi', ref: 'me', ...at }, layers[2]]);
+  assert.deepEqual(data.home!.oshiIds, ['me']);
+});
+
+test('redrawing a prize is tried a few times across launches, then the old picture stays', () => {
+  const uri = 'file:///p/a.png';
+  const room = { wall: '#FFFFFF', floor: 'wood' as const, slots: { 'desk-1': { kind: 'gacha' as const, ref: uri } } };
+  const d: AppData = { ...first(), home: { oshiIds: [], props: [], room3d: room }, gacha: { ...newGachaState(), oshiOwned: { ryusei: { 'badge-gold': 1 } }, art: { 'badge-gold:ryusei:x': uri } } };
+  let saved = JSON.stringify(swapChara(d, mine, 'ryusei').data);
+  let tried = 0;
+  while (tried < 20) {
+    // 開き直すたびに、保存したデータから考える
+    const now = JSON.parse(saved) as AppData;
+    if (!needsRedraw(now.gacha!.art, now.home!.room3d!).length) break;
+    tried++;
+    saved = JSON.stringify({ ...now, gacha: { ...now.gacha!, art: countRedraw(now.gacha!.art, uri) } });
+  }
+  assert.equal(tried, REDRAW_MAX);
+  const end = JSON.parse(saved) as AppData;
+  assert.deepEqual(end.home!.room3d!.slots['desk-1'], { kind: 'gacha', ref: uri });
+  assert.deepEqual(prizeOfArt(end.gacha!.art, uri)?.oshiId, 'me');
+  // 自分で飾り直せば、新しい絵になり、前の絵は片付く
+  assert.deepEqual(rememberArt(end.gacha!.art, 'badge-gold:me:new', 'file:///p/b.png'), { art: { 'badge-gold:me:new': 'file:///p/b.png' }, old: [uri] });
 });

@@ -146,7 +146,7 @@ export default function MyHome() {
     <View style={s.screen}>
       {/* 景品を写す場所。すぐ下の、背景色のある部品の後ろに隠れる */}
       {host}
-      {ready && focused && redraw.length ? <RedrawPrizes list={redraw} make={make} onFail={(uri) => setKept((k) => [...k, uri])} /> : null}
+      {ready && redraw.length ? <RedrawPrizes active={focused} list={redraw} make={make} onFail={(uri) => setKept((k) => [...k, uri])} /> : null}
       <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
       <TabHeader
         title={deco ? '模様替え' : 'マイホーム'}

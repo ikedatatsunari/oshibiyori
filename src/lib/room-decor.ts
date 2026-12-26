@@ -105,8 +105,24 @@ export function rememberArt(art: Record<string, string> | undefined, key: string
   return { art: next, old };
 }
 
-/** 入れ替えた推しの絵に、まだ作り直していない画像の印 */
+/** 入れ替えた推しの絵に、まだ作り直していない画像の印。うしろに、これまでに試した回数が付く（redraw → redraw1 → …） */
 const REDRAW = 'redraw';
+/** 作り直しを試す回数。これだけ試してもだめなら、やめて前の絵を出す（アプリを開き直しても試さない） */
+export const REDRAW_MAX = 3;
+/** 作り直しを試した回数。作り直す画像でなければ undefined */
+export function redrawTries(key: string): number | undefined {
+  const m = /:redraw(\d*)$/.exec(key);
+  return m ? Number(m[1] || 0) : undefined;
+}
+
+/** 作り直しを1回試すことを数える。始める前に数えるので、途中でアプリが落ちた分も入る */
+export function countRedraw(art: Record<string, string> | undefined, uri: string): Record<string, string> | undefined {
+  const hit = prizeOfArt(art, uri);
+  const n = hit && redrawTries(hit.key);
+  if (!art || !hit || n === undefined) return art;
+  const { [hit.key]: _, ...rest } = art;
+  return { ...rest, [`${artBase(hit.itemId, hit.oshiId)}:${REDRAW}${n + 1}`]: uri };
+}
 
 /**
  * from の推しで写した景品の画像を、to の推しのものにする。部屋に飾ってある物（shown）は、次に部屋を開いたとき
@@ -130,7 +146,7 @@ export function needsRedraw(art: Record<string, string> | undefined, room: Room3
   const uris = new Set(Object.values(room.slots).flatMap((v) => (v?.kind === 'gacha' ? [v.ref] : [])));
   return [...uris].flatMap((uri) => {
     const hit = prizeOfArt(art, uri);
-    return hit?.key.endsWith(`:${REDRAW}`) ? [{ uri, itemId: hit.itemId, oshiId: hit.oshiId }] : [];
+    return hit && (redrawTries(hit.key) ?? REDRAW_MAX) < REDRAW_MAX ? [{ uri, itemId: hit.itemId, oshiId: hit.oshiId }] : [];
   });
 }
 

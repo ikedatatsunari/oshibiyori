@@ -157,6 +157,9 @@ export function swapChara(d: AppData, oshi: Oshi, charaId: string): { data: AppD
   }
   if (d.goodsBoard) next.goodsBoard = d.goodsBoard.map((l) => (isChara(l) ? { ...l, ...standing(oshi) } : l));
 
+  // 2Dの部屋の自由配置（前の版のデータ）
+  if (d.home) next.home = { ...next.home!, oshiIds: d.home.oshiIds.map((id) => (id === charaId ? oshi.id : id)), ...(d.home.layers ? { layers: d.home.layers.map((l) => (isChara(l) ? { ...l, ...standing(oshi) } : l)) } : {}) };
+
   const same = (id: string) => (id === charaId ? oshi.id : id);
   const tagged = <T extends { oshiIds: string[] }>(list?: T[]) => list?.map((x) => (x.oshiIds.includes(charaId) ? { ...x, oshiIds: [...new Set(x.oshiIds.map(same))] } : x));
   next.stories = d.stories?.map((c) => (c.oshiId === charaId ? { ...c, oshiId: oshi.id } : c));

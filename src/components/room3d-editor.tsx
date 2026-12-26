@@ -6,7 +6,7 @@ import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'r
 import { gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { newGachaState } from '@/lib/gacha/engine';
 import { itemById, ITEMS, ownedItemIds } from '@/lib/items';
-import { autoPlan, emptySlots, isPlaced, oshisWithPrizes, prizeOfArt, prizesOf, putAt, stepSlot } from '@/lib/room-decor';
+import { autoPlan, emptySlots, isPlaced, oshisWithPrizes, prizeOfArt, prizesOf, putAt, redrawTries, stepSlot } from '@/lib/room-decor';
 import { applyRoomTheme, FLOORS, SLOTS, WALLS } from '@/lib/room3d';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -94,7 +94,8 @@ export function Room3DEditor({
       const from = prizeOfArt(data.gacha?.art, uri);
       const item = gachaItemById(from?.itemId);
       const oshi = oshis.find((o) => o.id === from?.oshiId);
-      if (from && item && oshi && artKeyOf(data, item, oshi) !== from.key) make(item, oshi);
+      // 入れ替えた推しの絵への作り直しは、マイホーム（RedrawPrizes）が回数を数えて行う
+      if (from && redrawTries(from.key) === undefined && item && oshi && artKeyOf(data, item, oshi) !== from.key) make(item, oshi);
     }
   }, [room, data, oshis, make]);
 
