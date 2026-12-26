@@ -1,39 +1,57 @@
-import { useFonts } from 'expo-font';
 import * as MediaLibrary from 'expo-media-library';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useRef, useState } from 'react';
-
-import { askReviewAtGoodMoment } from '@/lib/review';
-import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Alert, PixelRatio, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
-import { FONTS, fontStyle, TEMPLATES, TemplateView, type TemplateHandle, type TemplateKind } from '@/components/templates';
-import { TEXT_COLORS, TextLayers, type TextLayer } from '@/components/text-layers';
-import { Button, Chip, Label, s } from '@/components/ui';
-import { upcoming } from '@/lib/dates';
-import { EXTRA_FONTS } from '@/lib/fonts';
-import { ITEMS, itemImage, ownedItemIds } from '@/lib/items';
-import { deleteFileQuietly, storeHeroImage } from '@/lib/photos';
 import { ItemIcon, ItemImg } from '@/components/decor';
-import { ART_BACKGROUNDS, ART_EFFECTS } from '@/components/decor-art';
+import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile } from '@/components/decor-art';
+import { fontStyle, TemplateThumb, TemplateView, type TemplateHandle } from '@/components/templates';
+import { TEXT_COLORS, TEXT_LOOKS, TextLayers, type TextLayer } from '@/components/text-layers';
+import { Button, Chip, s } from '@/components/ui';
+import { upcoming } from '@/lib/dates';
+import { FONT_SAMPLES } from '@/lib/font-samples';
+import { useAppFont } from '@/lib/fonts';
+import { itemById, itemImage, ITEMS, ownedItemIds, RARITY, type Item, type Rarity } from '@/lib/items';
+import { deleteFileQuietly, storeHeroImage } from '@/lib/photos';
+import { askReviewAtGoodMoment } from '@/lib/review';
 import { useOshi, useStore } from '@/lib/store';
+import { exportScale, FONTS, movePhoto, ownedFirst, PHOTO_VIEW, templateDef, TEMPLATES, type PhotoView, type TemplateKind } from '@/lib/studio';
+import { T } from '@/lib/theme';
 
 let stampSeq = 0;
 /** スタンプを置く位置と傾きを少しずつずらす */
 function nextStamp(img: string, w: number): TextLayer {
   const n = stampSeq++;
   const jitter = ((n * 37) % 100) / 100;
-  return { id: `st-${Date.now()}-${n}`, text: '', img, x: 0.3 + jitter * 0.4, y: 0.3 + (((n * 61) % 100) / 100) * 0.4, size: Math.round(w / 9), color: '#FFFFFF', stroke: false, r: Math.round(jitter * 30 - 15) };
+  return { id: `st-${Date.now()}-${n}`, text: '', img, x: 0.3 + jitter * 0.4, y: 0.3 + (((n * 61) % 100) / 100) * 0.4, size: Math.round(w / 9), color: '#FFFFFF', look: 'plain', r: Math.round(jitter * 30 - 15) };
 }
+
+const TABS = [
+  { id: 'template', label: 'テンプレート' },
+  { id: 'photo', label: '写真・日付' },
+  { id: 'bg', label: '背景' },
+  { id: 'fx', label: 'エフェクト' },
+  { id: 'frame', label: 'フレーム' },
+  { id: 'font', label: 'フォント' },
+  { id: 'stamp', label: 'スタンプ' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
+const RANK: Record<Rarity, number> = { UR: 0, SSR: 1, SR: 2, R: 3 };
 
 export default function Create() {
   const params = useLocalSearchParams<{ oshiId: string; anniversaryId?: string }>();
   const oshi = useOshi(params.oshiId);
   const { ready, data, all, update } = useStore();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   // 登録した記念日＋直近のキリ番（通知から来たキリ番も含める）
-  const today0 = new Date();
-  const nextMs = upcoming(all.filter((a) => a.milestone && a.oshiId === params.oshiId), today0).slice(0, 2).map((x) => x.anniversary);
+  const today = useMemo(() => new Date(), []);
+  const nextMs = upcoming(all.filter((a) => a.milestone && a.oshiId === params.oshiId), today).slice(0, 2).map((x) => x.anniversary);
   const fromParam = all.find((a) => a.id === params.anniversaryId && a.milestone);
   const mine = [
     ...data.anniversaries.filter((a) => a.oshiId === params.oshiId),
@@ -41,31 +59,32 @@ export default function Create() {
     ...(fromParam && !nextMs.includes(fromParam) ? [fromParam] : []),
   ];
   const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
+  const [tab, setTab] = useState<Tab>('template');
   const [kind, setKind] = useState<TemplateKind>('celebrate');
   // 作った画像の右下に小さくアプリ名を入れる（投稿を見た人がアプリを知る入口。オフにもできる）
   const [credit, setCredit] = useState(true);
   const [font, setFont] = useState('default');
-  // 追加フォントはこの画面を開いたときに読み込む（読み込み前は標準フォントで表示）
-  const [fontsReady] = useFonts(EXTRA_FONTS);
+  // 選んだフォントだけを読み込む（読み込み前は標準フォントで表示）
+  const shownFont = useAppFont(font);
+  const [photo, setPhoto] = useState<PhotoView>(PHOTO_VIEW);
   const [busy, setBusy] = useState(false);
   const ref = useRef<TemplateHandle>(null);
   // テンプレの上に直接打ち込む文字
   const [texts, setTexts] = useState<TextLayer[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  // 飾り付け: フレームとスタンプ（持っているアイテムから）
+  // フレーム・背景・エフェクト（'' はなし・おまかせ。undefined は推しの飾り付けのまま）
   const [frame, setFrame] = useState<string | undefined>(undefined);
-  // 背景・エフェクト（持っているアイテムから。'' はなし）
   const [bgPick, setBgPick] = useState<string | undefined>(undefined);
   const [fxPick, setFxPick] = useState<string | undefined>(undefined);
-  const owned = new Set(ownedItemIds(data));
-  const frames = ITEMS.filter((i) => i.type === 'frame' && owned.has(i.id));
-  const bgs = ITEMS.filter((i) => i.type === 'background' && owned.has(i.id) && (ART_BACKGROUNDS as readonly string[]).includes(i.id));
-  const fxs = ITEMS.filter((i) => i.type === 'effect' && owned.has(i.id) && (ART_EFFECTS as readonly string[]).includes(i.id));
-  const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
-  const { width } = useWindowDimensions();
+  const owned = useMemo(() => new Set(ownedItemIds(data)), [data]);
+  const frameId = frame ?? oshi?.decor?.frame;
+  const bgId = bgPick ?? oshi?.decor?.background;
+  const fxId = fxPick ?? oshi?.decor?.effect;
+  // 中身が同じなら同じ物を渡す（見本28枚を、文字を動かすたびに描き直さない）
+  const shown = useMemo(() => oshi && { ...oshi, decor: { ...oshi.decor, frame: frameId || undefined, background: bgId || undefined, effect: fxId || undefined } }, [oshi, frameId, bgId, fxId]);
 
-  if (!oshi) {
+  if (!oshi || !shown) {
     // 通知などから、もういない推しの画面を開いたとき
     if (!ready) return null;
     return (
@@ -75,16 +94,52 @@ export default function Create() {
       </View>
     );
   }
-  const frameId = frame ?? oshi.decor?.frame;
-  const bgId = bgPick ?? oshi.decor?.background;
-  const fxId = fxPick ?? oshi.decor?.effect;
-  const shown = frameId === oshi.decor?.frame && bgId === oshi.decor?.background && fxId === oshi.decor?.effect ? oshi : { ...oshi, decor: { ...oshi.decor, frame: frameId, background: bgId || undefined, effect: fxId || undefined } };
+
+  /** 持っている物が先、まだの物はレア度の高い順 */
+  const ofType = (type: Item['type'], ok: (i: Item) => boolean = () => true) => {
+    const list = ITEMS.filter((i) => i.type === type && ok(i));
+    return [...list.filter((i) => owned.has(i.id)), ...list.filter((i) => !owned.has(i.id)).sort((a, b) => RANK[a.rarity] - RANK[b.rarity])];
+  };
+  const stamps = ITEMS.filter((i) => (i.type === 'sticker' || i.type === 'prop') && owned.has(i.id) && itemImage(i));
+
+  const def = templateDef(kind);
   const cur = texts.find((x) => x.id === sel);
+  const anniversary = mine.find((a) => a.id === annId);
+
+  // まだ持っていない物は「お試し」で見られる。画像にするのは、当てるか交換してから
+  const trying = [def.item, FONTS.find((f) => f.id === font)?.item, frameId, bgId, fxId === 'none' ? undefined : fxId]
+    .map((id) => (id && !owned.has(id) ? itemById(id) : undefined))
+    .filter((i): i is Item => !!i);
+  const clearTrial = () => {
+    if (def.item && !owned.has(def.item)) setKind('celebrate');
+    if (trying.some((i) => i.type === 'font')) setFont('default');
+    if (trying.some((i) => i.type === 'frame')) setFrame('');
+    if (trying.some((i) => i.type === 'background')) setBgPick('');
+    if (trying.some((i) => i.type === 'effect')) setFxPick('');
+  };
+
+  // 書き出しは決めた細かさ（def.px）になる大きさで描き、画面にはそれを縮めて見せる
+  const k = exportScale(def, PixelRatio.get());
+  const W = def.size.w * k;
+  const H = def.size.h * k;
+  const areaH = Math.max(230, Math.min(height * 0.46, 470));
+  const scale = Math.min((width - 32) / W, (areaH - 20) / H);
+
   const addStamp = (img: string) => {
-    const l = nextStamp(img, size.w);
+    const l = nextStamp(img, def.size.w);
     setTexts((list) => [...list, l]);
     setSel(l.id);
     setEditing(null);
+  };
+  const patch = (p: Partial<TextLayer>) => setTexts((l) => l.map((x) => (x.id === sel ? { ...x, ...p } : x)));
+
+  const capture = async () => {
+    // 選択枠や入力欄が写らないよう外してから書き出す
+    setSel(null);
+    setEditing(null);
+    setTexts((l) => l.filter((x) => x.img || x.text.trim()));
+    await new Promise((r) => setTimeout(r, 120));
+    return captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
   };
 
   const setAsHome = async () => {
@@ -105,19 +160,6 @@ export default function Create() {
       setBusy(false);
     }
   };
-  const patch = (p: Partial<TextLayer>) => setTexts((l) => l.map((x) => (x.id === sel ? { ...x, ...p } : x)));
-  const anniversary = mine.find((a) => a.id === annId);
-  const size = TEMPLATES.find((t) => t.kind === kind)!.size;
-  const scale = Math.min(1, (width - 32) / size.w);
-
-  const capture = async () => {
-    // 選択枠や入力欄が写らないよう外してから、元サイズ×端末の解像度で書き出す
-    setSel(null);
-    setEditing(null);
-    setTexts((l) => l.filter((x) => x.text.trim()));
-    await new Promise((r) => setTimeout(r, 80));
-    return captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
-  };
 
   const save = async () => {
     setBusy(true);
@@ -130,7 +172,7 @@ export default function Create() {
       }
       const uri = await capture();
       await MediaLibrary.Asset.create(uri);
-      Alert.alert('保存しました', kind === 'wallpaper' ? '写真アプリから壁紙に設定できます。' : '写真アプリに保存しました。');
+      Alert.alert('保存しました', kind === 'wallpaper' || kind === 'ryusei-wall' ? '写真アプリから壁紙に設定できます。' : '写真アプリに保存しました。');
       askReviewAtGoodMoment(data.login?.total ?? 0);
     } catch {
       Alert.alert('保存に失敗しました', 'もう一度お試しください。');
@@ -152,137 +194,278 @@ export default function Create() {
     }
   };
 
-  return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Label>テンプレート</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {TEMPLATES.map((t) => (
-          <Chip key={t.kind} label={t.label} selected={kind === t.kind} onPress={() => setKind(t.kind)} />
-        ))}
-      </ScrollView>
-      <Label>フォント</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {FONTS.map((f) => (
-          <Chip key={f.id} label={f.label} selected={font === f.id} onPress={() => setFont(f.id)} />
-        ))}
-      </ScrollView>
-      {mine.length > 0 ? (
-        <>
-          <Label>記念日</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {mine.map((a) => (
-              <Chip key={a.id} label={a.title} selected={annId === a.id} onPress={() => setAnnId(a.id)} />
-            ))}
-          </ScrollView>
-        </>
-      ) : (
-        <Text style={s.sub}>記念日を登録すると、日付やカウントダウンが自動で入ります。</Text>
-      )}
+  const full = def.full ? <Text style={[s.sub, { textAlign: 'center' }]}>「{def.label}」は写真や場面が全面なので、背景は見えません</Text> : null;
 
-      <Label>アプリ名</Label>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="右下に「推し日和」を入れる" selected={credit} onPress={() => setCredit((c) => !c)} />
-      </View>
-      <Label>フレーム</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label="なし" selected={!frameId} onPress={() => setFrame('')} />
-        {frames.map((f) => (
-          <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`フレーム ${f.name}`} accessibilityState={{ selected: frameId === f.id }} onPress={() => setFrame(f.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: frameId === f.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
-            <ItemIcon item={f} size={40} />
-          </Pressable>
-        ))}
-      </ScrollView>
-      {bgs.length ? (
-        <>
-          <Label>背景</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
-            <Chip label="推しカラー" selected={!bgId} onPress={() => setBgPick('')} />
-            {bgs.map((b) => (
-              <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`背景 ${b.name}`} accessibilityState={{ selected: bgId === b.id }} onPress={() => setBgPick(b.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: bgId === b.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
-                <ItemIcon item={b} size={40} />
-              </Pressable>
-            ))}
-          </ScrollView>
-        </>
-      ) : null}
-      {fxs.length ? (
-        <>
-          <Label>エフェクト</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
-            {/* おまかせ: テンプレートに合わせた小さなキラキラ飾り / なし: 何も入れない */}
-            <Chip label="おまかせ" selected={!fxId} onPress={() => setFxPick('')} />
-            <Chip label="なし" selected={fxId === 'none'} onPress={() => setFxPick('none')} />
-            {fxs.map((f) => (
-              <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`エフェクト ${f.name}`} accessibilityState={{ selected: fxId === f.id }} onPress={() => setFxPick(f.id)} style={{ borderRadius: 14, borderWidth: 2, borderColor: fxId === f.id ? '#FF5C9A' : 'transparent', padding: 2 }}>
-                <ItemIcon item={f} size={40} />
-              </Pressable>
-            ))}
-          </ScrollView>
-        </>
-      ) : null}
-      <Label>スタンプ（タップで追加・ドラッグで移動）</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-        {stamps.map((st) => (
-          <Pressable key={st.id} accessibilityRole="button" accessibilityLabel={`スタンプ ${st.name}を追加`} onPress={() => addStamp(itemImage(st)!)}>
-            <ItemImg name={itemImage(st)} size={40} />
-          </Pressable>
-        ))}
-        <Text style={s.sub}>スタンプやフレームは、ガチャの「きせかえ」で増やせます</Text>
-      </ScrollView>
-
-      <View style={{ alignItems: 'center' }}>
-        <View style={{ width: size.w * scale, height: size.h * scale, borderRadius: 16, overflow: 'hidden' }}>
-          <View style={{ width: size.w, height: size.h, transform: [{ scale }], transformOrigin: 'top left' }}>
-            <TemplateView ref={ref} kind={kind} oshi={shown} anniversary={anniversary} today={new Date()} font={fontsReady ? font : 'default'}>
-              <TextLayers
-                width={size.w}
-                height={size.h}
-                layers={texts}
-                selected={sel}
-                editing={editing}
-                font={fontStyle(fontsReady ? font : 'default')}
-                onChange={setTexts}
-                onSelect={setSel}
-                onEdit={setEditing}
-              />
-              {credit ? (
-                <Text pointerEvents="none" style={{ position: 'absolute', right: size.w * 0.03, bottom: size.h * 0.018, fontSize: Math.max(14, size.w * 0.022), fontWeight: '800', color: '#FFFFFF', opacity: 0.85, textShadowColor: '#00000066', textShadowRadius: 4 }}>
-                  推し日和
-                </Text>
-              ) : null}
-            </TemplateView>
+  const panel: Record<Tab, ReactNode> = {
+    template: (
+      <Row>
+        {ownedFirst(TEMPLATES, owned).map((t) => {
+          const it = itemById(t.item);
+          return (
+            <Tile key={t.kind} label={t.label} selected={kind === t.kind} item={it} locked={!!it && !owned.has(it.id)} onPress={() => setKind(t.kind)} h={104}>
+              <TemplateThumb kind={t.kind} oshi={shown} w={tileWidth(width) - 4} h={100} anniversary={anniversary} today={today} photo={photo} />
+            </Tile>
+          );
+        })}
+      </Row>
+    ),
+    photo: (
+      <View style={{ gap: 14 }}>
+        {oshi.photoUri || oshi.cutoutUri ? (
+          <View style={{ gap: 8 }}>
+            <Text style={s.label}>写真の位置と大きさ</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {([['↑', { y: -0.25 }, '写真の上のほうを見せる'], ['↓', { y: 0.25 }, '写真の下のほうを見せる'], ['←', { x: -0.25 }, '写真の左のほうを見せる'], ['→', { x: 0.25 }, '写真の右のほうを見せる'], ['＋ 寄る', { zoom: 0.15 }, '写真を大きくする'], ['− 引く', { zoom: -0.15 }, '写真を小さくする']] as const).map(([t, d, hint]) => (
+                <Pressable key={t} accessibilityRole="button" accessibilityLabel={hint} onPress={() => setPhoto((v) => movePhoto(v, d))} style={({ pressed }) => [s.chip, { minWidth: 46, minHeight: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 }]}>
+                  <Text style={{ color: T.text, fontWeight: '700' }}>{t}</Text>
+                </Pressable>
+              ))}
+              <Chip label="もどす" selected={false} onPress={() => setPhoto(PHOTO_VIEW)} />
+            </View>
           </View>
-        </View>
-      </View>
-      {cur ? (
+        ) : (
+          <Text style={s.sub}>推しの写真を登録すると、テンプレートに写真が入ります。</Text>
+        )}
         <View style={{ gap: 8 }}>
-          {!cur.img ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {TEXT_COLORS.map((c) => (
-              <Pressable key={c} accessibilityRole="button" accessibilityLabel="文字の色" onPress={() => patch({ color: c })} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: cur.color === c ? 3 : 1, borderColor: cur.color === c ? '#FF5C9A' : '#0002' }} />
-            ))}
-          </View> : null}
+          <Text style={s.label}>記念日</Text>
+          {mine.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {mine.map((a) => (
+                <Chip key={a.id} label={a.title} selected={annId === a.id} onPress={() => setAnnId(a.id)} />
+              ))}
+              <Chip label="入れない" selected={!anniversary} onPress={() => setAnnId(undefined)} />
+            </View>
+          ) : (
+            <Text style={s.sub}>記念日を登録すると、日付やカウントダウンが自動で入ります。</Text>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <Chip label={`${credit ? '✓ ' : ''}右下に「推し日和」を入れる`} selected={credit} onPress={() => setCredit((c) => !c)} />
+        </View>
+      </View>
+    ),
+    bg: (
+      <View style={{ gap: 8 }}>
+        <Row>
+          <Tile label={def.full ? 'なし' : 'おまかせ'} selected={!bgId} onPress={() => setBgPick('')}>
+            <Text style={{ fontSize: 22 }}>🎨</Text>
+          </Tile>
+          {ofType('background', (i) => ART_BACKGROUNDS.includes(i.id)).map((b) => (
+            <Tile key={b.id} label={b.name} item={b} locked={!owned.has(b.id)} selected={bgId === b.id} onPress={() => setBgPick(b.id)}>
+              <ArtTile id={b.id} kind="background" size={tileWidth(width) - 5} colors={b.tint ? oshi.colors : b.colors} />
+            </Tile>
+          ))}
+        </Row>
+        {full}
+      </View>
+    ),
+    fx: (
+      <Row>
+        {/* おまかせ: テンプレートに合わせた小さなきらめき / なし: 何も入れない */}
+        <Tile label="おまかせ" selected={!fxId} onPress={() => setFxPick('')}>
+          <Text style={{ fontSize: 22 }}>✨</Text>
+        </Tile>
+        <Tile label="なし" selected={fxId === 'none'} onPress={() => setFxPick('none')}>
+          <Text style={{ fontSize: 22, color: T.sub }}>∅</Text>
+        </Tile>
+        {ofType('effect', (i) => ART_EFFECTS.includes(i.id)).map((f) => (
+          <Tile key={f.id} label={f.name} item={f} locked={!owned.has(f.id)} selected={fxId === f.id} onPress={() => setFxPick(f.id)}>
+            <ArtTile id={f.id} kind="effect" size={tileWidth(width) - 5} colors={oshi.colors} />
+          </Tile>
+        ))}
+      </Row>
+    ),
+    frame: (
+      <Row>
+        <Tile label="なし" selected={!frameId} onPress={() => setFrame('')}>
+          <Text style={{ fontSize: 22, color: T.sub }}>∅</Text>
+        </Tile>
+        {ofType('frame').map((f) => (
+          <Tile key={f.id} label={f.name} item={f} locked={!owned.has(f.id)} selected={frameId === f.id} onPress={() => setFrame(f.id)}>
+            <ItemIcon item={f} size={60} />
+          </Tile>
+        ))}
+      </Row>
+    ),
+    font: (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {ownedFirst(FONTS, owned).map((f) => {
+          const it = itemById(f.item);
+          const locked = !!it && !owned.has(it.id);
+          const on = font === f.id;
+          const sample = FONT_SAMPLES[f.id];
+          return (
+            <Pressable key={f.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`フォント ${f.label}${locked ? '（お試し。ガチャで当たります）' : ''}`} onPress={() => setFont(f.id)} style={{ width: (width - 32 - 16) / 3, height: 62, borderRadius: 14, borderWidth: 2, borderColor: on ? T.accent : T.line, backgroundColor: T.card, alignItems: 'center', justifyContent: 'center' }}>
+              {sample ? <Image source={sample.chip} tintColor={T.text} contentFit="contain" style={{ width: 76, height: 30 }} /> : <Text allowFontScaling={false} style={[{ fontSize: 22, lineHeight: 30, color: T.text }, fontStyle(f.id)]}>推し活</Text>}
+              <Text allowFontScaling={false} numberOfLines={1} style={{ fontSize: 10, color: on ? T.accent : T.sub, fontWeight: '700' }}>{f.label}</Text>
+              {it ? <Rare r={it.rarity} locked={locked} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    ),
+    stamp: (
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {stamps.map((st) => (
+            <Pressable key={st.id} accessibilityRole="button" accessibilityLabel={`スタンプ ${st.name}を追加`} onPress={() => addStamp(itemImage(st)!)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <ItemImg name={itemImage(st)} size={48} />
+            </Pressable>
+          ))}
+        </View>
+        <Text style={s.sub}>タップで追加、画像の上でドラッグして動かせます。ガチャの「きせかえ」で増えます。</Text>
+      </View>
+    ),
+  };
+
+  return (
+    <View style={s.screen}>
+      {/* 仕上がりはいつも見えるところに置き、下の道具だけを動かす */}
+      <View style={{ height: areaH, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFE6EE' }}>
+        <View style={{ width: W * scale, height: H * scale, borderRadius: 10, shadowColor: '#5A3A50', shadowOpacity: 0.28, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } }}>
+          <View style={{ width: W * scale, height: H * scale, borderRadius: 10, overflow: 'hidden' }}>
+            <View style={{ width: W, height: H, transform: [{ scale }], transformOrigin: 'top left' }}>
+              <TemplateView ref={ref} kind={kind} oshi={shown} anniversary={anniversary} today={today} font={shownFont} k={k} photo={photo}>
+                <TextLayers
+                  width={W}
+                  height={H}
+                  k={k}
+                  scale={scale}
+                  layers={texts}
+                  selected={sel}
+                  editing={editing}
+                  font={fontStyle(shownFont)}
+                  onChange={setTexts}
+                  onSelect={setSel}
+                  onEdit={setEditing}
+                />
+                {credit ? (
+                  <Text pointerEvents="none" allowFontScaling={false} style={{ position: 'absolute', right: W * 0.025, bottom: H * 0.01, fontSize: Math.max(8, def.size.w * 0.025) * k, fontWeight: '800', color: '#FFFFFF', opacity: 0.85, textShadowColor: '#00000088', textShadowRadius: 3 * k }}>
+                    推し日和
+                  </Text>
+                ) : null}
+              </TemplateView>
+            </View>
+            {trying.length ? (
+              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#FFFFFF', opacity: 0.62, fontSize: 30, fontWeight: '900', letterSpacing: 6, transform: [{ rotate: '-18deg' }], textShadowColor: '#000A', textShadowRadius: 5 }}>お試し</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </View>
+
+      {cur ? (
+        <View style={{ padding: 14, gap: 10, flex: 1 }}>
+          {!cur.img ? (
+            <>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9 }}>
+                {[...new Set([...TEXT_COLORS, ...oshi.colors.map((c) => c.toUpperCase())])].map((c) => (
+                  <Pressable key={c} accessibilityRole="button" accessibilityState={{ selected: cur.color === c }} accessibilityLabel={`文字の色 ${c}`} hitSlop={4} onPress={() => patch({ color: c })} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: cur.color === c ? 3 : 1, borderColor: cur.color === c ? T.accent : '#0003' }} />
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {TEXT_LOOKS.map((x) => (
+                  <Chip key={x.id} label={x.label} selected={cur.look === x.id} onPress={() => patch({ look: x.id })} />
+                ))}
+              </View>
+            </>
+          ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="A−" selected={false} onPress={() => patch({ size: Math.max(10, cur.size - 4) })} />
-            <Chip label="A＋" selected={false} onPress={() => patch({ size: Math.min(90, cur.size + 4) })} />
-            {cur.img ? (
-              <Chip label="↻ 回す" selected={false} onPress={() => patch({ r: ((cur.r ?? 0) + 15) % 360 })} />
-            ) : (
-              <>
-                <Chip label="フチ" selected={cur.stroke} onPress={() => patch({ stroke: !cur.stroke })} />
-                <Chip label="✎ 文字を直す" selected={false} onPress={() => setEditing(cur.id)} />
-              </>
-            )}
-            <Chip label="🗑 消す" selected={false} onPress={() => { setTexts((l) => l.filter((x) => x.id !== cur.id)); setSel(null); setEditing(null); }} />
-            <Chip label="完了" selected onPress={() => { setSel(null); setEditing(null); }} />
+            <Chip label="小さく" selected={false} onPress={() => patch({ size: Math.max(10, cur.size - 4) })} />
+            <Chip label="大きく" selected={false} onPress={() => patch({ size: Math.min(110, cur.size + 4) })} />
+            <Chip label="↻ 回す" selected={false} onPress={() => patch({ r: ((cur.r ?? 0) + 15) % 360 })} />
+            {cur.img ? null : <Chip label="✎ 文字を直す" selected={false} onPress={() => setEditing(cur.id)} />}
+            <Chip
+              label="🗑 消す"
+              selected={false}
+              onPress={() => {
+                setTexts((l) => l.filter((x) => x.id !== cur.id));
+                setSel(null);
+                setEditing(null);
+              }}
+            />
+            <Chip
+              label="完了"
+              selected
+              onPress={() => {
+                setSel(null);
+                setEditing(null);
+              }}
+            />
           </View>
         </View>
       ) : (
-        <Text style={[s.sub, { textAlign: 'center' }]}>画像の好きな場所をタップすると、直接文字を入れられます</Text>
+        <>
+          <View style={{ borderBottomWidth: 1, borderColor: T.line, backgroundColor: T.card }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 8 }}>
+              {TABS.map((t) => (
+                <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: tab === t.id }} onPress={() => setTab(t.id)} style={{ paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 3, borderColor: tab === t.id ? T.accent : 'transparent' }}>
+                  <Text maxFontSizeMultiplier={1.4} style={{ color: tab === t.id ? T.accent : T.sub, fontWeight: '800', fontSize: 13 }}>{t.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+            {panel[tab]}
+            <Text style={[s.sub, { fontSize: 12, textAlign: 'center' }]}>画像をタップすると、好きな場所に文字を入れられます</Text>
+          </ScrollView>
+        </>
       )}
 
-      <Button title="写真に保存" onPress={save} disabled={busy} />
-      <Button title="Xなどに共有" kind="secondary" onPress={share} disabled={busy} />
-      <Button title="🏠 この画像をホームの写真にする" kind="secondary" onPress={setAsHome} disabled={busy} />
-    </ScrollView>
+      <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: Math.max(12, insets.bottom), gap: 8, borderTopWidth: 1, borderColor: T.line, backgroundColor: T.card }}>
+        {trying.length ? (
+          <>
+            <Text style={{ color: T.text, fontSize: 12, lineHeight: 17, fontWeight: '600' }}>
+              お試し中：{trying.map((i) => `${i.name}（${i.rarity}）`).join('、')}。ガチャで当てるか、かけらで交換すると保存できます。
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="はずす" kind="secondary" onPress={clearTrial} style={{ flex: 1, paddingVertical: 12 }} />
+              <Button title="ガチャを見る" onPress={() => router.push({ pathname: '/gacha', params: { series: trying[0].series ?? 'deco' } })} style={{ flex: 1.4, paddingVertical: 12 }} />
+            </View>
+          </>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button title="ホームに飾る" kind="secondary" onPress={setAsHome} disabled={busy} style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 6 }} />
+            <Button title="共有" kind="secondary" onPress={share} disabled={busy} style={{ flex: 0.7, paddingVertical: 12, paddingHorizontal: 6 }} />
+            <Button title="写真に保存" onPress={save} disabled={busy} style={{ flex: 1.2, paddingVertical: 12, paddingHorizontal: 6 }} />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** 4つずつ並べる（横に送らず、ひと目で選べる） */
+const TILE_GAP = 10;
+const tileWidth = (screen: number) => Math.floor((screen - 32 - TILE_GAP * 3) / 4);
+
+function Row({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
+      {children}
+    </View>
+  );
+}
+
+/** 見本つきの選ぶ札。まだ持っていない物は、鍵とレア度をつけて「お試し」できる */
+function Tile({ label, selected, item, locked, onPress, h, children }: { label: string; selected: boolean; item?: Item; locked?: boolean; onPress: () => void; h?: number; children: ReactNode }) {
+  const w = tileWidth(useWindowDimensions().width);
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${label}${locked ? `（お試し。${item?.rarity}、ガチャで当たります）` : ''}`} onPress={onPress} style={{ width: w, alignItems: 'center', gap: 4 }}>
+      <View style={{ width: w, height: h ?? w, borderRadius: 14, borderWidth: 2.5, borderColor: selected ? T.accent : 'transparent', backgroundColor: '#F3EAF1', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        {children}
+        {item && !item.basic ? <Rare r={item.rarity} locked={!!locked} /> : null}
+      </View>
+      <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '700', color: selected ? T.accent : T.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Rare({ r, locked }: { r: Rarity; locked: boolean }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, flexDirection: 'row', alignItems: 'center', backgroundColor: locked ? '#1B1530D9' : RARITY[r].glow, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 1 }}>
+      <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '900' }}>{locked ? `🔒${r}` : r}</Text>
+    </View>
   );
 }

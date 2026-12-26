@@ -34,7 +34,7 @@ export type GachaItem = {
   set?: 'heart' | 'star' | 'crown' | 'holo';
   /** トレカのふちの色（ショップの色違い）。メタルの色を左上から順に */
   tint?: [string, string, ...string[]];
-  /** deco の種類（フレーム・背景・エフェクト・スタンプ・お部屋・インテリア）。絵は itemById(id) から描く */
+  /** deco の種類（フレーム・背景・テンプレート・フォントなど）。絵は itemById(id) から描く */
   deco?: ItemType;
 };
 
@@ -107,6 +107,8 @@ export const GACHA_SERIES: GachaSeries[] = [
   { id: 'vol1', kind: 'regular', title: '推し活グッズ 第1弾', tab: '第1弾', sub: 'トレカ・缶バッジ・チェキなど 全20種', featured: 'frame-aurora' },
   // 2026-12-26: ログインボーナスでもらえたアイテムをガチャに移した（オーナーの決定）。推しのグッズの出やすさを変えないよう、第1弾とは別の弾にする
   { id: 'deco', kind: 'regular', title: 'きせかえコレクション', tab: 'きせかえ', sub: 'フレーム・背景・スタンプ・インテリアなど 全52種', featured: 'prop-crystal' },
+  // 2026-12-26: 「画像を作る」の新しいアイテム（オーナーの依頼）。きせかえに足すと1種あたりの確率が下がるので、欲しい物を狙えるよう別の弾にする
+  { id: 'studio', kind: 'regular', title: '画像づくりコレクション', tab: '画像づくり', sub: 'テンプレート・フォント・背景・エフェクト 全40種', featured: 'tpl-museum' },
   {
     id: 'bday',
     kind: 'birthday',
@@ -181,7 +183,10 @@ export const SHOP_ITEMS: GachaItem[] = [
 const RARITY_NO: Record<Rarity, GachaRarity> = { R: 0, SR: 1, SSR: 2, UR: 3 };
 
 /** 着せ替え・模様替えのアイテム（はじめから持っている物は除く）。items.ts に足すと、ここにも増える */
-export const DECO_ITEMS: GachaItem[] = ITEMS.filter((i) => !i.basic).map((i) => ({ id: i.id, series: 'deco', type: 'deco', rarity: RARITY_NO[i.rarity], name: i.name, deco: i.type }));
+export const DECO_ITEMS: GachaItem[] = ITEMS.filter((i) => !i.basic).map((i) => ({ id: i.id, series: i.series ?? 'deco', type: 'deco', rarity: RARITY_NO[i.rarity], name: i.name, deco: i.type }));
+
+/** 全推し共通の景品の弾（引く推しを選ばない） */
+export const SHARED_SERIES: readonly string[] = ['deco', 'studio'];
 
 const DECO_IDS = new Set(DECO_ITEMS.map((i) => i.id));
 

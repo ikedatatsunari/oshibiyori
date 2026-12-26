@@ -91,6 +91,25 @@
 - 商用利用: できる（自社の著作物）。
 - 部屋の形・家具・カーテン・額・ネオン・電飾・光はコードで作っている。使っている three.js 付属の部品（RoundedBoxGeometry・BufferGeometryUtils・RoomEnvironment）は three.js と同じ MIT License。
 
+## 「画像を作る」の背景・エフェクト・テンプレートの絵（自社制作）
+
+| ファイル | 中身 |
+|---|---|
+| assets/studio/bg-*.webp（10枚） | 背景（ギンガムチェック・方眼ノート・マーブル・レース・夕焼けの海・夜の街・サテン・ラメ・オーロラ・ステンドグラス） |
+| assets/studio/fx-*.webp（13枚） | エフェクト（シャボン玉・花びら・木もれ日・玉ボケ・プリズム・羽・フィルムの光・蝶・光のリング・客席とペンライト） |
+| assets/studio/tx-*.webp・sc-*.webp（12枚） | テンプレートの材料（クラフト紙・紙のしわ・ちぎった紙・テープ・レコード盤・ホログラム・壁紙・金の額縁・ちり、駅の通路、窓辺の机） |
+| assets/studio/font-*.webp | フォントの見本の文字（白い文字の透過画像。色はアプリで付ける） |
+
+- 出所: 自社制作（2026-12-26）。フォントの見本のほかは、外部の素材・フォント・AIを使わず、計算だけで描いた画像。作り方は scripts/gen-studio-art.py（numpy と Pillow で実行する）。
+- フォントの見本は、アプリに同梱している OFL フォントで文字を描いたもの。作り方は scripts/gen-font-samples.py。SIL Open Font License 1.1 は、フォントで作った文字の画像の利用・配布を制限していない。
+- 商用利用: できる（自社の著作物）。
+- テンプレートの「駅の応援広告」「推し活新聞」「バックステージパス」「レコード」などは、実在の会社・紙面・公演・商品をまねていない、架空の見た目。
+
+## 「画像を作る」の新しいフォント10種（2026-12-26 追加）
+
+Yomogi、Kiwi Maru、Stick、Zen Antique、Potta One、Kaisei Decol、New Tegomin、Yuji Boku、WDXL Lubrifont JP N、Hina Mincho。
+どれもフォント本体は SIL Open Font License 1.1、入手元の @expo-google-fonts のパッケージは MIT。商用利用とアプリへの同梱ができる（フォント単体の販売は不可）。アプリ内の「ライセンス」にも表示している。
+
 ## そのほか
 
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。

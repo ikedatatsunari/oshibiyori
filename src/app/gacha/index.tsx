@@ -17,7 +17,7 @@ import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { OshiAvatar } from '@/components/ui';
 import { ADS_ON, showRewardedAd } from '@/lib/ads';
 import { formatYMD, upcoming } from '@/lib/dates';
-import { CATALOG_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, typeLabel, placeLabel, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
+import { CATALOG_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, SHARED_SERIES, typeLabel, placeLabel, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
 import {
   activeBanners,
   annivCooling,
@@ -70,12 +70,14 @@ export default function GachaScreen() {
     [data.anniversaries, data.oshis],
   );
   const banners = activeBanners(today, birthdays, undefined, yearlyAnnivs);
-  const [bannerKey, setBannerKey] = useState<string | null>(useLocalSearchParams<{ series?: string }>().series === 'deco' ? 'deco:' : null);
+  // アイテムや画像を作る画面から、見たい弾を開いて来たとき
+  const wanted = useLocalSearchParams<{ series?: string }>().series;
+  const [bannerKey, setBannerKey] = useState<string | null>(SHARED_SERIES.includes(wanted ?? '') ? `${wanted}:` : null);
   const keyOf = (b: (typeof banners)[number]) => `${b.series.id}:${b.oshiId ?? ''}`;
   const banner = banners.find((b) => keyOf(b) === bannerKey) ?? banners[0];
   const pool = seriesPool(banner.series);
   // 着せ替えの弾は、すべての推しで共通（引く推しを選ばない）
-  const shared = banner.series.id === 'deco';
+  const shared = SHARED_SERIES.includes(banner.series.id);
   // 引いたアイテムを持たせる推し（誕生日ガチャはその推し、ほかはホームの推し）
   const bannerOshi = (banner.oshiId ? data.oshis.find((o) => o.id === banner.oshiId) : undefined) ?? oshi;
   // 推しがいないときは、交換所・祭壇と同じく龍青のものにする（図鑑が分かれないように）
@@ -446,7 +448,7 @@ function OddsBlock({ pool, title, note, floor = 0 }: { pool: GachaItem[]; title:
 }
 
 const TYPES: GachaType[] = ['frame', 'badge', 'cheki', 'uchiwa', 'sticker'];
-const DECO_TYPES: ItemType[] = ['frame', 'sticker', 'background', 'effect', 'room', 'prop'];
+const DECO_TYPES: ItemType[] = ['template', 'font', 'frame', 'sticker', 'background', 'effect', 'room', 'prop'];
 
 /** 図鑑（推しごと・弾ごと） */
 function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visible: boolean; oshis: Oshi[]; value?: string; onPick: (id: string) => void; ownedOf: (oshiId: string | undefined) => Record<string, number>; onClose: () => void }) {
@@ -502,9 +504,10 @@ function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visibl
                     </View>
                   );
                 })
-              ) : sr.id === 'deco' ? (
+              ) : SHARED_SERIES.includes(sr.id) ? (
                 DECO_TYPES.map((t) => {
                   const list = items.filter((i) => i.deco === t).sort((a, b) => a.rarity - b.rarity);
+                  if (!list.length) return null;
                   return (
                     <View key={t} style={{ gap: 6 }}>
                       <View>
@@ -520,7 +523,7 @@ function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visibl
               ) : (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...items].sort((a, b) => a.rarity - b.rarity).map(cell)}</View>
               )}
-              {sr.id === 'deco' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>すべての推しで共通です。</Text> : null}
+              {SHARED_SERIES.includes(sr.id) ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>すべての推しで共通です。</Text> : null}
               {sr.kind === 'birthday' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの誕生日から7日間のガチャで出ます。</Text> : null}
               {sr.kind === 'anniversary' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>推しの記念日（誕生日以外）の当日だけのガチャで出ます。</Text> : null}
               {sr.kind === 'shop' ? <Text style={{ color: '#FFFFFF88', fontSize: 11 }}>交換所の「ダイヤで買う」で、確率なしで買えます。</Text> : null}

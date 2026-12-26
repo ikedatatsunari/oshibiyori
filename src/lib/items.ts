@@ -1,8 +1,9 @@
 // 着せ替え・模様替えのアイテム（フレーム・背景・エフェクト・スタンプ・お部屋・インテリア）。すべて端末内で描画する。
-// はじめから持っている物（basic）のほかは、ガチャ「きせかえコレクション」の景品（lib/gacha/catalog.ts の DECO_ITEMS）。
+// はじめから持っている物（basic）のほかは、ガチャの景品（lib/gacha/catalog.ts の DECO_ITEMS）。
+// 弾は「きせかえコレクション」（series なし）と「画像づくりコレクション」（series: 'studio'）の2つ。
 // 推しごとではなく、すべての推しで共通に使う
 
-export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop';
+export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop' | 'template' | 'font';
 
 /** ガチャと同じレア度 */
 export type Rarity = 'R' | 'SR' | 'SSR' | 'UR';
@@ -14,6 +15,12 @@ export type Item = {
   rarity: Rarity;
   /** 3D画像（assets/items/<img>.png） */
   img?: string;
+  /** ガチャの弾。なければ「きせかえコレクション」 */
+  series?: 'studio';
+  /** 推し色で染まる背景（colors は推しがいないときの見本の色） */
+  tint?: true;
+  /** 暗い背景（上にのせる文字を白にする） */
+  dark?: true;
   /** はじめから全員が持っている（ガチャには出ない） */
   basic?: true;
   /** frame: 枠のメタリック色 / background・room: グラデーション */
@@ -29,6 +36,8 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   sticker: 'スタンプ',
   room: 'お部屋',
   prop: 'インテリア',
+  template: 'テンプレート',
+  font: 'フォント',
 };
 
 /** 種類ごとの使う場所（アイテム画面・ガチャ・交換所に出す）。使える画面を増やしたら、ここも直す */
@@ -39,6 +48,8 @@ export const ITEM_USES: Record<ItemType, string> = {
   sticker: '画像を作る・グッズ・マイホーム',
   room: 'マイホームの壁と床',
   prop: '画像を作る・マイホーム',
+  template: '画像を作る',
+  font: '画像を作る・ホームの文字',
 };
 
 export const RARITY: Record<Rarity, { label: string; colors: string[]; glow: string }> = {
@@ -86,7 +97,7 @@ export const ITEMS: Item[] = [
   { id: 'prop-bear', type: 'prop', name: 'くまのぬい', rarity: 'SR', img: 'teddy_bear' },
   { id: 'st-cherry', type: 'sticker', name: 'さくらんぼ', rarity: 'R', img: 'cherries' },
   { id: 'prop-headphone', type: 'prop', name: 'ヘッドホン', rarity: 'SR', img: 'headphone' },
-  { id: 'bg-starry', type: 'background', name: '星空', rarity: 'SSR', colors: ['#1E1B4B', '#6D28D9'], orn: ['star', 'shooting_star', 'glowing_star'] },
+  { id: 'bg-starry', type: 'background', name: '星空', rarity: 'SSR', dark: true, colors: ['#1E1B4B', '#6D28D9'], orn: ['star', 'shooting_star', 'glowing_star'] },
   { id: 'st-kiss', type: 'sticker', name: 'キスマーク', rarity: 'SR', img: 'kiss_mark' },
   { id: 'prop-guitar', type: 'prop', name: 'ギター', rarity: 'SSR', img: 'guitar' },
   { id: 'fx-confetti', type: 'effect', name: '紙吹雪', rarity: 'SSR', orn: ['confetti_ball', 'party_popper', 'balloon'] },
@@ -116,6 +127,51 @@ export const ITEMS: Item[] = [
   { id: 'frame-crystal', type: 'frame', name: 'クリスタル', rarity: 'UR', colors: ['#E0F7FF', '#A5F3FC', '#C7D2FE', '#F5F3FF'], orn: ['gem_stone', 'gem_stone'] },
   { id: 'st-dove', type: 'sticker', name: 'はと', rarity: 'SR', img: 'dove' },
   { id: 'prop-candle', type: 'prop', name: 'キャンドル', rarity: 'R', img: 'candle' },
+  // ───── 画像づくりコレクション（2026-12-26 オーナーの依頼で追加。テンプレート・フォント・背景・エフェクトを10種ずつ） ─────
+  // テンプレート（配置は components/studio/premium.tsx）
+  { id: 'tpl-scrap', type: 'template', series: 'studio', name: 'スクラップブック', rarity: 'R', orn: ['cherry_blossom'] },
+  { id: 'tpl-calendar', type: 'template', series: 'studio', name: '記念日カレンダー', rarity: 'R', orn: ['heart_with_ribbon'] },
+  { id: 'tpl-news', type: 'template', series: 'studio', name: '号外しんぶん', rarity: 'R', orn: ['party_popper'] },
+  { id: 'tpl-fourcut', type: 'template', series: 'studio', name: '4コマフォト', rarity: 'SR', orn: ['camera_with_flash'] },
+  { id: 'tpl-record', type: 'template', series: 'studio', name: 'レコードジャケット', rarity: 'SR', orn: ['musical_notes'] },
+  { id: 'tpl-pass', type: 'template', series: 'studio', name: 'バックステージパス', rarity: 'SR', orn: ['ticket'] },
+  { id: 'tpl-acsta', type: 'template', series: 'studio', name: 'アクリルスタンド', rarity: 'SSR', orn: ['sparkles'] },
+  { id: 'tpl-poster', type: 'template', series: 'studio', name: '映画ポスター', rarity: 'SSR', orn: ['clapper_board'] },
+  { id: 'tpl-billboard', type: 'template', series: 'studio', name: '駅の応援広告', rarity: 'SSR', orn: ['light_bulb'] },
+  { id: 'tpl-museum', type: 'template', series: 'studio', name: '美術館の名画', rarity: 'UR', orn: ['framed_picture'] },
+  // フォント（lib/studio.ts の FONTS。どれも SIL Open Font License 1.1）
+  { id: 'font-yomogi', type: 'font', series: 'studio', name: 'よもぎ', rarity: 'R' },
+  { id: 'font-kiwi', type: 'font', series: 'studio', name: 'キウイ丸', rarity: 'R' },
+  { id: 'font-stick', type: 'font', series: 'studio', name: 'ステッキ', rarity: 'R' },
+  { id: 'font-antique', type: 'font', series: 'studio', name: 'アンティーク', rarity: 'R' },
+  { id: 'font-potta', type: 'font', series: 'studio', name: 'ぽってり筆', rarity: 'SR' },
+  { id: 'font-decol', type: 'font', series: 'studio', name: '解星デコール', rarity: 'SR' },
+  { id: 'font-hina', type: 'font', series: 'studio', name: 'ひな明朝', rarity: 'SR' },
+  { id: 'font-tegomin', type: 'font', series: 'studio', name: 'テゴミン', rarity: 'SR' },
+  { id: 'font-yuji', type: 'font', series: 'studio', name: '佑字 朴', rarity: 'SSR' },
+  { id: 'font-lubri', type: 'font', series: 'studio', name: 'ルブリフォント', rarity: 'SSR' },
+  // 背景（assets/studio/bg-*.webp）
+  { id: 'bg-gingham', type: 'background', series: 'studio', name: 'ギンガムチェック', rarity: 'R', tint: true, colors: ['#FF7FAE', '#FFA9C9'], orn: ['ribbon'] },
+  { id: 'bg-note', type: 'background', series: 'studio', name: '方眼ノート', rarity: 'R', colors: ['#FBF6EA', '#EFE5D0'], orn: ['love_letter'] },
+  { id: 'bg-marble', type: 'background', series: 'studio', name: '金彩マーブル', rarity: 'R', colors: ['#FBE6EF', '#E6EAF8'], orn: ['gem_stone'] },
+  { id: 'bg-lace', type: 'background', series: 'studio', name: 'レースとお花', rarity: 'SR', tint: true, colors: ['#F27BA8', '#F8A8C6'], orn: ['bow_and_arrow'] },
+  { id: 'bg-sunset', type: 'background', series: 'studio', name: '夕焼けの海', rarity: 'SR', dark: true, colors: ['#8A4E9E', '#FF9F7D'], orn: ['sun_with_face'] },
+  { id: 'bg-city', type: 'background', series: 'studio', name: '夜の街あかり', rarity: 'SR', dark: true, colors: ['#0B1030', '#2B2358'], orn: ['light_bulb'] },
+  { id: 'bg-satin', type: 'background', series: 'studio', name: 'つやめきサテン', rarity: 'SSR', tint: true, colors: ['#E8558E', '#F07BA8'], orn: ['ribbon'] },
+  { id: 'bg-glitter', type: 'background', series: 'studio', name: 'きらめきラメ', rarity: 'SSR', tint: true, colors: ['#E8609A', '#F48FB8'], orn: ['sparkles'] },
+  { id: 'bg-aurora', type: 'background', series: 'studio', name: 'オーロラの湖', rarity: 'SSR', dark: true, colors: ['#0A1B45', '#12405E'], orn: ['milky_way'] },
+  { id: 'bg-stained', type: 'background', series: 'studio', name: 'ステンドグラス', rarity: 'UR', dark: true, colors: ['#3A5BE0', '#E046B4'], orn: ['gem_stone'] },
+  // エフェクト（assets/studio/fx-*.webp。写真の手前にも重なる）
+  { id: 'fx-bubble', type: 'effect', series: 'studio', name: 'シャボン玉', rarity: 'R', orn: ['bubbles'] },
+  { id: 'fx-petal', type: 'effect', series: 'studio', name: '桜ふぶき', rarity: 'R', orn: ['cherry_blossom'] },
+  { id: 'fx-komorebi', type: 'effect', series: 'studio', name: '木もれ日', rarity: 'R', orn: ['potted_plant'] },
+  { id: 'fx-bokeh', type: 'effect', series: 'studio', name: '推し色の玉ボケ', rarity: 'SR', orn: ['light_bulb'] },
+  { id: 'fx-prism', type: 'effect', series: 'studio', name: '虹のプリズム', rarity: 'SR', orn: ['rainbow'] },
+  { id: 'fx-feather', type: 'effect', series: 'studio', name: '舞いおりる羽', rarity: 'SR', orn: ['dove'] },
+  { id: 'fx-leak', type: 'effect', series: 'studio', name: 'フィルムの光', rarity: 'SSR', orn: ['video_camera'] },
+  { id: 'fx-butterfly', type: 'effect', series: 'studio', name: '黄金の蝶', rarity: 'SSR', orn: ['butterfly'] },
+  { id: 'fx-swirl', type: 'effect', series: 'studio', name: '星くずのリング', rarity: 'SSR', orn: ['dizzy'] },
+  { id: 'fx-live', type: 'effect', series: 'studio', name: 'ライブの光', rarity: 'UR', orn: ['microphone'] },
 ];
 
 export const itemById = (id?: string) => ITEMS.find((i) => i.id === id);
