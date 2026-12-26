@@ -23,7 +23,7 @@ import {
   type GachaState,
 } from '../src/lib/gacha/engine.ts';
 import { ITEM_USES, ITEMS, ownedItemIds } from '../src/lib/items.ts';
-import { bonusOf, bonusWeek, FIRST_WEEK, LOGIN_BASE, nextTier, RATE_TIERS, recordLogin, restoreLogin, tierOf, tomorrowBonus } from '../src/lib/login-bonus.ts';
+import { bonusOf, bonusWeek, FIRST_WEEK, LOGIN_BASE, nextTier, RATE_TIERS, recordLogin, restoreLogin, shouldShowLoginBonus, tierOf, tomorrowBonus } from '../src/lib/login-bonus.ts';
 import { prizesOf } from '../src/lib/room-decor.ts';
 import { applyRoomTheme, pruneRoom, ROOM_THEMES } from '../src/lib/room3d.ts';
 import { restoreProgress } from '../src/lib/restore.ts';
@@ -260,4 +260,24 @@ test('room items change the room without moving what is placed', () => {
 test('every item prize says where it is used; oshi goods do not', () => {
   for (const it of deco) assert.equal(placeLabel(it), `使う場所：${ITEM_USES[it.deco!]}`);
   for (const it of ALL_ITEMS) assert.equal(placeLabel(it), undefined);
+});
+
+test('初回起動: 受け取り画面は、チュートリアルと推しの登録が終わってタブの画面に戻ってから1回だけ出る', () => {
+  const r = recordLogin(undefined, d(2026, 12, 26))!;
+  const gacha = grantLogin(newGachaState(), '2026-12-26', r.bonus.dia, r.missed);
+  const first = { oshis: [{ id: 'ryusei', name: '龍青', colors: [], createdAt: '' }], login: r.state, gacha };
+  assert.equal(shouldShowLoginBonus(first, true), false, 'チュートリアルの間');
+  const done = { ...first, tutorialDone: true };
+  assert.equal(shouldShowLoginBonus(done, false), false, '推しの登録画面が開いている間');
+  assert.equal(shouldShowLoginBonus(done, true), true, 'スキップしたとき・登録から戻ったとき');
+  assert.equal(shouldShowLoginBonus({ ...done, gacha: seeLoginNotice(gacha) }, true), false, '受け取ったあと');
+});
+
+test('アプリを開いたまま日付が変わっても、編集画面の上には出さず、戻ってから出す', () => {
+  const day1 = recordLogin(undefined, d(2026, 12, 26))!;
+  const seen = seeLoginNotice(grantLogin(newGachaState(), '2026-12-26', day1.bonus.dia, 0));
+  const day2 = recordLogin(day1.state, d(2026, 12, 27))!;
+  const data = { oshis: [{ id: 'a', name: 'a', colors: [], createdAt: '' }], tutorialDone: true, login: day2.state, gacha: grantLogin(seen, '2026-12-27', day2.bonus.dia, day2.missed) };
+  assert.equal(shouldShowLoginBonus(data, false), false);
+  assert.equal(shouldShowLoginBonus(data, true), true);
 });

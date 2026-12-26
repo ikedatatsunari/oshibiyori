@@ -6,6 +6,7 @@ import { Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
 
 import { CHARA, CHARA_IMAGES } from '@/lib/chara';
 import { useStore } from '@/lib/store';
+import { trail } from '@/lib/trail';
 
 import { ItemImg } from './decor';
 
@@ -17,7 +18,8 @@ const STEPS: { title: string; line: string; icon?: string }[] = [
   { title: 'さあ、はじめよう', line: 'まずはお前の推しを登録しろ。\nお祝い画像やマイホームは、そのあとでいい。' },
 ];
 
-export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onClose: () => void; onStart?: () => void }) {
+/** 説明の中身。出している間だけ置く（消すと1段目に戻る） */
+function TutorialBody({ onClose, onStart }: { onClose: () => void; onStart?: () => void }) {
   // shown = 画面に出ている段。切り替え時は「今の段を流し出す → 次の段を流し入れる」でつなぐ
   const [shown, setShown] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,6 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
 
   // 開いたとき: 龍青が下からふわっと登場し、待機中は浮遊＋光の輪が脈打つ
   useEffect(() => {
-    if (!visible) return;
     a.enter.setValue(0);
     a.content.setValue(0);
     a.slide.setValue(18);
@@ -65,7 +66,7 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
       float.stop();
       glow.stop();
     };
-  }, [visible, a]);
+  }, [a]);
 
   const go = (next: number) => {
     if (busy || next === shown) return;
@@ -103,13 +104,6 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
     });
   };
 
-  const close = () => {
-    setShown(0);
-    a.dot.setValue(0);
-    a.icon.setValue(1);
-    onClose();
-  };
-
   const charaY = Animated.add(
     Animated.add(a.enter.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }), a.float.interpolate({ inputRange: [0, 1], outputRange: [0, -10] })),
     a.hop.interpolate({ inputRange: [0, 1], outputRange: [0, -14] }),
@@ -120,121 +114,139 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
   );
 
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={close}>
-      <LinearGradient colors={['#10306B', '#0A1633', '#050913']} style={{ flex: 1, paddingTop: 60, paddingBottom: 40, paddingHorizontal: 22 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Animated.Text style={{ color: CHARA.theme.text, fontSize: 12, letterSpacing: 2, opacity: a.content }}>
-            {shown + 1} / {STEPS.length}　{step.title}
-          </Animated.Text>
-          {!last ? (
-            <Pressable accessibilityRole="button" hitSlop={12} onPress={close}>
-              <Text style={{ color: '#8FB7D9', fontSize: 13 }}>スキップ</Text>
-            </Pressable>
-          ) : null}
-        </View>
+    <LinearGradient colors={['#10306B', '#0A1633', '#050913']} style={{ flex: 1, paddingTop: 60, paddingBottom: 40, paddingHorizontal: 22 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Animated.Text style={{ color: CHARA.theme.text, fontSize: 12, letterSpacing: 2, opacity: a.content }}>
+          {shown + 1} / {STEPS.length}　{step.title}
+        </Animated.Text>
+        {!last ? (
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={onClose}>
+            <Text style={{ color: '#8FB7D9', fontSize: 13 }}>スキップ</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View
-            style={{
-              position: 'absolute',
-              width: 280,
-              height: 280,
-              borderRadius: 140,
-              borderWidth: 4,
-              borderColor: CHARA.theme.glow,
-              shadowColor: CHARA.color,
-              shadowOpacity: 1,
-              shadowRadius: 24,
-              opacity: Animated.multiply(a.enter, a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] })),
-              transform: [{ scale: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1.05] }) }],
-            }}
-          />
-          <Animated.View style={{ opacity: a.enter, transform: [{ translateY: charaY }, { scale: charaScale }] }}>
-            <Image source={CHARA_IMAGES.ryusei_chibi} style={{ width: 230, height: 348 }} contentFit="contain" accessibilityLabel={CHARA.name} />
-          </Animated.View>
-          {/* アイコンの入れ物は常に置き、中身だけ切り替える（入れ物が消えるとアイコンの動きが止まり、
-              一緒に動いているセリフの表示まで止まって、セリフと「4 / 4」が見えなくなるため） */}
-          <Animated.View
-            style={{
-              position: 'absolute',
-              right: 10,
-              top: 30,
-              opacity: a.icon,
-              transform: [
-                { scale: a.icon },
-                { rotate: a.icon.interpolate({ inputRange: [0, 1], outputRange: ['-25deg', '0deg'] }) },
-                { translateY: a.float.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) },
-              ],
-            }}>
-            {step.icon ? <ItemImg name={step.icon} size={84} /> : null}
-          </Animated.View>
-        </View>
-
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View
           style={{
-            opacity: a.content,
-            transform: [{ translateX: a.slide }],
-            backgroundColor: '#FFFFFFF2',
-            borderRadius: 22,
-            padding: 18,
-            gap: 6,
-            borderWidth: 2,
+            position: 'absolute',
+            width: 280,
+            height: 280,
+            borderRadius: 140,
+            borderWidth: 4,
             borderColor: CHARA.theme.glow,
-            minHeight: 110,
-          }}>
-          <Text style={{ color: CHARA.color, fontWeight: '900', fontSize: 13 }}>{CHARA.shortName}</Text>
-          <Text style={{ color: '#13203A', fontSize: 16, lineHeight: 25, fontWeight: '600' }}>{step.line}</Text>
+            shadowColor: CHARA.color,
+            shadowOpacity: 1,
+            shadowRadius: 24,
+            opacity: Animated.multiply(a.enter, a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] })),
+            transform: [{ scale: a.glow.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1.05] }) }],
+          }}
+        />
+        <Animated.View style={{ opacity: a.enter, transform: [{ translateY: charaY }, { scale: charaScale }] }}>
+          <Image source={CHARA_IMAGES.ryusei_chibi} style={{ width: 230, height: 348 }} contentFit="contain" accessibilityLabel={CHARA.name} />
         </Animated.View>
+        {/* アイコンの入れ物は常に置き、中身だけ切り替える（入れ物が消えるとアイコンの動きが止まり、
+            一緒に動いているセリフの表示まで止まって、セリフと「4 / 4」が見えなくなるため） */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            right: 10,
+            top: 30,
+            opacity: a.icon,
+            transform: [
+              { scale: a.icon },
+              { rotate: a.icon.interpolate({ inputRange: [0, 1], outputRange: ['-25deg', '0deg'] }) },
+              { translateY: a.float.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) },
+            ],
+          }}>
+          {step.icon ? <ItemImg name={step.icon} size={84} /> : null}
+        </Animated.View>
+      </View>
 
-        <View style={{ height: 6, marginVertical: 16, alignSelf: 'center', width: STEPS.length * 12 - 6 }}>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {STEPS.map((_, k) => (
-              <View key={k} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF44' }} />
-            ))}
-          </View>
-          <Animated.View
-            style={{
-              position: 'absolute',
-              left: 0,
-              width: 6,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: CHARA.theme.glow,
-              transform: [{ translateX: Animated.multiply(a.dot, 12) }, { scaleX: 1.6 }],
-            }}
-          />
+      <Animated.View
+        style={{
+          opacity: a.content,
+          transform: [{ translateX: a.slide }],
+          backgroundColor: '#FFFFFFF2',
+          borderRadius: 22,
+          padding: 18,
+          gap: 6,
+          borderWidth: 2,
+          borderColor: CHARA.theme.glow,
+          minHeight: 110,
+        }}>
+        <Text style={{ color: CHARA.color, fontWeight: '900', fontSize: 13 }}>{CHARA.shortName}</Text>
+        <Text style={{ color: '#13203A', fontSize: 16, lineHeight: 25, fontWeight: '600' }}>{step.line}</Text>
+      </Animated.View>
+
+      <View style={{ height: 6, marginVertical: 16, alignSelf: 'center', width: STEPS.length * 12 - 6 }}>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {STEPS.map((_, k) => (
+            <View key={k} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF44' }} />
+          ))}
         </View>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {shown > 0 ? (
-            <Pressable accessibilityRole="button" onPress={() => go(shown - 1)} style={{ flex: 1, borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFFFFF55' }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>もどる</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              if (!last) return go(shown + 1);
-              close();
-              onStart?.();
-            }}
-            style={{ flex: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center', backgroundColor: CHARA.color, shadowColor: CHARA.color, shadowOpacity: 0.8, shadowRadius: 12 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>{last ? (onStart ? '推しを登録する' : 'とじる') : 'つぎへ'}</Text>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: CHARA.theme.glow,
+            transform: [{ translateX: Animated.multiply(a.dot, 12) }, { scaleX: 1.6 }],
+          }}
+        />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {shown > 0 ? (
+          <Pressable accessibilityRole="button" onPress={() => go(shown - 1)} style={{ flex: 1, borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFFFFF55' }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>もどる</Text>
           </Pressable>
-        </View>
-      </LinearGradient>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            if (!last) return go(shown + 1);
+            onClose();
+            onStart?.();
+          }}
+          style={{ flex: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center', backgroundColor: CHARA.color, shadowColor: CHARA.color, shadowOpacity: 0.8, shadowRadius: 12 }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>{last ? (onStart ? '推しを登録する' : 'とじる') : 'つぎへ'}</Text>
+        </Pressable>
+      </View>
+    </LinearGradient>
+  );
+}
+
+/** 設定の「使い方」から開くとき */
+export function Tutorial({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
+      <TutorialBody onClose={onClose} />
     </Modal>
   );
 }
 
-/** 初回だけ自動で出す */
+/**
+ * 初回だけ自動で出す。
+ * 起動の途中は iOS の画面（Modal）を開け閉めしない。開く・閉じる動きの途中に次の開け閉めが重なると、iOS は
+ * あとのほうを行わず、アプリだけが閉じた（開いた）つもりになって操作できなくなるため、上に重ねた View で出す
+ */
 export function FirstRunTutorial() {
   const { ready, data, update } = useStore();
+  const visible = ready && !data.tutorialDone;
+  useEffect(() => {
+    if (!visible) return;
+    trail('説明を表示');
+    return () => trail('説明を閉じた');
+  }, [visible]);
+  if (!visible) return null;
   return (
-    <Tutorial
-      visible={ready && !data.tutorialDone}
-      onClose={() => update((d) => ({ ...d, tutorialDone: true }))}
-      // 説明が閉じきってから登録画面を開く（画面が重なると固まるため）
-      onStart={() => setTimeout(() => router.push({ pathname: '/oshi/edit', params: { first: '1' } }), 600)}
-    />
+    <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      <TutorialBody
+        onClose={() => update((d) => ({ ...d, tutorialDone: true }))}
+        onStart={() => router.push({ pathname: '/oshi/edit', params: { first: '1' } })}
+      />
+    </View>
   );
 }

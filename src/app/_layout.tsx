@@ -10,13 +10,14 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppLock } from '@/components/app-lock';
-import { LoginBonusModal } from '@/components/login-bonus';
+import { LoginBonusOverlay } from '@/components/login-bonus';
 import { PlusSync } from '@/lib/iap';
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { DIA_SHOP_ON_SALE, DiaSync } from '@/lib/gacha/shop';
 import { FirstRunTutorial } from '@/components/tutorial';
 import { StoreProvider, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
+import { trailTap, useTrail } from '@/lib/trail';
 
 import { takeLastCrash } from '../../modules/subject-cutout';
 
@@ -56,6 +57,7 @@ function useLoadProblemNotice() {
 
 function Root() {
   const { ready } = useStore();
+  useTrail();
   useNotificationRouting();
   useLastCrashReport();
   useLoadProblemNotice();
@@ -104,7 +106,7 @@ function Root() {
         <Stack.Screen name="gacha/exchange" options={{ title: '交換所', headerTintColor: '#BFE3FF' }} />
       </Stack>
       <FirstRunTutorial />
-      <LoginBonusModal />
+      <LoginBonusOverlay />
       <AppLock />
       {/* 課金の受け取りは保存データの読み込みが終わってから（読み込みで付与が上書きされて消えるのを防ぐ） */}
       {PLUS_ON_SALE && ready ? <PlusSync /> : null}
@@ -115,7 +117,7 @@ function Root() {
 
 export default function Layout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={trailTap}>
       <StoreProvider>
         <Root />
       </StoreProvider>
