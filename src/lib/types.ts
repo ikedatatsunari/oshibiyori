@@ -231,6 +231,8 @@ export type AppData = {
   goods?: GoodsItem[];
   stories?: StoryChapter[];
   goodsBoard?: Layer[];
+  /** ボードから外したグッズのID（外していないグッズは、ボードに自動で並ぶ） */
+  goodsOff?: string[];
   /** 痛バの配置 */
   itabag?: Itabag;
   /** 求・譲の募集 */
