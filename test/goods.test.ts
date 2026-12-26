@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { goodsFullNote, goodsLeft, removeGoods, saveGoods } from '../src/lib/goods.ts';
+import { boardLayers, goodsFullNote, goodsLeft, removeGoods, saveBoard, saveGoods } from '../src/lib/goods.ts';
 import { oshisFromSkus } from '../src/lib/plus.ts';
 import { restoreProgress } from '../src/lib/restore.ts';
 import type { AppData, GoodsItem } from '../src/lib/types.ts';
@@ -72,6 +72,59 @@ test('削除したグッズは、ボード・痛バ・譲の一覧からも外�
   assert.deepEqual(d.goodsBoard!.map((l) => l.ref), ['g1']);
   assert.deepEqual(d.itabag!.slots, [null, 'g1', null, null]);
   assert.deepEqual(d.trade!.give.map((x) => x.id), ['g1']);
+});
+
+test('削除したグッズは、マイホームの部屋（3D・2D）からも外れる。推しや小物、同じIDのほかの種類は残る', () => {
+  const d = removeGoods(
+    withGoods(2, {
+      home: {
+        oshiIds: [],
+        props: [],
+        layers: [{ key: 'a', kind: 'goods', ref: 'g0', x: 0, y: 0, s: 1, r: 0 }, { key: 'b', kind: 'item', ref: 'g0', x: 0, y: 0, s: 1, r: 0 }],
+        room3d: { wall: '#fff', floor: 'wood', slots: { 'shelf-0-0': { kind: 'goods', ref: 'g0' }, 'shelf-0-1': { kind: 'goods', ref: 'g1' }, 'floor-c': { kind: 'oshi', ref: 'o' } } },
+      },
+    }),
+    'g0',
+  );
+  assert.deepEqual(d.home!.layers!.map((l) => l.key), ['b']);
+  assert.deepEqual(Object.keys(d.home!.room3d!.slots), ['shelf-0-1', 'floor-c']);
+  assert.equal(JSON.stringify(removeGoods(withGoods(1), 'g0')).includes('g0'), false);
+});
+
+const refs = (d: AppData) => boardLayers(d).map((l) => l.ref);
+const off = (d: AppData, ref: string) => saveBoard(d, boardLayers(d).filter((l) => l.ref !== ref));
+
+test('ボード: 前の版のデータは、まだ置いていないグッズが今までと同じ場所に並ぶ', () => {
+  const d = withGoods(3, { goodsBoard: [{ key: 'k', kind: 'goods', ref: 'g1', x: 0.4, y: 0.7, s: 2, r: 9 }] });
+  const b = boardLayers(d);
+  assert.deepEqual(b.map((l) => l.ref), ['g1', 'g0', 'g2']);
+  assert.deepEqual([b[0].x, b[0].y, b[0].s, b[0].r], [0.4, 0.7, 2, 9]);
+  assert.deepEqual([b[1].x, b[1].y, b[1].r], [0.5, 0.16, 0]);
+  // 描き直しても同じ key（選択が切れない）
+  assert.deepEqual(boardLayers(d), b);
+  assert.equal(new Set(b.map((l) => l.key)).size, 3);
+});
+
+test('ボードから外す: グッズは消えず、勝手に並び直さない。また置くと戻り、もう一度外せる', () => {
+  let d = off(withGoods(3), 'g1');
+  assert.deepEqual(ids(d), ['g0', 'g1', 'g2']);
+  assert.deepEqual(refs(d), ['g0', 'g2']);
+  // 保存と読み直し、ほかの飾りの移動、新しいグッズの追加でも戻ってこない
+  d = JSON.parse(JSON.stringify(d));
+  d = saveBoard(d, boardLayers(d).map((l) => ({ ...l, x: 0.1 })));
+  d = saveGoods(d, item('new'));
+  assert.deepEqual(refs(d), ['g0', 'g2', 'new']);
+  d = saveBoard(d, [...boardLayers(d), { key: 'again', kind: 'goods', ref: 'g1', x: 0.5, y: 0.5, s: 1, r: 0 }]);
+  assert.deepEqual(d.goodsOff, []);
+  assert.deepEqual(refs(d), ['g0', 'g2', 'new', 'g1']);
+  assert.deepEqual(refs(off(d, 'g1')), ['g0', 'g2', 'new']);
+});
+
+test('ボードから全部外しても、並び直さない。外したグッズを消すと、外した記録も消える', () => {
+  let d = saveBoard(withGoods(2), []);
+  assert.deepEqual(boardLayers(d), []);
+  d = removeGoods(d, 'g0');
+  assert.deepEqual(d.goodsOff, ['g1']);
 });
 
 test('Plus はどのプランでも上限なし。始まると追加でき、終わると登録済みは残って追加だけ止まる', () => {

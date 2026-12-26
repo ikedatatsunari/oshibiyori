@@ -25,6 +25,7 @@ export function DecoEditor({
   canvasRef,
   extra,
   goods = [],
+  onDeleteGoods,
 }: {
   layers: Layer[];
   onChange: (l: Layer[]) => void;
@@ -38,6 +39,8 @@ export function DecoEditor({
   /** トレイの下に出す追加の設定 */
   extra?: ReactNode;
   goods?: GoodsItem[];
+  /** 選んだグッズ自体を消す（ボードから外すだけとは別） */
+  onDeleteGoods?: (g: GoodsItem) => void;
 }) {
   const { width, height: winH } = useWindowDimensions();
   // キャンバスは画面の上半分ほどに収める（下の道具はスクロール）
@@ -47,6 +50,8 @@ export function DecoEditor({
   const [selected, setSelected] = useState<string | undefined>();
   const [tab, setTab] = useState<Tab>(tabs[0]);
   const sel = layers.find((l) => l.key === selected);
+  const selGoods = sel?.kind === 'goods' ? goods.find((g) => g.id === sel.ref) : undefined;
+  const placed = new Set(layers.filter((l) => l.kind === 'goods').map((l) => l.ref));
   const has = new Set(owned);
 
   const add = (l: Omit<Layer, 'key' | 'x' | 'y' | 's' | 'r'>) => {
@@ -88,11 +93,12 @@ export function DecoEditor({
         <DecoCanvas width={w} height={h} layers={layers} oshis={oshis} editable selected={selected} onSelect={setSelected} onChange={onChange} background={background?.(w, h)} />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 36, paddingHorizontal: 16 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', minHeight: 36, paddingHorizontal: 16 }}>
         {sel ? (
           <>
             <Tool label="まっすぐ" onPress={() => patchSel({ r: 0 })} />
-            <Tool label="削除" danger onPress={() => { onChange(layers.filter((l) => l.key !== sel.key)); setSelected(undefined); }} />
+            <Tool label="ボードから外す" onPress={() => { onChange(layers.filter((l) => l.key !== sel.key)); setSelected(undefined); }} />
+            {selGoods && onDeleteGoods ? <Tool label="グッズを削除" danger onPress={() => onDeleteGoods(selGoods)} /> : null}
           </>
         ) : (
           <Text style={{ color: T.sub, fontSize: 12, textAlign: 'center' }}>指でなぞって移動・長押ししてからなぞると回転（上下で大きさ）・2本指で拡大と回転</Text>
@@ -133,13 +139,14 @@ export function DecoEditor({
         goods.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
             {goods.map((g) => (
-              <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く`} onPress={() => add({ kind: 'goods', ref: g.id })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+              <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く${placed.has(g.id) ? '' : '、いまはボードにありません'}`} onPress={() => add({ kind: 'goods', ref: g.id })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
                 <View style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
                   <CutoutSticker uri={g.imageUri} size={58} outline={g.cutout ? 2 : 0} />
                 </View>
                 <Text style={{ fontSize: 11, color: T.text }} numberOfLines={1}>
                   {g.name}
                 </Text>
+                {placed.has(g.id) ? null : <Text style={{ fontSize: 10, color: T.accent, fontWeight: '800' }}>＋ 戻す</Text>}
               </Pressable>
             ))}
           </ScrollView>

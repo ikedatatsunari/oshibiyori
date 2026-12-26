@@ -9,12 +9,13 @@ import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
 import { Button, Chip, s } from '@/components/ui';
-import { goodsFullNote, goodsLeft } from '@/lib/goods';
+import { boardLayers, goodsFullNote, goodsLeft, saveBoard } from '@/lib/goods';
+import { confirmDeleteGoods } from '@/lib/goods-delete';
 import { ownedItemIds } from '@/lib/items';
 import { FREE_GOODS } from '@/lib/plus';
-import { newId, useStore } from '@/lib/store';
+import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
-import type { GoodsItem, Layer } from '@/lib/types';
+import type { Layer } from '@/lib/types';
 
 const ASPECT = 0.75;
 
@@ -29,18 +30,6 @@ function BoardBg({ w, h }: { w: number; h: number }) {
   );
 }
 
-/** まだボードに無いグッズを格子状に並べて追加する */
-function autoLayout(goods: GoodsItem[], cur: Layer[]): Layer[] {
-  const placed = new Set(cur.map((l) => l.ref));
-  const add = goods.filter((g) => !placed.has(g.id));
-  const all = [...cur];
-  add.forEach((g, i) => {
-    const n = cur.length + i;
-    all.push({ key: newId() + i, kind: 'goods', ref: g.id, x: 0.2 + (n % 3) * 0.3, y: 0.16 + (Math.floor(n / 3) % 5) * 0.2, s: 0.95, r: ((n * 37) % 15) - 7 });
-  });
-  return all;
-}
-
 export default function GoodsScreen() {
   const { data, update } = useStore();
   const { width } = useWindowDimensions();
@@ -51,8 +40,8 @@ export default function GoodsScreen() {
   const [filter, setFilter] = useState<string | undefined>();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const goods = data.goods ?? [];
-  const board = autoLayout(goods, (data.goodsBoard ?? []).filter((l) => l.kind !== 'goods' || goods.some((g) => g.id === l.ref)));
-  const setBoard = (l: Layer[]) => update((d) => ({ ...d, goodsBoard: l }));
+  const board = boardLayers(data);
+  const setBoard = (l: Layer[]) => update((d) => saveBoard(d, l));
   const left = goodsLeft(data);
   const total = goods.reduce((n, g) => n + g.count, 0);
   const w = width - 32;
@@ -96,6 +85,7 @@ export default function GoodsScreen() {
           oshis={data.oshis}
           owned={ownedItemIds(data)}
           goods={goods}
+          onDeleteGoods={(g) => confirmDeleteGoods(g, update)}
           aspect={ASPECT}
           tabs={['goods', 'oshi', 'sticker']}
           canvasRef={ref}
@@ -160,6 +150,7 @@ export default function GoodsScreen() {
                     <Button title="💾 画像で保存" kind="secondary" onPress={saveImage} />
                   </View>
                 </View>
+                <Button title="📋 グッズを直す・削除する" kind="secondary" onPress={() => setMode('list')} />
               </View>
             ) : data.oshis.length > 1 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -174,15 +165,20 @@ export default function GoodsScreen() {
         renderItem={({ item: g }) => {
           const size = (w - 20) / 3;
           return (
-            <Pressable accessibilityRole="button" accessibilityLabel={`${g.name} ${g.count}個`} onPress={() => router.push({ pathname: '/goods/edit', params: { id: g.id } })} style={{ width: size, alignItems: 'center', gap: 4, backgroundColor: T.card, borderRadius: 18, paddingVertical: 10 }}>
-              <CutoutSticker uri={g.imageUri} size={size - 24} outline={g.cutout ? 3 : 0} />
-              <Text numberOfLines={1} style={{ fontWeight: '700', color: T.text, fontSize: 12 }}>
-                {g.name}
-              </Text>
-              <View style={{ position: 'absolute', top: 6, right: 6, backgroundColor: T.accent, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 }}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>×{g.count}</Text>
-              </View>
-            </Pressable>
+            <View style={{ width: size, backgroundColor: T.card, borderRadius: 18, padding: 6, gap: 6 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${g.name} ${g.count}個を直す`} onPress={() => router.push({ pathname: '/goods/edit', params: { id: g.id } })} style={{ alignItems: 'center', gap: 4, paddingTop: 4 }}>
+                <CutoutSticker uri={g.imageUri} size={size - 24} outline={g.cutout ? 3 : 0} />
+                <Text numberOfLines={1} style={{ fontWeight: '700', color: T.text, fontSize: 12 }}>
+                  {g.name}
+                </Text>
+                <View style={{ position: 'absolute', top: 0, right: 0, backgroundColor: T.accent, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 }}>
+                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>×{g.count}</Text>
+                </View>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${g.name}を削除`} onPress={() => confirmDeleteGoods(g, update)} style={({ pressed }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: 36, borderRadius: 12, backgroundColor: '#FFF0F0', opacity: pressed ? 0.75 : 1 })}>
+                <Text style={{ color: T.danger, fontWeight: '700', fontSize: 13 }}>削除</Text>
+              </Pressable>
+            </View>
           );
         }}
       />

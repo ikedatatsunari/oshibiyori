@@ -4,7 +4,8 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 
 import { CutoutSticker } from '@/components/decor';
 import { Button, Card, Chip, Field, Label, s } from '@/components/ui';
-import { goodsFullNote, goodsLeft, removeGoods, saveGoods } from '@/lib/goods';
+import { goodsFullNote, goodsLeft, saveGoods } from '@/lib/goods';
+import { confirmDeleteGoods } from '@/lib/goods-delete';
 import { deleteFileQuietly, pickPhoto, storeGoodsImage, takePhoto } from '@/lib/photos';
 import { FREE_GOODS, PLUS_ON_SALE } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
@@ -56,7 +57,8 @@ function GoodsLimitNotice() {
 function GoodsEditForm() {
   const { id, preset } = useLocalSearchParams<{ id?: string; preset?: string }>();
   const { data, update } = useStore();
-  const prev = data.goods?.find((g) => g.id === id);
+  // 開いたときのグッズ。削除して閉じるまでの間に、追加の画面に変わって見えないように持っておく
+  const [prev] = useState(() => data.goods?.find((g) => g.id === id));
   const [name, setName] = useState(prev?.name ?? preset ?? '');
   const [count, setCount] = useState(prev?.count ?? 1);
   const [oshiIds, setOshiIds] = useState<string[]>(prev?.oshiIds ?? (data.homeOshiId ? [data.homeOshiId] : []));
@@ -117,24 +119,22 @@ function GoodsEditForm() {
     }
   };
 
-  const remove = () =>
-    prev &&
-    Alert.alert('このグッズを削除しますか？', undefined, [
-      { text: 'やめる', style: 'cancel' },
-      {
-        text: '削除',
-        style: 'destructive',
-        onPress: () => {
-          deleteFileQuietly(prev.imageUri);
-          update((d) => removeGoods(d, prev.id));
-          router.back();
-        },
-      },
-    ]);
+  const remove = () => prev && confirmDeleteGoods(prev, update, () => router.back());
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      {prev ? <Stack.Screen options={{ title: 'グッズを編集' }} /> : null}
+      {prev ? (
+        <Stack.Screen
+          options={{
+            title: 'グッズを編集',
+            headerRight: () => (
+              <Pressable accessibilityRole="button" hitSlop={12} onPress={remove} disabled={busy}>
+                <Text style={{ color: T.danger, fontWeight: '800' }}>削除</Text>
+              </Pressable>
+            ),
+          }}
+        />
+      ) : null}
       <Card style={{ alignItems: 'center', justifyContent: 'center', minHeight: 260, backgroundColor: '#F4EEF5' }}>
         {busy ? <ActivityIndicator size="large" /> : shown ? <CutoutSticker uri={shown} size={220} outline={shownCut ? 4 : 0} /> : <Text style={{ fontSize: 60 }}>📸</Text>}
         {!shown && !busy ? <Text style={[s.sub, { textAlign: 'center' }]}>撮るだけで背景を消して{'\n'}ステッカーにします</Text> : null}
@@ -175,7 +175,7 @@ function GoodsEditForm() {
 
       {!prev && left !== Infinity ? <Text style={[s.sub, { textAlign: 'center' }]}>あと{left}個登録できます（無料版は{FREE_GOODS}個まで）</Text> : null}
       <Button title="保存" onPress={save} disabled={busy || !name.trim() || !shown} />
-      {prev ? <Button title="削除" kind="danger" onPress={remove} /> : null}
+      {prev ? <Button title="このグッズを削除" kind="danger" onPress={remove} disabled={busy} /> : null}
     </ScrollView>
   );
 }
