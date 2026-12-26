@@ -4,7 +4,7 @@
 // ・8日目から：1日💎20 × 付与率。付与率は連続ログインで上がり、休むと1日につき1段だけ下がる（はじめには戻らない）
 // ・合計日数の節目：1回だけ上乗せ
 import { diffDays, formatYMD, parseYMD, toLocalDate } from './dates.ts';
-import type { LoginState } from './types.ts';
+import type { AppData, LoginState } from './types.ts';
 
 /** 1〜7日目のダイヤ */
 export const FIRST_WEEK = [100, 100, 150, 100, 150, 100, 300] as const;
@@ -68,6 +68,15 @@ export function recordLogin(state: LoginState | undefined, today: Date): { state
   const before = rateDaysOf(cur);
   const rateDays = missed === 0 ? before + 1 : RATE_TIERS[Math.max(0, tierOf(before) - missed)].from;
   return { state: { ...cur, total, streak, rateDays, last: t }, bonus: bonusOf(total, rateDays), missed };
+}
+
+/**
+ * 受け取り画面を出してよいか。onTabs: いま見えているのが下のタブの画面か。
+ * 登録画面などを開いている間は出さず、タブの画面に戻ったときに出す（日付が変わってアプリに戻ったときも同じ）
+ */
+export function shouldShowLoginBonus(d: Pick<AppData, 'gacha' | 'login' | 'oshis' | 'tutorialDone'>, onTabs: boolean): boolean {
+  const notice = d.gacha?.loginNotice;
+  return onTabs && !!d.tutorialDone && d.oshis.length > 0 && !!notice?.unseen && !!d.login && notice.date === d.login.last;
 }
 
 /** 明日も開いたときのボーナス */

@@ -1,12 +1,12 @@
 // ログインボーナス（ダイヤだけ）の受け取り画面と、7日分の並び・付与率の表
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { DIA_ONE, diamonds, newGachaState, seeLoginNotice } from '@/lib/gacha/engine';
-import { bonusOf, bonusWeek, FIRST_WEEK, LOGIN_BASE, LOGIN_MILESTONES, nextTier, RATE_TIERS, rateDaysOf, tierOf, tomorrowBonus, type LoginBonus } from '@/lib/login-bonus';
+import { bonusOf, bonusWeek, FIRST_WEEK, LOGIN_BASE, LOGIN_MILESTONES, nextTier, RATE_TIERS, rateDaysOf, shouldShowLoginBonus, tierOf, tomorrowBonus, type LoginBonus } from '@/lib/login-bonus';
 import { askReviewAtGoodMoment } from '@/lib/review';
 import { useStore } from '@/lib/store';
 import type { LoginState } from '@/lib/types';
@@ -22,32 +22,40 @@ const FONT_MAX = 1.25;
 const num = (n: number) => n.toLocaleString('ja-JP');
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
-/** 今日の分を、まだ見ていなければ1日1回だけ出す（ダイヤは開いた時点で入っている） */
-export function LoginBonusModal() {
+/**
+ * 今日の分を、まだ見ていなければ1日1回だけ出す（ダイヤは開いた時点で入っている）。
+ * iOS の画面（Modal）にはしない。登録画面などが開く途中に Modal を重ねると、iOS が片方を開けず、
+ * アプリは開いたつもりのままになって操作できなくなるため、いちばん上に重ねた View で出す
+ */
+export function LoginBonusOverlay() {
   const { data, update } = useStore();
   const { height } = useWindowDimensions();
   const reduce = useReduceMotion();
   const g = data.gacha ?? newGachaState();
   const login = data.login;
   const notice = g.loginNotice;
-  // チュートリアルが終わってから出す
-  const want = !!notice?.unseen && !!login && notice.date === login.last && data.oshis.length > 0 && !!data.tutorialDone;
-  // iOS は画面を2つ同時に重ねて出せない。チュートリアルや通知の確認が閉じきる前に出すと、
-  // 見えない画面が残って操作できなくなる（止まる）ため、少し待ってから出す
+  const segments = useSegments();
+  const want = shouldShowLoginBonus(data, segments[0] === '(tabs)');
+  // 画面が切り替わってすぐに出すと慌ただしいので、一呼吸おく
   const [shown, setShown] = useState(false);
-  const [a] = useState(() => ({ pop: new Animated.Value(0), burst: new Animated.Value(0), spin: new Animated.Value(0) }));
+  const [a] = useState(() => ({ fade: new Animated.Value(0), pop: new Animated.Value(0), burst: new Animated.Value(0), spin: new Animated.Value(0) }));
   useEffect(() => {
     if (!want) return;
     const timer = setTimeout(() => setShown(true), 900);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setShown(false);
+    };
   }, [want]);
   const visible = want && shown;
 
   useEffect(() => {
     if (!visible) return;
+    a.fade.setValue(0);
     a.pop.setValue(0);
     a.burst.setValue(0);
     const show = Animated.parallel([
+      Animated.timing(a.fade, { toValue: 1, duration: 250, useNativeDriver: true }),
       Animated.spring(a.pop, { toValue: 1, friction: 5, tension: 60, useNativeDriver: true }),
       ...(reduce ? [] : [Animated.timing(a.burst, { toValue: 1, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: true })]),
     ]);
@@ -56,29 +64,31 @@ export function LoginBonusModal() {
     const spin = Animated.loop(Animated.timing(a.spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: true }));
     if (!reduce) spin.start();
     // 動きが途中で止まっても、必ず見える状態にする
-    const safety = setTimeout(() => a.pop.setValue(1), 1800);
+    const safety = setTimeout(() => {
+      a.fade.setValue(1);
+      a.pop.setValue(1);
+    }, 1800);
     return () => {
       clearTimeout(safety);
       show.stop();
       spin.stop();
+      a.fade.setValue(0);
     };
   }, [visible, a, reduce]);
 
-  if (!login || !notice) return null;
+  if (!visible || !login || !notice) return null;
   const bonus = bonusOf(login.total, rateDaysOf(login));
   const canPull = diamonds(g) >= DIA_ONE;
 
   const done = (go?: boolean) => {
-    setShown(false);
     update((d) => (d.gacha ? { ...d, gacha: seeLoginNotice(d.gacha) } : d));
     // 1週間通ってくれた人にだけ、評価をお願いする
     if (login.total >= 7) askReviewAtGoodMoment(login.total);
-    // 画面が閉じきってから移動する（閉じる途中で移動すると固まることがある）
-    if (go) setTimeout(() => router.push('/gacha'), 450);
+    if (go) router.push('/gacha');
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => done()}>
+    <Animated.View accessibilityViewIsModal onAccessibilityEscape={() => done()} style={[fill, { opacity: a.fade }]}>
       <View style={{ flex: 1, backgroundColor: '#060818EB', justifyContent: 'center', padding: 18 }}>
         <LinearGradient colors={['#FFE9A3', '#C49CFF', '#6CC4FF', '#FFD36B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 2, maxHeight: height * 0.88 }}>
           <LinearGradient colors={['#1B2C63', '#101A40', '#0A1130']} style={{ borderRadius: 26, overflow: 'hidden', flexShrink: 1 }}>
@@ -152,7 +162,7 @@ export function LoginBonusModal() {
           </LinearGradient>
         </LinearGradient>
       </View>
-    </Modal>
+    </Animated.View>
   );
 }
 

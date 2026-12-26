@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
 
 import { CHARA, CHARA_IMAGES } from '@/lib/chara';
@@ -17,6 +17,7 @@ const STEPS: { title: string; line: string; icon?: string }[] = [
   { title: 'さあ、はじめよう', line: 'まずはお前の推しを登録しろ。\nお祝い画像やマイホームは、そのあとでいい。' },
 ];
 
+/** onStart は「推しを登録する」を押したあと、説明の画面が閉じきってから1回だけ呼ぶ */
 export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onClose: () => void; onStart?: () => void }) {
   // shown = 画面に出ている段。切り替え時は「今の段を流し出す → 次の段を流し入れる」でつなぐ
   const [shown, setShown] = useState(0);
@@ -33,6 +34,7 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
   }));
   const step = STEPS[shown];
   const last = shown === STEPS.length - 1;
+  const startAfterClose = useRef(false);
 
   // 開いたとき: 龍青が下からふわっと登場し、待機中は浮遊＋光の輪が脈打つ
   useEffect(() => {
@@ -120,7 +122,15 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
   );
 
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={close}>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      onRequestClose={close}
+      onDismiss={() => {
+        if (!startAfterClose.current) return;
+        startAfterClose.current = false;
+        onStart?.();
+      }}>
       <LinearGradient colors={['#10306B', '#0A1633', '#050913']} style={{ flex: 1, paddingTop: 60, paddingBottom: 40, paddingHorizontal: 22 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Animated.Text style={{ color: CHARA.theme.text, fontSize: 12, letterSpacing: 2, opacity: a.content }}>
@@ -214,8 +224,8 @@ export function Tutorial({ visible, onClose, onStart }: { visible: boolean; onCl
             accessibilityRole="button"
             onPress={() => {
               if (!last) return go(shown + 1);
+              startAfterClose.current = true;
               close();
-              onStart?.();
             }}
             style={{ flex: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center', backgroundColor: CHARA.color, shadowColor: CHARA.color, shadowOpacity: 0.8, shadowRadius: 12 }}>
             <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>{last ? (onStart ? '推しを登録する' : 'とじる') : 'つぎへ'}</Text>
@@ -233,8 +243,7 @@ export function FirstRunTutorial() {
     <Tutorial
       visible={ready && !data.tutorialDone}
       onClose={() => update((d) => ({ ...d, tutorialDone: true }))}
-      // 説明が閉じきってから登録画面を開く（画面が重なると固まるため）
-      onStart={() => setTimeout(() => router.push({ pathname: '/oshi/edit', params: { first: '1' } }), 600)}
+      onStart={() => router.push({ pathname: '/oshi/edit', params: { first: '1' } })}
     />
   );
 }
