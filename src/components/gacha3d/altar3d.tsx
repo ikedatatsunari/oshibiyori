@@ -7,10 +7,12 @@ import * as THREE from 'three';
 import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
 import { gachaItemById } from '@/lib/gacha/catalog';
+import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
 import { Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useTex, type StageHandle } from './kit';
+import type { ViewSession } from './viewer';
 
 const W = 3.3;
 const D = 0.72;
@@ -191,7 +193,7 @@ function PickRing({ pos }: { pos: [number, number, number] }) {
   );
 }
 
-function Slot({ id, i, oshi, selected, still, face }: { id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string }) {
+function Slot({ id, i, oshi, selected, still, face, viewing }: { id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string; viewing: boolean }) {
   const pos = altarSlotPos(i);
   const it = gachaItemById(id ?? undefined);
   return (
@@ -215,7 +217,7 @@ function Slot({ id, i, oshi, selected, still, face }: { id: string | null; i: nu
             </Suspense>
           </group>
         </group>
-      ) : (
+      ) : viewing ? null : (
         <EmptyMark pos={pos} active={selected} still={still} />
       )}
     </group>
@@ -266,7 +268,7 @@ export function altar3DLook(bg: string | undefined, c: string): Altar3DLook {
   }
 }
 
-export function AltarScene({ ids, oshi, selected, still = false, bg, faces }: { ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean; bg?: string; faces?: Record<string, string> }) {
+export function AltarScene({ ids, oshi, selected, still = false, bg, faces, viewing = false }: { /** 眺めている間は、空いた枠の輪を出さない */ viewing?: boolean; ids: (string | null)[]; oshi?: Oshi3D; selected?: number | null; still?: boolean; bg?: string; faces?: Record<string, string> }) {
   const c = oshiColor3D(oshi);
   const look = altar3DLook(bg, c);
   // この推しの写真・切り抜きを「最近使った」にする（前の推しの分はここで片付く）
@@ -312,12 +314,34 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces }: { 
         </>
       ) : null}
       {ids.slice(0, 9).map((id, i) => (
-        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} face={id ? faces?.[id] : undefined} />
+        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} face={id ? faces?.[id] : undefined} viewing={viewing} />
       ))}
       <Sparkles still={still} count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={look.sparkle} size={0.09} />
     </>
   );
 }
+
+/** 眺めるときの見せ方：全体から、推しの写真、飾った物を1つずつ（上の段から左右に折り返す） */
+export function altarViewScene(ids: (string | null)[]): ViewScene {
+  const order = [0, 1, 2, 5, 4, 3, 6, 7, 8].filter((i) => gachaItemById(ids[i] ?? undefined));
+  return {
+    fov: FOV,
+    at: [0, 1.7, -0.7],
+    yaw: 0,
+    pitch: 0.27,
+    must: [[-1.78, 0, 0.36], [1.78, 0, 0.36], [-1.82, 1.4, 0.2], [1.82, 1.4, 0.2], [-0.6, 3.4, -1.86], [0.6, 3.4, -1.86]],
+    limits: { yaw: [-0.62, 0.62], pitch: [0.02, 0.62], near: 2 },
+    box: [[-1.6, 0.4, -1.9], [1.6, 3, 0.2]],
+    stops: [
+      { at: [0, 2.72, -1.8], yaw: 0.12, pitch: 0.06, w: 1.7, h: 1.7 },
+      ...order.map((i) => {
+        const [x, y, z] = altarSlotPos(i);
+        return { at: [x, y + 0.42, z] as [number, number, number], yaw: x ? -Math.sign(x) * 0.22 : 0.18, pitch: 0.16, w: 1.2, h: 1.3 };
+      }),
+    ],
+  };
+}
+const FOV = 40;
 
 export function Altar3DView({
   ids,
@@ -329,6 +353,7 @@ export function Altar3DView({
   onFail,
   onReady,
   handle,
+  session,
 }: {
   ids: (string | null)[];
   oshi?: Oshi3D;
@@ -341,7 +366,11 @@ export function Altar3DView({
   onFail?: (message: string) => void;
   onReady?: () => void;
   handle?: Ref<StageHandle | null>;
+  /** 全画面で眺めている間だけ渡す */
+  session?: ViewSession | null;
 }) {
+  const filled = ids.map((x) => x ?? '').join();
+  const scene = useMemo(() => altarViewScene(filled.split(',')), [filled]);
   const still = useReduceMotion();
   // 誕生日カードの画像が替わったら、前の画像のテクスチャを片付ける。3Dを閉じるときは全部片付ける
   const shown = useRef<{ uris: string[] }>({ uris: [] });
@@ -364,11 +393,13 @@ export function Altar3DView({
       start={{ yaw: 0, pitch: 0.34, r: 6.6 }}
       limits={{ yaw: [-0.7, 0.7], pitch: [0.0, 0.6], r: [3.8, 8.6] }}
       target={[0, 1.45, -0.8]}
-      fov={40}
+      fov={FOV}
+      scene={scene}
+      session={session}
       onFail={onFail}
       onReady={onReady}
       handle={handle}>
-      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} faces={faces} />
+      <AltarScene ids={ids} oshi={oshi} selected={selected} still={still} bg={bg} faces={faces} viewing={!!session} />
     </Stage>
   );
 }

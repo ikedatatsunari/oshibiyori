@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 
-export function FocusStatusBar({ light }: { light: boolean }) {
+export function FocusStatusBar({ light, hidden = false }: { light: boolean; /** 全画面で眺めている間は隠す */ hidden?: boolean }) {
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -11,5 +11,5 @@ export function FocusStatusBar({ light }: { light: boolean }) {
       return () => setFocused(false);
     }, []),
   );
-  return focused ? <StatusBar style={light ? 'light' : 'dark'} /> : null;
+  return focused ? <StatusBar style={light ? 'light' : 'dark'} hidden={hidden} hideTransitionAnimation="fade" /> : null;
 }

@@ -10,6 +10,8 @@ import { usePrizeArt } from '@/components/gacha/prize-art';
 import { useReduceMotion } from '@/components/decor-art';
 import { firstTab, Room3DEditor, type EditorTab } from '@/components/room3d-editor';
 import { useHomeSong } from '@/components/song-chip';
+import { FocusStatusBar } from '@/components/focus-status-bar';
+import { useViewMode, ViewButton, ViewOverlay } from '@/components/view-mode';
 import { TabHeader } from '@/components/tab-header';
 import { Button, s } from '@/components/ui';
 import { ownedItemIds } from '@/lib/items';
@@ -77,6 +79,7 @@ export default function MyHome() {
     saveGlError(msg);
     setGlError(msg);
     setGl('broken');
+    if (full.on) full.exit();
   };
   const retry = () => {
     markOk();
@@ -100,8 +103,14 @@ export default function MyHome() {
   const w = width - 32;
   const ready = gl === 'ready';
   const deco = ready && editing;
-  // 模様替えの間は下のタブを隠して、部屋と飾る物を広く見せる
-  useHideTabBar(deco && focused);
+  // 全画面で眺める（3Dは作り直さず、いまの画面をそのまま広げる）
+  const full = useViewMode();
+  const viewing = full.on && ready;
+  useEffect(() => {
+    if (viewing) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [viewing]);
+  // 模様替えの間と、眺めている間は下のタブを隠して、部屋と飾る物を広く見せる
+  useHideTabBar((deco || viewing) && focused);
 
   // 「戻す」に残すのも、いつも最新の部屋（景品を写している間に別の物を置くことがあるため）
   const now = useRef(room3d);
@@ -138,7 +147,7 @@ export default function MyHome() {
     setEditing((e) => !e);
   };
   // 部屋は、下の棚に使う高さを残した中でいちばん大きく（小さい iPhone でも部屋と棚が同時に見える）
-  const roomH = deco ? Math.max(190, Math.min(w * 1.1, height - headH - insets.bottom - Math.max(320, height * 0.36))) : w * 1.2;
+  const roomH = viewing ? height : deco ? Math.max(190, Math.min(w * 1.1, height - headH - insets.bottom - Math.max(320, height * 0.36))) : w * 1.2;
 
   const saveImage = async () => {
     try {
@@ -163,11 +172,12 @@ export default function MyHome() {
   );
 
   return (
-    <View style={s.screen}>
+    <View style={s.screen} onAccessibilityEscape={viewing ? full.exit : undefined}>
+      {viewing ? <FocusStatusBar light hidden /> : null}
       {/* 景品を写す場所。すぐ下の、背景色のある部品の後ろに隠れる */}
       {host}
       <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
-      <TabHeader
+      {viewing ? null : <TabHeader
         title={deco ? '模様替え' : 'マイホーム'}
         right={
           ready ? (
@@ -183,9 +193,9 @@ export default function MyHome() {
             </>
           ) : null
         }
-      />
+      />}
       </View>
-      <ScrollView ref={scroll} scrollEnabled={!deco} style={[{ backgroundColor: T.bg }, deco ? { flexGrow: 0, height: roomH + 16 } : { flex: 1 }]} contentContainerStyle={deco ? { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 } : [s.content, { paddingBottom: 120 }]}>
+      <ScrollView ref={scroll} scrollEnabled={!deco && !viewing} style={[{ backgroundColor: T.bg }, deco ? { flexGrow: 0, height: roomH + 16 } : { flex: 1 }]} contentContainerStyle={viewing ? undefined : deco ? { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 } : [s.content, { paddingBottom: 120 }]}>
         {gl === 'broken' ? (
           <View style={[s.card, { alignItems: 'center', gap: 10, paddingVertical: 28 }]}>
             <Text style={{ fontSize: 40 }}>🏠</Text>
@@ -197,6 +207,7 @@ export default function MyHome() {
         ) : !ready ? (
           loading
         ) : (
+          <View>
           <LoadBoundary key={attempt} onFail={fail3d}>
             <Suspense fallback={loading}>
               <Room3DView
@@ -219,11 +230,14 @@ export default function MyHome() {
                 onFail={fail3d}
                 onReady={() => markReady()}
                 handle={handle3d}
+                session={viewing ? full.session : null}
               />
             </Suspense>
           </LoadBoundary>
+          {deco || viewing ? null : <ViewButton onPress={full.enter} />}
+          </View>
         )}
-        {deco ? (
+        {viewing ? null : deco ? (
           !tapped && tab !== 'look' ? (
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 20, alignItems: 'center' }}>
               <Text maxFontSizeMultiplier={1.4} style={{ color: '#FFF', backgroundColor: '#2B2233CC', borderRadius: 999, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6, fontSize: 12, fontWeight: '700' }}>
@@ -249,6 +263,7 @@ export default function MyHome() {
         )}
       </ScrollView>
       {deco ? <Room3DEditor room={room3d} change={change} make={make} selected={slot} onSelect={setSlot} tab={tab} onTab={setTab} bottom={insets.bottom} /> : null}
+      <ViewOverlay view={full} />
     </View>
   );
 }
