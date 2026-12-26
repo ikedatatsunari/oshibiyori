@@ -21,8 +21,8 @@ export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G;
   if (theme?.bgItem) {
     const it = itemById(theme.bgItem);
     if (it?.type === 'background') {
-      const c = gradientColors(it.colors ?? ['#FFE3EF']);
-      return theme.bgItem === 'bg-starry' ? { bg: c, text: '#FFFFFF', card: '#FFFFFF1A', sub: '#D8D0F0' } : { bg: c, text: T.text, card: '#FFFFFFE6', sub: T.sub };
+      const c = gradientColors(it.tint ? (oshi?.colors ?? [T.accent]) : (it.colors ?? ['#FFE3EF']));
+      return it.dark ? { bg: c, text: '#FFFFFF', card: '#FFFFFF1A', sub: '#D8D0F0' } : { bg: c, text: T.text, card: '#FFFFFFE6', sub: T.sub };
     }
   }
   switch (theme?.bg) {

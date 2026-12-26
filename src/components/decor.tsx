@@ -9,6 +9,7 @@ import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import type { Decor, Oshi } from '@/lib/types';
 
+import { DecoTile } from './gacha/deco-art';
 import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile, BackgroundArt, EffectArt } from './decor-art';
 
 type G = [string, string, ...string[]];
@@ -38,11 +39,14 @@ export function FramedPhoto({
   size,
   frameId,
   round = true,
+  photo,
 }: {
   oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>;
   size: number;
   frameId?: string;
   round?: boolean;
+  /** 写真の描き方を差しかえる（画像を作るで、位置と大きさを調整した写真を入れる）。渡すのは窓の大きさ */
+  photo?: (size: number) => ReactNode;
 }) {
   const frame = itemById(frameId) ?? itemById('frame-simple')!;
   const pad = Math.max(5, size * 0.07);
@@ -67,7 +71,9 @@ export function FramedPhoto({
       <LinearGradient colors={metal(frame.colors ?? ['#FFFFFF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: radius, padding: pad }}>
         {/* 内側の溝 */}
         <View style={{ flex: 1, borderRadius: radius - pad, padding: Math.max(1.5, size * 0.012), backgroundColor: '#0000002E' }}>
-          {oshi.photoUri ? (
+          {photo ? (
+            <View style={{ flex: 1, borderRadius: radius - pad, overflow: 'hidden' }}>{photo(inner - Math.max(1.5, size * 0.012) * 2)}</View>
+          ) : oshi.photoUri ? (
             <Image source={{ uri: oshi.photoUri }} style={{ flex: 1, borderRadius: radius - pad }} contentFit="cover" />
           ) : (
             <LinearGradient colors={fc} style={{ flex: 1, borderRadius: radius - pad, alignItems: 'center', justifyContent: 'center' }}>
@@ -89,7 +95,7 @@ export function FramedPhoto({
 }
 
 /** 旧API: フレーム＋スタンプ（テンプレート用） */
-export function DecoratedPhoto({ oshi, size, decor, round = true }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean }) {
+export function DecoratedPhoto({ oshi, size, decor, round = true, photo }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean; photo?: (size: number) => ReactNode }) {
   const stickers = stickerImages(decor).slice(0, 3);
   const pos: ViewStyle[] = [
     { top: -size * 0.12, right: -size * 0.08 },
@@ -98,7 +104,7 @@ export function DecoratedPhoto({ oshi, size, decor, round = true }: { oshi: Pick
   ];
   return (
     <View style={{ width: size, height: size }}>
-      <FramedPhoto oshi={oshi} size={size} frameId={decor?.frame} round={round} />
+      <FramedPhoto oshi={oshi} size={size} frameId={decor?.frame} round={round} photo={photo} />
       {stickers.map((n, i) => (
         <ItemImg key={`${n}${i}`} name={n} size={size * 0.32} style={[{ position: 'absolute' }, pos[i]]} />
       ))}
@@ -123,9 +129,9 @@ export function DecorBackdrop({ colors, decor, style, children }: { colors: stri
   const icons = [...(bgArt ? [] : (bg?.orn ?? [])), ...(fxArt ? [] : (fx?.orn ?? []))];
   return (
     <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ overflow: 'hidden' }, style]}>
-      {bgArt ? <BackgroundArt id={bg.id} /> : null}
+      {bgArt ? <BackgroundArt id={bg.id} colors={colors} /> : null}
       <Scatter icons={icons} />
-      {fxArt ? <EffectArt id={fx.id} /> : null}
+      {fxArt ? <EffectArt id={fx.id} colors={colors} /> : null}
       {children}
     </LinearGradient>
   );
@@ -174,7 +180,8 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
         </View>
       );
     }
-    if (item.type === 'background' || item.type === 'room') {
+    if (item.type === 'font') return <Text allowFontScaling={false} style={{ fontSize: size * 0.62, fontWeight: '900', color: SILHOUETTE }}>あ</Text>;
+    if (item.type === 'background' || item.type === 'room' || item.type === 'template') {
       return (
         <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, backgroundColor: SILHOUETTE, alignItems: 'center', justifyContent: 'center' }}>
           <ItemImg name={item.orn?.[0]} size={size * 0.5} tint="#3A3155" />
@@ -192,6 +199,7 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
   if (item.type === 'effect' && hasArt(item.id, ART_EFFECTS)) {
     return <ArtTile id={item.id} kind="effect" size={size * 0.9} />;
   }
+  if (item.type === 'template' || item.type === 'font') return <DecoTile item={item} size={size} />;
   if (item.type === 'background' || item.type === 'room') {
     return (
       <LinearGradient colors={g(item.colors ?? ['#FFE3EF'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#0000000F' }}>

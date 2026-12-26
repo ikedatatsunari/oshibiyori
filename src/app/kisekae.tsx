@@ -3,13 +3,13 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ART_BACKGROUNDS, ArtTile } from '@/components/decor-art';
 import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
-import { FONTS } from '@/components/templates';
 import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
 import { ITEMS, ownedItemIds } from '@/lib/items';
 import { useStore } from '@/lib/store';
+import { FONTS, unlocked } from '@/lib/studio';
 import { T } from '@/lib/theme';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
 
@@ -31,7 +31,7 @@ export default function Kisekae() {
   ];
   // 持っている背景アイテム（絵のあるもの）
   const ownedIds = new Set(ownedItemIds(data));
-  const bgItems = ITEMS.filter((i) => i.type === 'background' && ownedIds.has(i.id) && (ART_BACKGROUNDS as readonly string[]).includes(i.id));
+  const bgItems = ITEMS.filter((i) => i.type === 'background' && ownedIds.has(i.id) && ART_BACKGROUNDS.includes(i.id));
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: 80 }]}>
@@ -56,14 +56,14 @@ export default function Kisekae() {
           return (
             <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`背景 ${i.name}`} onPress={() => setHt({ bgItem: i.id })} style={{ alignItems: 'center', gap: 4 }}>
               <View style={{ borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : 'transparent', padding: 1 }}>
-                <ArtTile id={i.id} kind="background" size={64} colors={i.colors} />
+                <ArtTile id={i.id} kind="background" size={64} colors={i.tint ? homeOshi?.colors : i.colors} />
               </View>
               <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{i.name}</Text>
             </Pressable>
           );
         })}
       </ScrollView>
-      <Text style={{ color: T.sub, fontSize: 12 }}>背景はガチャの「きせかえ」で増やせます</Text>
+      <Text style={{ color: T.sub, fontSize: 12 }}>背景とフォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {HOME_EFFECTS.map((e) => (
@@ -72,7 +72,7 @@ export default function Kisekae() {
       </View>
       <Label>フォント</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {FONTS.map((f) => (
+        {unlocked(FONTS, ownedIds).map((f) => (
           <Chip key={f.id} label={f.label} selected={(ht.font ?? 'default') === f.id} onPress={() => setHt({ font: f.id === 'default' ? undefined : f.id })} />
         ))}
       </ScrollView>

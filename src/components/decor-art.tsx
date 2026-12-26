@@ -5,6 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Text, View, type LayoutChan
 
 import { ItemImg } from './decor';
 import { GLOW_IMG } from './gacha/card-frame';
+import { STUDIO_BACKGROUNDS, STUDIO_EFFECTS, StudioBackground, StudioEffect } from './studio/art';
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -53,15 +54,15 @@ function Star4({ s, color = '#FFFFFF', glow = '#FFFFFF' }: { s: number; color?: 
 
 /* ───────── 背景 ───────── */
 
-export const ART_BACKGROUNDS = ['bg-pastel', 'bg-sky', 'bg-starry', 'bg-gold'] as const;
+export const ART_BACKGROUNDS: readonly string[] = ['bg-pastel', 'bg-sky', 'bg-starry', 'bg-gold', ...STUDIO_BACKGROUNDS];
 
-/** 背景アイテムの絵（描けない id は null） */
-export function BackgroundArt({ id }: { id?: string }) {
+/** 背景アイテムの絵（描けない id は null）。colors は推し色（推し色で染まる背景だけが使う） */
+export function BackgroundArt({ id, colors }: { id?: string; colors?: string[] }) {
   const { size, onLayout } = useSize();
-  if (!id || !(ART_BACKGROUNDS as readonly string[]).includes(id)) return null;
+  if (!id || !ART_BACKGROUNDS.includes(id)) return null;
   return (
     <View pointerEvents="none" onLayout={onLayout} style={fill}>
-      {size ? <BackgroundBody id={id} w={size.w} h={size.h} /> : null}
+      {size ? STUDIO_BACKGROUNDS.includes(id) ? <StudioBackground id={id} colors={colors} w={size.w} h={size.h} /> : <BackgroundBody id={id} w={size.w} h={size.h} /> : null}
     </View>
   );
 }
@@ -178,22 +179,26 @@ function BackgroundBody({ id, w, h }: { id: string; w: number; h: number }) {
 
 /* ───────── エフェクト ───────── */
 
-export const ART_EFFECTS = ['fx-sparkle', 'fx-confetti', 'fx-hearts', 'fx-fireworks', 'fx-snow'] as const;
+export const ART_EFFECTS: readonly string[] = ['fx-sparkle', 'fx-confetti', 'fx-hearts', 'fx-fireworks', 'fx-snow', ...STUDIO_EFFECTS];
 
 const CONFETTI = ['#FF5C9A', '#FFD36B', '#5CE1B9', '#6CC4FF', '#B98CFF', '#FF8A5C'];
 const FIRE = ['#FFD36B', '#FF7AB6', '#7FE3FF', '#C49CFF'];
 
 /**
  * エフェクトアイテムの絵。animated=false は止めた絵（画像に書き出すときなど）。
+ * 画像づくりコレクションのエフェクト（studio/art.tsx）はいつも止めた絵で、layer で写真の後ろと手前に分けられる。
  * 描けない id は null
  */
-export function EffectArt({ id, animated = true }: { id?: string; animated?: boolean }) {
+export function EffectArt({ id, animated = true, colors, layer, focus }: { id?: string; animated?: boolean; colors?: string[]; layer?: 'back' | 'front'; focus?: number }) {
   const { size, onLayout } = useSize();
   const reduce = useReduceMotion();
-  if (!id || !(ART_EFFECTS as readonly string[]).includes(id)) return null;
+  if (!id || !ART_EFFECTS.includes(id)) return null;
+  const studio = STUDIO_EFFECTS.includes(id);
+  // 前からあるエフェクトは写真の後ろだけ
+  if (!studio && layer === 'front') return null;
   return (
     <View pointerEvents="none" onLayout={onLayout} style={[fill, { overflow: 'hidden' }]}>
-      {size ? <EffectBody key={`${id}-${animated && !reduce ? 'a' : 's'}`} id={id} w={size.w} h={size.h} animated={animated && !reduce} /> : null}
+      {size && studio ? <StudioEffect id={id} colors={colors} w={size.w} h={size.h} layer={layer} focus={focus} /> : size ? <EffectBody key={`${id}-${animated && !reduce ? 'a' : 's'}`} id={id} w={size.w} h={size.h} animated={animated && !reduce} /> : null}
     </View>
   );
 }
@@ -376,13 +381,16 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
   );
 }
 
+/** 暗い地で見せるエフェクト（光のもの） */
+export const NIGHT_EFFECTS: readonly string[] = ['fx-fireworks', 'fx-sparkle', 'fx-swirl', 'fx-live', 'fx-bokeh', 'fx-butterfly'];
+
 /** 一覧・カード用の小さな見本（背景・エフェクト） */
 export function ArtTile({ id, kind, size, colors }: { id: string; kind: 'background' | 'effect'; size: number; colors?: string[] }) {
-  const base: G = kind === 'effect' ? (id === 'fx-fireworks' || id === 'fx-sparkle' ? ['#1E1B4B', '#4C1D95'] : id === 'fx-snow' ? ['#6CA8E8', '#C7E3FF'] : ['#FFD6E8', '#E3D9FF']) : ((colors?.length ?? 0) >= 2 ? (colors as G) : ['#FFE3EF', '#FFFFFF']);
+  const base: G = kind === 'effect' ? (NIGHT_EFFECTS.includes(id) ? ['#1E1B4B', '#4C1D95'] : id === 'fx-snow' ? ['#6CA8E8', '#C7E3FF'] : ['#FFD6E8', '#E3D9FF']) : ((colors?.length ?? 0) >= 2 ? (colors as G) : ['#FFE3EF', '#FFFFFF']);
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.2, overflow: 'hidden', borderWidth: 1, borderColor: '#0000000F' }}>
       <LinearGradient colors={base} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
-      {kind === 'background' ? <BackgroundArt id={id} /> : <EffectArt id={id} animated={false} />}
+      {kind === 'background' ? <BackgroundArt id={id} colors={colors} /> : <EffectArt id={id} animated={false} colors={colors} />}
     </View>
   );
 }

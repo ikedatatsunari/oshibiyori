@@ -145,7 +145,7 @@ test('grantLogin: free diamonds once a day, shown until seen', () => {
 
 test('every item is either a starter or a prize, with unique ids', () => {
   assert.equal(DECO_ITEMS.length + ITEMS.filter((i) => i.basic).length, ITEMS.length);
-  assert.equal(ITEMS.length, 61);
+  assert.equal(ITEMS.length, 101);
   const ids = CATALOG_ITEMS.map((i) => i.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const r of [0, 1, 2, 3]) assert.ok(DECO_ITEMS.some((i) => i.rarity === r));
@@ -155,7 +155,7 @@ test('every item is either a starter or a prize, with unique ids', () => {
 });
 
 test('odds: rarity rates are unchanged and the first series still has only its 20 goods', () => {
-  for (const pool of [GACHA_ITEMS, deco]) {
+  for (const pool of [GACHA_ITEMS, deco, seriesPool(seriesById('studio')!)]) {
     const t = oddsTable(pool);
     assert.deepEqual(t.map((x) => Math.round(x.rate * 1e6) / 1e6), [55, 30, 12, 3]);
     const sum = t.flatMap((x) => x.items).reduce((a, x) => a + x.rate, 0);

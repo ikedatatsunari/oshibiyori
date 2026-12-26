@@ -177,7 +177,7 @@ test('弾: 期間限定・復刻は期間のあいだだけ、復刻は元の弾
   const list = [...GACHA_SERIES, lim, rev];
   assert.deepEqual(activeBanners('2026-12-22', [], list).map((b) => b.series.id), ['vol1', 'xmas', 'deco']);
   assert.deepEqual(activeBanners('2026-12-26', [], list).map((b) => b.series.id), ['vol1', 'deco']);
-  assert.deepEqual(activeBanners('2027-12-20', [], list).map((b) => b.series.id), ['vol1', 'xmas-r', 'deco']);
+  assert.deepEqual(activeBanners('2027-12-20', [], list).map((b) => b.series.id), ['vol1', 'xmas-r', 'deco', 'studio']);
   assert.deepEqual(seriesPool(rev).map((i) => i.id), BDAY_ITEMS.map((i) => i.id));
   // ショップはガチャに出ない
   assert.deepEqual(seriesPool(seriesById('shop')!), []);

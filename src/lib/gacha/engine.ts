@@ -9,6 +9,7 @@ import {
   isShared,
   itemSeries,
   seriesPool,
+  SHARED_SERIES,
   type GachaItem,
   type GachaRarity,
   type GachaSeries,
@@ -550,7 +551,7 @@ export function activeBanners(today: string, birthdays: OshiBirthday[] = [], ser
   }
   const order = { regular: 0, birthday: 1, anniversary: 2, limited: 3, revival: 3, shop: 4 } as const;
   // 着せ替えの弾はいつでも引けるので、日の限られた弾のあとに置く
-  const rank = (b: Banner) => (b.series.id === 'deco' ? 5 : order[b.series.kind]);
+  const rank = (b: Banner) => (SHARED_SERIES.includes(b.series.id) ? 5 + SHARED_SERIES.indexOf(b.series.id) : order[b.series.kind]);
   return out.sort((a, b) => rank(a) - rank(b));
 }
 

@@ -8,7 +8,7 @@ import { ITEM_TYPE_LABELS, ITEM_USES, ITEMS, ownedItemIds, RARITY, type ItemType
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
-const ORDER: ItemType[] = ['frame', 'sticker', 'background', 'effect', 'room', 'prop'];
+const ORDER: ItemType[] = ['frame', 'sticker', 'background', 'effect', 'room', 'prop', 'template', 'font'];
 
 export default function Items() {
   const { data } = useStore();
@@ -24,7 +24,7 @@ export default function Items() {
             {owned.size}/{ITEMS.length}
           </Text>
         </View>
-        <Text style={s.sub}>ガチャの「きせかえコレクション」で増やせます。すべての推しで使えます。</Text>
+        <Text style={s.sub}>ガチャの「きせかえコレクション」「画像づくりコレクション」で増やせます。すべての推しで使えます。</Text>
         <Button title="ガチャを見る" kind="secondary" onPress={() => router.push('/gacha?series=deco')} />
       </Card>
 

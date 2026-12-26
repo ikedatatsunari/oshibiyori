@@ -2,9 +2,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image, View } from 'react-native';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
-import { BackgroundArt, EffectArt } from '@/components/decor-art';
+import { BackgroundArt, EffectArt, NIGHT_EFFECTS } from '@/components/decor-art';
 import { AURORA, CardFrame, GLOW_IMG, Glint, ItemStage, SoftGlow, SoftRays, tierMetal, type Tier } from '@/components/gacha/card-frame';
+import { TemplateThumb } from '@/components/templates';
+import { CHARA } from '@/lib/chara';
+import { gradientColors } from '@/lib/colors';
+import { FONT_SAMPLES } from '@/lib/font-samples';
 import type { Item } from '@/lib/items';
+import { FONTS, TEMPLATES } from '@/lib/studio';
+import type { Oshi } from '@/lib/types';
 
 import { oshiMain, tone, type GachaOshi } from './items';
 
@@ -23,8 +29,56 @@ export function DecoBody({ deco, oshi, w, tier, small }: { deco: Item; oshi?: Ga
   if (deco.type === 'frame') return <FramedPhoto oshi={oshi ?? SAMPLE} size={w * 0.64} frameId={deco.id} />;
   if (deco.type === 'background' || deco.type === 'effect') return <Screen deco={deco} oshi={oshi} w={w} tier={tier} photo={!(small && deco.type === 'background')} />;
   if (deco.type === 'room') return deco.id === 'room-stage' ? <StageRoom w={w} /> : <RoomBox deco={deco} w={w} tier={tier} />;
+  if (deco.type === 'template') return <TemplateCard deco={deco} oshi={oshi} w={w} tier={tier} small={small} />;
+  if (deco.type === 'font') return <FontCard deco={deco} w={w} tier={tier} oshi={oshi} />;
   if (deco.type === 'sticker') return <Sticker name={deco.img} s={w * 0.58} tier={tier} />;
   return <Standing name={deco.img} s={w * 0.62} tier={tier} c={oshiMain(oshi)} drop={small ? 0.02 : 0.12} />;
+}
+
+/** テンプレート: 推しの写真を入れた仕上がり（印刷した1枚に見えるよう、白いふちと影） */
+function TemplateCard({ deco, oshi, w, tier, small }: { deco: Item; oshi?: GachaOshi; w: number; tier: Tier; small?: boolean }) {
+  const def = TEMPLATES.find((t) => t.item === deco.id);
+  if (!def) return null;
+  const maxH = w * (small ? 0.8 : 0.98);
+  const k = Math.min((w * 0.7) / def.size.w, maxH / def.size.h);
+  const tw = def.size.w * k;
+  const e = w * 0.014;
+  const o: Oshi = { ...(oshi ?? CHARA), createdAt: '' };
+  return (
+    <View style={{ transform: [{ rotate: '-3deg' }], shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: w * 0.04, shadowOffset: { width: 0, height: w * 0.025 }, backgroundColor: '#FFFFFF' }}>
+      <LinearGradient colors={tier >= 2 ? tierMetal(tier, oshiMain(oshi)) : ['#FFFFFF', '#F1ECF4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: e }}>
+        <TemplateThumb kind={def.kind} oshi={o} w={tw} />
+        <LinearGradient pointerEvents="none" colors={['#FFFFFF38', '#FFFFFF00']} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 0.5 }} style={fill} />
+      </LinearGradient>
+      {tier >= 2 ? <Glint s={w * 0.16} style={{ right: -w * 0.05, top: -w * 0.05 }} /> : null}
+    </View>
+  );
+}
+
+/** フォント: 書体見本の紙。文字は絵にしてあるので、大きなフォントを読み込まない */
+function FontCard({ deco, w, tier, oshi }: { deco: Item; w: number; tier: Tier; oshi?: GachaOshi }) {
+  const f = FONTS.find((x) => x.item === deco.id);
+  const src = f && FONT_SAMPLES[f.id];
+  if (!src) return null;
+  const c = oshiMain(oshi);
+  const pw = w * 0.66;
+  const ph = pw * 1.26;
+  const dark = tier >= 2;
+  return (
+    <View style={{ width: pw, height: ph, transform: [{ rotate: '-3deg' }], shadowColor: '#000', shadowOpacity: 0.42, shadowRadius: w * 0.035, shadowOffset: { width: 0, height: w * 0.02 }, backgroundColor: '#FFFDF8', borderRadius: pw * 0.03 }}>
+      <LinearGradient colors={dark ? ['#241A3A', '#0E0A1C'] : ['#FFFEFB', '#F6EFE6']} style={[fill, { borderRadius: pw * 0.03 }]} />
+      <View style={[fill, { margin: pw * 0.035, borderRadius: pw * 0.02, borderWidth: Math.max(1, pw * 0.007), borderColor: dark ? '#F2C75C' : tone(c, 0.2) }]} />
+      <Image source={src.big} resizeMode="contain" style={{ position: 'absolute', left: pw * 0.1, top: pw * 0.1, width: pw * 0.8, height: pw * 0.74, tintColor: dark ? '#FFE9A3' : '#2B2233' }} />
+      <View style={{ position: 'absolute', left: pw * 0.12, right: pw * 0.12, top: pw * 0.88, height: Math.max(1, pw * 0.006), backgroundColor: dark ? '#F2C75C88' : '#2B223333' }} />
+      <Image source={src.line} resizeMode="contain" style={{ position: 'absolute', left: pw * 0.1, top: pw * 0.92, width: pw * 0.8, height: pw * 0.2, tintColor: dark ? '#FFFFFF' : inkFor(c) }} />
+    </View>
+  );
+}
+
+/** 白い紙の上で読める推し色（明るすぎる色は濃くする） */
+function inkFor(c: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 170 ? tone(c, -0.45) : c;
 }
 
 /** 背景・エフェクト: 推しの写真を置いた小さな画面に敷く */
@@ -34,7 +88,7 @@ function Screen({ deco, oshi, w, tier, photo = true }: { deco: Item; oshi?: Gach
   const r = sw * 0.14;
   const bezel = sw * 0.045;
   const c = oshiMain(oshi);
-  const base: G = deco.type === 'background' ? g2(deco.colors, ['#FFE3EF', '#FFFFFF']) : effectBase(deco.id, c);
+  const base: G = deco.type === 'background' ? g2(deco.tint && oshi ? gradientColors(oshi.colors) : deco.colors, ['#FFE3EF', '#FFFFFF']) : effectBase(deco.id, c);
   return (
     <View style={{ width: sw, height: sh, borderRadius: r, backgroundColor: '#0B0A12', transform: [{ rotate: '-4deg' }], shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: sw * 0.08, shadowOffset: { width: 0, height: sw * 0.05 } }}>
       {/* 本体のふち（レア度の金属） */}
@@ -42,14 +96,15 @@ function Screen({ deco, oshi, w, tier, photo = true }: { deco: Item; oshi?: Gach
       <View style={[fill, { margin: bezel * 0.45, borderRadius: r - bezel * 0.4, backgroundColor: '#0B0A12' }]} />
       <View style={[fill, { margin: bezel, borderRadius: r - bezel, overflow: 'hidden' }]}>
         <LinearGradient colors={base} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} />
-        {deco.type === 'background' ? <BackgroundArt id={deco.id} /> : null}
+        {deco.type === 'background' ? <BackgroundArt id={deco.id} colors={deco.tint ? (oshi?.colors ?? deco.colors) : undefined} /> : null}
+        {deco.type === 'effect' && deco.series ? <EffectArt id={deco.id} layer="back" focus={0.4} colors={oshi?.colors} /> : null}
         {/* 推しの写真（使ったときの見た目） */}
         {photo ? (
           <View style={{ position: 'absolute', top: sh * 0.24, alignSelf: 'center' }}>
             <FramedPhoto oshi={oshi ?? SAMPLE} size={sw * 0.5} frameId="frame-simple" />
           </View>
         ) : null}
-        {deco.type === 'effect' ? <EffectArt id={deco.id} animated={false} /> : null}
+        {deco.type === 'effect' ? <EffectArt id={deco.id} animated={false} layer={deco.series && 'front'} focus={0.4} colors={oshi?.colors} /> : null}
         {/* 上の時計の帯と、下のホームの線 */}
         <View style={{ position: 'absolute', top: sh * 0.025, alignSelf: 'center', width: sw * 0.3, height: sh * 0.03, borderRadius: sw, backgroundColor: '#0B0A12' }} />
         <View style={{ position: 'absolute', bottom: sh * 0.02, alignSelf: 'center', width: sw * 0.34, height: Math.max(1.5, sh * 0.008), borderRadius: sw, backgroundColor: '#FFFFFFB0' }} />
@@ -61,7 +116,7 @@ function Screen({ deco, oshi, w, tier, photo = true }: { deco: Item; oshi?: Gach
 }
 
 function effectBase(id: string, c: string): G {
-  if (id === 'fx-fireworks' || id === 'fx-sparkle') return ['#1E1B4B', '#3B1C7A', '#0A1633'];
+  if (NIGHT_EFFECTS.includes(id)) return ['#1E1B4B', '#3B1C7A', '#0A1633'];
   if (id === 'fx-snow') return ['#5A8FD0', '#A9CFF5', '#E4F1FF'];
   return [tone(c, 0.85), tone(c, 0.6)];
 }
@@ -354,7 +409,7 @@ function Standing({ name, s, tier, c, drop }: { name?: string; s: number; tier: 
 
 const TIER_OF: Record<Item['rarity'], Tier> = { R: 0, SR: 1, SSR: 2, UR: 3 };
 /** 四角に収める大きさ（中身は縦長のカード用の大きさなので、種類ごとに縮める） */
-const TILE_SCALE: Record<Item['type'], number> = { frame: 1.3, background: 0.96, effect: 0.96, room: 1.28, sticker: 1.2, prop: 1.05 };
+const TILE_SCALE: Record<Item['type'], number> = { frame: 1.3, background: 0.96, effect: 0.96, room: 1.28, sticker: 1.2, prop: 1.05, template: 1.06, font: 1.2 };
 
 /** 一覧の小さな四角。ガチャ景品と同じ額縁・展示台・中身を、四角に縮めて描く */
 export function DecoTile({ item, size, oshi }: { item: Item; size: number; oshi?: GachaOshi }) {
