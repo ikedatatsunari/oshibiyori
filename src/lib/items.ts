@@ -45,7 +45,7 @@ export const ITEM_USES: Record<ItemType, string> = {
   frame: '画像を作る',
   background: 'ホームの背景・画像を作る',
   effect: '画像を作る',
-  sticker: '画像を作る・グッズ・マイホーム',
+  sticker: 'ホーム・画像を作る・グッズ・マイホーム',
   room: 'マイホームの壁と床',
   prop: '画像を作る・マイホーム',
   template: '画像を作る',

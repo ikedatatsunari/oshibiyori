@@ -12,6 +12,7 @@ import { removeOshi } from './oshi-ops';
 import { rebaseFileUris } from './backup-uris';
 import { deleteFileQuietly, livePhotoUri } from './photos';
 import type { Anniversary, AppData, LogEntry, Oshi } from './types';
+import { swapChara as swapOut } from './starter';
 import { syncWidget } from './widget-sync';
 
 const KEY = 'oshi-app/data/v1';
@@ -44,6 +45,8 @@ type Store = {
   all: Anniversary[];
   saveOshi: (o: Oshi) => void;
   deleteOshi: (id: string) => void;
+  /** 龍青を消して、同じ場所にこの推しを入れる（lib/starter.ts） */
+  swapChara: (o: Oshi) => void;
   saveAnniversary: (a: Anniversary) => void;
   deleteAnniversary: (id: string) => void;
   setWidgetOshi: (id: string | undefined) => void;
@@ -198,6 +201,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     files.forEach(deleteFileQuietly);
   }, [commit]);
 
+  const swapChara = useCallback((o: Oshi) => {
+    let files: string[] = [];
+    commit((d) => {
+      const r = swapOut(d, o, CHARA.id);
+      files = r.files;
+      return r.data;
+    });
+    files.forEach(deleteFileQuietly);
+  }, [commit]);
+
   const saveAnniversary = useCallback((a: Anniversary) => {
     commit((d) => {
       const prev = d.anniversaries.find((x) => x.id === a.id);
@@ -250,8 +263,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const all = useMemo(() => withMilestones(data.anniversaries, !!data.countFromZero), [data.anniversaries, data.countFromZero]);
   const value = useMemo(
-    () => ({ ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, addChara }),
-    [ready, loadProblem, data, all, saveOshi, deleteOshi, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, addChara],
+    () => ({ ready, loadProblem, data, all, saveOshi, deleteOshi, swapChara, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, addChara }),
+    [ready, loadProblem, data, all, saveOshi, deleteOshi, swapChara, saveAnniversary, deleteAnniversary, setWidgetOshi, saveLog, deleteLog, update, saveNow, addChara],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

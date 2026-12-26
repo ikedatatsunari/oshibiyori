@@ -71,6 +71,7 @@ export function Room3DEditor({
   const g = data.gacha ?? newGachaState();
   const oshis = data.oshis;
   const goods = data.goods ?? [];
+  const ownedIds = new Set(ownedItemIds(data));
   const prizeOshi = oshis.find((o) => o.id === oshiPick) ?? gachaPick;
   const oshiId = prizeOshi?.id ?? 'ryusei';
   const prizes = prizesOf(g, oshiId);
@@ -160,7 +161,7 @@ export function Room3DEditor({
 
   const nameOf = (it: SlotItem): string => {
     if (it.kind === 'goods') return goods.find((x) => x.id === it.ref)?.name ?? 'グッズ';
-    if (it.kind === 'item') return itemById(it.ref)?.name ?? 'アイテム';
+    if (it.kind === 'item') return `${itemById(it.ref)?.name ?? 'アイテム'}${ownedIds.has(it.ref) ? '' : '（見本。外したあとはガチャで）'}`;
     if (it.kind === 'gacha') return gachaItemById(prizeOfArt(g.art, it.ref)?.itemId)?.name ?? 'ガチャ景品';
     const o = oshis.find((x) => x.id === it.ref);
     return `${o?.name ?? '推し'}の${it.kind === 'cutout' ? '切り抜き' : '写真'}`;

@@ -137,6 +137,8 @@ export type HomeTheme = {
   effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
   /** 着せ替えの背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
   bgItem?: string;
+  /** 推しの窓のまわりに置くスタンプのアイテムID（4つまで）。なければいつものキラキラ */
+  stickers?: string[];
 };
 
 export type WidgetStyle = 'gradient' | 'pastel' | 'light' | 'dark' | 'ryusei';
@@ -209,6 +211,8 @@ export type NotifySettings = {
 
 export type AppData = {
   version: 1;
+  /** はじめのホームを見本の飾りつけにする人（2026-12-27 からの初回起動で付く）。中身は lib/starter.ts */
+  starter?: true;
   /** 開くときに Face ID / パスコードを求める */
   lock?: boolean;
   /** 推し始めた日を 0 日目として数える（オフなら 1 日目） */
