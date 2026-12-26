@@ -41,8 +41,18 @@ export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G;
   }
 }
 
+/** ホームに置けるスタンプの数 */
+export const MAX_HOME_STICKERS = 4;
+/** スタンプの場所。x は幅に対する左から、y は窓の高さに対する下から、s は幅に対する大きさ、r は傾き */
+const STICKER_SPOTS = [
+  { x: 0.02, y: 0.78, s: 0.15, r: -14 },
+  { x: 0.83, y: 0.8, s: 0.14, r: 12 },
+  { x: 0.07, y: 0.38, s: 0.17, r: -10 },
+  { x: 0.77, y: 0.36, s: 0.16, r: 14 },
+] as const;
+
 /** 窓から推しが飛び出すヒーロー */
-export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Oshi; onPressCutout: () => void; onPressEdit: () => void; font?: TextStyle | null }) {
+export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers }: { oshi: Oshi; onPressCutout: () => void; onPressEdit: () => void; font?: TextStyle | null; stickers?: string[] }) {
   const { width } = useWindowDimensions();
   const w = width - 32;
   const winH = w * 0.78;
@@ -55,8 +65,12 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Osh
       {/* 窓（アーチ） */}
       <View style={{ position: 'absolute', bottom: 0, width: w, height: winH, borderTopLeftRadius: w / 2, borderTopRightRadius: w / 2, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, padding: 8, backgroundColor: '#FFFFFF', shadowColor: c[0], shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
         <LinearGradient colors={[lighten(c[0], 0.15), c[c.length - 1], lighten(c[0], 0.5)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderTopLeftRadius: w / 2, borderTopRightRadius: w / 2, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-          <ItemImg name="sparkles" size={44} style={{ position: 'absolute', top: '22%', left: '14%', opacity: 0.9 }} />
-          <ItemImg name="glowing_star" size={30} style={{ position: 'absolute', top: '38%', right: '12%', opacity: 0.9 }} />
+          {stickers?.length ? null : (
+            <>
+              <ItemImg name="sparkles" size={44} style={{ position: 'absolute', top: '22%', left: '14%', opacity: 0.9 }} />
+              <ItemImg name="glowing_star" size={30} style={{ position: 'absolute', top: '38%', right: '12%', opacity: 0.9 }} />
+            </>
+          )}
           {/* 窓枠の十字 */}
           <View style={{ position: 'absolute', top: 0, bottom: 0, width: 5, backgroundColor: '#FFFFFF55' }} />
           <View style={{ position: 'absolute', left: 0, right: 0, top: '48%', height: 5, backgroundColor: '#FFFFFF55' }} />
@@ -67,6 +81,10 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font }: { oshi: Osh
           ) : null}
         </LinearGradient>
       </View>
+      {/* きせかえで選んだスタンプ（推しの後ろ） */}
+      {stickers?.slice(0, MAX_HOME_STICKERS).map((id, i) => (
+        <ItemImg key={id} name={itemById(id)?.img} size={w * STICKER_SPOTS[i].s} style={{ position: 'absolute', left: w * STICKER_SPOTS[i].x, bottom: winH * STICKER_SPOTS[i].y, transform: [{ rotate: `${STICKER_SPOTS[i].r}deg` }] }} />
+      ))}
       {/* 飛び出す推し */}
       {hero ? null : cut ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, height: winH + pop - 14, alignItems: 'center', justifyContent: 'flex-end' }}>

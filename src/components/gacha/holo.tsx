@@ -132,6 +132,10 @@ export function flipAnim(v: Animated.Value, fast = false) {
   ]);
 }
 
+/** 軽いタップとみなす長さ（ミリ秒）と、指が動いてよい幅（pt）。これより長い・大きいときは、傾けて遊んでいる */
+const TAP_MS = 300;
+const TAP_MOVE = 8;
+
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** 傾き・ホロ・光の帯をまとめたカード */
@@ -144,6 +148,7 @@ export function HoloCard({
   idle = true,
   radius,
   holo = 1,
+  onTap,
 }: {
   w: number;
   h: number;
@@ -155,7 +160,10 @@ export function HoloCard({
   radius?: number;
   /** ホロの強さ（写真が白っぽくなるアイテムは弱める） */
   holo?: number;
+  /** なぞらずに、軽く押して離したとき */
+  onTap?: () => void;
 }) {
+  const down = useRef({ x: 0, y: 0, at: 0 });
   const [tx] = useState(() => new Animated.Value(0));
   const [ty] = useState(() => new Animated.Value(0));
   // 指で触っている間は1、離すと0。ホロと光の帯は触って傾けている間だけ強くする
@@ -196,7 +204,8 @@ export function HoloCard({
     runOnJS: true,
     enabled: interactive,
     minDistance: 0,
-    onBegin: () => {
+    onBegin: (e) => {
+      down.current = { x: e.x, y: e.y, at: Date.now() };
       loop.current?.stop();
       // SSR以上は触れた瞬間に軽く手ごたえ
       if (rarity >= 2) Haptics.selectionAsync().catch(() => {});
@@ -206,7 +215,8 @@ export function HoloCard({
       tx.setValue(clamp((e.x / w) * 2 - 1));
       ty.setValue(clamp((e.y / h) * 2 - 1));
     },
-    onFinalize: () => {
+    onFinalize: (e) => {
+      if (onTap && !e.canceled && Date.now() - down.current.at < TAP_MS && Math.hypot(e.x - down.current.x, e.y - down.current.y) < TAP_MOVE) onTap();
       Animated.timing(touch, { toValue: 0, duration: 450, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
       Animated.parallel([
         Animated.spring(tx, { toValue: 0, friction: 5, useNativeDriver: true }),

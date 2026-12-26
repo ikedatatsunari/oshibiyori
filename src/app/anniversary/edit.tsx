@@ -12,7 +12,7 @@ import { KIND_LABELS, type AnniversaryKind } from '@/lib/types';
 const KINDS: AnniversaryKind[] = ['birthday', 'debut', 'oshi-start', 'event'];
 
 export default function EditAnniversary() {
-  const { oshiId, id, first } = useLocalSearchParams<{ oshiId: string; id?: string; first?: string }>();
+  const { oshiId, id, first, home } = useLocalSearchParams<{ oshiId: string; id?: string; first?: string; home?: string }>();
   const { data, saveAnniversary, deleteAnniversary, setWidgetOshi } = useStore();
   const oshi = useOshi(oshiId);
   const existing = data.anniversaries.find((a) => a.id === id);
@@ -47,7 +47,9 @@ export default function EditAnniversary() {
     if (first === '1') {
       // はじめての記念日: ウィジェットにこの推しを出し、追加方法を案内する
       setWidgetOshi(oshiId!);
-      router.replace({ pathname: '/oshi/[id]', params: { id: oshiId! } });
+      // 龍青と入れ替えたときは、自分の推しに変わったホームを見せる
+      if (home === '1') router.dismissTo('/');
+      else router.replace({ pathname: '/oshi/[id]', params: { id: oshiId! } });
       setTimeout(
         () =>
           Alert.alert(

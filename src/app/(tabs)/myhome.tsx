@@ -11,14 +11,17 @@ import { useReduceMotion } from '@/components/decor-art';
 import { firstTab, Room3DEditor, type EditorTab } from '@/components/room3d-editor';
 import { useHomeSong } from '@/components/song-chip';
 import { openView, ViewButton } from '@/components/view-mode';
+import { SwapOshiButton } from '@/components/swap-oshi-button';
 import { TabHeader } from '@/components/tab-header';
 import { Button, s } from '@/components/ui';
+import { CHARA } from '@/lib/chara';
 import { ownedItemIds } from '@/lib/items';
 import { tomorrowBonus } from '@/lib/login-bonus';
 import { emptySlots, replaceGachaRef } from '@/lib/room-decor';
-import { defaultRoom, pruneRoom } from '@/lib/room3d';
+import { pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
 import { createGlGuard, useGlStart } from '@/lib/gl-guard';
+import { currentRoom } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { trail } from '@/lib/trail';
 import { useHideTabBar } from '@/lib/tab-bar';
@@ -67,7 +70,7 @@ export default function MyHome() {
   const accent = mainOshi?.colors[0] ?? T.accent;
   const playing = useSongPlaying(mainOshi?.song);
   useHomeSong(mainOshi, data.songAutoplay !== false && !!data.tutorialDone);
-  const room3d = pruneRoom(home.room3d ?? defaultRoom(data.oshis, data.goods ?? [], owned, ['prop-plant', 'prop-bear', 'prop-cake', 'prop-headphone', 'prop-guitar']), data.oshis, data.goods ?? []);
+  const room3d = pruneRoom(currentRoom(data, owned, CHARA.id), data.oshis, data.goods ?? []);
   const w = width - 32;
   const ready = gl === 'on';
   const deco = ready && editing;
@@ -211,6 +214,7 @@ export default function MyHome() {
         ) : (
           <>
             {ready ? <Text style={[s.sub, { textAlign: 'center' }]}>指で左右になぞると部屋が回ります・2本指で拡大{mainOshi?.song ? ' · テーマソング中はライトが光ります' : ''}</Text> : null}
+            <SwapOshiButton />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button title="壁紙として保存" style={{ flex: 1 }} onPress={saveImage} disabled={!ready} />
               <Button title="グッズを追加" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/goods/edit')} />

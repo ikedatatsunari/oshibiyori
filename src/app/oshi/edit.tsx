@@ -10,6 +10,7 @@ import { CHARA } from '@/lib/chara';
 import { canAddOshi, countedOshis } from '@/lib/oshi-limit';
 import { removeOshiMessage } from '@/lib/oshi-ops';
 import { FREE_OSHIS, PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit } from '@/lib/plus';
+import { onlyChara } from '@/lib/starter';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -65,9 +66,9 @@ function OshiLimitNotice() {
 }
 
 function EditOshiForm() {
-  const { id, group, first } = useLocalSearchParams<{ id?: string; group?: string; first?: string }>();
+  const { id, group, first, swap } = useLocalSearchParams<{ id?: string; group?: string; first?: string; swap?: string }>();
   const existing = useOshi(id);
-  const { saveOshi, deleteOshi, data } = useStore();
+  const { saveOshi, deleteOshi, swapChara, data } = useStore();
   const [name, setName] = useState(existing?.name ?? '');
   const [colors, setColors] = useState<string[]>(existing?.colors ?? []);
   const [photo, setPhoto] = useState<{ photoUri?: string; widgetPhotoUri?: string }>({
@@ -75,6 +76,11 @@ function EditOshiForm() {
     widgetPhotoUri: existing?.widgetPhotoUri,
   });
   const [busy, setBusy] = useState(false);
+  // 推しが龍青だけの間は、入れ替えて登録できる
+  const [canSwap] = useState(() => !existing && onlyChara(data, CHARA.id));
+  // はじめての登録は、名前・写真・色だけですぐ終わるようにする
+  const [more, setMore] = useState(!canSwap || group === '1');
+  const [replace, setReplace] = useState(canSwap && (swap === '1' || first === '1'));
   const [countBefore, setCountBefore] = useState(existing?.countText?.before ?? '');
   const [countAfter, setCountAfter] = useState(existing?.countText?.after ?? '');
   const [likes, setLikes] = useState<string[]>(existing?.likes?.length ? existing.likes : ['']);
@@ -104,7 +110,8 @@ function EditOshiForm() {
       deleteFileQuietly(existing.widgetPhotoUri);
     }
     const photoChanged = !!existing && existing.photoUri !== photo.photoUri;
-    saveOshi({
+    const put = replace ? swapChara : saveOshi;
+    put({
       // 切り抜き・テーマソング・SNSなど、この画面で扱わない項目は残す
       ...existing,
       // 写真を変えたら、ホームにも新しい写真を出す（作った画像の設定は外す）
@@ -125,7 +132,7 @@ function EditOshiForm() {
       const firstOwn = first === '1' || !data.oshis.some((o) => o.id !== CHARA.id);
       if (firstOwn) {
         await ensurePermission().catch(() => false);
-        router.replace({ pathname: '/anniversary/edit', params: { oshiId, first: '1' } });
+        router.replace({ pathname: '/anniversary/edit', params: { oshiId, first: '1', ...(replace ? { home: '1' } : {}) } });
       } else {
         router.replace({ pathname: '/oshi/[id]', params: { id: oshiId } });
       }
@@ -162,77 +169,99 @@ function EditOshiForm() {
           <Text style={[s.sub, { fontSize: 11 }]}>写真は端末の中だけに保存され、外部に送信されません</Text>
         </View>
         <Field label={isGroup ? 'グループ名' : '推しの名前'} value={name} onChangeText={setName} placeholder={isGroup ? '例：ほしぞらステージ' : '例：ひかり'} maxLength={30} />
-        <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {canSwap ? (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: T.text, fontWeight: '700' }}>グループ（箱推し）として登録</Text>
-              <Text style={s.sub}>結成日やデビュー日をグループで管理し、メンバーをまとめて表示します</Text>
+              <Text style={{ color: T.text, fontWeight: '700' }}>{CHARA.shortName}と入れ替える</Text>
+              <Text style={s.sub}>
+                {replace ? `登録すると、${CHARA.shortName}の場所があなたの推しに変わります。飾りつけはそのままです。${CHARA.shortName}は設定からまた呼べます` : `${CHARA.shortName}も推しに残したまま登録します`}
+              </Text>
             </View>
-            <Switch accessibilityLabel="グループとして登録" value={isGroup} onValueChange={setIsGroup} trackColor={{ true: T.accent }} />
-          </View>
-          {isGroup ? (
-            candidates.length ? (
-              <>
-                <Label>メンバー（登録済みの推しから選ぶ）</Label>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {candidates.map((o) => {
-                    const on = memberIds.includes(o.id);
-                    return <Chip key={o.id} label={o.name} selected={on} onPress={() => setMemberIds(on ? memberIds.filter((x) => x !== o.id) : [...memberIds, o.id])} />;
-                  })}
-                </View>
-              </>
-            ) : (
-              <Text style={s.sub}>メンバーを個別に登録すると、ここで選べるようになります（あとからでもOK）</Text>
-            )
-          ) : null}
-        </Card>
+            <Switch accessibilityLabel={`${CHARA.shortName}と入れ替える`} value={replace} onValueChange={setReplace} trackColor={{ true: T.accent }} />
+          </Card>
+        ) : null}
+        {more ? (
+          <Card style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: T.text, fontWeight: '700' }}>グループ（箱推し）として登録</Text>
+                <Text style={s.sub}>結成日やデビュー日をグループで管理し、メンバーをまとめて表示します</Text>
+              </View>
+              <Switch accessibilityLabel="グループとして登録" value={isGroup} onValueChange={setIsGroup} trackColor={{ true: T.accent }} />
+            </View>
+            {isGroup ? (
+              candidates.length ? (
+                <>
+                  <Label>メンバー（登録済みの推しから選ぶ）</Label>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {candidates.map((o) => {
+                      const on = memberIds.includes(o.id);
+                      return <Chip key={o.id} label={o.name} selected={on} onPress={() => setMemberIds(on ? memberIds.filter((x) => x !== o.id) : [...memberIds, o.id])} />;
+                    })}
+                  </View>
+                </>
+              ) : (
+                <Text style={s.sub}>メンバーを個別に登録すると、ここで選べるようになります（あとからでもOK）</Text>
+              )
+            ) : null}
+          </Card>
+        ) : null}
         <ColorPicker value={colors} onChange={setColors} />
-        <Label>推しの好きなもの</Label>
-        <Card style={{ gap: 8 }}>
-          {likes.map((v, i) => (
-            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TextInput
-                value={v}
-                onChangeText={(x) => setLikes(likes.map((y, j) => (j === i ? x : y)))}
-                placeholder={['例：いちごミルク', '例：猫', '例：夜の散歩'][i % 3]}
-                placeholderTextColor={T.sub}
-                maxLength={24}
-                accessibilityLabel={`好きなもの${i + 1}`}
-                style={{ flex: 1, backgroundColor: T.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: T.text, fontSize: 15 }}
-              />
-              {likes.length > 1 ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="この行を消す" hitSlop={8} onPress={() => setLikes(likes.filter((_, j) => j !== i))}>
-                  <Text style={{ color: T.sub, fontSize: 18 }}>×</Text>
+        {more ? (
+          <>
+            <Label>推しの好きなもの</Label>
+            <Card style={{ gap: 8 }}>
+              {likes.map((v, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <TextInput
+                    value={v}
+                    onChangeText={(x) => setLikes(likes.map((y, j) => (j === i ? x : y)))}
+                    placeholder={['例：いちごミルク', '例：猫', '例：夜の散歩'][i % 3]}
+                    placeholderTextColor={T.sub}
+                    maxLength={24}
+                    accessibilityLabel={`好きなもの${i + 1}`}
+                    style={{ flex: 1, backgroundColor: T.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: T.text, fontSize: 15 }}
+                  />
+                  {likes.length > 1 ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="この行を消す" hitSlop={8} onPress={() => setLikes(likes.filter((_, j) => j !== i))}>
+                      <Text style={{ color: T.sub, fontSize: 18 }}>×</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ))}
+              {likes.length < 10 ? (
+                <Pressable accessibilityRole="button" onPress={() => setLikes([...likes, ''])}>
+                  <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 好きなものを追加</Text>
                 </Pressable>
               ) : null}
+            </Card>
+            <Label>推した日数の表示</Label>
+            <Card style={{ gap: 10 }}>
+              <View style={{ alignItems: 'center', paddingVertical: 8, borderRadius: 14, backgroundColor: T.accentSoft }}>
+                <Text style={{ color: T.text, fontWeight: '800' }}>{name.trim() || '推しの名前'}</Text>
+                <Text style={{ color: T.text }}>{countBefore.trim() || '推して'}</Text>
+                <Text style={{ color: T.accent, fontSize: 28, fontWeight: '900' }}>
+                  123<Text style={{ fontSize: 16 }}>{countAfter.trim() || '日目'}</Text>
+                </Text>
+              </View>
+              <Field label="日数の前の言葉" value={countBefore} onChangeText={setCountBefore} placeholder="推して" maxLength={16} />
+              <Field label="日数の後ろの言葉" value={countAfter} onChangeText={setCountAfter} placeholder="日目" maxLength={16} />
+              <Text style={s.sub}>例：「と出会って」「日」、「を推して」「日になりました」</Text>
+            </Card>
+            <Label>プレビュー</Label>
+            <View style={{ flexDirection: 'row', height: 40, borderRadius: 12, overflow: 'hidden' }}>
+              {(colors.length ? colors : ['#FF6FA5']).map((c, i) => (
+                <View key={i} style={{ flex: 1, backgroundColor: c }} />
+              ))}
             </View>
-          ))}
-          {likes.length < 10 ? (
-            <Pressable accessibilityRole="button" onPress={() => setLikes([...likes, ''])}>
-              <Text style={{ color: T.accent, fontWeight: '700' }}>＋ 好きなものを追加</Text>
-            </Pressable>
-          ) : null}
-        </Card>
-        <Label>推した日数の表示</Label>
-        <Card style={{ gap: 10 }}>
-          <View style={{ alignItems: 'center', paddingVertical: 8, borderRadius: 14, backgroundColor: T.accentSoft }}>
-            <Text style={{ color: T.text, fontWeight: '800' }}>{name.trim() || '推しの名前'}</Text>
-            <Text style={{ color: T.text }}>{countBefore.trim() || '推して'}</Text>
-            <Text style={{ color: T.accent, fontSize: 28, fontWeight: '900' }}>
-              123<Text style={{ fontSize: 16 }}>{countAfter.trim() || '日目'}</Text>
-            </Text>
-          </View>
-          <Field label="日数の前の言葉" value={countBefore} onChangeText={setCountBefore} placeholder="推して" maxLength={16} />
-          <Field label="日数の後ろの言葉" value={countAfter} onChangeText={setCountAfter} placeholder="日目" maxLength={16} />
-          <Text style={s.sub}>例：「と出会って」「日」、「を推して」「日になりました」</Text>
-        </Card>
-        <Label>プレビュー</Label>
-        <View style={{ flexDirection: 'row', height: 40, borderRadius: 12, overflow: 'hidden' }}>
-          {(colors.length ? colors : ['#FF6FA5']).map((c, i) => (
-            <View key={i} style={{ flex: 1, backgroundColor: c }} />
-          ))}
-        </View>
-        <Button title={existing ? '保存する' : '登録する'} onPress={save} disabled={!name.trim() || busy} />
+          </>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ alignItems: 'center', paddingVertical: 6 }}>
+            <Text style={{ color: T.accent, fontWeight: '700' }}>グループ・好きなもの・日数の言葉も決める</Text>
+            <Text style={[s.sub, { fontSize: 11 }]}>あとから編集でも決められます</Text>
+          </Pressable>
+        )}
+        <Button title={existing ? '保存する' : replace ? '入れ替えて登録する' : '登録する'} onPress={save} disabled={!name.trim() || busy} />
         {existing ? <Button title="この推しを削除" kind="danger" onPress={remove} /> : null}
       </ScrollView>
     </KeyboardAvoidingView>
