@@ -1,7 +1,7 @@
 // 動作の記録の1行ずつの形（画面から切り離した計算。node --test で確認）
 
 /** 残す行数。古い行から捨てる */
-export const TRAIL_MAX = 200;
+export const TRAIL_MAX = 300;
 
 const p = (n: number, w = 2) => String(n).padStart(w, '0');
 
@@ -16,10 +16,18 @@ export const TAP = 'タップ';
 export const beatText = (label: string, ms: number, frames: number, longestMs: number) =>
   `3D ${label} ${Math.round(ms / 1000)}秒で${frames}コマ・最長${(longestMs / 1000).toFixed(2)}秒`;
 
+/** 3Dの画像1枚ずつの行の書き出し */
+export const IMAGE = '画像';
+/** 3Dを開いてから、様子を残すまでの時間。落ちやすい開き始めは細かく、あとは10秒ごと */
+export const beatWait = (n: number) => [1000, 2000, 7000][n] ?? 10_000;
+/** 例外の文から、ファイルの場所（写真の名前など）を除いて短くする */
+export const errorText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/(?:[a-z]+:)?\/[^\s'")]+/gi, '…').slice(0, 160);
+
 /** くり返し残る行は、開いてから今までの分を、それぞれ新しい順にこの数だけ残す（ほかの手がかりを押し出さないため） */
 const REPEATS = [
   { is: (what: string) => what === TAP, keep: 20 },
   { is: (what: string) => /秒で\d+コマ・/.test(what), keep: 12 },
+  { is: (what: string) => what.startsWith(IMAGE), keep: 90 },
 ];
 const whatOf = (line: string) => line.split(' ').slice(2).join(' ');
 

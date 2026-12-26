@@ -18,7 +18,7 @@ import { tomorrowBonus } from '@/lib/login-bonus';
 import { emptySlots, replaceGachaRef } from '@/lib/room-decor';
 import { defaultRoom, pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
-import { markBroken, markOk, markProbing, markReady, readGlError, readGlState, saveGlError } from '@/lib/gl-guard';
+import { createGlGuard, useGlStart } from '@/lib/gl-guard';
 import { useStore } from '@/lib/store';
 import { trail } from '@/lib/trail';
 import { useHideTabBar } from '@/lib/tab-bar';
@@ -42,6 +42,8 @@ class LoadBoundary extends Component<{ onFail: (msg: string) => void; children: 
 // 3D（three.js / expo-gl）は開いたときに読み込む
 const Room3DView = lazy(() => import('@/components/room3d').then((m) => ({ default: m.Room3DView })));
 
+const guard = createGlGuard('room');
+
 export default function MyHome() {
   const { data, update } = useStore();
   const { width, height } = useWindowDimensions();
@@ -51,41 +53,8 @@ export default function MyHome() {
   const [editing, setEditing] = useState(false);
   const owned = ownedItemIds(data);
   const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: [], props: [] };
-  // 前回3Dの準備中にアプリごと落ちた端末では、自動では開かず「もう一度試す」を出す
-  const [gl, setGl] = useState<'checking' | 'ready' | 'broken'>('checking');
-  const [attempt, setAttempt] = useState(0);
-  const [glError, setGlError] = useState<string | null>(null);
-  useEffect(() => {
-    if (gl !== 'checking') return;
-    let live = true;
-    readGlState().then(async (st) => {
-      if (st === 'broken') {
-        const m = await readGlError();
-        if (live) {
-          setGlError(m);
-          setGl('broken');
-        }
-        return;
-      }
-      await markProbing();
-      if (live) setGl('ready');
-    });
-    return () => {
-      live = false;
-    };
-  }, [gl]);
-  const fail3d = (msg: string) => {
-    markBroken();
-    saveGlError(msg);
-    setGlError(msg);
-    setGl('broken');
-  };
-  const retry = () => {
-    markOk();
-    setGlError(null);
-    setAttempt((a) => a + 1);
-    setGl('checking');
-  };
+  // 続けて3Dで落ちた端末では、しばらく自動では開かず「もう一度試す」を出す
+  const { state: gl, error: glError, attempt, ready: onReady3d, fail: fail3d, retry } = useGlStart(guard);
   const [slot, setSlot] = useState('floor-c');
   const [tab, setTab] = useState<EditorTab>('prize');
   // 部屋の○を一度でもタップしたら、使い方の案内を消す
@@ -100,7 +69,7 @@ export default function MyHome() {
   useHomeSong(mainOshi, data.songAutoplay !== false && !!data.tutorialDone);
   const room3d = pruneRoom(home.room3d ?? defaultRoom(data.oshis, data.goods ?? [], owned, ['prop-plant', 'prop-bear', 'prop-cake', 'prop-headphone', 'prop-guitar']), data.oshis, data.goods ?? []);
   const w = width - 32;
-  const ready = gl === 'ready';
+  const ready = gl === 'on';
   const deco = ready && editing;
   // 模様替えの間は下のタブを隠して、部屋と飾る物を広く見せる
   useHideTabBar(deco && focused);
@@ -223,7 +192,7 @@ export default function MyHome() {
                     : undefined
                 }
                 onFail={fail3d}
-                onReady={() => markReady()}
+                onReady={onReady3d}
                 handle={handle3d}
               />
             </Suspense>

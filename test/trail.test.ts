@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addTrail, beatText, isStageScreen, joinTrail, START, TAP, TRAIL_MAX, trailLine } from '../src/lib/trail-lines.ts';
+import { addTrail, beatText, beatWait, errorText, IMAGE, isStageScreen, joinTrail, START, TAP, TRAIL_MAX, trailLine } from '../src/lib/trail-lines.ts';
 
 test('動作の記録: 前に開いたときの記録の後ろにつなぎ、多すぎる分は古い行から捨てる', () => {
   assert.equal(trailLine(new Date(2026, 11, 26, 9, 5, 7, 40), 'タップ'), '12/26 09:05:07.040 タップ');
@@ -35,4 +35,15 @@ test('動作の記録: 3Dを長く開いてタップし続けても、ほかの�
 test('動作の記録: 祭壇・痛バ・マイホーム・眺めるの間だけ、時間がたっても記録を続ける', () => {
   for (const s of ['gacha/altar', 'goods/itabag', '(tabs)/myhome', 'view']) assert.ok(isStageScreen(s), s);
   for (const s of ['', '(tabs)', '(tabs)/settings', 'goods', 'gacha']) assert.ok(!isStageScreen(s), s);
+});
+
+test('動作の記録: 祭壇の開き始めは細かく残し、画像の行で前の記録を押し出さず、写真の場所は残さない', () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map(beatWait), [1000, 2000, 7000, 10_000, 10_000]);
+  const before = [line(START), line('3D 祭壇 描けた')];
+  let lines = [...before, line(START)];
+  for (let i = 0; i < 400; i++) lines = addTrail(lines, line(`${IMAGE}${i} 渡す 合計1MB`));
+  assert.deepEqual(lines.slice(0, 2), before);
+  assert.equal(lines.at(-1), line(`${IMAGE}399 渡す 合計1MB`));
+  assert.equal(errorText(new Error("can't open 'file:///var/mobile/photos/hikari.jpg'")), "Error: can't open '…'");
+  assert.equal(errorText(new Error('no /private/tmp/A.png here')), 'Error: no … here');
 });

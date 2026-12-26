@@ -12,9 +12,9 @@ import { useReduceMotion } from '@/components/decor-art';
 import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 import { trail } from '@/lib/trail';
-import { beatText } from '@/lib/trail-lines';
+import { beatText, beatWait } from '@/lib/trail-lines';
 
-import { Canvas, GL_PROPS, loadTexture, snapshotGL, useFrame, useThree, type Src } from './gl';
+import { Canvas, GL_PROPS, loadTexture, protectGL, snapshotGL, useFrame, useThree, type Src } from './gl';
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -690,9 +690,8 @@ export function FixedGL({ base, scale, children }: { base: { w: number; h: numbe
   return <View style={{ width: gl.w, height: gl.h, transformOrigin: 'top left', transform: [{ scale: k }] }}>{children}</View>;
 }
 
-const BEAT_MS = 10_000;
 /**
- * 3Dの様子を「動作の記録」に残す：できた時・最初のコマを描いた時・見ている間は10秒ごとのコマ数と、コマの間がいちばん空いた時間。
+ * 3Dの様子を「動作の記録」に残す：できた時・最初のコマを描いた時・見ている間は決まった間隔でコマ数と、コマの間がいちばん空いた時間。
  * 固まったとき、行が止まれば処理ごと、0コマなら絵だけ、間が長ければ描く重さ、と見分けるため。
  */
 export function FrameLog({ label, active, onFrame }: { label: string; active: boolean; onFrame?: () => void }) {
@@ -708,13 +707,17 @@ export function FrameLog({ label, active, onFrame }: { label: string; active: bo
     const b = beat.current;
     const reset = () => Object.assign(b, { frames: 0, last: from, longest: 0 });
     reset();
-    const timer = setInterval(() => {
+    let n = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const beatNow = () => {
       const now = Date.now();
       trail(beatText(label, now - from, b.frames, Math.max(b.longest, now - b.last)));
       from = now;
       reset();
-    }, BEAT_MS);
-    return () => clearInterval(timer);
+      timer = setTimeout(beatNow, beatWait(++n));
+    };
+    timer = setTimeout(beatNow, beatWait(0));
+    return () => clearTimeout(timer);
   }, [label, active]);
   useFrame(() => {
     const now = Date.now();
@@ -855,10 +858,10 @@ export function Stage({
             onCreated={({ gl }) => {
               gl.toneMapping = THREE.ACESFilmicToneMapping;
               gl.toneMappingExposure = 1.05;
-              setTimeout(() => onReady?.(), 3000);
+              protectGL(gl, onFail);
             }}>
             <color attach="background" args={[bg]} />
-            <FrameLog label={label} active={visible} />
+            <FrameLog label={label} active={visible} onFrame={onReady} />
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={reduce} />
             <Clock lastRef={last} touchedRef={touched} />

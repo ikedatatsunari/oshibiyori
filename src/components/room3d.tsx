@@ -22,7 +22,7 @@ import { SLOTS, type Slot } from "@/lib/room3d";
 import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 import type { ViewScene, ViewStop } from "@/lib/view-mode";
 
-import { Canvas, GL_PROPS, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
+import { Canvas, GL_PROPS, protectGL, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
 import { clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality, useVisible } from "./gacha3d/kit";
 import { ViewStage, type ViewSession } from "./gacha3d/viewer";
 import { Poster, Standee } from "./room3d-parts/display";
@@ -312,7 +312,7 @@ export function Room3DView({
   /** 「視差効果を減らす」のとき、○と矢印を動かさない */
   still?: boolean;
   onFail?: (message: string) => void;
-  /** 3秒ほど問題なく描けたら呼ばれる */
+  /** 最初のコマを描けたら呼ばれる */
   onReady?: () => void;
   handle?: Ref<Room3DHandle | null>;
 }) {
@@ -408,13 +408,13 @@ export function Room3DView({
             camera={{ position: [5, 3.5, 5], fov: FOV }}
             gl={GL_PROPS}
             onCreated={({ gl }) => {
-              setTimeout(() => onReady?.(), 3000);
               gl.toneMapping = THREE.ACESFilmicToneMapping;
               gl.toneMappingExposure = EXPOSURE;
+              protectGL(gl, onFail);
             }}
           >
             <color attach="background" args={[look.bg]} />
-            <FrameLog label="部屋" active={visible} />
+            <FrameLog label="部屋" active={visible} onFrame={onReady} />
             <Grab grabRef={glRef} />
             <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} />
             <QualityWatch touchAtRef={touchAt} />

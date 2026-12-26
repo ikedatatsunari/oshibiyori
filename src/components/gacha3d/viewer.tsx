@@ -9,7 +9,7 @@ import * as THREE from 'three';
 
 import { cameraPos, clampLook, doubleTapLook, follow, renderScale, stopLook, SWAY, tourLook, wideLook, zoomLook, type Look, type Size, type ViewScene } from '@/lib/view-mode';
 
-import { Canvas, GL_PROPS, useFrame } from './gl';
+import { Canvas, GL_PROPS, protectGL, useFrame } from './gl';
 import { FixedGL, FrameDriver, FrameLog, GLBoundary, QualityWatch, RainbowFlow, useGlQuality, useVisible } from './kit';
 
 /** 眺める画面（app/view.tsx）から渡すもの */
@@ -192,6 +192,7 @@ export function ViewStage({ session, scene, bg, exposure = 1.05, children }: { s
               onCreated={({ gl }) => {
                 gl.toneMapping = THREE.ACESFilmicToneMapping;
                 gl.toneMappingExposure = exposure;
+                protectGL(gl, onFail);
               }}>
               <color attach="background" args={[bg]} />
               <FrameLog label="眺める" active={visible} onFrame={onFrame} />

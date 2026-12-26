@@ -1,13 +1,12 @@
 // 動作の記録（固まったときに、どこで止まったかを調べる手がかり）。
 // 端末の中だけに残し、自動では送らない。入れるのは画面の種類と時刻だけで、名前・日付・写真などの中身は入れない。
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { addTrail, isStageScreen, joinTrail, START, TAP, trailLine } from './trail-lines';
+import { addTrail, errorText, isStageScreen, joinTrail, START, TAP, trailLine } from './trail-lines';
+import { readTrail, writeTrail } from './trail-store';
 
-const KEY = 'trail-v1';
 /** タップと処理の止まりは、起動してからこの間と、3Dのある画面にいる間だけ記録する */
 const WATCH_MS = 3 * 60 * 1000;
 const TICK_MS = 500;
@@ -16,22 +15,24 @@ const started = Date.now();
 let onStage = false;
 const watching = () => onStage || Date.now() - started <= WATCH_MS;
 
-let lines: string[] = [trailLine(new Date(), START)];
-let loaded = false;
-const save = () => {
-  if (loaded) AsyncStorage.setItem(KEY, lines.join('\n')).catch(() => {});
-};
-AsyncStorage.getItem(KEY)
-  .catch(() => null)
-  .then((before) => {
-    lines = joinTrail(before, lines);
-    loaded = true;
-    save();
-  });
+let lines = joinTrail(readTrail(), [trailLine(new Date(), START)]);
+writeTrail(lines.join('\n'));
 
+/** 1行残す。端末に書き終えてから戻るので、この直後に落ちても残る */
 export function trail(what: string) {
   lines = addTrail(lines, trailLine(new Date(), what));
-  save();
+  writeTrail(lines.join('\n'));
+}
+
+// 受け止められなかった JavaScript の例外（iPhone ではこのあとアプリが落ちる）
+type Handler = (error: unknown, isFatal?: boolean) => void;
+const errors = (globalThis as { ErrorUtils?: { getGlobalHandler(): Handler; setGlobalHandler(h: Handler): void } }).ErrorUtils;
+if (errors) {
+  const next = errors.getGlobalHandler();
+  errors.setGlobalHandler((error, isFatal) => {
+    trail(`例外 ${errorText(error)}`);
+    next(error, isFatal);
+  });
 }
 
 export const trailText = () => lines.join('\n');
@@ -57,6 +58,7 @@ export function useTrail() {
       last = Date.now();
       trail(`アプリ ${s}`);
     });
+    const low = AppState.addEventListener('memoryWarning', () => trail('メモリ警告'));
     const timer = setInterval(() => {
       const now = Date.now();
       const late = now - last - TICK_MS;
@@ -66,6 +68,7 @@ export function useTrail() {
     }, TICK_MS);
     return () => {
       sub.remove();
+      low.remove();
       clearInterval(timer);
     };
   }, [stage]);

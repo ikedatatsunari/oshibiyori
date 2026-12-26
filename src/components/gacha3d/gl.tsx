@@ -1,10 +1,17 @@
 // 3D（three.js）の土台・iOS版。web 版は gl.web.tsx（撮影・ブラウザ確認用）
 import '@/lib/polyfills';
 import { Asset } from 'expo-asset';
+import { File, FileMode } from 'expo-file-system';
 import { GLView } from 'expo-gl';
 import { Image as ExpoImage } from 'expo-image';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as THREE from 'three';
 
+import { glFileUri, guardUploads, imageHead } from '@/lib/gl-image';
+import { trail } from '@/lib/trail';
+import { errorText, IMAGE } from '@/lib/trail-lines';
+
+import { catchRender } from './catch-render';
 
 export { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 
@@ -17,11 +24,64 @@ export function placeholderTex() {
   return t;
 }
 
+// 動作の記録に残す、画像の通し番号と、これまでに渡した大きさの合計（縮小用の画像も含めた見積もり）
+let loads = 0;
+const numbers = new Map<string, number>();
+let sentBytes = 0;
+/** 名前を残さず、どこから来た画像かだけを分ける */
+const kindOf = (src: Src) => (typeof src === 'number' ? '同梱' : src.includes('/photos/') ? '写真' : '写した絵');
+
+/** 大きさは先頭のほうに書いてある（写真の撮影情報が長くても収まる長さ） */
+const HEAD_BYTES = 256 * 1024;
+async function headOf(uri: string) {
+  const f = new File(uri).open(FileMode.ReadOnly);
+  try {
+    return imageHead(await f.readBytes(HEAD_BYTES));
+  } finally {
+    f.close();
+  }
+}
+
+/** 端末の画像を、expo-gl が読める形（file:// の JPEG・PNG で、見た目と同じ向き）にする */
+async function readableFile(src: string, width: number, height: number) {
+  const uri = glFileUri(src);
+  const head = await headOf(uri).catch(() => null);
+  if (head && head.width === width && head.height === height) return { uri, ...head };
+  const made = await (await ImageManipulator.manipulate(uri).renderAsync()).saveAsync({ format: SaveFormat.PNG });
+  const again = await headOf(glFileUri(made.uri));
+  if (!again) throw new Error('unreadable image');
+  trail('3D 画像を読める形に直した');
+  return { uri: glFileUri(made.uri), ...again };
+}
+
+/** 描画に渡す前の見張りを付ける。onCreated で、最初に描く前に呼ぶ */
+export function protectGL(renderer: THREE.WebGLRenderer, onFail?: (message: string) => void) {
+  guardUploads(
+    renderer.getContext() as unknown as Parameters<typeof guardUploads>[0],
+    (uri, width, height) => {
+      let ok = false;
+      try {
+        ok = new File(uri).exists;
+      } catch {
+        // 読めない場所
+      }
+      // 落ちるとしたらこの直後なので、渡す前に残す
+      if (ok) sentBytes += (width * height * 4 * 4) / 3;
+      if (ok) trail(`${IMAGE}${numbers.get(uri) ?? '?'} 渡す 合計${Math.round(sentBytes / 1e6)}MB`);
+      return ok;
+    },
+    () => trail('3D 画像のファイルがなく、1枚とばした'),
+  );
+  catchRender(renderer, onFail);
+}
+
 /**
  * expo-image でサイズを取り、expo-gl が直接読める形（data.localUri）でテクスチャを作る。
  * （3Dマイホームと同じ読み方。RN の Image.getSize は端末内の写真で失敗することがある）
  */
 export async function loadTexture(src: Src): Promise<THREE.Texture> {
+  const n = ++loads;
+  trail(`${IMAGE}${n} 読む ${kindOf(src)}`);
   try {
     let uri: string;
     if (typeof src === 'number') {
@@ -31,9 +91,13 @@ export async function loadTexture(src: Src): Promise<THREE.Texture> {
       uri = src;
     }
     const ref = await ExpoImage.loadAsync(uri);
-    const width = Math.round(ref.width * (ref.scale || 1));
-    const height = Math.round(ref.height * (ref.scale || 1));
+    let width = Math.round(ref.width * (ref.scale || 1));
+    let height = Math.round(ref.height * (ref.scale || 1));
     ref.release?.();
+    // アプリに同梱の画像は JPEG・PNG だけ（テストで確認）。端末の画像は、読める形かを確かめてから渡す
+    if (typeof src === 'string') ({ uri, width, height } = await readableFile(src, width, height));
+    trail(`${IMAGE}${n} 読めた ${width}x${height}`);
+    numbers.set(uri, n);
     const t = new THREE.Texture();
     t.image = { data: { localUri: uri }, width, height };
     t.flipY = true;
@@ -43,6 +107,7 @@ export async function loadTexture(src: Src): Promise<THREE.Texture> {
     t.needsUpdate = true;
     return t;
   } catch (e) {
+    trail(`${IMAGE}${n} 読めない ${errorText(e)}`);
     console.warn('3D texture load failed', src, e);
     return placeholderTex();
   }
