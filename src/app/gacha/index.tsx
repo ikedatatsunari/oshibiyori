@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { HoloCard } from '@/components/gacha/holo';
+import { useEquip } from '@/components/gacha/equip-dock';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, ShardIcon, ShopTag } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
@@ -456,6 +457,7 @@ function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visibl
   const w = (width - 32 - 8 * 3) / 4;
   const [zoom, setZoom] = useState<PullResult[] | null>(null);
   const oshiId = value;
+  const session = useEquip(oshiId ?? 'ryusei');
   const oshi = oshis.find((o) => o.id === oshiId);
   const owned = ownedOf(oshiId);
   const cell = (it: GachaItem) =>
@@ -531,7 +533,7 @@ function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visibl
           );
         })}
       </ScrollView>
-      {zoom ? <Zoom results={zoom} index={0} oshi={oshi} onIndex={() => {}} onClose={() => setZoom(null)} /> : null}
+      {zoom ? <Zoom session={session} results={zoom} index={0} oshi={oshi} onIndex={() => {}} onClose={() => setZoom(null)} /> : null}
     </Sheet>
   );
 }

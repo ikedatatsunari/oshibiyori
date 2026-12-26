@@ -13,10 +13,10 @@ import { useHomeSong } from '@/components/song-chip';
 import { openView, ViewButton } from '@/components/view-mode';
 import { TabHeader } from '@/components/tab-header';
 import { Button, s } from '@/components/ui';
-import { ownedItemIds } from '@/lib/items';
+import { roomOf } from '@/lib/equip';
 import { tomorrowBonus } from '@/lib/login-bonus';
 import { emptySlots, replaceGachaRef } from '@/lib/room-decor';
-import { defaultRoom, pruneRoom } from '@/lib/room3d';
+import { pruneRoom } from '@/lib/room3d';
 import { useSongPlaying } from '@/lib/song-player';
 import { createGlGuard, useGlStart } from '@/lib/gl-guard';
 import { useStore } from '@/lib/store';
@@ -51,7 +51,6 @@ export default function MyHome() {
   const focused = useIsFocused();
   const still = useReduceMotion();
   const [editing, setEditing] = useState(false);
-  const owned = ownedItemIds(data);
   const home: HomeState = data.home ?? { room: 'room-pink', oshiIds: [], props: [] };
   // 続けて3Dで落ちた端末では、しばらく自動では開かず「もう一度試す」を出す
   const { state: gl, error: glError, attempt, ready: onReady3d, fail: fail3d, retry } = useGlStart(guard);
@@ -67,7 +66,7 @@ export default function MyHome() {
   const accent = mainOshi?.colors[0] ?? T.accent;
   const playing = useSongPlaying(mainOshi?.song);
   useHomeSong(mainOshi, data.songAutoplay !== false && !!data.tutorialDone);
-  const room3d = pruneRoom(home.room3d ?? defaultRoom(data.oshis, data.goods ?? [], owned, ['prop-plant', 'prop-bear', 'prop-cake', 'prop-headphone', 'prop-guitar']), data.oshis, data.goods ?? []);
+  const room3d = roomOf(data);
   const w = width - 32;
   const ready = gl === 'on';
   const deco = ready && editing;

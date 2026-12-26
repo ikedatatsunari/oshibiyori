@@ -42,9 +42,9 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
 
 /** 種類ごとの使う場所（アイテム画面・ガチャ・交換所に出す）。使える画面を増やしたら、ここも直す */
 export const ITEM_USES: Record<ItemType, string> = {
-  frame: '画像を作る',
+  frame: '推しの写真のふち・画像を作る',
   background: 'ホームの背景・画像を作る',
-  effect: '画像を作る',
+  effect: '推しの画面・画像を作る',
   sticker: '画像を作る・グッズ・マイホーム',
   room: 'マイホームの壁と床',
   prop: '画像を作る・マイホーム',

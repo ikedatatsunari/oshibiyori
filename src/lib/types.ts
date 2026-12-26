@@ -247,6 +247,8 @@ export type AppData = {
   plusTries?: Partial<Record<'itabag' | 'trade', number>>;
   todos?: Todo[];
   homeTheme?: HomeTheme;
+  /** 「画像を作る」を開いたときに選んでおくテンプレート（ガチャの景品のアイテムID） */
+  studioTemplate?: string;
   /** ホームの主役の推し */
   homeOshiId?: string;
   /** 推しカードガチャ（無料チケットのみ。有償のランダム排出はしない） */

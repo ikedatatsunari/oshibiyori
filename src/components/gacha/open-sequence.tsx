@@ -6,14 +6,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GACHA_RARITIES, typeLabel, placeLabel, type GachaRarity } from '@/lib/gacha/catalog';
+import { equipArea } from '@/lib/equip';
+import { GACHA_RARITIES, typeLabel, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
 import { useReduceMotion } from '../decor-art';
 
+import { dockHeight, EquipDock, EquippedMark, useArmed, useEquip, type EquipSession } from './equip-dock';
 import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
 import { RarityCrest, SoftRays } from './card-frame';
-import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, type GachaOshi } from './items';
+import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, ShardIcon, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const RAINBOW = ['#FF7AB6', '#FFD36B', '#8EF0C4', '#6CC4FF', '#C49CFF'];
@@ -35,6 +37,8 @@ type Phase = 'charge' | 'burst' | 'reveal' | 'list';
 export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]; oshi?: GachaOshi; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // 推しがいないときは龍青のもの（ガチャ画面の pullOshiId と同じ）
+  const session = useEquip(oshi?.id ?? 'ryusei');
   const [phase, setPhase] = useState<Phase>('charge');
   const [hint, setHint] = useState<string>(GACHA_RARITIES[0].glow);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -164,10 +168,15 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
     }
   };
 
-  const cw = Math.min(width * 0.72, 320);
-  const ch = cw * CARD_RATIO;
   const glow = phase === 'charge' ? hint : best === 3 ? '#FFFFFF' : GACHA_RARITIES[best].glow;
   const one = results[0];
+  // 1回の結果は、カード・名前・装備の欄・OKが小さい iPhone でも重ならない大きさにする
+  const area = equipArea(one.item);
+  const okH = insets.bottom + 78;
+  const cw = Math.min(width * 0.72, 320, (height - insets.top - okH - dockHeight(area) - 112) / CARD_RATIO);
+  const ch = cw * CARD_RATIO;
+  // めくり終わるまで（スキップの連打も含めて）は、タップしても装備しない
+  const armed = useArmed(phase === 'reveal' ? 'one' : null, 1100);
   const oneGlow = glowOf(one.item.rarity);
   const shakeY = shake.interpolate({ inputRange: [-10, 10], outputRange: [4, -4] });
 
@@ -331,7 +340,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
         {/* 1回の結果 */}
         {phase === 'reveal' ? (
-          <View collapsable={false} style={[fill, { alignItems: 'center', justifyContent: 'center', gap: 18 }]}>
+          <View collapsable={false} style={[fill, { top: insets.top, bottom: okH, alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
             {/* めくれた瞬間にはじける輪（SSR以上。URは虹色の二重） */}
             {one.item.rarity >= 2
               ? [0, 1].slice(0, one.item.rarity === 3 ? 2 : 1).map((k) => (
@@ -381,7 +390,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
                   </FlatCard>
                 }
                 front={
-                  <HoloCard w={cw} h={ch} rarity={one.item.rarity} holo={holoFor(one.item.type)}>
+                  <HoloCard w={cw} h={ch} rarity={one.item.rarity} holo={holoFor(one.item.type)} onTap={armed ? () => tapEquip(session, one) : undefined}>
                     <GachaItemView item={one.item} oshi={oshi} w={cw} />
                     <Sweep v={after1} w={cw} h={ch} />
                   </HoloCard>
@@ -390,15 +399,15 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
               {/* きらめき（SSR以上） */}
               {one.item.rarity >= 2 ? <Twinkles w={cw} h={ch} color={oneGlow} v={after1} rainbow={one.item.rarity === 3} /> : null}
             </Animated.View>
-            <Animated.View style={{ alignItems: 'center', gap: 18, opacity: after1, transform: [{ translateY: after1.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+            <Animated.View style={{ alignItems: 'center', gap: 10, opacity: after1, transform: [{ translateY: after1.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
               <ItemCaption result={one} />
-              <Text style={{ color: '#BFE3FF', fontSize: 12 }}>カードをなぞると傾きます</Text>
+              <EquipDock item={one.item} oshi={oshi} session={session} armed={armed} width={Math.min(width - 24, 420)} />
             </Animated.View>
           </View>
         ) : null}
 
         {/* 10回の結果 */}
-        {phase === 'list' ? <ResultGrid results={results} oshi={oshi} top={insets.top + 56} bottom={insets.bottom + 90} onOpen={setZoom} /> : null}
+        {phase === 'list' ? <ResultGrid session={session} results={results} oshi={oshi} top={insets.top + 56} bottom={insets.bottom + 90} onOpen={setZoom} /> : null}
 
         {/* 閃光 */}
         <Animated.View pointerEvents="none" style={[fill, { backgroundColor: best === 3 ? '#FFFFFF' : glow, opacity: flash }]} />
@@ -418,7 +427,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
           </View>
         )}
 
-        {zoom !== null ? <Zoom results={results} index={zoom} oshi={oshi} onIndex={setZoom} onClose={() => setZoom(null)} /> : null}
+        {zoom !== null ? <Zoom session={session} results={results} index={zoom} oshi={oshi} onIndex={setZoom} onClose={() => setZoom(null)} /> : null}
       </View>
     </Modal>
   );
@@ -504,26 +513,39 @@ const TWINKLE = [
   { x: 0.5, y: -0.06, s: 3 },
 ];
 
+/** カードのタップ。もう使っている物は、うっかり外れないよう何もしない（戻すのは下のボタンから） */
+function tapEquip(session: EquipSession, r: PullResult) {
+  if (!session.stateOf(r.item).on) session.put(r.item);
+}
+
 function ItemCaption({ result }: { result: PullResult }) {
   return (
-    <View style={{ alignItems: 'center', gap: 6 }}>
+    <View style={{ alignItems: 'center', gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <RarityCrest r={result.item.rarity} size={16} />
-        <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900' }}>{result.item.name}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ color: '#FFF', fontSize: 19, fontWeight: '900' }}>{result.item.name}</Text>
         {result.isNew ? (
           <View style={{ backgroundColor: '#FF5C9A', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
             <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>NEW</Text>
           </View>
         ) : null}
       </View>
-      <Text style={{ color: '#BFE3FF', fontSize: 12 }}>{typeLabel(result.item)}</Text>
-      {placeLabel(result.item) ? <Text style={{ color: '#FFFFFFCC', fontSize: 12, textAlign: 'center' }}>{placeLabel(result.item)}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ color: '#BFE3FF', fontSize: 12 }}>{typeLabel(result.item)}・タップで装備、なぞると傾く</Text>
+        {/* ダブりは、かけらになった数も出す（アイテムはそのまま使える） */}
+        {result.shards ? (
+          <View accessible accessibilityLabel={`ダブりのかけら${result.shards}個`} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <ShardIcon size={12} />
+            <Text maxFontSizeMultiplier={1.2} style={{ color: '#C9FFF0', fontSize: 12, fontWeight: '800' }}>+{result.shards}</Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 /** 10回の結果。裏向きに並べてから左上から1枚ずつめくる。SSR以上は裏がレア度の色に光り、めくると光がはじける。タップで大きく */
-function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResult[]; oshi?: GachaOshi; top: number; bottom: number; onOpen: (i: number) => void }) {
+function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: EquipSession; results: PullResult[]; oshi?: GachaOshi; top: number; bottom: number; onOpen: (i: number) => void }) {
   const { width } = useWindowDimensions();
   const gap = 8;
   const w = (width - 32 - gap * 4) / 5;
@@ -581,7 +603,7 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
   return (
     <View style={{ position: 'absolute', top, bottom, left: 16, right: 16, gap: 18, justifyContent: 'center' }}>
       <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 20, textAlign: 'center', letterSpacing: 2 }}>開封結果</Text>
-      <Text style={{ color: '#BFE3FF', fontSize: 12, textAlign: 'center', marginTop: -12 }}>{allOpen ? 'タップで大きく表示' : 'タップでめくる'}</Text>
+      <Text style={{ color: '#BFE3FF', fontSize: 12, textAlign: 'center', marginTop: -12 }}>{allOpen ? 'タップで大きく表示・その場で装備' : 'タップでめくる'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
         {results.map((r, i) => {
           const rar = r.item.rarity;
@@ -591,7 +613,7 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
             <Pressable
               key={i}
               accessibilityRole="button"
-              accessibilityLabel={open[i] ? `${GACHA_RARITIES[rar].label} ${r.item.name}` : `${i + 1}枚目をめくる`}
+              accessibilityLabel={open[i] ? `${GACHA_RARITIES[rar].label} ${r.item.name}${session.stateOf(r.item).on ? '、装備中' : ''}` : `${i + 1}枚目をめくる`}
               onPress={() => (open[i] ? onOpen(i) : flipOne(i))}>
               <Animated.View
                 style={{
@@ -656,6 +678,7 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
                     }}
                   />
                 ) : null}
+                {open[i] && session.stateOf(r.item).on ? <EquippedMark size={Math.min(20, w * 0.3)} /> : null}
                 {r.isNew && open[i] ? (
                   <Animated.View style={{ position: 'absolute', right: -4, top: -6, backgroundColor: '#FF5C9A', borderRadius: 5, paddingHorizontal: 4, opacity: flips[i].interpolate({ inputRange: [0.5, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
                     <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 9 }}>NEW</Text>
@@ -687,30 +710,35 @@ function ResultGrid({ results, oshi, top, bottom, onOpen }: { results: PullResul
   );
 }
 
-/** 1枚を大きく見る（前へ・次へ） */
-export function Zoom({ results, index, oshi, onIndex, onClose }: { results: PullResult[]; index: number; oshi?: GachaOshi; onIndex: (i: number) => void; onClose: () => void }) {
-  const { width } = useWindowDimensions();
+/** 1枚を大きく見る（前へ・次へ）。その場で装備もできる */
+export function Zoom({ session, results, index, oshi, onIndex, onClose }: { session: EquipSession; results: PullResult[]; index: number; oshi?: GachaOshi; onIndex: (i: number) => void; onClose: () => void }) {
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const cw = Math.min(width * 0.76, 340);
+  // カードの左右に前へ・次へ、下に名前と装備の欄。欄の高さはいちばん高い祭壇に合わせ、めくっても大きさが変わらないようにする
+  const cw = Math.min(width - 124, 340, (height - insets.top - insets.bottom - 62 - dockHeight('altar') - 88) / CARD_RATIO);
   const r = results[index];
+  const armed = useArmed(index, 350);
   const nav = (d: number) => {
     sfx('flip', 0.4);
     onIndex((index + d + results.length) % results.length);
   };
   return (
-    <View style={[fill, { backgroundColor: '#020815F2', alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
-      <HoloCard key={index} w={cw} h={cw * CARD_RATIO} rarity={r.item.rarity} holo={holoFor(r.item.type)}>
-        <GachaItemView item={r.item} oshi={oshi} w={cw} />
-      </HoloCard>
+    <View style={[fill, { backgroundColor: '#020815F2', paddingTop: insets.top + 56, paddingBottom: insets.bottom + 6, alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
+      <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        {results.length > 1 ? <RoundBtn label="‹" a11y="前へ" onPress={() => nav(-1)} /> : null}
+        <HoloCard key={index} w={cw} h={cw * CARD_RATIO} rarity={r.item.rarity} holo={holoFor(r.item.type)} onTap={armed ? () => tapEquip(session, r) : undefined}>
+          <GachaItemView item={r.item} oshi={oshi} w={cw} />
+        </HoloCard>
+        {results.length > 1 ? <RoundBtn label="›" a11y="次へ" onPress={() => nav(1)} /> : null}
+      </View>
       <ItemCaption result={r} />
+      <View style={{ minHeight: dockHeight('altar') }}>
+        <EquipDock key={index} item={r.item} oshi={oshi} session={session} armed={armed} width={Math.min(width - 24, 420)} />
+      </View>
       {results.length > 1 ? (
-        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-          <RoundBtn label="‹" a11y="前へ" onPress={() => nav(-1)} />
-          <Text style={{ color: '#BFE3FF', fontWeight: '800' }}>
-            {index + 1} / {results.length}
-          </Text>
-          <RoundBtn label="›" a11y="次へ" onPress={() => nav(1)} />
-        </View>
+        <Text style={{ position: 'absolute', top: insets.top + 20, color: '#BFE3FF', fontWeight: '800' }}>
+          {index + 1} / {results.length}
+        </Text>
       ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="とじる" onPress={onClose} style={{ position: 'absolute', right: 16, top: insets.top + 10, width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800' }}>×</Text>

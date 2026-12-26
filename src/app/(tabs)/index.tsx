@@ -18,6 +18,7 @@ import { fontStyle } from '@/components/templates';
 import { Button, Card, s } from '@/components/ui';
 import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
+import { homeThemeOf } from '@/lib/equip';
 import { useAppFont } from '@/lib/fonts';
 import { tomorrowBonus } from '@/lib/login-bonus';
 import { useStore } from '@/lib/store';
@@ -54,7 +55,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const list = useMemo(() => upcoming(all, new Date()), [all]);
   const oshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
-  const theme = data.homeTheme ?? { bg: oshi?.id === 'ryusei' ? 'ryusei' : 'oshi', effect: 'hearts' };
+  const theme = homeThemeOf(data);
   const tc = themeColors(theme, oshi);
   const F = fontStyle(useAppFont(theme.font));
   const todos = openTodos(data.todos);

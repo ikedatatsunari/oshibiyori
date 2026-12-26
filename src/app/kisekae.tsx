@@ -4,9 +4,9 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ART_BACKGROUNDS, ArtTile } from '@/components/decor-art';
 import { themeColors, HOME_EFFECTS } from '@/components/home-parts';
 import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
-import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
+import { homeOshiOf, homeThemeOf } from '@/lib/equip';
 import { ITEMS, ownedItemIds } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import { FONTS, unlocked } from '@/lib/studio';
@@ -20,8 +20,8 @@ export default function Kisekae() {
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
   const next = oshi ? items.find((x) => x.anniversary.oshiId === oshi.id) : undefined;
 
-  const homeOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
-  const ht: HomeTheme = data.homeTheme ?? { bg: homeOshi?.id === CHARA.id ? 'ryusei' : 'oshi', effect: 'hearts' };
+  const homeOshi = homeOshiOf(data);
+  const ht = homeThemeOf(data);
   const setHt = (p: Partial<HomeTheme>) => update((d) => ({ ...d, homeTheme: { ...(d.homeTheme ?? ht), ...p } }));
   const BGS: { id: HomeTheme['bg']; label: string }[] = [
     { id: 'oshi', label: '推しカラー' },

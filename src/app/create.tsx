@@ -60,7 +60,9 @@ export default function Create() {
   ];
   const [annId, setAnnId] = useState<string | undefined>(params.anniversaryId || mine[0]?.id);
   const [tab, setTab] = useState<Tab>('template');
-  const [kind, setKind] = useState<TemplateKind>('celebrate');
+  // 選ぶまでは、ガチャで「装備」したテンプレート（なければお祝い）。通知から開いた直後は保存データがまだ無いので、毎回ここで決める
+  const [kindPick, setKind] = useState<TemplateKind | null>(null);
+  const kind = kindPick ?? TEMPLATES.find((t) => t.item && t.item === data.studioTemplate)?.kind ?? 'celebrate';
   // 作った画像の右下に小さくアプリ名を入れる（投稿を見た人がアプリを知る入口。オフにもできる）
   const [credit, setCredit] = useState(true);
   const [font, setFont] = useState('default');
