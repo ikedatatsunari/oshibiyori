@@ -49,8 +49,10 @@ test('プランの変更の案内: 下げたときは「次の更新日から」
   assert.match(planChangeMessage(20, 30), /次の更新日から推し20人/);
   assert.doesNotMatch(planChangeMessage(10, 30), /登録できるようになりました/);
   assert.match(planChangeMessage(30, 10), /推しを30人まで登録できるようになりました/);
-  assert.match(planChangeMessage(10, undefined), /推しを10人まで登録できるようになりました/);
-  assert.match(planChangeMessage(10, null), /推しを10人まで登録できるようになりました/);
+  // グッズの上限が外れるのは、無料版から入ったときだけ
+  assert.match(planChangeMessage(10, undefined), /推しを10人まで、グッズは上限なしで登録できるようになりました/);
+  assert.match(planChangeMessage(10, null), /推しを10人まで、グッズは上限なしで登録できるようになりました/);
+  assert.doesNotMatch(planChangeMessage(30, 10), /グッズ/);
   assert.match(planChangeMessage(20, 20), /ご利用中/);
 });
 

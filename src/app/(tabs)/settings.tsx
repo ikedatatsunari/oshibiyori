@@ -102,7 +102,7 @@ export default function Settings() {
           <Text style={{ fontSize: 30 }}>👑</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? `推し日和 Plus 利用中（推し${data.plusOshis ?? ''}人まで）` : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
-            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? 'プランの変更・購読の管理はこちら' : PLUS_ON_SALE ? '推しを10人・20人・30人まで登録できるプラン' : '推しをもっと登録できるプラン　次のバージョンで登場'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? 'プランの変更・購読の管理はこちら' : PLUS_ON_SALE ? '推しを10人・20人・30人まで、グッズは上限なしで登録できるプラン' : '推しをもっと登録できるプラン　次のバージョンで登場'}</Text>
           </View>
           <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
         </LinearGradient>
