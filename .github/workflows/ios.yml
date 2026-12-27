@@ -46,16 +46,30 @@ jobs:
           EAS_LOCAL_BUILD_SKIP_CLEANUP: '1'
         run: eas build -p ios --profile production --local --non-interactive --output "$RUNNER_TEMP/app.ipa"
 
-      # libwebp が 1.3.2 より古ければ失敗にする（CVE-2023-4863）。Podfile.lock ではなく、できた ipa の中を見る
-      - name: Check image libraries in the ipa
-        run: node scripts/check-ipa-libs.mjs "$RUNNER_TEMP/app.ipa" --static-libs "$RUNNER_TEMP/eas-work/build/ios/build"
-
       - name: Put the ipa in a draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(node -p "require('./app.json').expo.version")
           gh release create "ios-${VER}-run${GITHUB_RUN_NUMBER}" "$RUNNER_TEMP/app.ipa" --draft --target "$GITHUB_SHA" --title "iOS ${VER} (run ${GITHUB_RUN_NUMBER})" --notes "commit ${GITHUB_SHA}"
+
+      # libwebp が 1.3.2 より古ければ失敗にする（CVE-2023-4863）。Podfile.lock ではなく、できた ipa の中を見る。
+      # 実機で試せるように ipa は先に下書きリリースへ置き、確認に失敗したらリリースの名前と説明に「審査に使わない」と残す
+      - name: Check image libraries in the ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./app.json').expo.version")
+          TAG="ios-${VER}-run${GITHUB_RUN_NUMBER}"
+          if node scripts/check-ipa-libs.mjs "$RUNNER_TEMP/app.ipa" --static-libs "$RUNNER_TEMP/eas-work/build/ios/build" > "$RUNNER_TEMP/libs.txt" 2>&1; then
+            cat "$RUNNER_TEMP/libs.txt"
+            gh release edit "$TAG" --notes "$(printf 'commit %s\n\n画像の部品の確認: OK\n%s' "$GITHUB_SHA" "$(cat "$RUNNER_TEMP/libs.txt")")"
+          else
+            cat "$RUNNER_TEMP/libs.txt"
+            gh release edit "$TAG" --title "iOS ${VER} (run ${GITHUB_RUN_NUMBER}) 確認に失敗・審査に使わない" \
+              --notes "$(printf '確認に失敗、審査に使わない（TestFlightで試すのは可）\ncommit %s\n\n%s' "$GITHUB_SHA" "$(cat "$RUNNER_TEMP/libs.txt")")"
+            exit 1
+          fi
 
       - name: Report failure
         if: failure()
