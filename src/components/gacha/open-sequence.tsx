@@ -3,11 +3,11 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { equipArea } from '@/lib/equip';
-import { GACHA_RARITIES, typeLabel, type GachaRarity } from '@/lib/gacha/catalog';
+import { GACHA_RARITIES, typeLabel, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import { bestRarity, type PullResult } from '@/lib/gacha/engine';
 
 import { useReduceMotion } from '../decor-art';
@@ -33,13 +33,13 @@ function glowOf(r: GachaRarity) {
 
 type Phase = 'charge' | 'burst' | 'reveal' | 'list';
 
-/** 開封ごとに key を変えて作り直す */
-export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]; oshi?: GachaOshi; onClose: () => void }) {
+/** 平面の開封演出。instant は、演出を飛ばして結果から見せる（3Dの演出が途中で描けなくなったとき） */
+export function FlatOpen({ results, oshi, instant = false, onClose }: { results: PullResult[]; oshi?: GachaOshi; instant?: boolean; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // 推しがいないときは龍青のもの（ガチャ画面の pullOshiId と同じ）
   const session = useEquip(oshi?.id ?? 'ryusei');
-  const [phase, setPhase] = useState<Phase>('charge');
+  const [phase, setPhase] = useState<Phase>(instant ? (results.length > 1 ? 'list' : 'reveal') : 'charge');
   const [hint, setHint] = useState<string>(GACHA_RARITIES[0].glow);
   const [zoom, setZoom] = useState<number | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -64,11 +64,11 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   const [label] = useState(() => new Animated.Value(0));
   const [backOut] = useState(() => new Animated.Value(0));
   const [shake] = useState(() => new Animated.Value(0));
-  const [flip] = useState(() => new Animated.Value(0));
-  const [after1] = useState(() => new Animated.Value(0));
+  const [flip] = useState(() => new Animated.Value(instant ? 1 : 0));
+  const [after1] = useState(() => new Animated.Value(instant ? 1 : 0));
   const [pulse] = useState(() => new Animated.Value(0));
   // 1回の結果: カードが出てくる動き、めくれた瞬間にはじける輪（SSR以上）
-  const [enter] = useState(() => new Animated.Value(0));
+  const [enter] = useState(() => new Animated.Value(instant ? 1 : 0));
   const [ring] = useState(() => new Animated.Value(0));
 
   const after = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms));
@@ -128,10 +128,10 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
   useEffect(() => {
     // 最初は青。SR以上は銀、SSR以上は金、URは金から白に化ける
-    if (best >= 1) after(500, () => setHint(GACHA_RARITIES[Math.min(best, 2)].glow));
-    if (best === 3) after(1050, () => setHint('#FFFFFF'));
-    sfx('charge', 0.6);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (!instant && best >= 1) after(500, () => setHint(GACHA_RARITIES[Math.min(best, 2)].glow));
+    if (!instant && best === 3) after(1050, () => setHint('#FFFFFF'));
+    if (!instant) sfx('charge', 0.6);
+    if (!instant) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     Animated.timing(charge, { toValue: 1, duration: 1400, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     // くり返しのアニメは、閉じたら止める（光の筋や背後の光が出ないままのときは、自然には止まらない）。
     // 「視差効果を減らす」のときは光の筋を回さない（止まった筋のまま）
@@ -146,7 +146,7 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
       ),
     ];
     loops.forEach((l) => l.start());
-    after(1400, explode);
+    if (!instant) after(1400, explode);
     return () => {
       clear();
       loops.forEach((l) => l.stop());
@@ -170,10 +170,8 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
   const glow = phase === 'charge' ? hint : best === 3 ? '#FFFFFF' : GACHA_RARITIES[best].glow;
   const one = results[0];
-  // 1回の結果は、カード・名前・装備の欄・OKが小さい iPhone でも重ならない大きさにする
-  const area = equipArea(one.item);
-  const okH = insets.bottom + 78;
-  const cw = Math.min(width * 0.72, 320, (height - insets.top - okH - dockHeight(area) - 112) / CARD_RATIO);
+  const okH = okSpace(insets);
+  const cw = oneCardWidth(width, height, insets, one.item);
   const ch = cw * CARD_RATIO;
   // めくり終わるまで（スキップの連打も含めて）は、タップしても装備しない
   const armed = useArmed(phase === 'reveal' ? 'one' : null, 1100);
@@ -181,7 +179,6 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
   const shakeY = shake.interpolate({ inputRange: [-10, 10], outputRange: [4, -4] });
 
   return (
-    <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#020815' }}>
         <Animated.View style={[fill, { transform: [{ translateX: shake }, { translateY: shakeY }, { scale: 1.03 }] }]}>
           <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
@@ -414,24 +411,44 @@ export function OpenSequence({ results, oshi, onClose }: { results: PullResult[]
 
         {/* 上：スキップ / 下：とじる */}
         {phase === 'charge' || phase === 'burst' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="演出をスキップ" onPress={skip} style={{ position: 'absolute', right: 16, top: insets.top + 10, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
-            <Text style={{ color: '#FFF', fontWeight: '800' }}>スキップ ››</Text>
-          </Pressable>
+          <SkipButton onPress={skip} />
         ) : (
-          <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 20 }}>
-            <Pressable accessibilityRole="button" onPress={onClose} style={{ borderRadius: 999, overflow: 'hidden' }}>
-              <LinearGradient colors={['#FFE9A3', '#F2C75C', '#D9A23A']} style={{ paddingVertical: 15, alignItems: 'center' }}>
-                <Text style={{ color: '#4A2E00', fontWeight: '900', fontSize: 17 }}>OK</Text>
-              </LinearGradient>
-            </Pressable>
-          </View>
+          <OkButton onPress={onClose} />
         )}
 
         {zoom !== null ? <Zoom session={session} results={results} index={zoom} oshi={oshi} onIndex={setZoom} onClose={() => setZoom(null)} /> : null}
       </View>
-    </Modal>
   );
 }
+
+export function SkipButton({ onPress }: { onPress: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="演出をスキップ" onPress={onPress} hitSlop={10} style={{ position: 'absolute', right: 16, top: insets.top + 10, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
+      <Text style={{ color: '#FFF', fontWeight: '800' }}>スキップ ››</Text>
+    </Pressable>
+  );
+}
+
+/** 結果の下のOK。高さは okSpace */
+export function OkButton({ onPress }: { onPress: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 20 }}>
+      <Pressable accessibilityRole="button" onPress={onPress} style={{ borderRadius: 999, overflow: 'hidden' }}>
+        <LinearGradient colors={['#FFE9A3', '#F2C75C', '#D9A23A']} style={{ paddingVertical: 15, alignItems: 'center' }}>
+          <Text style={{ color: '#4A2E00', fontWeight: '900', fontSize: 17 }}>OK</Text>
+        </LinearGradient>
+      </Pressable>
+    </View>
+  );
+}
+
+/** 1回の結果のカードの幅。カード・名前・装備の欄・OKが小さい iPhone でも重ならない大きさにする */
+export function oneCardWidth(width: number, height: number, insets: { top: number; bottom: number }, item: GachaItem) {
+  return Math.min(width * 0.72, 320, (height - insets.top - okSpace(insets) - dockHeight(equipArea(item)) - 112) / CARD_RATIO);
+}
+export const okSpace = (insets: { bottom: number }) => insets.bottom + 78;
 
 /** 光の粒。star なら四方に光る星形（✦） */
 function Spark({ s, color, star }: { s: number; color: string; star?: boolean }) {
@@ -470,7 +487,7 @@ function Sweep({ v, w, h }: { v: Animated.Value; w: number; h: number }) {
 }
 
 /** カードのまわりでまたたく星 */
-function Twinkles({ w, h, color, v, rainbow }: { w: number; h: number; color: string; v: Animated.Value; rainbow?: boolean }) {
+export function Twinkles({ w, h, color, v, rainbow }: { w: number; h: number; color: string; v: Animated.Value; rainbow?: boolean }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }));
@@ -514,11 +531,11 @@ const TWINKLE = [
 ];
 
 /** カードのタップ。もう使っている物は、うっかり外れないよう何もしない（戻すのは下のボタンから） */
-function tapEquip(session: EquipSession, r: PullResult) {
+export function tapEquip(session: EquipSession, r: PullResult) {
   if (!session.stateOf(r.item).on) session.put(r.item);
 }
 
-function ItemCaption({ result }: { result: PullResult }) {
+export function ItemCaption({ result }: { result: PullResult }) {
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -547,8 +564,8 @@ function ItemCaption({ result }: { result: PullResult }) {
 /** 10回の結果。裏向きに並べてから左上から1枚ずつめくる。SSR以上は裏がレア度の色に光り、めくると光がはじける。タップで大きく */
 function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: EquipSession; results: PullResult[]; oshi?: GachaOshi; top: number; bottom: number; onOpen: (i: number) => void }) {
   const { width } = useWindowDimensions();
-  const gap = 8;
-  const w = (width - 32 - gap * 4) / 5;
+  const gap = GRID_GAP;
+  const w = gridCardWidth(width);
   const h = w * CARD_RATIO;
   const [deal] = useState(() => results.map(() => new Animated.Value(0)));
   const [flips] = useState(() => results.map(() => new Animated.Value(0)));
@@ -652,12 +669,7 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
                     </FlatCard>
                   }
                   front={
-                    <>
-                      {rar === 3 ? <UrRim w={w} h={h} /> : null}
-                      <FlatCard w={w} h={h}>
-                        <GachaItemView item={r.item} oshi={oshi} w={w} />
-                      </FlatCard>
-                    </>
+                    <SmallFace r={r} oshi={oshi} w={w} />
                   }
                 />
                 {/* めくったときにはじける輪（SSR以上） */}
@@ -690,25 +702,55 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
         })}
       </View>
       {allOpen ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {[3, 2, 1, 0].map((r) => {
-            const n = results.filter((x) => x.item.rarity === r).length;
-            return n ? (
-              <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <RarityCrest r={r as GachaRarity} size={12} />
-                <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
-              </View>
-            ) : null;
-          })}
-        </View>
+        <RarityTotals results={results} />
       ) : (
-        <Pressable accessibilityRole="button" onPress={openAll} style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
-          <Text style={{ color: '#FFF', fontWeight: '800' }}>すべてめくる</Text>
-        </Pressable>
+        <OpenAllButton onPress={openAll} />
       )}
     </View>
   );
 }
+
+/** 10回の小さいカードの表 */
+export function SmallFace({ r, oshi, w }: { r: PullResult; oshi?: GachaOshi; w: number }) {
+  const h = w * CARD_RATIO;
+  return (
+    <>
+      {r.item.rarity === 3 ? <UrRim w={w} h={h} /> : null}
+      <FlatCard w={w} h={h}>
+        <GachaItemView item={r.item} oshi={oshi} w={w} />
+      </FlatCard>
+    </>
+  );
+}
+
+/** 出た枚数のまとめ */
+export function RarityTotals({ results }: { results: PullResult[] }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+      {[3, 2, 1, 0].map((r) => {
+        const n = results.filter((x) => x.item.rarity === r).length;
+        return n ? (
+          <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <RarityCrest r={r as GachaRarity} size={12} />
+            <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
+          </View>
+        ) : null;
+      })}
+    </View>
+  );
+}
+
+export function OpenAllButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
+      <Text style={{ color: '#FFF', fontWeight: '800' }}>すべてめくる</Text>
+    </Pressable>
+  );
+}
+
+/** 10回の並びの、1枚の幅 */
+export const GRID_GAP = 8;
+export const gridCardWidth = (width: number) => (width - 32 - GRID_GAP * 4) / 5;
 
 /** 1枚を大きく見る（前へ・次へ）。その場で装備もできる */
 export function Zoom({ session, results, index, oshi, onIndex, onClose }: { session: EquipSession; results: PullResult[]; index: number; oshi?: GachaOshi; onIndex: (i: number) => void; onClose: () => void }) {

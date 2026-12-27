@@ -15,7 +15,7 @@ const build = nativeBuildVersion ?? '';
  * アプリごと落ちると印が残るので、次の起動で1回と数える。
  * いつもは3Dから始め、続けて落ちたときだけ、しばらく平面から始める（gl-start.ts）。
  */
-export function createGlGuard(place: 'altar' | 'gacha-bag' | 'itabag' | 'room') {
+export function createGlGuard(place: 'altar' | 'gacha-bag' | 'itabag' | 'room' | 'gacha-open', /** これだけ見せてふつうに離れたら、落ちた回数を0に戻す */ calmMs?: number) {
   // 以前の版の「3Dで落ちた」「平面を選んだ」の記録は引きずらない
   const key = `gl-start-v1-${place}`;
   let rec: GlStart | null = null;
@@ -62,7 +62,7 @@ export function createGlGuard(place: 'altar' | 'gacha-bag' | 'itabag' | 'room') 
     /** ふつうに画面やアプリを離れた。落ちたとは数えない */
     hide() {
       if (!rec || rec.open === null) return;
-      put(hidden(rec, drawn ? Date.now() - drawnAt : 0));
+      put(hidden(rec, drawn ? Date.now() - drawnAt : 0, calmMs));
     },
     /** 最初のコマを描けた */
     ready() {

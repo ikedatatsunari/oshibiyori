@@ -34,4 +34,4 @@ export const shown = (s: GlStart, now: number): GlStart => ({ ...s, open: now })
 /** 3Dの途中で終わった・描けなかった */
 export const missed = (s: GlStart, at: number): GlStart => ({ ...s, misses: s.misses + 1, at, open: null });
 /** ふつうに離れた。十分に見せていたら 0 に戻し、すぐ離れたときは前の回数のまま */
-export const hidden = (s: GlStart, drawnMs: number): GlStart => (drawnMs >= CALM_MS ? freshStart(s.build) : { ...s, open: null });
+export const hidden = (s: GlStart, drawnMs: number, calmMs = CALM_MS): GlStart => (drawnMs >= calmMs ? freshStart(s.build) : { ...s, open: null });
