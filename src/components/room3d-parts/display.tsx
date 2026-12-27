@@ -3,6 +3,7 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
+import type { LoopShape } from '@/lib/item3d';
 import { prizeArtFit } from '@/lib/room-decor';
 import type { Slot } from '@/lib/room3d';
 
@@ -24,13 +25,25 @@ function footFade(w: number, h: number) {
   return g;
 }
 
+/** 板（横と縦に等しく分けた面）に、コマを並べた絵の k 番目だけを貼る */
+function frameUV(g: THREE.BufferGeometry, { frames, cols }: LoopShape, k: number) {
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  const p = g.getAttribute('position');
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  const rows = Math.ceil(frames / cols);
+  for (let i = 0; i < p.count; i++) uv.setXY(i, ((k % cols) + (p.getX(i) - min.x) / (max.x - min.x)) / cols, 1 - (Math.floor(k / cols) + 1 - (p.getY(i) - min.y) / (max.y - min.y)) / rows);
+  uv.needsUpdate = true;
+}
+
 /** カメラの方を向くアクスタ風の立て看板 */
-export function Standee({ src, slot, base = true, border, accent, night, mirrored = false }: { src: Src; slot: Slot; base?: boolean; border?: boolean; accent: string; night: boolean; mirrored?: boolean }) {
+export function Standee({ src, sheet, slot, base = true, border, accent, night, mirrored = false, still = false }: { src: Src; /** コマを並べた、動く3Dの絵 */ sheet?: LoopShape; still?: boolean; slot: Slot; base?: boolean; border?: boolean; accent: string; night: boolean; mirrored?: boolean }) {
   const tex = usePicture(src);
   const { pos, h } = slot;
   // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・高さに見せる）
-  const fit = prizeArtFit(src, aspectOf(tex));
-  const a = clamp(aspectOf(tex), 0.4, 1.6);
+  const shape = sheet ? 1 : aspectOf(tex);
+  const fit = prizeArtFit(src, shape);
+  const a = clamp(shape, 0.4, 1.6);
   const ph = h * fit.scale;
   const w = ph * a;
   const sink = h * fit.drop;
@@ -41,6 +54,16 @@ export function Standee({ src, slot, base = true, border, accent, night, mirrore
   const lift = base ? 0.04 : 0;
   const card = useDisposable(useMemo(() => (border ? new THREE.ExtrudeGeometry(roundedRectShape(w + 0.07, h + 0.07, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 4 }) : null), [border, w, h]));
   const fade = useDisposable(useMemo(() => (mirrored ? footFade(w, ph) : null), [mirrored, w, ph]));
+  const art = useDisposable(useMemo(() => (sheet && !mirrored ? new THREE.PlaneGeometry(w, ph) : null), [sheet, mirrored, w, ph]));
+  const shown = useRef(-1);
+  // コマ送り: 板に貼る絵の場所を、1コマ分ずつずらす
+  const pose = (k: number) => {
+    const g = art ?? fade;
+    if (!sheet || !g || shown.current === k) return;
+    shown.current = k;
+    frameUV(g, sheet, k);
+  };
+  useFrame(({ clock }) => pose(sheet && !still ? Math.floor((clock.elapsedTime / sheet.secs) * sheet.frames) % sheet.frames : 0));
   const r = Math.max(0.12, w * 0.4);
   const floor = slot.kind === 'floor';
   const low = useGlQuality() === 'low';
@@ -66,7 +89,7 @@ export function Standee({ src, slot, base = true, border, accent, night, mirrore
           </mesh>
         ) : (
         <mesh position={[0, lift + ph / 2 - sink, 0]} renderOrder={ART_ORDER}>
-          <planeGeometry args={[w, ph]} />
+          {art ? <primitive object={art} attach="geometry" /> : <planeGeometry args={[w, ph]} />}
           {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
           <meshBasicMaterial map={tex} transparent alphaTest={0.08} side={THREE.DoubleSide} toneMapped={false} />
         </mesh>
@@ -99,11 +122,12 @@ export function Standee({ src, slot, base = true, border, accent, night, mirrore
 const DEPTH = 0.05;
 
 /** 壁に掛ける額。金属の枠・台紙・壁に落ちる影・上からの明かり */
-export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; accent: string; night: boolean }) {
+export function Poster({ src, sheet, slot, accent, night }: { src: Src; /** 壁の額の中では、いちばんきれいなコマで止める */ sheet?: LoopShape; slot: Slot; accent: string; night: boolean }) {
   const tex = usePicture(src);
-  const a = clamp(aspectOf(tex), 0.5, 1.6);
+  const shape = sheet ? 1 : aspectOf(tex);
+  const a = clamp(shape, 0.5, 1.6);
   // 余白つきの缶バッジの画像は、余白の分だけ大きくして下げる（前の画像と同じ大きさ・位置に見せる）
-  const fit = prizeArtFit(src, aspectOf(tex));
+  const fit = prizeArtFit(src, shape);
   const h = slot.h * fit.scale;
   const w = h * a;
   const down = slot.h * fit.center;
@@ -115,6 +139,13 @@ export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; acc
     }, [w, h]),
   );
   const metal = useDisposable(useMemo(() => roomGold(), []));
+  const art = useDisposable(
+    useMemo(() => {
+      const g = new THREE.PlaneGeometry(w, h);
+      if (sheet) frameUV(g, sheet, 0);
+      return g;
+    }, [w, h, sheet]),
+  );
   return (
     <group position={slot.pos} rotation={slot.face === 'left' ? [0, Math.PI / 2, 0] : [0, 0, 0]}>
       <mesh position={[0.05, -0.09, 0.004]}>
@@ -130,8 +161,7 @@ export function Poster({ src, slot, accent, night }: { src: Src; slot: Slot; acc
         <planeGeometry args={[w + 0.04, h + 0.04]} />
         <meshBasicMaterial color={night ? tone(accent, -0.72) : tone(accent, 0.86)} toneMapped={false} />
       </mesh>
-      <mesh position={[0, -down, 0.035]} renderOrder={ART_ORDER}>
-        <planeGeometry args={[w, h]} />
+      <mesh geometry={art} position={[0, -down, 0.035]} renderOrder={ART_ORDER}>
         <meshBasicMaterial map={tex} transparent alphaTest={0.08} toneMapped={false} />
       </mesh>
     </group>

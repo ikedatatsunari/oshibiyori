@@ -16,6 +16,7 @@ import { tone } from "@/components/gacha/items";
 import { neonOf, RoomTheme3D } from "@/components/room-theme3d";
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
+import type { LoopShape } from "@/lib/item3d";
 import { itemById } from "@/lib/items";
 import { pickSlot, type SlotOnScreen } from "@/lib/room-decor";
 import { SLOTS, type Slot } from "@/lib/room3d";
@@ -25,6 +26,7 @@ import type { ViewScene, ViewStop } from "@/lib/view-mode";
 import { Canvas, GL_PROPS, protectGL, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
 import { BoardColor, clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality } from "./gacha3d/kit";
 import { useVisible } from "@/lib/use-visible";
+import { ROOM_SHEETS } from "./item3d-assets";
 import { ViewStage, type ViewSession } from "./gacha3d/viewer";
 import { Poster, Standee } from "./room3d-parts/display";
 import { Desk, Rug, Shelf } from "./room3d-parts/furniture";
@@ -36,13 +38,15 @@ function srcFor(
   it: SlotItem,
   oshis: Oshi[],
   goods: GoodsItem[],
-): { src?: Src; photo?: boolean } {
+): { src?: Src; photo?: boolean; sheet?: LoopShape } {
   if (it.kind === "goods")
     return { src: goods.find((g) => g.id === it.ref)?.imageUri };
   if (it.kind === "gacha") return { src: it.ref };
   const o = oshis.find((x) => x.id === it.ref);
   if (it.kind === "cutout") return { src: o?.cutoutUri };
   if (it.kind === "oshi") return { src: o?.photoUri, photo: true };
+  const sheet = ROOM_SHEETS[it.ref];
+  if (sheet) return { src: sheet.src, sheet };
   const img = itemById(it.ref)?.img;
   if (!img) return {};
   return {
@@ -59,6 +63,7 @@ function SlotThing({
   accent,
   night,
   mirrored,
+  still = false,
 }: {
   slot: Slot;
   it: SlotItem;
@@ -68,11 +73,12 @@ function SlotThing({
   night: boolean;
   /** 床に映る分（床の下に逆さに置く） */
   mirrored?: boolean;
+  still?: boolean;
 }) {
-  const { src, photo } = srcFor(it, oshis, goods);
+  const { src, photo, sheet } = srcFor(it, oshis, goods);
   if (!src) return null;
-  if (slot.kind === "wall") return <Poster src={src} slot={slot} accent={accent} night={night} />;
-  return <Standee src={src} slot={slot} base={it.kind !== "item"} border={photo} accent={accent} night={night} mirrored={mirrored} />;
+  if (slot.kind === "wall") return <Poster src={src} sheet={sheet} slot={slot} accent={accent} night={night} />;
+  return <Standee src={src} sheet={sheet} still={still} slot={slot} base={it.kind !== "item"} border={photo} accent={accent} night={night} mirrored={mirrored} />;
 }
 
 /** 置き場所の○。空いている所はうすく、選んでいる所は濃い○と上の矢印で示す */
@@ -236,7 +242,7 @@ function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomVie
             // 映り込みは、床に立てた物だけ
             return it && s.kind === "floor" ? (
               <Suspense key={s.id} fallback={null}>
-                <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} mirrored />
+                <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} still={still} mirrored />
               </Suspense>
             ) : null;
           })}
@@ -252,12 +258,12 @@ function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomVie
       <WindowLight night={night} />
       <Garland color={accent} playing={playing} still={still} glow={look.glow} />
       <NeonSign shape={neonOf(room.theme)} color={accent} glow={look.glow} />
-      <RoomTheme3D id={room.theme} still={still} />
+      <RoomTheme3D id={room.theme} still={still} night={night} />
       {SLOTS.map((s) => {
         const it = room.slots[s.id];
         return it ? (
           <Suspense key={s.id} fallback={null}>
-            <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} />
+            <SlotThing slot={s} it={it} oshis={oshis} goods={goods} accent={accent} night={night} still={still} />
           </Suspense>
         ) : null;
       })}
@@ -269,7 +275,7 @@ function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomVie
 /** 全画面で眺める部屋（ふだんの部屋とは別に、新しく開く3D） */
 export function RoomFull({ session, ...props }: RoomViewProps & { session: ViewSession }) {
   const { room, accent } = props;
-  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
+  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor, theme: room.theme }, accent), [room.wall, room.floor, room.theme, accent]);
   const scene = useMemo(() => roomViewScene(SLOTS.flatMap((x) => (room.slots[x.id] ? [x.id] : []))), [room.slots]);
   return (
     <ViewStage session={session} scene={scene} bg={look.bg} exposure={EXPOSURE}>
@@ -329,7 +335,7 @@ export function Room3DView({
   }, [room, selected, height]);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
-  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
+  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor, theme: room.theme }, accent), [room.wall, room.floor, room.theme, accent]);
 
   // 部屋から外したガチャ景品の画像は、テクスチャを片付ける（端末のメモリを返す）
   const shown = useRef<{ uris: string[] }>({ uris: [] });

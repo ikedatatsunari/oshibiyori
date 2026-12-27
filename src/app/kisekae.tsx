@@ -9,7 +9,7 @@ import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
-import { ITEMS, ownedItemIds } from '@/lib/items';
+import { itemArt, ITEMS, ownedItemIds } from '@/lib/items';
 import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { FONTS, unlocked } from '@/lib/studio';
@@ -88,7 +88,7 @@ function KisekaeBody() {
           return (
             <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`スタンプ ${nameOf(i)}`} onPress={() => toggleSticker(i.id)} style={{ alignItems: 'center', gap: 4 }}>
               <View style={{ width: 64, height: 64, borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : T.line, backgroundColor: T.card, alignItems: 'center', justifyContent: 'center' }}>
-                <ItemImg name={i.img} size={44} />
+                <ItemImg name={itemArt(i.id)} size={44} />
               </View>
               <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{nameOf(i)}</Text>
             </Pressable>

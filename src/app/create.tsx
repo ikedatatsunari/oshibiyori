@@ -9,6 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 
 import { ItemIcon, ItemImg } from '@/components/decor';
 import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile } from '@/components/decor-art';
+import { Live3D } from '@/components/item3d';
 import { fontStyle, TemplateThumb, TemplateView, type TemplateHandle } from '@/components/templates';
 import { TEXT_COLORS, TEXT_LOOKS, TextLayers, type TextLayer } from '@/components/text-layers';
 import { Button, Chip, s } from '@/components/ui';
@@ -348,6 +349,8 @@ export default function Create() {
         <View style={{ width: W * scale, height: H * scale, borderRadius: 10, shadowColor: '#5A3A50', shadowOpacity: 0.28, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } }}>
           <View style={{ width: W * scale, height: H * scale, borderRadius: 10, overflow: 'hidden' }}>
             <View style={{ width: W, height: H, transform: [{ scale }], transformOrigin: 'top left' }}>
+              {/* 書き出すあいだは、立体の物をいちばんきれいな瞬間で止める */}
+              <Live3D on={!busy}>
               <TemplateView ref={ref} kind={kind} oshi={shown} anniversary={anniversary} today={today} font={shownFont} k={k} photo={photo}>
                 <TextLayers
                   width={W}
@@ -368,6 +371,7 @@ export default function Create() {
                   </Text>
                 ) : null}
               </TemplateView>
+              </Live3D>
             </View>
             {trying.length ? (
               <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>

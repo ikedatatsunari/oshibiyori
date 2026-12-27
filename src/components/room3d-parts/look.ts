@@ -31,7 +31,24 @@ function isDark(hex: string) {
 }
 
 /** 暗い壁か夜の床なら夜の部屋（電飾と間接照明が主役）、それ以外は昼の部屋（窓からの日ざし） */
-export function roomLook(room: Pick<Room3D, 'wall' | 'floor'>, accent: string): RoomLook {
+export function roomLook(room: Pick<Room3D, 'wall' | 'floor'> & { theme?: string }, accent: string): RoomLook {
+  const look = baseLook(room, accent);
+  // 桜のお部屋（昼）: 夕方の低い日ざし。白くとばさず、灯りと花の色を引き立てる
+  if (room.theme !== 'room-sakura' || look.night) return look;
+  return {
+    ...look,
+    wallLevel: 0.88,
+    glow: 0.7,
+    ceiling: tone(room.wall, -0.12),
+    paint: '#FFF0F2',
+    wood: '#A86A4C',
+    back: tone('#F49CB8', 0.1),
+    floor: { ...look.floor, roughness: 0.2, opacity: 0.8 },
+    light: { ambient: 0.5, sky: 0.5, key: 1.75, keyColor: '#FFCFA6', env: 0.55 },
+  };
+}
+
+function baseLook(room: Pick<Room3D, 'wall' | 'floor'>, accent: string): RoomLook {
   const floor = (FLOORS.find((f) => f.id === room.floor) ?? FLOORS[0]).color;
   const darkWall = isDark(room.wall);
   const night = darkWall || room.floor === 'night';

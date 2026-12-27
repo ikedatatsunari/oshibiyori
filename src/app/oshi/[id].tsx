@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { DecorBackdrop, DecoratedPhoto } from '@/components/decor';
+import { Live3D } from '@/components/item3d';
 import { Button, Card, OshiAvatar, s } from '@/components/ui';
 import { readableTextColor } from '@/lib/colors';
 import { itemById } from '@/lib/items';
@@ -48,6 +49,7 @@ export default function OshiDetail() {
           ),
         }}
       />
+      <Live3D>
       <DecorBackdrop colors={oshi.colors} decor={oshi.decor} style={{ borderRadius: 24, padding: 24, alignItems: 'center', gap: 10 }}>
         <DecoratedPhoto oshi={oshi} size={120} decor={oshi.decor} />
         <Text style={{ color: fg, fontSize: 24, fontWeight: '900' }}>{oshi.name}</Text>
@@ -60,6 +62,7 @@ export default function OshiDetail() {
           <Text style={{ color: fg, fontSize: 12, opacity: 0.9 }}>{groups.map((g) => g.name).join('・')} のメンバー</Text>
         ) : null}
       </DecorBackdrop>
+      </Live3D>
 
       {oshi.likes?.length ? (
         <View style={{ gap: 8 }}>

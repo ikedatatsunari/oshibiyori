@@ -6,7 +6,7 @@ import { Animated, Easing, Pressable, Text, useWindowDimensions, View, type Text
 import { CHARA } from '@/lib/chara';
 import { gradientColors, lighten, readableTextColor } from '@/lib/colors';
 import { countdownLabel, dayCountSince, formatJP, type UpcomingItem } from '@/lib/dates';
-import { itemById } from '@/lib/items';
+import { itemArt, itemById } from '@/lib/items';
 import { T } from '@/lib/theme';
 import type { HomeTheme, Oshi } from '@/lib/types';
 
@@ -83,7 +83,7 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers }: {
       </View>
       {/* きせかえで選んだスタンプ（推しの後ろ） */}
       {stickers?.slice(0, MAX_HOME_STICKERS).map((id, i) => (
-        <ItemImg key={id} name={itemById(id)?.img} size={w * STICKER_SPOTS[i].s} style={{ position: 'absolute', left: w * STICKER_SPOTS[i].x, bottom: winH * STICKER_SPOTS[i].y, transform: [{ rotate: `${STICKER_SPOTS[i].r}deg` }] }} />
+        <ItemImg key={id} name={itemArt(id)} size={w * STICKER_SPOTS[i].s} style={{ position: 'absolute', left: w * STICKER_SPOTS[i].x, bottom: winH * STICKER_SPOTS[i].y, transform: [{ rotate: `${STICKER_SPOTS[i].r}deg` }] }} />
       ))}
       {/* 飛び出す推し */}
       {hero ? null : cut ? (

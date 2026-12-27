@@ -9,6 +9,7 @@ import { FramedPhoto, ItemImg } from '@/components/decor';
 import { GachaBanner } from '@/components/gacha/banner';
 import { useGachaPick } from '@/components/gacha/hooks';
 import { BackgroundArt } from '@/components/decor-art';
+import { Live3D } from '@/components/item3d';
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { HomeIconButton, type HomeIconKind } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
@@ -87,6 +88,7 @@ export default function Home() {
   const start = data.anniversaries.find((a) => a.oshiId === oshi.id && a.kind === 'oshi-start')?.date;
 
   return (
+    <Live3D>
     <View style={{ flex: 1 }}>
       <LinearGradient colors={tc.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {theme.bgItem ? <BackgroundArt id={theme.bgItem} colors={oshi.colors} /> : null}
@@ -217,5 +219,6 @@ export default function Home() {
       {/* カードの上に重ねる（下に置くとカードに隠れて、すき間にしか見えなかった）。タップは下に通す */}
       <FallingEffect kind={theme.effect} oshi={oshi} front />
     </View>
+    </Live3D>
   );
 }
