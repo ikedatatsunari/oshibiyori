@@ -1,4 +1,4 @@
-// ホームの「すぐできること」4つのボタン。祭壇やガチャ景品と同じ、金のふち・宝石のような地・光・つやで1組にそろえる。
+// ホームの「すぐできること」5つのボタン。祭壇やガチャ景品と同じ、金のふち・宝石のような地・光・つやで1組にそろえる。
 // 中の絵は assets/home/*.png（scripts/gen-home-icons.py で作った自社制作の画像）
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -10,16 +10,17 @@ import { Glint, SoftGlow } from '@/components/gacha/card-frame';
 
 type G = [string, string, ...string[]];
 
-export type HomeIconKind = 'create' | 'goods' | 'live' | 'log';
+export type HomeIconKind = 'create' | 'goods' | 'live' | 'altar' | 'itabag';
 
 const ART = {
   create: require('../../assets/home/create.png'),
   goods: require('../../assets/home/goods.png'),
   live: require('../../assets/home/live.png'),
-  log: require('../../assets/home/log.png'),
+  altar: require('../../assets/home/altar.png'),
+  itabag: require('../../assets/home/itabag.png'),
 } as const;
 
-/** 4つで共通の金のふち（祭壇の額縁と同じ金） */
+/** 5つで共通の金のふち（祭壇の額縁と同じ金） */
 const RIM: G = ['#FFF6C9', '#E2B65C', '#9A6A1E', '#FFE9A3', '#C9973A'];
 
 /** ボタンごとの宝石の色（明るい → 深い）と、後ろの光の色 */
@@ -27,7 +28,8 @@ const GEM: Record<HomeIconKind, { gem: G; glow: string }> = {
   create: { gem: ['#FF7AB0', '#B0175A', '#5A0730'], glow: '#FF7AB0' },
   goods: { gem: ['#FFC85E', '#B8600A', '#5A2A00'], glow: '#FFC24A' },
   live: { gem: ['#B49BFF', '#5A2EC4', '#24105E'], glow: '#A98BFF' },
-  log: { gem: ['#7FE8CF', '#138A72', '#05392E'], glow: '#5EE6C8' },
+  altar: { gem: ['#7CC4FF', '#1D5FC4', '#08245E'], glow: '#6BB8FF' },
+  itabag: { gem: ['#7FE8CF', '#138A72', '#05392E'], glow: '#5EE6C8' },
 };
 
 /** ボタンの絵（size は宝石の板の一辺） */
@@ -71,7 +73,7 @@ export function HomeIcon({ kind, size = 58, press }: { kind: HomeIconKind; size?
 }
 
 /** 押すと少し沈んで、絵が持ち上がり、軽く手ごたえがあるボタン */
-export function HomeIconButton({ kind, label, onPress, children }: { kind: HomeIconKind; label: string; onPress: () => void; children?: ReactNode }) {
+export function HomeIconButton({ kind, label, size, onPress, children }: { kind: HomeIconKind; label: string; size?: number; onPress: () => void; children?: ReactNode }) {
   const [press] = useState(() => new Animated.Value(0));
   const to = (v: number) => Animated.timing(press, { toValue: v, duration: v ? 90 : 220, easing: v ? Easing.out(Easing.quad) : Easing.out(Easing.back(2)), useNativeDriver: true }).start();
   return (
@@ -84,8 +86,8 @@ export function HomeIconButton({ kind, label, onPress, children }: { kind: HomeI
       }}
       onPressOut={() => to(0)}
       onPress={onPress}
-      style={{ alignItems: 'center', gap: 6, width: 68 }}>
-      <HomeIcon kind={kind} press={press} />
+      style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+      <HomeIcon kind={kind} size={size} press={press} />
       {children}
     </Pressable>
   );
