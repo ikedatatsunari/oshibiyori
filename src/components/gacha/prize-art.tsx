@@ -1,12 +1,14 @@
 // マイホームの3Dの部屋に飾るために、ガチャ景品を1枚の透過画像にする（推しごと・1回だけ）。
 // 写す景品は部屋とトレイの後ろに隠して描くので、待ち画面を出さずに置ける。
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { StillLoadsScope } from '@/components/item3d';
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import type { GachaItem } from '@/lib/gacha/catalog';
 import { newGachaState } from '@/lib/gacha/engine';
+import { makeStillLoads } from '@/lib/item3d';
 import { deleteFileQuietly, storeGoodsImage } from '@/lib/photos';
 import { BADGE_SHOT, prizeArtKey, rememberArt, replaceGachaRef } from '@/lib/room-decor';
 import { useStore } from '@/lib/store';
@@ -18,6 +20,8 @@ import { CARD_RATIO, GachaItemView } from './items';
 const ART_W = 300;
 /** 写す画像の幅（px）。床のまん中に大きく置いても粗くならず、メモリも使いすぎない大きさ */
 const ART_PX = 640;
+/** 立体のアイテムの止まった絵を読み終えるのを、写す前にこれだけ待つ */
+const STILL_WAIT = 600;
 
 /**
  * 写す範囲の高さ（幅に対する比）。缶バッジは上下の余白を切って、台の上に大きく立つようにする。
@@ -54,6 +58,8 @@ export function artKeyOf(d: AppData, item: GachaItem, oshi?: Oshi): string {
 export function usePrizeArt(onReplace: (from: string, to: string) => void): { make: (item: GachaItem, oshi?: Oshi) => Promise<string | null>; host: ReactNode } {
   const { data, update } = useStore();
   const [job, setJob] = useState<Job | null>(null);
+  // 写す景品の、立体のアイテムの止まった絵を読み終えたかを数える（景品ごとに新しくする）
+  const stills = useMemo(() => (job ? makeStillLoads() : null), [job]);
   const queue = useRef<Job[]>([]);
   const running = useRef<Job | null>(null);
   const live = useRef(true);
@@ -100,6 +106,9 @@ export function usePrizeArt(onReplace: (from: string, to: string) => void): { ma
         await nextFrame();
         await nextFrame();
         await new Promise((r) => setTimeout(r, 250));
+        // SSR以上の立体のアイテムは、止まった絵を読み終えてから写す（読めなければ待ちすぎない）
+        await stills?.wait(STILL_WAIT);
+        await nextFrame();
         if (!alive || !host.current) return null;
         return captureRef(host.current, { format: 'png', quality: 1, result: 'tmpfile', width: ART_PX, height: Math.round(ART_PX * shotRatio(job.item)) });
       };
@@ -129,7 +138,7 @@ export function usePrizeArt(onReplace: (from: string, to: string) => void): { ma
     return () => {
       alive = false;
     };
-  }, [job, next, update]);
+  }, [job, next, update, stills]);
 
   useEffect(() => {
     live.current = true;
@@ -148,7 +157,9 @@ export function usePrizeArt(onReplace: (from: string, to: string) => void): { ma
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 16, bottom: 0 }}>
         {job ? (
           <View key={job.key} ref={host} collapsable={false}>
-            <PrizeArtBox item={job.item} oshi={job.oshi} />
+            <StillLoadsScope value={stills}>
+              <PrizeArtBox item={job.item} oshi={job.oshi} />
+            </StillLoadsScope>
           </View>
         ) : null}
       </View>

@@ -4,8 +4,10 @@ import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Easing, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StillLoadsScope } from '@/components/item3d';
 import Open3D, { type Rect } from '@/components/gacha3d/open3d';
 import type { PullResult } from '@/lib/gacha/engine';
+import { makeStillLoads } from '@/lib/item3d';
 import { showOf } from '@/lib/gacha/open-show';
 
 import { EquipDock, useArmed, useEquip } from './equip-dock';
@@ -40,7 +42,9 @@ export default function OpenShowView({
     if (root.current) slot.current?.measureLayout(root.current, (x, y, w, h) => (rect.current = { x, y, w, h }), () => {});
   };
 
-  const { face, shot, go, onFrame, onCue } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, events);
+  // 写すカードの立体のアイテムの絵を読み終えたかを数える
+  const [stills] = useState(makeStillLoads);
+  const { face, shot, go, onFrame, onCue } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, events, stills);
   const [skipped, setSkipped] = useState(false);
   const [done, setDone] = useState(false);
   const [covered, setCovered] = useState(false);
@@ -73,7 +77,9 @@ export default function OpenShowView({
       {/* 写すためのカード（3Dの後ろに隠れている） */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: (width - cw) / 2, top: insets.top + 20 }}>
         <View ref={shot} collapsable={false} style={{ width: cw, height: ch, overflow: 'hidden', backgroundColor: '#0E1B3A' }}>
-          <GachaItemView item={item} oshi={oshi} w={cw} />
+          <StillLoadsScope value={stills}>
+            <GachaItemView item={item} oshi={oshi} w={cw} still />
+          </StillLoadsScope>
         </View>
       </View>
       <View style={[fill, { backgroundColor: '#03040E' }]} pointerEvents="none">

@@ -6,6 +6,7 @@ import { captureRef } from 'react-native-view-shot';
 
 import { openTooSlow } from '@/components/gacha3d/open3d';
 import type { Cue } from '@/lib/gacha/open-show';
+import type { StillLoads } from '@/lib/item3d';
 import { deleteFileQuietly } from '@/lib/photos';
 
 import { nextFrame, preload } from './capture';
@@ -27,6 +28,8 @@ export function touch(kind: NonNullable<Cue['touch']>) {
 const START_LIMIT = Platform.OS === 'web' ? 20_000 : 1800;
 /** カードの絵を写し終わるのを、最初のコマからこれだけ待つ。間に合わなくても始める */
 const ART_LIMIT = 500;
+/** 立体のアイテムの止まった絵を読み終えるのを、写す前にこれだけ待つ。間に合わなければそのまま写す */
+const STILL_WAIT = 400;
 
 /** 3Dの画面が入口（open-gate）に知らせること */
 export type StageEvents = {
@@ -39,7 +42,7 @@ export type StageEvents = {
 };
 
 /** art: 写す絵の大きさ（px） */
-export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; height: number }, { onReady, onGiveUp }: StageEvents) {
+export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; height: number }, { onReady, onGiveUp }: StageEvents, stills?: StillLoads) {
   const [face, setFace] = useState<string>();
   const [drawn, setDrawn] = useState(false);
   const [late, setLate] = useState(false);
@@ -63,6 +66,9 @@ export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; 
       await nextFrame();
       await nextFrame();
       await new Promise((r) => setTimeout(r, 120));
+      // SSR以上の立体のアイテムは、止まった絵を読み終えてから写す（演出のカードと結果のカードで同じ絵にする）
+      await stills?.wait(STILL_WAIT);
+      await nextFrame();
       if (!live || !shot.current) return;
       const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.95, result: 'tmpfile', ...art });
       file = uri;

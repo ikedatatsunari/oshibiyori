@@ -8,13 +8,16 @@ import { createContext, use, useEffect, useMemo, useState, type ReactNode } from
 import { Animated, Easing, PixelRatio, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { startQuality } from '@/lib/gl-quality';
-import { stepTable } from '@/lib/item3d';
+import { stepTable, type StillLoads } from '@/lib/item3d';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useVisible } from '@/lib/use-visible';
 
 import type { Loop3DAsset } from './item3d-assets';
 
 const Live = createContext(false);
+/** 写し取る前に、止まった絵が読み終わるのを待つ（開封の3Dのカードの表） */
+const Loads = createContext<StillLoads | null>(null);
+export const StillLoadsScope = Loads.Provider;
 /** 動かしてよい場所か */
 export const useLive3D = () => use(Live);
 
@@ -63,9 +66,13 @@ export function Loop3D({ asset, size, style, tint, phase, min = MIN_MOVING }: Pr
   // 動く絵を読み終えるまでは、止まった絵を見せておく（読めなければ、そのまま止まった絵）
   const [ready, setReady] = useState(false);
   const moving = live && ready;
+  // 写し取る場所では、止まった絵を読み終えたことを知らせる（読めなかったときも待たせない）
+  const loads = use(Loads);
+  const [loaded] = useState(() => loads?.begin());
+  useEffect(() => loaded, [loaded]);
   return (
     <View pointerEvents="none" style={[{ width: size, height: size }, style]}>
-      <Image source={asset.still} style={{ width: size, height: size, opacity: moving ? 0 : 1 }} contentFit="contain" tintColor={tint} />
+      <Image source={asset.still} style={{ width: size, height: size, opacity: moving ? 0 : 1 }} contentFit="contain" tintColor={tint} onLoad={loaded} onError={loaded} />
       {live ? <Sheet asset={asset} size={size} phase={phase} on={moving} onReady={() => setReady(true)} /> : null}
     </View>
   );

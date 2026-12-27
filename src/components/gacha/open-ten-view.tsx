@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Animated, Easing, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StillLoadsScope } from '@/components/item3d';
 import Open3D, { ATLAS, type Rect } from '@/components/gacha3d/open3d';
 import { GACHA_RARITIES } from '@/lib/gacha/catalog';
 import type { PullResult } from '@/lib/gacha/engine';
+import { makeStillLoads } from '@/lib/item3d';
 import { allSettledAt, openTen, planTen, tapTen } from '@/lib/gacha/open-ten';
 
 import { EquippedMark, useEquip } from './equip-dock';
@@ -35,7 +37,9 @@ export default function OpenTenView({ results, oshi, onClose, ...events }: { res
   }, []);
 
   const cell = Math.floor(width / ATLAS.cols);
-  const { face, shot, go, onFrame, onCue } = useOpenStage(oshi, { width: ART_PX, height: Math.round((ART_PX * CARD_RATIO * ATLAS.rows) / ATLAS.cols) }, events);
+  // 写すカードの立体のアイテムの絵を読み終えたかを数える
+  const [stills] = useState(makeStillLoads);
+  const { face, shot, go, onFrame, onCue } = useOpenStage(oshi, { width: ART_PX, height: Math.round((ART_PX * CARD_RATIO * ATLAS.rows) / ATLAS.cols) }, events, stills);
 
   const root = useRef<ComponentRef<typeof View>>(null);
   const cells = useRef<(ComponentRef<typeof View> | null)[]>([]);
@@ -89,9 +93,11 @@ export default function OpenTenView({ results, oshi, onClose, ...events }: { res
       {face ? null : (
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0 }}>
           <View ref={shot} collapsable={false} style={{ width: cell * ATLAS.cols, height: cell * CARD_RATIO * ATLAS.rows, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', overflow: 'hidden', backgroundColor: '#0E1B3A' }}>
-            {results.map((r, i) => (
-              <GachaItemView key={i} item={r.item} oshi={oshi} w={cell} />
-            ))}
+            <StillLoadsScope value={stills}>
+              {results.map((r, i) => (
+                <GachaItemView key={i} item={r.item} oshi={oshi} w={cell} still />
+              ))}
+            </StillLoadsScope>
           </View>
         </View>
       )}

@@ -108,3 +108,43 @@ export function movingArts(layers: readonly { kind: string; ref: string; frame?:
   }
   return out;
 }
+
+/**
+ * 写し取る前に、中の止まった絵が読み終わるのを待つための数え役（開封の3Dのカードの表に貼る絵）。
+ * begin() で1枚ふやし、返された関数で1枚へらす（2回呼んでも1回だけ）。wait() は全部読み終わるか、ms たったら終わる
+ */
+export type StillLoads = { begin(): () => void; wait(ms: number): Promise<void>; readonly pending: number };
+export function makeStillLoads(): StillLoads {
+  let pending = 0;
+  let waiters: (() => void)[] = [];
+  const flush = () => {
+    const w = waiters;
+    waiters = [];
+    w.forEach((f) => f());
+  };
+  return {
+    get pending() {
+      return pending;
+    },
+    begin() {
+      pending++;
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        pending--;
+        if (pending === 0) flush();
+      };
+    },
+    wait(ms) {
+      if (pending === 0) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, ms);
+        waiters.push(() => {
+          clearTimeout(t);
+          resolve();
+        });
+      });
+    },
+  };
+}

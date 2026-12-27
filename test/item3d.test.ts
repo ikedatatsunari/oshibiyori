@@ -94,3 +94,27 @@ test('動く3D: 動かすのは Live3D の中だけ。見えないとき・視�
   assert.match(src, /createContext\(false\)/);
   assert.match(src, /on && visible && !reduce && startQuality\(modelId\) === 'high'/);
 });
+
+test('開封のカードを写す前に、立体のアイテムの止まった絵を読み終えるのを待つ', async () => {
+  const { makeStillLoads } = await import('../src/lib/item3d.ts');
+  const loads = makeStillLoads();
+  // 立体のアイテムがなければ待たない
+  await loads.wait(10_000);
+  const a = loads.begin();
+  const b = loads.begin();
+  assert.equal(loads.pending, 2);
+  let done = false;
+  const w = loads.wait(10_000).then(() => (done = true));
+  a();
+  a(); // 2回呼んでも1回だけ
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(done, false);
+  b();
+  await w;
+  assert.equal(loads.pending, 0);
+  // 読み終わらなくても、決めた時間で終わる
+  loads.begin();
+  const t0 = Date.now();
+  await loads.wait(30);
+  assert.ok(Date.now() - t0 >= 25);
+});
