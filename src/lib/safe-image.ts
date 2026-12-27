@@ -5,14 +5,15 @@ import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { APP_GROUP } from './config';
-import { HEAD_BYTES, isAvif } from './image-format';
+import { isAvif, READ_LIMIT } from './image-format';
 
-/** ファイルの先頭を読む。読めなければ null */
-function readHead(file: File): Uint8Array | null {
+/** ファイルの先頭（最大 READ_LIMIT バイト）と、ファイル全体の大きさを読む。読めなければ null */
+function readHead(file: File): { head: Uint8Array; size: number } | null {
   let handle: ReturnType<File['open']> | null = null;
   try {
     handle = file.open(FileMode.ReadOnly);
-    return handle.readBytesSync(HEAD_BYTES);
+    const size = handle.size ?? file.size;
+    return { head: handle.readBytesSync(READ_LIMIT), size };
   } catch {
     return null;
   } finally {
@@ -25,8 +26,8 @@ function readHead(file: File): Uint8Array | null {
 /** 端末の中のファイルが AVIF か */
 export function isAvifFile(uri: string): boolean {
   if (!uri.startsWith('file:')) return false;
-  const head = readHead(new File(uri));
-  return !!head && isAvif(head);
+  const r = readHead(new File(uri));
+  return !!r && isAvif(r.head, r.size);
 }
 
 /** iOS 標準の読み込みで開いて JPEG にする。開けなければ null */
@@ -50,7 +51,7 @@ export async function safePickedImage(uri: string): Promise<string | null> {
  * 置けなかったときは何も書かない（AVIF のまま置くと、あとで expo-image が libavif で開いてしまう）。
  */
 export async function writeImageBytes(dest: File, bytes: Uint8Array): Promise<boolean> {
-  if (!isAvif(bytes.subarray(0, HEAD_BYTES))) {
+  if (!isAvif(bytes.subarray(0, READ_LIMIT), bytes.length)) {
     await dest.write(bytes);
     return true;
   }

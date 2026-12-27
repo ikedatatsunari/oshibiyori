@@ -4,8 +4,11 @@
 // 読むときのメモリの不具合が直っていない（1.0.2・1.0.3 で直った分）。そのため、外から来る画像が AVIF なら
 // expo-image に渡す前に、iOS 標準の読み込み（ImageIO）で JPEG にしておく。
 
-/** 先頭から読むバイト数。ftyp の箱は互換ブランドが多くてもこれで足りる */
-export const HEAD_BYTES = 64;
+/**
+ * 先頭から読むバイト数の上限。ftyp の箱はふつう100バイトもないが、互換ブランドを並べて大きくできるので、
+ * 箱の終わりまで読む。箱がこれより大きいときは中身を見ずに AVIF として扱う（JPEG にする側に倒す）。
+ */
+export const READ_LIMIT = 4096;
 
 const AVIF_BRANDS = new Set(['avif', 'avis']);
 
@@ -14,22 +17,27 @@ const u32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | 
 
 /**
  * 先頭の ftyp の箱の主ブランドか互換ブランドに avif / avis があれば AVIF。
- * libavif は互換ブランドだけに avif を持つファイルも読むので、両方を見る。
+ * 見る範囲は、アプリに入っている読み手のどちらよりも狭くしない（ビルド36の中身を逆アセンブルして確かめた）:
+ * - SDImageAVIFCoder（expo-image が使う）: 4〜11バイト目が ftypavif か ftypavis（主ブランドだけ）
+ * - libavif の avifPeekCompatibleFileType: ftyp の箱の中の主ブランドか互換ブランドに avif か avis
+ * head は先頭から最大 READ_LIMIT バイト、fileSize はファイル全体の大きさ。
+ * 箱の終わりが head の外にある（読み切れない・上限より大きい・壊れている）ときも AVIF として扱う。
  */
-export function isAvif(head: Uint8Array): boolean {
-  if (head.length < 12 || ascii(head, 4) !== 'ftyp') return false;
-  let size = u32(head, 0);
+export function isAvif(head: Uint8Array, fileSize = head.length): boolean {
+  if (head.length < 8 || ascii(head, 4) !== 'ftyp') return false;
+  let end = u32(head, 0);
   let start = 8;
-  if (size === 1) {
-    // 64ビットの大きさ（上の32ビットが0でない大きさは画像では考えにくいので、手元にある分だけ見る）
-    if (head.length < 16) return false;
-    size = u32(head, 12) || head.length;
+  if (end === 1) {
+    // 64ビットの大きさ
+    if (head.length < 16) return true;
+    if (u32(head, 8) !== 0) return true; // 4GB を超える箱
+    end = u32(head, 12);
     start = 16;
-  } else if (size === 0) {
-    size = head.length; // ファイルの最後まで
+  } else if (end === 0) {
+    end = fileSize; // ファイルの最後まで
   }
-  const end = Math.min(size, head.length);
-  if (end < start + 4) return false;
+  if (end < start + 8) return false; // 主ブランドと版も入らない箱は、どの読み手も ftyp として読まない
+  if (end > head.length) return true; // 箱を読み切れない
   if (AVIF_BRANDS.has(ascii(head, start))) return true;
   // 主ブランド(4) と版(4) のあとが互換ブランドの並び
   for (let at = start + 8; at + 4 <= end; at += 4) if (AVIF_BRANDS.has(ascii(head, at))) return true;
