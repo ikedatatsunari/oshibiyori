@@ -28,7 +28,7 @@
 |---|---|---|---|
 | assets/item3d/*.webp・*.png | SSR・URの背景・エフェクト・フレーム・スタンプ・お部屋・インテリアの、立体の絵（止まった絵と、コマを並べた動く絵） | 自社制作 | できる |
 
-- 2026-12-27 に、scripts/item3d のプログラム（形づくり kit.py・scenes.py・objects.py・frames.py・backs.py・effects.py・rooms.py と、光の計算 trace.c）で描いた絵です。形・材質・光・星空・雲はすべて計算で作り、外部の3Dモデル・テクスチャ・HDR・素材集・AI画像生成サービスは使っていません。
+- 2026-12-27 に、scripts/item3d のプログラム（形づくり kit.py・scenes.py・objects.py・frames.py・backs.py・effects.py・rooms.py と、光の計算 trace.c）で描いた絵です。形・材質・光・星空・雲はすべて計算で作り、外部の3Dモデル・テクスチャ・HDR・素材集・AI画像生成サービスは使っていません。st-ryusei だけは、透明な板の中に、このアプリの公式キャラクターの絵（assets/chara/ryusei_sticker.png。出所は上の龍青の行）をそのまま入れています。
 - 描くのに使った道具は numpy（BSD-3-Clause）・Pillow（MIT-CMU）・gcc で、アプリには入っていません。
 - スタンプ「龍青」だけは、下の公式キャラクターの絵（assets/chara/ryusei_sticker.png）を、自作の透明な板と台座に入れて描いています。絵そのものは変えていません。
 - お部屋「桜のお部屋」「蒼夜の部屋」「ステージ」の飾りは、アプリの中で src/components/room3d-parts の sakura.tsx・ryusei.tsx・stage.tsx が作る形です。
