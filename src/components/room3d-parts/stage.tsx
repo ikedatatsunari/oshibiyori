@@ -160,7 +160,7 @@ function MirrorBall({ still, low }: { still: boolean; low: boolean }) {
     <>
       <group position={[-1.15, 3.0, -0.95]}>
         <mesh ref={ball} geometry={geo}>
-          <meshStandardMaterial color="#F4F0FF" metalness={1} roughness={0.07} envMapIntensity={2.4} />
+          <meshStandardMaterial color="#FFFFFF" metalness={0.92} roughness={0.05} envMapIntensity={3.4} emissive="#5A4A9A" emissiveIntensity={0.35} />
         </mesh>
         <mesh position={[0, 0.74, 0]}>
           <cylinderGeometry args={[0.01, 0.01, 0.84, 6]} />
@@ -251,7 +251,7 @@ export function StageRoom3D({ still }: { still: boolean; night: boolean }) {
     g.computeVertexNormals();
     return g;
   }, []));
-  const foilMat = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ metalness: 1, roughness: 0.18, envMapIntensity: 2.2, side: THREE.DoubleSide, transparent: true, depthWrite: false }), []));
+  const foilMat = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ metalness: 0.55, roughness: 0.25, envMapIntensity: 2.6, emissive: '#5A3A6A', emissiveIntensity: 0.5, side: THREE.DoubleSide, transparent: true, depthWrite: false }), []));
   return (
     <group>
       <mesh geometry={frame}>

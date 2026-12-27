@@ -238,12 +238,17 @@ def bg_glitter(phase, W=900, H=1600):
     h = blur(h[..., None], 9)[..., 0]
     N = normals(h * .8)
     big = np.clip((y / H - .12) / .88, 0, 1)
-    out, bright = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+    out, bright = np.full((H, W), .52, np.float32), np.zeros((H, W), np.float32)
+    # 並びがそろって縞に見えないよう、1層ごとに向きを変え、ゆるくゆがめる
+    wx, wy = (noise2(W, H, 120, 88, 3) - .5) * 60, (noise2(W, H, 120, 89, 3) - .5) * 60
+    X0, Y0 = x + wx, y + wy
     e = TAU * phase / 3
     L = np.array([-.35 + .20 * math.cos(e), .55 + .15 * math.sin(e), .75])
     L = L / np.linalg.norm(L)
     fine = None
     for lay, (cell, dens) in enumerate(((4.2, 1.0), (7.5, .42), (13, .13))):
+        q = math.radians(19 + lay * 23)
+        x, y = X0 * math.cos(q) - Y0 * math.sin(q) + 2 * H, X0 * math.sin(q) + Y0 * math.cos(q) + 40
         gx, gy = np.floor(x / cell).astype(int), np.floor(y / cell + (gx_odd := (np.floor(x / cell) % 2) * .5)).astype(int)
         nx, ny = gx.max() + 1, gy.max() + 2
         rx, ry = r.normal(0, .42, (ny, nx)).astype(np.float32), r.normal(0, .42, (ny, nx)).astype(np.float32)
@@ -528,6 +533,6 @@ def bg_stained(phase, W=W0, H=H0):
 for _i in range(3):
     STILLS[f'bg-gold-{_i}'] = (functools.partial(bg_gold, _i), dict(quality=78))
     STILLS[f'bg-satin-{_i}'] = (functools.partial(bg_satin, _i), dict(quality=74))
-    STILLS[f'bg-glitter-{_i}'] = (functools.partial(bg_glitter, _i), dict(quality=54))
+    STILLS[f'bg-glitter-{_i}'] = (functools.partial(bg_glitter, _i), dict(quality=50, alpha_quality=40))
     STILLS[f'bg-aurora-{_i}'] = (functools.partial(bg_aurora, _i), dict(quality=78))
     STILLS[f'bg-stained-{_i}'] = (functools.partial(bg_stained, _i), dict(quality=74))

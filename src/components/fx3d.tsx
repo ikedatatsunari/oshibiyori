@@ -58,12 +58,14 @@ function Hearts({ w, h, layer }: Props) {
   if (layer === 'front') return null;
   const m = Math.min(w, h);
   return Array.from({ length: 16 }, (_, i) => {
-    const near = i % 4 === 1;
-    const s = m * (near ? 0.25 : i % 2 ? 0.15 + rnd(i, 41) * 0.05 : 0.09 + rnd(i, 41) * 0.04);
+    // 左右に8個ずつ、同じ間をあけて昇る
+    const left = i % 2 === 0;
+    const near = i % 8 === 1 || i % 8 === 4;
+    const s = m * (near ? 0.25 : i % 3 ? 0.15 + rnd(i, 41) * 0.05 : 0.09 + rnd(i, 41) * 0.04);
     // 左右の端の帯だけを通る。大きいハートほど外側
     const lane = near ? -s * 0.3 + rnd(i, 42) * w * 0.04 : rnd(i, 42) * Math.max(0, w * 0.23 - s);
-    const x = i % 2 === (near ? 0 : 1) || (near && i % 8 === 1) ? lane : w - s - lane;
-    const at = (i * 0.618) % 1;
+    const x = left ? lane : w - s - lane;
+    const at = Math.floor(i / 2) / 8 + (left ? 0 : 0.07);
     return (
       <Animated.View
         key={i}
@@ -85,10 +87,10 @@ function Confetti({ w, h, layer }: Props) {
   const v = useCycle(14, useLive3D());
   if (layer === 'front') return null;
   const m = Math.min(w, h);
-  return Array.from({ length: 24 }, (_, i) => {
-    const near = i % 6 === 0;
-    const s = m * (near ? 0.15 : 0.065 + rnd(i, 31) * 0.045);
-    const x = near ? (i % 12 ? w - s * 0.7 : -s * 0.3) : ((i * 0.618) % 1) * w - s / 2;
+  return Array.from({ length: 28 }, (_, i) => {
+    const near = i % 7 === 0;
+    const s = m * (near ? 0.17 : 0.08 + rnd(i, 31) * 0.045);
+    const x = near ? (i % 14 ? w - s * 0.7 : -s * 0.3) : ((i * 0.618) % 1) * w - s / 2;
     const at = (i * 0.382) % 1;
     const laps = near || i % 3 === 0 ? 2 : 1;
     return (

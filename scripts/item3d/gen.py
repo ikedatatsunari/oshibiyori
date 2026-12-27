@@ -37,7 +37,7 @@ if __name__ == '__main__':
         if o.test:
             img(s['f'](o.at, size=o.size or 360, spp=o.spp or 81)).save(f'/tmp/item3d/{name}.png')
             continue
-        img(s['f'](0, size=s['still'], spp=o.spp or 196)).save(f'{out}/{name}.webp', quality=90, method=6)
+        img(s['f'](0, size=s['still'], spp=o.spp or 144)).save(f'{out}/{name}.webp', quality=90, method=6)
         fr = [s['f'](i / s['frames'], size=s['size'], spp=o.spp or s['spp']) for i in range(s['frames'])]
         sheet(fr, s['cols']).save(f'{out}/{name}-loop.webp', quality=s['q'], method=6)
         if name in ROOM:  # 3Dの部屋に置く小さい絵（iPhoneの3Dは PNG だけ読める。色数をしぼって軽くする）

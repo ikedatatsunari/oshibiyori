@@ -247,4 +247,4 @@ def frame_crystal(t, shape, **k):
 
 for _n, _f in (('ryusei', frame_ryusei), ('flower', frame_flower), ('rainbow', frame_rainbow), ('crystal', frame_crystal)):
     for _s in ('round', 'square'):
-        SCENES[f'frame-{_n}-{_s}'] = dict(f=functools.partial(_f, shape=_s), frames=30, size=400, spp=100, still=800, cols=5, q=80)
+        SCENES[f'frame-{_n}-{_s}'] = dict(f=functools.partial(_f, shape=_s), frames=30, size=400, spp=64, still=800, cols=5, q=80)

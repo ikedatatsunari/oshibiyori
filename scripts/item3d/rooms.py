@@ -84,7 +84,7 @@ def smooth(x):
 _iso = dict(cam=(6.2, 4.6, 6.2), at=(.02, -.10, .02), fov=24.4)
 
 
-@scene(frames=36, size=320, spp=100, still=640)
+@scene(frames=36, size=320, spp=81, still=640)
 def room_ryusei(t, **k):
     q = TAU * t
     ms = [_ryusei_room()]
@@ -170,7 +170,7 @@ def project(p, size):
     return (np.array([d @ r_ * k / z, -(d @ u) * k / z]) * .5 + .5) * size
 
 
-@scene(frames=36, size=320, spp=100, still=640)
+@scene(frames=36, size=320, spp=81, still=640)
 def room_stage(t, **k):
     q = TAU * t
     ms = [_stage_room()]

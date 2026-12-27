@@ -2,18 +2,52 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { FRAME3D_IDS, isFrame3D, isSprite3D, SPRITE3D_IDS, stepTable } from '../src/lib/item3d.ts';
-import { itemArt, itemById, itemImage } from '../src/lib/items.ts';
+import { BACK3D_IDS, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, phaseTable, SPRITE3D_IDS, stepTable } from '../src/lib/item3d.ts';
+import { itemArt, itemById, itemImage, ITEMS } from '../src/lib/items.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('動く3D: 3Dにした物は、どれも SSR か UR の実在するアイテム', () => {
-  for (const id of [...SPRITE3D_IDS, ...FRAME3D_IDS]) {
-    const i = itemById(id);
-    assert.ok(i, id);
-    assert.match(i.rarity, /^(SSR|UR)$/, id);
-  }
+test('動く3D: SSR・UR の背景・エフェクト・フレーム・スタンプ・お部屋・インテリアは、全部そろって立体', () => {
+  const made = [...SPRITE3D_IDS, ...FRAME3D_IDS, ...BACK3D_IDS, ...FX3D_IDS].sort();
+  const want = ITEMS.filter((i) => /^(SSR|UR)$/.test(i.rarity) && !['template', 'font'].includes(i.type)).map((i) => i.id).sort();
+  assert.deepEqual(made, want);
+  assert.equal(want.length, 32);
   assert.ok(!isSprite3D('st-star') && !isFrame3D('frame-heart') && !isSprite3D(undefined));
+});
+
+/** 表を読む（アプリの動きの部品と同じ、点と点のあいだを直線でつなぐ読み方） */
+const at = (t: { at: number[]; out: number[] }, x: number) => {
+  const k = Math.max(1, t.at.findIndex((v) => v >= x));
+  const [a, b] = [t.at[k - 1], t.at[k]];
+  return b === a ? t.out[k] : t.out[k - 1] + ((t.out[k] - t.out[k - 1]) * (x - a)) / (b - a);
+};
+
+test('動く3D: ずらして始めたくり返しは、終わりと始まりがつながり、どの瞬間も途切れない', () => {
+  const rise = [[0, 0], [1, 100]] as const;
+  for (const p of [0, 0.25, 0.618, 0.99])
+    for (const laps of [1, 2]) {
+      const t = phaseTable(p, rise, laps);
+      assert.equal(t.at[0], 0);
+      assert.equal(t.at.at(-1), 1);
+      for (let i = 1; i < t.at.length; i++) assert.ok(t.at[i] > t.at[i - 1]);
+      for (const x of [0.1, 0.37, 0.8]) assert.ok(Math.abs(at(t, x) - (((x * laps + p) % 1) * 100)) < 0.1, `${p} ${laps} ${x}`);
+    }
+  // 16個のハートは、いつ見ても半分以上がはっきり見えている
+  const fade = [[0, 0], [0.06, 1], [0.9, 1], [1, 0]] as const;
+  const all = Array.from({ length: 16 }, (_, i) => phaseTable(Math.floor(i / 2) / 8 + (i % 2) * 0.07, fade));
+  for (let x = 0; x <= 1; x += 0.01) assert.ok(all.filter((t) => at(t, x) > 0.9).length >= 8, String(x));
+});
+
+test('動く3D: 背景の重ねかえは、いつもどれか1枚がすき間なく見え、最後は最初の1枚にもどる', () => {
+  const t = [0, 1, 2].map((i) => fadeTable(i, 3, true));
+  assert.deepEqual(t.map((x) => at(x, 0)), [1, 0, 0]);
+  assert.deepEqual(t.map((x) => at(x, 1)), [1, 0, 0]);
+  assert.ok(Math.abs(at(t[1], 1 / 3) - 1) < 1e-6 && Math.abs(at(t[2], 2 / 3) - 1) < 1e-6);
+  // 2枚目が消えるのは、3枚目がすっかり隠したあと
+  assert.ok(at(t[1], 0.66) > 0.99 && at(t[1], 0.7) < 0.01);
+  // 半透明の絵は、濃さの合計がいつも1
+  const s = [0, 1, 2].map((i) => fadeTable(i, 3, false));
+  for (const x of [0, 0.1, 0.4, 0.77, 1]) assert.ok(Math.abs(s.reduce((n, q) => n + at(q, x), 0) - 1) < 0.01, String(x));
 });
 
 test('動く3D: 絵の名前は、3Dの物だけアイテムの id になり、ほかは今までどおり', () => {

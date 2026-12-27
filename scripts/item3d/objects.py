@@ -561,7 +561,7 @@ def _shard():
     return polytope(pl, 3)
 
 
-@scene()
+@scene(spp=81)
 def st_ryusei(t, **k):
     q = TAU * t
     ms = [_ryusei_art().move(0, .17, 0).rot('y', 20 * math.sin(q))]
