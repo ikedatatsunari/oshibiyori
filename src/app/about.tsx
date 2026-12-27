@@ -33,10 +33,16 @@ const LICENSES: { name: string; license: string; by: string }[] = [
   { name: 'expo-iap', license: 'MIT License', by: 'hyochan' },
   { name: 'react-native-google-mobile-ads', license: 'Apache License 2.0', by: 'Invertase Limited' },
   { name: 'Google Mobile Ads SDK', license: 'Google Mobile Ads SDK の利用規約', by: 'Google LLC' },
+  { name: 'SDWebImage / SDWebImageWebPCoder / SDWebImageAVIFCoder / SDWebImageSVGCoder（画像の読み込み。expo-image の中で使用）', license: 'MIT License', by: 'Olivier Poitrey ほか SDWebImage の作者' },
+  { name: 'libwebp（WebP 画像の読み書き）', license: 'BSD 3-Clause License', by: 'Google Inc.' },
+  { name: 'libavif（AVIF 画像の読み込み）', license: 'BSD 2-Clause License', by: 'Joe Drago ほか libavif の作者' },
 ];
 
 const MIT =
   'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.';
+
+const BSD =
+  'Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met: 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution. 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.';
 
 const APACHE =
   'Licensed under the Apache License, Version 2.0. You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0 . Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.';
@@ -72,6 +78,8 @@ export default function About() {
           <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>{MIT}</Text>
           <Text style={{ color: T.text, fontWeight: '800' }}>Apache License 2.0</Text>
           <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>{APACHE}</Text>
+          <Text style={{ color: T.text, fontWeight: '800' }}>BSD License（libwebp: 3条項、libavif: 1と2の2条項）</Text>
+          <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>Copyright (c) 2010, Google Inc. / Copyright 2019 Joe Drago. All rights reserved. {BSD}</Text>
           <Text style={{ color: T.text, fontWeight: '800' }}>SIL Open Font License 1.1</Text>
           <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>フォントは SIL Open Font License 1.1 に基づいて同梱しています。フォント単体での販売はできません。全文: https://openfontlicense.org</Text>
         </>

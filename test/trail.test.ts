@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addTrail, beatText, beatWait, errorText, IMAGE, isStageScreen, joinTrail, START, TAP, TRAIL_MAX, trailLine } from '../src/lib/trail-lines.ts';
+import { addTrail, beatText, beatWait, errorText, IMAGE, isStageScreen, joinTrail, START, startText, TAP, TRAIL_MAX, trailLine, versionText } from '../src/lib/trail-lines.ts';
 
 test('動作の記録: 前に開いたときの記録の後ろにつなぎ、多すぎる分は古い行から捨てる', () => {
   assert.equal(trailLine(new Date(2026, 11, 26, 9, 5, 7, 40), 'タップ'), '12/26 09:05:07.040 タップ');
@@ -46,4 +46,17 @@ test('動作の記録: 祭壇の開き始めは細かく残し、画像の行で
   assert.equal(lines.at(-1), line(`${IMAGE}399 渡す 合計1MB`));
   assert.equal(errorText(new Error("can't open 'file:///var/mobile/photos/hikari.jpg'")), "Error: can't open '…'");
   assert.equal(errorText(new Error('no /private/tmp/A.png here')), 'Error: no … here');
+});
+
+test('動作の記録: 起動の行と設定の画面に、版とビルド番号が出る。版つきの起動の行でも、前に開いたときの記録を守る', () => {
+  assert.equal(versionText('1.1.0', '37'), '1.1.0 (37)');
+  assert.equal(versionText('1.1.0', null), '1.1.0');
+  assert.equal(startText('1.1.0', '37'), '── 起動 1.1.0 (37)');
+  assert.equal(startText('', null), START);
+  // 前の起動（版なしの古い行）の画像の行は、新しい起動（版つき）の画像の行に押し出されない
+  const before = [line(START), line(`${IMAGE}0 渡す`)];
+  let lines = [...before, line(startText('1.1.0', '37'))];
+  for (let i = 0; i < 200; i++) lines = addTrail(lines, line(`${IMAGE}${i} 渡す 合計1MB`));
+  assert.deepEqual(lines.slice(0, 3), [...before, line('── 起動 1.1.0 (37)')]);
+  assert.equal(lines.filter((l) => l.includes(IMAGE)).length, 1 + 90);
 });

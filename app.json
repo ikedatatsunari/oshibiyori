@@ -124,6 +124,12 @@
             "cstr6suwn9.skadnetwork"
           ]
         }
+      ],
+      [
+        "expo-image",
+        {
+          "disableLibdav1d": true
+        }
       ]
     ],
     "experiments": {

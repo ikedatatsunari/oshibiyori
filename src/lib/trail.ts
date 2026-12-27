@@ -1,10 +1,11 @@
 // 動作の記録（固まったときに、どこで止まったかを調べる手がかり）。
 // 端末の中だけに残し、自動では送らない。入れるのは画面の種類と時刻だけで、名前・日付・写真などの中身は入れない。
+import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { addTrail, errorText, isStageScreen, joinTrail, START, TAP, trailLine } from './trail-lines';
+import { addTrail, errorText, isStageScreen, joinTrail, startText, TAP, trailLine } from './trail-lines';
 import { readTrail, writeTrail } from './trail-store';
 
 /** タップと処理の止まりは、起動してからこの間と、3Dのある画面にいる間だけ記録する */
@@ -15,7 +16,7 @@ const started = Date.now();
 let onStage = false;
 const watching = () => onStage || Date.now() - started <= WATCH_MS;
 
-let lines = joinTrail(readTrail(), [trailLine(new Date(), START)]);
+let lines = joinTrail(readTrail(), [trailLine(new Date(), startText(nativeApplicationVersion ?? '', nativeBuildVersion))]);
 writeTrail(lines.join('\n'));
 
 /** 1行残す。端末に書き終えてから戻るので、この直後に落ちても残る */

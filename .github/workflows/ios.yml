@@ -40,7 +40,15 @@ jobs:
           npm install -g eas-cli@latest
 
       - name: Build (local on this Mac)
+        env:
+          # ビルドの作業フォルダを残す（画像の部品の版を、組み立てた部品から確かめるため）
+          EAS_LOCAL_BUILD_WORKINGDIR: ${{ runner.temp }}/eas-work
+          EAS_LOCAL_BUILD_SKIP_CLEANUP: '1'
         run: eas build -p ios --profile production --local --non-interactive --output "$RUNNER_TEMP/app.ipa"
+
+      # libwebp が 1.3.2 より古ければ失敗にする（CVE-2023-4863）。Podfile.lock ではなく、できた ipa の中を見る
+      - name: Check image libraries in the ipa
+        run: node scripts/check-ipa-libs.mjs "$RUNNER_TEMP/app.ipa" --static-libs "$RUNNER_TEMP/eas-work/build/ios/build"
 
       - name: Put the ipa in a draft release
         env:

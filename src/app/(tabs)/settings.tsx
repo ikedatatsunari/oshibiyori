@@ -1,5 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Clipboard from 'expo-clipboard';
+import { nativeBuildVersion } from 'expo-application';
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
@@ -22,6 +23,7 @@ import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotific
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { restoreProgress } from '@/lib/restore';
 import { useStore } from '@/lib/store';
+import { versionText } from '@/lib/trail-lines';
 import { T } from '@/lib/theme';
 import { trailText } from '@/lib/trail';
 
@@ -203,7 +205,7 @@ export default function Settings() {
           onPress={() => Clipboard.setStringAsync(trailText()).then(() => Alert.alert('コピーしました'), () => Alert.alert('コピーできませんでした'))}
         />
       </Card>
-      <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {Constants.expoConfig?.version ?? ''}</Text>
+      <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {versionText(Constants.expoConfig?.version ?? '', nativeBuildVersion)}</Text>
       <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );
