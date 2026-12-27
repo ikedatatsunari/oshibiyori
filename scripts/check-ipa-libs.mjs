@@ -1,14 +1,19 @@
 // できた app.ipa の中の画像の部品を調べる。libwebp が 1.3.2 より古ければ失敗にする（CVE-2023-4863）。
 // Podfile.lock ではなく、アプリの中の実物（アプリ本体・Frameworks・PlugIns の中の実行ファイル）を見る。
 //   node scripts/check-ipa-libs.mjs <app.ipa> [--static-libs <ビルドの作業フォルダ>]
-// 部品がアプリ本体に組み込まれて名前（シンボル）が消えているときは、同じビルドで作った libwebp*.a の版を読む。
-// 版が読めないときも失敗にする（分からないまま通さない）。
+// 部品がアプリ本体に組み込まれて名前（シンボル）が消えているときは、
+//   1. アプリ本体のコードから、版を返す小さな関数の形を探す（使われない関数はリンクで消えるので、ないこともある）
+//   2. 同じビルドで作った libwebp*.a の版を読み、その .a の関数のコードがアプリ本体の中に同じバイトであるかを数える
+//      （.a が今回のアプリに入った物で、ほかの古い libwebp ではないことを、アプリの中身で確かめる）
+// 版が読めないとき・コードが一致しないときも失敗にする（分からないまま通さない）。
 import { execFileSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { arMembers, parseMachO, stableFunctions, textOf, versionFunctions } from './macho.mjs';
 
 export const MIN_LIBWEBP = [1, 3, 2];
 const VERSION_SYMBOLS = ['_WebPGetDecoderVersion', '_WebPGetEncoderVersion', '_WebPGetDemuxVersion', '_WebPGetMuxVersion'];
@@ -47,10 +52,23 @@ function isMachO(path) {
   }
 }
 
-function walk(dir, out = []) {
-  for (const name of readdirSync(dir)) {
+/** フォルダの中のファイル。リンク（指す先のないものも）はたどらず、読めない所は飛ばす */
+export function walk(dir, out = []) {
+  let names = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return out;
+  }
+  for (const name of names) {
     const p = join(dir, name);
-    const st = statSync(p);
+    let st;
+    try {
+      st = lstatSync(p);
+    } catch {
+      continue;
+    }
+    if (st.isSymbolicLink()) continue;
     if (st.isDirectory()) walk(p, out);
     else if (st.isFile()) out.push(p);
   }
@@ -82,6 +100,58 @@ function readVersion(objdump, nm, file) {
   return versions.reduce((a, b) => (isOlder(b, a) ? b : a));
 }
 
+/** 版を返す関数の形から読んだ値のうち、libwebp の版らしいもの（1.x.y） */
+const webpLike = (v) => v >> 16 === 1 && ((v >> 8) & 0xff) < 32;
+const toVersion = (v) => [v >> 16, (v >> 8) & 0xff, v & 0xff];
+/**
+ * .a の関数のうち、アプリ本体の中に同じバイトで見つかった数がこれ以上で、かつ8割以上なら、その .a が入っていると見る。
+ * 同じビルドで作った .a なら、ほぼ全部が一致する（リンクで消えた関数の分だけ減る）
+ */
+export const MIN_TIE = 10;
+export function tiedEnough(matched, candidates) {
+  return candidates > 0 && matched >= Math.min(MIN_TIE, candidates) && matched * 5 >= candidates * 4;
+}
+
+/** 名前の消えた実行ファイルに入っている libwebp を、コードの形と、同じビルドの .a との一致で確かめる */
+function checkStripped(root, stripped, staticLibsDir, objdump, nm, notes, problems) {
+  const label = (b) => b.slice(root.length + 1);
+  const texts = new Map(stripped.map((b) => [b, textOf(parseMachO(readFileSync(b))) ?? Buffer.alloc(0)]));
+  // 1. 版を返す小さな関数がリンクで消えずに残っていれば、そこから読む（古い版が残っていれば失敗）
+  for (const [b, text] of texts) {
+    for (const [v, n] of versionFunctions(text)) {
+      if (!webpLike(v) || n < 2) continue;
+      notes.push(`libwebp ${versionString(toVersion(v))} らしい版の関数が${n}個: ${label(b)}`);
+      if (isOlder(toVersion(v))) problems.push(`libwebp ${versionString(toVersion(v))} らしい古い版の関数が残っています: ${label(b)}`);
+    }
+  }
+  // 2. 同じビルドで作った libwebp の .a の版と、その関数のコードがアプリの中にあるか
+  const libs = staticLibsDir ? walk(staticLibsDir).filter((p) => /\/(?:lib)?libwebp[^/]*\.a$/.test(p)) : [];
+  if (!libs.length) {
+    problems.push(`libwebp は入っていますが、版を読めませんでした（ビルドの作業フォルダに libwebp の .a がない）: ${stripped.map(label).join(', ')}`);
+    return;
+  }
+  const funcs = [];
+  for (const lib of libs) {
+    const v = readVersion(objdump, nm, lib);
+    if (!v) {
+      problems.push(`libwebp の版を読めませんでした: ${lib}`);
+      continue;
+    }
+    notes.push(`libwebp ${versionString(v)}: ${lib.split('/').slice(-2).join('/')}（同じビルドで作った部品）`);
+    if (isOlder(v)) problems.push(`libwebp ${versionString(v)} は ${versionString(MIN_LIBWEBP)} より古い: ${lib}`);
+    for (const m of arMembers(readFileSync(lib))) {
+      const obj = parseMachO(m.data);
+      if (obj) funcs.push(...stableFunctions(obj));
+    }
+  }
+  const unique = [...new Map(funcs.map((f) => [f.toString('hex'), f])).values()];
+  for (const [b, text] of texts) {
+    const matched = unique.filter((f) => text.indexOf(f) >= 0).length;
+    if (tiedEnough(matched, unique.length)) notes.push(`${label(b)} の中の libwebp は、その部品と同じコード（関数 ${matched}/${unique.length} 個が一致）`);
+    else problems.push(`${label(b)} の中の libwebp のコードが、同じビルドの libwebp の部品と一致しません（関数 ${matched}/${unique.length} 個）。別の libwebp が入っているかもしれません`);
+  }
+}
+
 export function checkIpa(ipa, staticLibsDir) {
   const objdump = tool([['llvm-objdump'], ['xcrun', 'llvm-objdump'], ['objdump']]);
   const nm = tool([['llvm-nm'], ['xcrun', 'llvm-nm'], ['nm']]);
@@ -92,7 +162,7 @@ export function checkIpa(ipa, staticLibsDir) {
     execFileSync('unzip', ['-q', ipa, '-d', dir]);
     const bins = walk(join(dir, 'Payload')).filter(isMachO);
     if (!bins.length) problems.push('ipa の中に実行ファイルが見つかりません');
-    let stripped = [];
+    const stripped = [];
     for (const b of bins) {
       const name = b.slice(dir.length + 1);
       const body = readFileSync(b).toString('latin1');
@@ -101,26 +171,13 @@ export function checkIpa(ipa, staticLibsDir) {
       if (!WEBP_MARKS.every((m) => body.includes(m))) continue;
       const v = readVersion(objdump, nm, b);
       if (!v) {
-        stripped.push(name);
+        stripped.push(b);
         continue;
       }
       notes.push(`libwebp ${versionString(v)}: ${name}`);
       if (isOlder(v)) problems.push(`libwebp ${versionString(v)} は ${versionString(MIN_LIBWEBP)} より古い: ${name}`);
     }
-    if (stripped.length) {
-      // アプリ本体に組み込まれて名前が消えている。同じビルドで作った libwebp の静的ライブラリの版を読む
-      const libs = staticLibsDir ? walk(staticLibsDir).filter((p) => /\/(?:lib)?libwebp[^/]*\.a$/.test(p)) : [];
-      if (!libs.length) problems.push(`libwebp は入っていますが、版を読めませんでした（ビルドの作業フォルダに libwebp の .a がない）: ${stripped.join(', ')}`);
-      for (const lib of libs) {
-        const v = readVersion(objdump, nm, lib);
-        if (!v) {
-          problems.push(`libwebp の版を読めませんでした: ${lib}`);
-          continue;
-        }
-        notes.push(`libwebp ${versionString(v)}（${stripped.join(', ')} に組み込み。版は ${lib.split('/').slice(-2).join('/')} から）`);
-        if (isOlder(v)) problems.push(`libwebp ${versionString(v)} は ${versionString(MIN_LIBWEBP)} より古い: ${lib}`);
-      }
-    }
+    if (stripped.length) checkStripped(dir, stripped, staticLibsDir, objdump, nm, notes, problems);
     if (!notes.some((n) => n.startsWith('libwebp')) && !problems.length) notes.push('libwebp は入っていません');
   } finally {
     rmSync(dir, { recursive: true, force: true });
