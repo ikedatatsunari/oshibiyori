@@ -71,7 +71,7 @@ export default function Settings() {
             onPress: async () => {
               setBusy('restore');
               try {
-                const restored = await info.apply();
+                const { data: restored, unreadable } = await info.apply();
                 // ガチャのダイヤ・購入履歴は、この端末のほうが進んでいればこの端末のものを残す（lib/restore.ts）
                 update((d) => ({
                   ...restored,
@@ -80,7 +80,10 @@ export default function Settings() {
                   plusOshis: d.plusOshis,
                   ...restoreProgress(d, restored, formatYMD(new Date()), CHARA.id),
                 }));
-                Alert.alert('復元しました');
+                Alert.alert(
+                  '復元しました',
+                  unreadable ? `読み込めない写真が${unreadable}枚ありました。その写真は出ませんが、記録はそのまま残しています。` : undefined,
+                );
               } catch {
                 Alert.alert('復元できませんでした', 'もう一度お試しください。');
               } finally {

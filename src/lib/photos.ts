@@ -1,8 +1,10 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { Alert } from 'react-native';
 
 import { APP_GROUP } from './config';
+import { safePickedImage } from './safe-image';
 
 /**
  * 写真はシステムのピッカーで選ぶ（写真ライブラリ全体へのアクセス許可は求めない）。
@@ -16,7 +18,17 @@ export async function pickPhoto(square = true): Promise<string | null> {
     quality: 0.9,
   });
   if (res.canceled || !res.assets?.[0]) return null;
-  return res.assets[0].uri;
+  return safePicked(res.assets[0].uri);
+}
+
+/**
+ * 写真ライブラリの写真は、AVIF だとそのまま渡される。expo-image が古い libavif で開かないよう、ここで JPEG にする。
+ * JPEG にできなければ知らせて null（選ばなかったのと同じ）
+ */
+async function safePicked(uri: string): Promise<string | null> {
+  const safe = await safePickedImage(uri);
+  if (!safe) Alert.alert('この写真は読み込めませんでした', '別の写真を選んでください。');
+  return safe;
 }
 
 /** カメラで撮る。許可がなければ null */
@@ -25,7 +37,7 @@ export async function takePhoto(): Promise<string | null> {
   if (!perm.granted) return null;
   const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
   if (res.canceled || !res.assets?.[0]) return null;
-  return res.assets[0].uri;
+  return safePicked(res.assets[0].uri);
 }
 
 function photosDir(): Directory {

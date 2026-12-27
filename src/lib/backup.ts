@@ -4,6 +4,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { fileUris } from './backup-uris';
 import { APP_GROUP } from './config';
 import { normalizeGachaState } from './gacha/engine';
+import { writeImageBytes } from './safe-image';
 import type { AppData } from './types';
 
 /**
@@ -54,7 +55,8 @@ export async function createBackup(data: AppData): Promise<{ uri: string; photos
   return { uri: out.uri, photos: Object.keys(map).length };
 }
 
-export type BackupInfo = { data: AppData; createdAt: string; photos: number; apply: () => Promise<AppData> };
+/** unreadable: AVIF で、JPEG にできなかったので書かなかった写真の枚数（記録の行は残す。写真は出ない） */
+export type BackupInfo = { data: AppData; createdAt: string; photos: number; apply: () => Promise<{ data: AppData; unreadable: number }> };
 
 /** zip を読んで中身を確認する（まだ書き戻さない） */
 export async function readBackup(uri: string): Promise<BackupInfo> {
@@ -70,19 +72,24 @@ export async function readBackup(uri: string): Promise<BackupInfo> {
     apply: async () => {
       let json = JSON.stringify(meta.data);
       const wdir = widgetDir();
+      let unreadable = 0;
       for (const [oldUri, { entry, widget }] of Object.entries(meta.files)) {
         const bytes = all[entry];
         if (!bytes) continue;
         const dir = widget && wdir ? wdir : photosDir();
         const f = new File(dir, entry.replace(/^files\/\d+-/, 'r-'));
         if (f.exists) f.delete();
-        await f.write(bytes);
+        // AVIF は JPEG にしてから置く（expo-image が古い libavif で開かないように）。できなければ書かない
+        if (!(await writeImageBytes(f, bytes))) {
+          unreadable++;
+          continue;
+        }
         json = json.split(oldUri).join(f.uri);
       }
       const restored = JSON.parse(json) as AppData;
       // ガチャの数（天井の回数など）が欠けたり壊れたりしていても動くように整える
       if (restored.gacha != null) restored.gacha = normalizeGachaState(restored.gacha);
-      return restored;
+      return { data: restored, unreadable };
     },
   };
 }
