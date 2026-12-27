@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+// 外のサイトの画像は React Native の Image（iOS 標準の読み込み）で出す。expo-image は AVIF を古い libavif で開くため（lib/image-format.ts）
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { loadOshiFeed } from '@/lib/feed-fetch';
 import type { FeedItem } from '@/lib/feeds';
@@ -81,7 +81,7 @@ export function OshiFeed({ oshi, limit = 10, color = T.text, card = T.card }: { 
       {items.slice(0, limit).map((i) => (
         <Pressable key={i.id} accessibilityRole="link" onPress={() => openLink(i.url)} style={{ width: 200, backgroundColor: card, borderRadius: 16, overflow: 'hidden' }}>
           {i.thumb ? (
-            <Image source={{ uri: i.thumb }} style={{ width: 200, height: 112 }} contentFit="cover" />
+            <Image source={{ uri: i.thumb }} style={{ width: 200, height: 112 }} resizeMode="cover" />
           ) : (
             <View style={{ width: 200, height: 60, backgroundColor: '#6C5CE7', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>🏠 公式のお知らせ</Text>

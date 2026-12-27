@@ -1,5 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Clipboard from 'expo-clipboard';
+import { nativeBuildVersion } from 'expo-application';
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
@@ -22,6 +23,7 @@ import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotific
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { restoreProgress } from '@/lib/restore';
 import { useStore } from '@/lib/store';
+import { versionText } from '@/lib/trail-lines';
 import { T } from '@/lib/theme';
 import { trailText } from '@/lib/trail';
 
@@ -69,7 +71,7 @@ export default function Settings() {
             onPress: async () => {
               setBusy('restore');
               try {
-                const restored = await info.apply();
+                const { data: restored, unreadable } = await info.apply();
                 // ガチャのダイヤ・購入履歴は、この端末のほうが進んでいればこの端末のものを残す（lib/restore.ts）
                 update((d) => ({
                   ...restored,
@@ -78,7 +80,10 @@ export default function Settings() {
                   plusOshis: d.plusOshis,
                   ...restoreProgress(d, restored, formatYMD(new Date()), CHARA.id),
                 }));
-                Alert.alert('復元しました');
+                Alert.alert(
+                  '復元しました',
+                  unreadable ? `読み込めない写真が${unreadable}枚ありました。その写真は出ませんが、記録はそのまま残しています。` : undefined,
+                );
               } catch {
                 Alert.alert('復元できませんでした', 'もう一度お試しください。');
               } finally {
@@ -203,7 +208,7 @@ export default function Settings() {
           onPress={() => Clipboard.setStringAsync(trailText()).then(() => Alert.alert('コピーしました'), () => Alert.alert('コピーできませんでした'))}
         />
       </Card>
-      <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {Constants.expoConfig?.version ?? ''}</Text>
+      <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {versionText(Constants.expoConfig?.version ?? '', nativeBuildVersion)}</Text>
       <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );

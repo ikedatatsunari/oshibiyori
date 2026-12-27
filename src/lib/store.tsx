@@ -11,11 +11,14 @@ import { rescheduleNotifications } from './notifications';
 import { removeOshi } from './oshi-ops';
 import { rebaseFileUris } from './backup-uris';
 import { deleteFileQuietly, livePhotoUri } from './photos';
+import { convertStoredAvif } from './safe-image';
 import type { Anniversary, AppData, LogEntry, Oshi } from './types';
 import { swapChara as swapOut } from './starter';
 import { syncWidget } from './widget-sync';
 
 const KEY = 'oshi-app/data/v1';
+/** 端末の写真の AVIF を JPEG にし終えた印（中身は枚数と日時） */
+const AVIF_CHECKED_KEY = 'oshi-app/avif-checked/v1';
 const EMPTY: AppData = { version: 1, oshis: [], anniversaries: [] };
 
 /** 龍青の写真・切り抜きのうち、まだ無いものだけ埋める */
@@ -128,6 +131,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const load = async () => {
+      // 以前の版で端末に入った AVIF の写真を、画面に出す前に JPEG にする（古い libavif に渡さないため。1回だけ）
+      if (!(await AsyncStorage.getItem(AVIF_CHECKED_KEY).catch(() => null))) {
+        const r = await convertStoredAvif().catch(() => null);
+        if (r) await AsyncStorage.setItem(AVIF_CHECKED_KEY, JSON.stringify({ ...r, at: new Date().toISOString() })).catch(() => {});
+      }
       // 読み出しに失敗したときは一度だけ読み直し、それでもだめならこの起動では保存しない
       // （端末に残っているデータを空のデータで上書きしないため。購入は保存できるまで取引を終えないので失われない）
       const raw = await AsyncStorage.getItem(KEY).catch(() => AsyncStorage.getItem(KEY));

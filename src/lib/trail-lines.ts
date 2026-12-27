@@ -11,6 +11,12 @@ export function trailLine(at: Date, what: string): string {
 }
 
 export const START = '── 起動';
+/** 版とビルド番号。例: 1.1.0 (37)。ビルド番号が分からないときは版だけ */
+export const versionText = (version: string, build: string | null | undefined) => (build ? `${version} (${build})` : version);
+/** 起動の行の中身。例: ── 起動 1.1.0 (37)。どの版で落ちたかを記録から読めるようにする */
+export const startText = (version: string, build: string | null | undefined) => `${START} ${versionText(version, build)}`.trimEnd();
+/** 起動の行か（版のない古い記録の行も含む） */
+const isStart = (what: string) => what === START || what.startsWith(`${START} `);
 export const TAP = 'タップ';
 /** 3Dを開いている間、10秒ごとに残す1行。例: 3D 祭壇 10秒で240コマ・最長0.08秒 */
 export const beatText = (label: string, ms: number, frames: number, longestMs: number) =>
@@ -36,7 +42,7 @@ export function addTrail(lines: string[], line: string): string[] {
   const next = joinTrail(null, [...lines, line]);
   const rule = REPEATS.find((r) => r.is(whatOf(line)));
   if (!rule) return next;
-  const from = next.findLastIndex((l) => whatOf(l) === START) + 1;
+  const from = next.findLastIndex((l) => isStart(whatOf(l))) + 1;
   const same = next.flatMap((l, i) => (i >= from && rule.is(whatOf(l)) ? [i] : []));
   const drop = new Set(same.slice(0, -rule.keep));
   return next.filter((_, i) => !drop.has(i));

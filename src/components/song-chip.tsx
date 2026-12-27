@@ -1,7 +1,7 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+// 外のサイトの画像は React Native の Image（iOS 標準の読み込み）で出す。expo-image は AVIF を古い libavif で開くため（lib/image-format.ts）
+import { Animated, Image, Pressable, Text, View } from 'react-native';
 
 import { playSong, stopSong, useSongPlaying } from '@/lib/song-player';
 import type { Oshi } from '@/lib/types';
