@@ -1,15 +1,16 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
 import { GachaBanner } from '@/components/gacha/banner';
+import { useGachaPick } from '@/components/gacha/hooks';
 import { BackgroundArt } from '@/components/decor-art';
 import { FocusStatusBar } from '@/components/focus-status-bar';
-import { HomeIconButton } from '@/components/home-icons';
+import { HomeIconButton, type HomeIconKind } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { OshiSwitcher } from '@/components/oshi-switcher';
@@ -28,11 +29,13 @@ import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
 
 const ACTIONS = [
-  { kind: 'create', label: '画像を作る', go: (id: string) => router.push({ pathname: '/create', params: { oshiId: id } }) },
-  { kind: 'goods', label: 'グッズ', go: () => router.push('/goods') },
-  { kind: 'live', label: 'ライブ', go: () => router.push('/live') },
-  { kind: 'log', label: '記録する', go: (id: string) => router.push({ pathname: '/log/edit', params: { oshiId: id } }) },
-] as const;
+  { kind: 'create', label: '画像を作る', href: (id: string) => ({ pathname: '/create', params: { oshiId: id } }) },
+  { kind: 'goods', label: 'グッズ', href: () => '/goods' },
+  { kind: 'live', label: 'ライブ', href: () => '/live' },
+  // ガチャの「祭壇・痛バ」と同じ画面の、それぞれの側を開く
+  { kind: 'altar', label: '祭壇', href: () => '/gacha/altar' },
+  { kind: 'itabag', label: '痛バ', href: () => '/gacha/altar?tab=bag' },
+] as const satisfies readonly { kind: HomeIconKind; label: string; href: (id: string) => Href }[];
 
 function FooterLinks({ color }: { color: string }) {
   return (
@@ -55,6 +58,8 @@ function FooterLinks({ color }: { color: string }) {
 export default function Home() {
   const { data, all, update } = useStore();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [gachaPick, setGachaPick] = useGachaPick();
   const list = useMemo(() => upcoming(all, new Date()), [all]);
   const oshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const theme = currentTheme(data, oshi, CHARA.id);
@@ -157,10 +162,21 @@ export default function Home() {
         </View>
 
         {/* すぐできること */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row' }}>
           {ACTIONS.map((a) => (
-            <HomeIconButton key={a.label} kind={a.kind} label={a.label} onPress={() => a.go(oshi.id)}>
-              <Text style={[{ fontSize: 11, color: tc.text, fontWeight: '700' }, F]}>{a.label}</Text>
+            <HomeIconButton
+              key={a.kind}
+              kind={a.kind}
+              label={a.label}
+              size={Math.min(64, (width - 32) / ACTIONS.length - 10)}
+              onPress={() => {
+                // 祭壇と痛バは、いまホームで見ている推しのものを開く
+                if ((a.kind === 'altar' || a.kind === 'itabag') && gachaPick?.id !== oshi.id) setGachaPick(oshi.id);
+                router.push(a.href(oshi.id));
+              }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.4} style={[{ fontSize: 11, color: tc.text, fontWeight: '700' }, F]}>
+                {a.label}
+              </Text>
             </HomeIconButton>
           ))}
         </View>

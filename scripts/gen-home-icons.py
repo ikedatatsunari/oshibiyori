@@ -1,8 +1,9 @@
-# ホームの4つのボタンの絵（assets/home/*.png）を作る。外部の素材は使わず、図形と光の計算だけで描く。
+# ホームの5つのボタンの絵（assets/home/*.png）を作る。外部の素材は使わず、図形と光の計算だけで描く。
 # 使い方: python3 scripts/gen-home-icons.py   （Pillow が必要）
 # どれも透過PNG（240×240）。大きく描いてから縮めて、ふちをなめらかにする。
 import math
 import os
+from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -297,43 +298,121 @@ def mic():
     c.save('live.png')
 
 
-def diary():
+def star(cx, cy, r):
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        k = r if i % 2 == 0 else r * 0.48
+        pts.append((cx + k * math.cos(a), cy + k * math.sin(a)))
+    return poly(pts)
+
+
+def altar():
+    """星の額を最上段に、ペンライトと缶バッジを左右に飾った、2段の祭壇"""
     c = Canvas()
-    # 本
-    book = rrect((u(38), u(40), u(186), u(206)), u(16))
-    c.outline(book, '#0E5A4B', u(4))
-    c.paint(grad(['#C9FFF1', '#4FD9BC', '#1FA88C'], 80), book)
-    c.shade(book, top_a=0.45, bottom='#063D33', bottom_a=0.18)
-    # 背の部分
-    spine = ImageChops.multiply(rrect((u(38), u(40), u(66), u(206)), u(10)), book)
-    c.paint(grad(['#1FA88C', '#0E6E5B'], 0), spine)
-    c.bevel(book, 7, 0.7, 0.45, '#04362C')
-    c.rim(book, '#FFFFFF', u(3), 0.85)
-    # ページの小口
-    pages = rrect((u(176), u(52), u(194), u(196)), u(6))
-    c.paint(grad(['#FFFFFF', '#F1ECE4'], 0), pages)
-    # 表紙の金の枠とハート
-    frame = rrect((u(84), u(70), u(164), u(150)), u(14))
-    c.paint(grad(['#FFF6C9', '#E2B65C'], 90), ImageChops.subtract(frame, rrect((u(90), u(76), u(158), u(144)), u(10))))
-    h = heart(u(124), u(112), u(1.9))
-    c.paint(grad(['#FF9EC4', '#FF3D87', '#C21E62'], 80), h)
-    c.spec((u(108), u(98), u(122), u(108)), 0.8, 2)
-    # しおりのリボン
-    rib = poly([(u(142), u(196)), (u(158), u(196)), (u(158), u(226)), (u(150), u(218)), (u(142), u(226))])
-    c.paint(grad(['#FF7AB0', '#C21E62'], 90), rib)
-    # ペン
-    pen = poly([(u(150), u(200)), (u(214), u(96)), (u(228), u(106)), (u(164), u(210))])
-    c.outline(pen, '#4A2E00', u(3))
-    c.paint(grad(['#FFF6C9', '#F2C75C', '#B8841F'], 0), pen)
-    tip = poly([(u(150), u(200)), (u(164), u(210)), (u(146), u(222))])
-    c.paint('#3A2A1A', tip)
-    c.spec((u(52), u(56), u(110), u(84)), 0.5, 8, book)
-    c.save('log.png')
+    # ペンライト（額の左右。光る棒と、暗い持ち手）
+    for x, tilt, cols in [(46, -8, ['#FFE3F0', '#FF7AB0', '#E0307C']), (194, 8, ['#FFF9D6', '#FFD84F', '#F0A020'])]:
+        stick = poly([(u(x + tilt - 10), u(56)), (u(x + tilt + 10), u(56)), (u(x + 9), u(132)), (u(x - 9), u(132))])
+        stick = ImageChops.lighter(stick, ellipse((u(x + tilt - 10), u(45), u(x + tilt + 10), u(67))))
+        c.outline(stick, '#0E2F66', u(4))
+        c.paint(grad(cols, 90, (0, u(45), W, u(132))), stick)
+        c.bevel(stick, 4, 0.8, 0.3, '#7A1E4A')
+        c.rim(stick, '#FFFFFF', u(2), 0.7)
+        c.paint(grad(['#5B6B94', '#1B2748'], 0, (u(x - 9), 0, u(x + 9), W)), rrect((u(x - 9), u(112), u(x + 9), u(142)), u(4)))
+    # 額（金のふち）
+    fr = rrect((u(74), u(24), u(166), u(138)), u(20))
+    c.outline(fr, '#6A4200', u(4))
+    c.paint(grad(['#FFF6C9', '#F2C75C', '#B8841F', '#FFE9A3', '#C9973A'], 55, (u(74), u(24), u(166), u(138))), fr)
+    c.bevel(fr, 5, 0.75, 0.4, '#5A3000')
+    # 額の中（推しのブロマイドの代わりに、ピンクの地と星。人の形にすると遺影に見えるので描かない）
+    ph = rrect((u(87), u(37), u(153), u(128)), u(11))
+    c.paint(grad(['#FFD3E4', '#FF7AB0', '#C21E62'], 90, (0, u(37), W, u(128))), ph)
+    st = star(u(120), u(85), u(29))
+    c.outline(st, '#FFFFFF', u(4))
+    c.paint(grad(['#FFF9D6', '#FFD84F', '#F0A020'], 80, (u(92), u(56), u(148), u(110))), st)
+    c.bevel(st, 4, 0.7, 0.35, '#8A4300')
+    c.rim(ph, '#FFFFFF', u(2), 0.8)
+    c.spec((u(90), u(41), u(116), u(64)), 0.6, 5, ph)
+    # 段（白い布に金のふち）
+    for x0, y0, x1, y1 in [(36, 134, 204, 176), (18, 172, 222, 216)]:
+        step = rrect((u(x0), u(y0), u(x1), u(y1)), u(8))
+        c.outline(step, '#0E2F66', u(4))
+        c.paint(grad(['#FFFFFF', '#D3E8FF', '#7FB2F2', '#3D74CE'], 90, (0, u(y0), W, u(y1))), step)
+        c.bevel(step, 5, 0.7, 0.4, '#0A2350')
+        top = rrect((u(x0), u(y0), u(x1), u(y0 + 11)), u(5))
+        c.paint(grad(['#FFF6C9', '#F2C75C', '#B8841F'], 90, (0, u(y0), W, u(y0 + 11))), top)
+        c.rim(step, '#FFFFFF', u(2), 0.75)
+    # 上の段の前にハート、下の段の前に缶バッジ
+    for x in (72, 120, 168):
+        h = heart(u(x), u(160), u(0.62))
+        c.paint(grad(['#FF9EC4', '#FF3D87'], 90, (0, u(150), W, u(170))), h)
+    for x, cols in [(58, ['#FFE7F1', '#FF7AB0', '#D62A74']), (120, ['#FFFBE0', '#FFD84F', '#E39A14']), (182, ['#EFE6FF', '#A98BFF', '#5A2EC4'])]:
+        badge(c, x, 198, 15, cols)
+    c.save('altar.png')
+
+
+def badge(c, x, y, r, cols, mark=None):
+    """金のふちの缶バッジ"""
+    e = ellipse((u(x - r), u(y - r), u(x + r), u(y + r)))
+    c.outline(e, '#5A3000', u(2))
+    c.paint(grad(['#FFF6C9', '#E2B65C', '#9A6A1E'], 60, (u(x - r), u(y - r), u(x + r), u(y + r))), e)
+    k = r - 3
+    face = ellipse((u(x - k), u(y - k), u(x + k), u(y + k)))
+    c.paint(radial(cols, u(x - k * 0.4), u(y - k * 0.4), u(k * 1.8)), face)
+    if mark == 'heart':
+        c.paint('#FFFFFF', heart(u(x), u(y), u(k * 0.036)))
+    elif mark == 'star':
+        c.paint('#FFFFFF', star(u(x), u(y + k * 0.05), u(k * 0.68)))
+    c.spec((u(x - k * 0.7), u(y - k * 0.8), u(x + k * 0.1), u(y - k * 0.25)), 0.8, 2, face)
+
+
+def itabag():
+    """透明な窓に缶バッジを並べた痛バッグ"""
+    c = Canvas()
+    # 持ち手（奥と手前）
+    for box, cols, w in [((76, 22, 176, 142), ['#1F9C86', '#0C5A4B'], 12), ((62, 28, 162, 148), ['#D6FFF5', '#5EE0C6', '#1C9680'], 13)]:
+        m = mask()
+        ImageDraw.Draw(m).arc(tuple(u(v) for v in box), 180, 360, fill=255, width=u(w))
+        c.outline(m, '#063D33', u(4))
+        c.paint(grad(cols, 0, (u(box[0]), 0, u(box[2]), W)), m)
+        c.bevel(m, 4, 0.6, 0.35, '#04362C')
+    # 本体
+    body = rrect((u(24), u(80), u(216), u(218)), u(24))
+    c.outline(body, '#063D33', u(4))
+    c.paint(grad(['#E4FFF8', '#8FF0DA', '#35C4A8', '#148A74'], 80, (0, u(80), W, u(218))), body)
+    c.shade(body, top_a=0.4, bottom='#04362C', bottom_a=0.25)
+    c.bevel(body, 7, 0.75, 0.4, '#04362C')
+    c.rim(body, '#FFFFFF', u(3), 0.85)
+    # 窓（金のふち、中は暗い）
+    c.paint(grad(['#FFF6C9', '#E2B65C', '#9A6A1E', '#FFE9A3'], 60, (u(40), u(98), u(200), u(204))), rrect((u(40), u(98), u(200), u(204)), u(15)))
+    win = rrect((u(45), u(103), u(195), u(199)), u(11))
+    c.paint(grad(['#1C3A5E', '#0A1A33'], 90, (0, u(103), W, u(199))), win)
+    pink, gold, violet, sky = ['#FFE7F1', '#FF6BA6', '#C21E62'], ['#FFFBE0', '#FFCF3D', '#D98A0C'], ['#EFE6FF', '#A98BFF', '#5A2EC4'], ['#E6F6FF', '#5EB8FF', '#1F62C8']
+    for i, (cols, mark) in enumerate([(pink, 'heart'), (sky, 'star'), (gold, 'heart'), (violet, 'star'), (pink, 'heart'), (sky, 'star')]):
+        badge(c, 71 + i % 3 * 49, 128 + i // 3 * 47, 21.5, cols, mark)
+    # 窓のつや（ななめの光）
+    gl = ImageChops.multiply(poly([(u(60), u(103)), (u(92), u(103)), (u(50), u(199)), (u(45), u(199)), (u(45), u(138))]), win)
+    c.paint('#FFFFFF', gl.filter(ImageFilter.GaussianBlur(S)), 0.22)
+    # リボン（右上）
+    rx, ry = 190, 84
+    for sgn in (-1, 1):
+        tail = poly([(u(rx), u(ry)), (u(rx + sgn * 8), u(ry + 32)), (u(rx + sgn * 16), u(ry + 24)), (u(rx + sgn * 24), u(ry + 26))])
+        c.outline(tail, '#7A0A3C', u(3))
+        c.paint(grad(['#FF7AB0', '#C21E62'], 90, (0, u(ry), W, u(ry + 32))), tail)
+    for sgn in (-1, 1):
+        loop = poly([(u(rx), u(ry)), (u(rx + sgn * 26), u(ry - 17)), (u(rx + sgn * 32), u(ry)), (u(rx + sgn * 26), u(ry + 15))]).filter(ImageFilter.GaussianBlur(u(3))).point(lambda v: 255 if v > 110 else 0)
+        c.outline(loop, '#7A0A3C', u(4))
+        c.paint(grad(['#FFC2DA', '#FF5C9A', '#C21E62'], 90, (0, u(ry - 18), W, u(ry + 16))), loop)
+        c.bevel(loop, 4, 0.7, 0.35, '#6A0A30')
+    knot = ellipse((u(rx - 9), u(ry - 10), u(rx + 9), u(ry + 9)))
+    c.outline(knot, '#7A0A3C', u(3))
+    c.paint(grad(['#FFC2DA', '#E0307C'], 90, (0, u(ry - 10), W, u(ry + 9))), knot)
+    c.save('itabag.png')
 
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    camera()
-    bag()
-    mic()
-    diary()
+    # 1枚ずつ別々に描けるので、同時に作る
+    with ProcessPoolExecutor() as ex:
+        for f in [ex.submit(draw) for draw in (camera, bag, mic, altar, itabag)]:
+            f.result()
