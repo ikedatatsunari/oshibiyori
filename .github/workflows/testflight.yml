@@ -20,10 +20,10 @@ jobs:
     timeout-minutes: 30
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      # 送る下書きリリース（ビルド36 = 1.1.0 run 18）と、その中身の版・ビルド番号（違えば送らない）
-      RELEASE_TAG: ios-1.1.0-run18
+      # 送る下書きリリース（ビルド37 = 1.1.0 run 19）と、その中身の版・ビルド番号（違えば送らない）
+      RELEASE_TAG: ios-1.1.0-run19
       EXPECT_VERSION: '1.1.0'
-      EXPECT_BUILD: '36'
+      EXPECT_BUILD: '37'
     steps:
       - uses: actions/checkout@v4
 
