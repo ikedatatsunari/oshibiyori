@@ -15,6 +15,7 @@ import { FlatOpen } from './open-sequence';
 
 // three.js は、3Dで見せるときだけ読み込む
 const Show3D = lazy(() => import('./open-show-view'));
+const Ten3D = lazy(() => import('./open-ten-view'));
 
 type Props = { results: PullResult[]; oshi?: GachaOshi; onClose: () => void };
 
@@ -34,8 +35,8 @@ export function OpenSequence(p: Props) {
       live = false;
     };
   }, []);
-  // 10回の開封は、まだ平面で見せる
-  const wants3D = p.results.length === 1 && startQuality(modelId) === 'high';
+  // iPhone XR・XS より前の機種は、はじめから平面で見せる
+  const wants3D = startQuality(modelId) === 'high';
   return (
     <Modal visible animationType="fade" onRequestClose={p.onClose} statusBarTranslucent>
       {!wants3D || calm ? <FlatOpen {...p} /> : calm === null ? <View style={{ flex: 1, backgroundColor: '#020815' }} /> : <Try3D {...p} />}
@@ -60,7 +61,11 @@ function Try3D(p: Props) {
       {state === 'on' ? (
         <Load3DBoundary onFail={fail}>
           <Suspense fallback={null}>
-            <Show3D {...p} result={p.results[0]} onReady={ready} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
+            {p.results.length > 1 ? (
+              <Ten3D {...p} onReady={ready} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
+            ) : (
+              <Show3D result={p.results[0]} oshi={p.oshi} onClose={p.onClose} onReady={ready} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
+            )}
           </Suspense>
         </Load3DBoundary>
       ) : null}

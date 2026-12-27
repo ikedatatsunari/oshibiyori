@@ -564,8 +564,8 @@ export function ItemCaption({ result }: { result: PullResult }) {
 /** 10回の結果。裏向きに並べてから左上から1枚ずつめくる。SSR以上は裏がレア度の色に光り、めくると光がはじける。タップで大きく */
 function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: EquipSession; results: PullResult[]; oshi?: GachaOshi; top: number; bottom: number; onOpen: (i: number) => void }) {
   const { width } = useWindowDimensions();
-  const gap = 8;
-  const w = (width - 32 - gap * 4) / 5;
+  const gap = GRID_GAP;
+  const w = gridCardWidth(width);
   const h = w * CARD_RATIO;
   const [deal] = useState(() => results.map(() => new Animated.Value(0)));
   const [flips] = useState(() => results.map(() => new Animated.Value(0)));
@@ -669,12 +669,7 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
                     </FlatCard>
                   }
                   front={
-                    <>
-                      {rar === 3 ? <UrRim w={w} h={h} /> : null}
-                      <FlatCard w={w} h={h}>
-                        <GachaItemView item={r.item} oshi={oshi} w={w} />
-                      </FlatCard>
-                    </>
+                    <SmallFace r={r} oshi={oshi} w={w} />
                   }
                 />
                 {/* めくったときにはじける輪（SSR以上） */}
@@ -707,25 +702,55 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
         })}
       </View>
       {allOpen ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {[3, 2, 1, 0].map((r) => {
-            const n = results.filter((x) => x.item.rarity === r).length;
-            return n ? (
-              <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <RarityCrest r={r as GachaRarity} size={12} />
-                <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
-              </View>
-            ) : null;
-          })}
-        </View>
+        <RarityTotals results={results} />
       ) : (
-        <Pressable accessibilityRole="button" onPress={openAll} style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
-          <Text style={{ color: '#FFF', fontWeight: '800' }}>すべてめくる</Text>
-        </Pressable>
+        <OpenAllButton onPress={openAll} />
       )}
     </View>
   );
 }
+
+/** 10回の小さいカードの表 */
+export function SmallFace({ r, oshi, w }: { r: PullResult; oshi?: GachaOshi; w: number }) {
+  const h = w * CARD_RATIO;
+  return (
+    <>
+      {r.item.rarity === 3 ? <UrRim w={w} h={h} /> : null}
+      <FlatCard w={w} h={h}>
+        <GachaItemView item={r.item} oshi={oshi} w={w} />
+      </FlatCard>
+    </>
+  );
+}
+
+/** 出た枚数のまとめ */
+export function RarityTotals({ results }: { results: PullResult[] }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+      {[3, 2, 1, 0].map((r) => {
+        const n = results.filter((x) => x.item.rarity === r).length;
+        return n ? (
+          <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <RarityCrest r={r as GachaRarity} size={12} />
+            <Text style={{ color: '#FFF', fontWeight: '800' }}>×{n}</Text>
+          </View>
+        ) : null;
+      })}
+    </View>
+  );
+}
+
+export function OpenAllButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF55' }}>
+      <Text style={{ color: '#FFF', fontWeight: '800' }}>すべてめくる</Text>
+    </Pressable>
+  );
+}
+
+/** 10回の並びの、1枚の幅 */
+export const GRID_GAP = 8;
+export const gridCardWidth = (width: number) => (width - 32 - GRID_GAP * 4) / 5;
 
 /** 1枚を大きく見る（前へ・次へ）。その場で装備もできる */
 export function Zoom({ session, results, index, oshi, onIndex, onClose }: { session: EquipSession; results: PullResult[]; index: number; oshi?: GachaOshi; onIndex: (i: number) => void; onClose: () => void }) {

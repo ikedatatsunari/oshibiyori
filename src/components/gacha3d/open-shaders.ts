@@ -382,30 +382,78 @@ void main() {
 }`,
 };
 
-/** カードの表。はじめは光の板で、絵が光の中から見えてくる */
+/** カードの表。はじめは紋章の入った箔の面で、光の中から絵が見えてくる。uCell: 絵の中の自分の場所（左下と幅・高さ） */
 export const FACE = {
-  v: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  v: /* glsl */ `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
   f: /* glsl */ `
-varying vec2 vUv; uniform sampler2D uMap; uniform float uPrint, uHas, uGlare;
+varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform sampler2D uMap; uniform float uPrint, uHas, uGlare; uniform vec4 uCell;
+/* 写真は明るさの変換ずみで届くので、画面の色に戻す */
+vec3 toScreen(vec3 c) { return mix(1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
+vec3 artAt(vec2 u) { return toScreen(texture2D(uMap, uCell.xy + clamp(u, 0.004, 0.996) * uCell.zw).rgb); }
 void main() {
   vec2 p = vUv - 0.5;
-  vec3 g = glowAt(vUv.x * 0.5 + vUv.y * 0.6);
+  vec3 n = normalize(vN), v = normalize(vV), r = reflect(-v, n);
+  float slant = r.x * 0.9 + r.y * 0.5;
+  vec3 g = glowAt(vUv.x * 0.5 + vUv.y * 0.6 + slant * 0.4);
   float an = atan(p.y * 1.4, p.x), rr = length(p * vec2(1.0, 1.4));
   float ray = pow(0.5 + 0.5 * sin(an * 11.0 + 1.6 * sin(an * 3.0) + uT * 0.8), 3.0) * 0.6 + pow(0.5 + 0.5 * sin(an * 26.0 - uT * 0.6), 6.0) * 0.4;
-  vec3 light = mix(g * 0.80, vec3(1.0), clamp(0.75 * exp(-rr * rr * 17.0) + ray * 0.55 * smoothstep(0.05, 0.25, rr), 0.0, 1.0));
-  vec2 bx = abs(p) - vec2(0.455, 0.467); float bd = abs(max(bx.x, bx.y * 1.4));
-  light = mix(light, vec3(1.0), smoothstep(0.008, 0.003, bd) * 0.9);
+  /* 箔の地: ひし形の細かい面が、かたむきに合わせて1つずつ光る */
+  vec2 q = vec2(p.x + p.y * 1.4, p.x - p.y * 1.4) * 13.0, id = floor(q), f = abs(fract(q) - 0.5);
+  float tw = pow(0.5 + 0.5 * sin(hash2(id) * 40.0 + slant * 9.0 + uT * 2.4), 5.0);
+  float line = smoothstep(0.455, 0.495, max(f.x, f.y));
+  vec3 foil = g * (0.50 + 0.20 * tw + 0.18 * smoothstep(-0.5, 0.5, p.y)) + vec3(1.0) * tw * tw * 0.12 + mix(g, vec3(1.0), 0.5) * line * 0.26;
+  /* 真ん中の紋章（カードの裏と同じ、編み目の輪とハート）。絵が出る直前に光って消える */
+  vec2 m = p * vec2(1.0, 1.4); float mr = length(m), ma = atan(m.y, m.x);
+  float w = 0.0035 + fwidth(mr) * 0.6;
+  float mark = 0.0;
+  mark += smoothstep(w, 0.0, abs(mr - 0.300)) + smoothstep(w * 1.6, 0.0, abs(mr - 0.150));
+  mark += smoothstep(w, 0.0, abs(mr - 0.225 - 0.045 * cos(ma * 12.0)) * 0.55) + smoothstep(w, 0.0, abs(mr - 0.225 + 0.045 * cos(ma * 12.0)) * 0.55);
+  vec2 hp = m * 9.5 + vec2(0.0, 0.12); float hx = hp.x * hp.x, hh = hx + hp.y * hp.y - 1.0;
+  mark += smoothstep(0.06, -0.06, hh * hh * hh - hx * hp.y * hp.y * hp.y);
+  foil = mix(foil, g * 0.30, 0.55 * smoothstep(0.33, 0.27, mr));
+  foil += mix(g, vec3(1.0), 0.65) * min(mark, 1.0) * (0.55 + 0.35 * sin(uT * 3.0 + slant * 6.0));
+  vec3 light = foil + mix(g, vec3(1.0), 0.6) * (ray * 0.42 * smoothstep(0.12, 0.45, rr) + 0.42 * exp(-sq(rr - 0.42) * 60.0) * 0.5);
+  /* 絵が出る直前に、奥から光が満ちる */
+  light = mix(light, vec3(1.0), smoothstep(0.0, 0.18, uPrint) * exp(-rr * rr * 5.0) * 0.9);
+  vec2 bx = abs(p) - vec2(0.455, 0.467); float bd = abs(max(bx.x, bx.y * 1.4)), bd2 = abs(max(bx.x + 0.02, bx.y * 1.4 + 0.02));
+  light = mix(light, vec3(1.0), smoothstep(0.008, 0.003, bd) * 0.9 + smoothstep(0.004, 0.001, bd2) * 0.5);
   float k = uPrint * uHas;
-  float front = smoothstep(0.0, 0.35, k * 1.5 - length(p * vec2(1.0, 0.8)) * 0.9);
-  vec3 art = texture2D(uMap, vUv).rgb;
-  /* 写真は明るさの変換ずみで届くので、画面の色に戻す */
-  art = mix(1.055 * pow(max(art, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, art * 12.92, step(art, vec3(0.0031308)));
-  vec3 c = mix(light, art, front);
-  c += mix(g, vec3(1.0), 0.6) * exp(-sq((k * 1.5 - length(p * vec2(1.0, 0.8)) * 0.9 - 0.15) * 7.0)) * (1.0 - k) * 0.8;
+  float edge = k * 1.5 - length(p * vec2(1.0, 0.8)) * 0.9;
+  float front = smoothstep(0.0, 0.35, edge);
+  vec3 c = mix(light, artAt(vUv), front);
+  c += mix(g, vec3(1.0), 0.6) * exp(-sq((edge - 0.15) * 7.0)) * (1.0 - k) * step(0.001, k) * 0.8;
   float s = p.x + p.y * 0.35 - uGlare;
   c += vec3(1.0) * (exp(-sq(s * 9.0)) * 0.42 + exp(-sq((s - 0.17) * 26.0)) * 0.25);
   gl_FragColor = vec4(c, 1.0);
 }`,
+};
+
+/** 並んだカードの後ろの光と、めくれた瞬間にはじける光。uGlowOn: ふだんの光の強さ、uFlip: めくれてからの秒数 */
+export const CARD_LIGHT = {
+  v: HALO.v,
+  f: /* glsl */ `
+varying vec2 vP; uniform float uGlowOn, uFlip, uRank;
+void main() {
+  /* 板はカードの2.6倍。カードの形に沿った距離 */
+  vec2 q = vP * vec2(1.3, 1.82);
+  float d = length(max(abs(q) - vec2(0.46, 0.66), 0.0)) - 0.04;
+  float a = atan(q.y, q.x) / 6.2831;
+  vec3 g = glowAt(a * 2.0 + uT * 0.1);
+  float halo = exp(-max(d, 0.0) * 7.5) * uGlowOn * (0.8 + 0.2 * sin(uT * 2.6));
+  float t = max(uFlip, 0.0), on = step(0.0, uFlip);
+  float ring = exp(-sq((length(q) - 0.35 - t * 2.6) * 9.0)) * exp(-t * 4.5);
+  float ray = pow(0.5 + 0.5 * sin(a * 6.2831 * 12.0 + sin(a * 6.2831 * 5.0) * 1.5), 6.0) * exp(-length(q) * 1.3) * exp(-t * 3.2);
+  vec2 c = vec2(a * 22.0, length(q) * 1.6 - t * 2.4); float h = hash(floor(c.x) + 3.0);
+  float spark = exp(-sq((fract(c.x) - 0.5) * 7.0)) * exp(-sq((length(q) - 0.45 - t * (1.0 + 1.6 * h)) * 9.0)) * exp(-t * 3.4);
+  vec3 col = g * halo + mix(g, vec3(1.0), 0.45) * on * (ring * 0.9 + ray * 0.9 + spark * 1.2) * uRank;
+  gl_FragColor = vec4(col * smoothstep(1.0, 0.8, max(abs(vP.x), abs(vP.y))), 1.0);
+}`,
+};
+
+/** 並んだカードの後ろを暗くする幕 */
+export const DIM = {
+  v: /* glsl */ `void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }`,
+  f: /* glsl */ `uniform float uDark; void main() { gl_FragColor = vec4(vec3(0.004, 0.006, 0.022), uDark); }`,
 };
 
 /** 画面全体の光と、四すみの落ち着き（いちばん手前に描く） */
