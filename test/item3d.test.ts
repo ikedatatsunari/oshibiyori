@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { BACK3D_IDS, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, phaseTable, SPRITE3D_IDS, stepTable } from '../src/lib/item3d.ts';
+import { BACK3D_IDS, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, movingArts, phaseTable, SPRITE3D_IDS, stepTable } from '../src/lib/item3d.ts';
 import { itemArt, itemById, itemImage, ITEMS } from '../src/lib/items.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -69,6 +69,14 @@ test('動く3D: コマ送りの表は、全部のコマを1回ずつ通り、最
   const u = stepTable({ frames: 24, cols: 6, secs: 3 }, 100, 0.5);
   assert.deepEqual([u.x[0], u.y[0]], [0, -200]);
   assert.equal(new Set(u.x.map((x, i) => `${x},${u.y[i]}`)).size, 24);
+});
+
+test('動く3D: たくさん飾ったら、手前から5種類だけを動かす', () => {
+  const l = (ref: string) => ({ kind: 'item', ref });
+  assert.deepEqual([...movingArts([l('st-gem'), l('st-crown'), l('st-gem'), { kind: 'oshi', ref: 'a', frame: 'frame-gold' }, { kind: 'goods', ref: 'st-gem' }])], ['frame-gold', 'st-gem']);
+  const many = movingArts(SPRITE3D_IDS.map(l));
+  assert.equal(many.size, 5);
+  assert.ok(many.has(SPRITE3D_IDS.at(-1)!) && !many.has(SPRITE3D_IDS[0]));
 });
 
 test('動く3D: 使う絵はすべてあり、出所の記録に載っている', () => {

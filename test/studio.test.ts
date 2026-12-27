@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { CATALOG_ITEMS, GACHA_ITEMS, isShared, seriesById, seriesPool, SHARED_SERIES } from '../src/lib/gacha/catalog.ts';
 import { activeBanners, exchangeable, exchangeItem, newGachaState, oddsTable, ownedFor, pull, restoreGacha, SHARD_COST, SHARD_GAIN } from '../src/lib/gacha/engine.ts';
+import { isBack3D, isFx3D } from '../src/lib/item3d.ts';
 import { ITEMS, ownedItemIds } from '../src/lib/items.ts';
 import { exportOwned, exportScale, fitText, FONTS, monthGrid, movePhoto, ownedFirst, PHOTO_VIEW, TEMPLATES, trialIds, unlocked, verticalChars } from '../src/lib/studio.ts';
 
@@ -108,7 +109,7 @@ test('series text matches the number of prizes, and every bundled image exists',
   assert.ok(CATALOG_ITEMS.some((i) => i.id === seriesById('studio')!.featured));
   const src = readFileSync(new URL('../src/components/studio/art.tsx', import.meta.url), 'utf8');
   for (const m of src.matchAll(/require\('\.\.\/\.\.\/\.\.\/(assets\/studio\/[^']+)'\)/g)) assert.ok(readFileSync(new URL(`../${m[1]}`, import.meta.url)).length > 0, m[1]);
-  for (const i of ITEMS.filter((x) => x.series === 'studio' && (x.type === 'background' || x.type === 'effect'))) assert.ok(src.includes(`'${i.id}'`), i.id);
+  for (const i of ITEMS.filter((x) => x.series === 'studio' && (x.type === 'background' || x.type === 'effect'))) assert.ok(isBack3D(i.id) || isFx3D(i.id) || src.includes(`'${i.id}'`), i.id); // SSR・UR は立体の絵（item3d.test.ts で確認）
 });
 
 test('exporting: an item still on trial is never turned into an image', async () => {

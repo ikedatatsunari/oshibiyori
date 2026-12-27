@@ -95,3 +95,16 @@ export function fadeTable(i: number, n: number, solid: boolean) {
   const v = (t: number) => (t <= a ? 0 : t <= b ? (t - a) * n : t <= c ? (solid && i < n - 1 ? 1 : 1 - (t - b) * n) : 0);
   return { at, out: at.map((t) => Math.min(1, Math.max(0, v(t)))) };
 }
+
+/** 1つの画面で動かす絵の種類の上限。絵1種類で iPhone のメモリを 14〜18MB 使うため */
+export const MAX_MOVING = 5;
+
+/** 飾りの並びのうち、動かしてよい絵の名前。手前（あとに置いた物）から MAX_MOVING 種類まで。同じ絵は何個あっても1種類 */
+export function movingArts(layers: readonly { kind: string; ref: string; frame?: string }[], max = MAX_MOVING): Set<string> {
+  const out = new Set<string>();
+  for (let i = layers.length - 1; i >= 0 && out.size < max; i--) {
+    const id = layers[i].kind === 'item' ? layers[i].ref : layers[i].kind === 'oshi' ? layers[i].frame : undefined;
+    if (isSprite3D(id) || isFrame3D(id)) out.add(id);
+  }
+  return out;
+}

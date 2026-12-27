@@ -28,6 +28,11 @@ export function Live3D({ on = true, children }: { on?: boolean; children: ReactN
   return <Live value={on && visible && !reduce && startQuality(modelId) === 'high'}>{children}</Live>;
 }
 
+/** Live3D の中の一部だけを止める（on=false） */
+export function Allow3D({ on, children }: { on: boolean; children: ReactNode }) {
+  return <Live value={use(Live) && on}>{children}</Live>;
+}
+
 // ブラウザの部品は、true のままだと繰り返しが1回で終わる
 const NATIVE = Platform.OS !== 'web';
 

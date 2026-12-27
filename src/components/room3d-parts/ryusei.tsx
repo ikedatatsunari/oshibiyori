@@ -38,7 +38,7 @@ function cluster() {
   const hi = new THREE.Color('#D8F6FF');
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
-    c.copy(lo).lerp(hi, Math.min(1, p.getY(i) / 1.3) ** 0.8);
+    c.copy(lo).lerp(hi, Math.min(1, Math.max(0, p.getY(i)) / 1.3) ** 0.8);
     col.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));

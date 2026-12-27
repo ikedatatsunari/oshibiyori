@@ -12,11 +12,13 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 
+import { movingArts } from '@/lib/item3d';
 import { itemArt, itemById } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import type { Layer, Oshi } from '@/lib/types';
 
 import { CutoutSticker, FramedPhoto, ItemImg } from './decor';
+import { Allow3D } from './item3d';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -38,14 +40,15 @@ type Props = {
  */
 export function DecoCanvas({ width, height, layers, oshis, editable = false, selected, onSelect, onChange, background }: Props) {
   const base = width * 0.3;
+  const moving = movingArts(layers);
   const update = (l: Layer) => onChange?.(layers.map((x) => (x.key === l.key ? l : x)));
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
       {background}
       {editable ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onTouchEnd={() => onSelect?.(undefined)} /> : null}
       {layers.map((l) => (
+        <Allow3D key={l.key} on={moving.has((l.kind === 'item' ? l.ref : l.frame) ?? '')}>
         <LayerView
-          key={l.key}
           layer={l}
           width={width}
           height={height}
@@ -56,6 +59,7 @@ export function DecoCanvas({ width, height, layers, oshis, editable = false, sel
           onSelect={() => onSelect?.(l.key)}
           onCommit={update}
         />
+        </Allow3D>
       ))}
     </View>
   );

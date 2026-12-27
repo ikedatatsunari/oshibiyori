@@ -122,7 +122,7 @@ function Frame3D({ id, oshi, size, round, photo }: { id: Frame3DId; oshi: Pick<O
           <View pointerEvents="none" style={{ position: 'absolute', top: -size * 0.03, left: -size * 0.03, right: -size * 0.03, bottom: -size * 0.03, borderRadius: radius + size * 0.03, borderWidth: size * 0.045, borderColor: '#00000026' }} />
         </View>
       </View>
-      <Loop3D asset={FRAMES[id][round ? 'round' : 'square']} size={art} style={{ position: 'absolute', left: (size - art) / 2, top: (size - art) / 2 }} />
+      <Loop3D asset={FRAMES[id][round ? 'round' : 'square']} size={art} min={90} style={{ position: 'absolute', left: (size - art) / 2, top: (size - art) / 2 }} />
     </View>
   );
 }
