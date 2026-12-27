@@ -8,6 +8,7 @@ import { TemplateThumb } from '@/components/templates';
 import { CHARA } from '@/lib/chara';
 import { gradientColors } from '@/lib/colors';
 import { FONT_SAMPLES } from '@/lib/font-samples';
+import { isSprite3D, type Sprite3DId } from '@/lib/item3d';
 import type { Item } from '@/lib/items';
 import { FONTS, TEMPLATES } from '@/lib/studio';
 import type { Oshi } from '@/lib/types';
@@ -28,11 +29,24 @@ const SAMPLE = { name: '推し', colors: ['#FFD6E8', '#E3D9FF'] };
 export function DecoBody({ deco, oshi, w, tier, small }: { deco: Item; oshi?: GachaOshi; w: number; tier: Tier; small?: boolean }) {
   if (deco.type === 'frame') return <FramedPhoto oshi={oshi ?? SAMPLE} size={w * 0.64} frameId={deco.id} />;
   if (deco.type === 'background' || deco.type === 'effect') return <Screen deco={deco} oshi={oshi} w={w} tier={tier} photo={!(small && deco.type === 'background')} />;
+  if (isSprite3D(deco.id)) return <Sprite3D id={deco.id} w={w} room={deco.type === 'room'} c={oshiMain(oshi)} />;
   if (deco.type === 'room') return deco.id === 'room-stage' ? <StageRoom w={w} /> : <RoomBox deco={deco} w={w} tier={tier} />;
   if (deco.type === 'template') return <TemplateCard deco={deco} oshi={oshi} w={w} tier={tier} small={small} />;
   if (deco.type === 'font') return <FontCard deco={deco} w={w} tier={tier} oshi={oshi} />;
   if (deco.type === 'sticker') return <Sticker name={deco.img} s={w * 0.58} tier={tier} />;
   return <Standing name={deco.img} s={w * 0.62} tier={tier} c={oshiMain(oshi)} drop={small ? 0.02 : 0.12} />;
+}
+
+/** 動く3Dのスタンプ・インテリア・お部屋。後ろに推し色の光を敷き、足もとに影を落とす */
+function Sprite3D({ id, w, room, c }: { id: Sprite3DId; w: number; room: boolean; c: string }) {
+  const s = w * (room ? 0.98 : 0.8);
+  return (
+    <View style={{ width: s, height: s }}>
+      <SoftGlow color={tone(c, 0.35)} style={{ left: -s * 0.12, top: -s * 0.12, width: s * 1.24, height: s * 1.24, opacity: 0.75 }} />
+      {room ? null : <SoftGlow color="#000000" style={{ left: s * 0.14, top: s * 0.84, width: s * 0.72, height: s * 0.16, opacity: 0.55 }} />}
+      <ItemImg name={id} size={s} />
+    </View>
+  );
 }
 
 /** テンプレート: 推しの写真を入れた仕上がり（印刷した1枚に見えるよう、白いふちと影） */

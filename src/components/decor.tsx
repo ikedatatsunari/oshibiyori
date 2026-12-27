@@ -6,17 +6,21 @@ import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { gradientColors, readableTextColor } from '@/lib/colors';
 import { CHARA_IMAGES, type CharaImageName } from '@/lib/chara';
 import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
+import { FRAME3D_FIT, isFrame3D, isSprite3D, type Frame3DId } from '@/lib/item3d';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import type { Decor, Oshi } from '@/lib/types';
 
 import { DecoTile } from './gacha/deco-art';
 import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile, BackgroundArt, EffectArt } from './decor-art';
+import { Loop3D } from './item3d';
+import { FRAMES, SPRITES } from './item3d-assets';
 
 type G = [string, string, ...string[]];
 const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[0] ?? '#FFFFFF']);
 
 /** 3Dアイテム画像 */
 export function ItemImg({ name, size, style, tint }: { name?: string; size: number; style?: StyleProp<ViewStyle>; tint?: string }) {
+  if (isSprite3D(name)) return <Loop3D asset={SPRITES[name]} size={size} style={style} tint={tint} />;
   const src = name ? (ITEM_IMAGES[name as ItemImageName] ?? CHARA_IMAGES[name as CharaImageName]) : undefined;
   if (!src) return null;
   return <Image source={src} style={[{ width: size, height: size }, style as object]} contentFit="contain" tintColor={tint} />;
@@ -53,6 +57,7 @@ export function FramedPhoto({
   const radius = round ? size / 2 : size * 0.12;
   const inner = size - pad * 2;
   const fc = gradientColors(oshi.colors);
+  if (isFrame3D(frame.id)) return <Frame3D id={frame.id} oshi={oshi} size={size} round={round} photo={photo} />;
   const orn = frame.orn ?? [];
   const ornSize = size * 0.24;
   const spots: ViewStyle[] = [
@@ -94,6 +99,34 @@ export function FramedPhoto({
   );
 }
 
+/** 立体の額（SSR・UR）。写真を下に敷き、まん中のあいた額の絵を重ねる */
+function Frame3D({ id, oshi, size, round, photo }: { id: Frame3DId; oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; round: boolean; photo?: (size: number) => ReactNode }) {
+  const win = size * FRAME3D_FIT.window;
+  const art = size * FRAME3D_FIT.art;
+  const radius = round ? win / 2 : size * FRAME3D_FIT.corner;
+  const fc = gradientColors(oshi.colors);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityRole="image" accessibilityLabel={`${oshi.name}の写真`}>
+      <View style={{ width: win, height: win, borderRadius: radius, backgroundColor: '#8A6420', shadowColor: '#000', shadowOpacity: 0.34, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.05 } }}>
+        <View style={{ width: win, height: win, borderRadius: radius, overflow: 'hidden' }}>
+          {photo ? (
+            photo(win)
+          ) : oshi.photoUri ? (
+            <Image source={{ uri: oshi.photoUri }} style={{ flex: 1 }} contentFit="cover" />
+          ) : (
+            <LinearGradient colors={fc} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: readableTextColor(fc[0]), fontSize: win * 0.4, fontWeight: '800' }}>{oshi.name.slice(0, 1) || '♡'}</Text>
+            </LinearGradient>
+          )}
+          {/* 額の厚みが写真に落とす影 */}
+          <View pointerEvents="none" style={{ position: 'absolute', top: -size * 0.03, left: -size * 0.03, right: -size * 0.03, bottom: -size * 0.03, borderRadius: radius + size * 0.03, borderWidth: size * 0.045, borderColor: '#00000026' }} />
+        </View>
+      </View>
+      <Loop3D asset={FRAMES[id][round ? 'round' : 'square']} size={art} style={{ position: 'absolute', left: (size - art) / 2, top: (size - art) / 2 }} />
+    </View>
+  );
+}
+
 /** 旧API: フレーム＋スタンプ（テンプレート用） */
 export function DecoratedPhoto({ oshi, size, decor, round = true, photo }: { oshi: Pick<Oshi, 'name' | 'colors' | 'photoUri'>; size: number; decor?: Decor; round?: boolean; photo?: (size: number) => ReactNode }) {
   const stickers = stickerImages(decor).slice(0, 3);
@@ -115,7 +148,7 @@ export function DecoratedPhoto({ oshi, size, decor, round = true, photo }: { osh
 /** 飾りに使っているスタンプ・インテリアの画像名（自由配置があればそちらを優先） */
 export function stickerImages(decor?: Decor): string[] {
   const ids = decor?.layers?.length ? decor.layers.filter((l) => l.kind === 'item').map((l) => l.ref) : (decor?.stickers ?? []);
-  return ids.map((id) => itemById(id)?.img).filter((x): x is string => !!x);
+  return ids.map((id) => (isSprite3D(id) ? id : itemById(id)?.img)).filter((x): x is string => !!x);
 }
 
 /** 背景アイテム（なければ推しカラー）＋エフェクトを敷く */
@@ -199,6 +232,7 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
   if (item.type === 'effect' && hasArt(item.id, ART_EFFECTS)) {
     return <ArtTile id={item.id} kind="effect" size={size * 0.9} />;
   }
+  if (isSprite3D(item.id)) return <ItemImg name={item.id} size={size} />;
   if (item.type === 'template' || item.type === 'font') return <DecoTile item={item} size={size} />;
   if (item.type === 'background' || item.type === 'room') {
     return (

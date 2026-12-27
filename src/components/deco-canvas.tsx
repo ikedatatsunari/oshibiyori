@@ -12,7 +12,7 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 
-import { itemById } from '@/lib/items';
+import { itemArt, itemById } from '@/lib/items';
 import { useStore } from '@/lib/store';
 import type { Layer, Oshi } from '@/lib/types';
 
@@ -71,7 +71,7 @@ export function LayerContent({ layer, oshi, size }: { layer: Layer; oshi?: Oshi;
     return <CutoutSticker uri={oshi.cutoutUri} size={size} outline={Math.max(2, size / 40)} />;
   }
   if (layer.kind === 'goods') return <GoodsSticker id={layer.ref} size={size} />;
-  return <ItemImg name={itemById(layer.ref)?.img ?? itemById(layer.ref)?.orn?.[0]} size={size} />;
+  return <ItemImg name={itemArt(layer.ref)} size={size} />;
 }
 
 /** グッズの切り抜き＋「名前×個数」のラベル */

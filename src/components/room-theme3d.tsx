@@ -1,10 +1,11 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // お部屋アイテム（夜・桜・ステージなど）の、壁の飾りと、降ったり光ったりするもの。壁と床の色は lib/room3d.ts の ROOM_THEMES
-import { Suspense, useMemo, useRef } from 'react';
+import { Suspense, useMemo, useRef, type ComponentType } from 'react';
 import * as THREE from 'three';
 
 import { useFrame } from '@/components/gacha3d/gl';
 import { radialTex, useDisposable, useTex } from '@/components/gacha3d/kit';
+import { SakuraRoom } from '@/components/room3d-parts/sakura';
 import type { NeonShape } from '@/components/room3d-parts/lights';
 import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 
@@ -19,6 +20,8 @@ type Theme = {
   drift?: { img: ItemImageName; n: number; s: number; speed: number };
   /** 天井からの光の筋 */
   beams?: string[];
+  /** SSR・UR: その部屋だけの立体 */
+  scene?: ComponentType<{ still: boolean; night: boolean }>;
 };
 
 /** 部屋の角のまわりに、大きさを変えて散らす */
@@ -39,8 +42,8 @@ const THEMES: Record<string, Theme> = {
   },
   'room-sakura': {
     neon: 'flower',
-    wall: scatter(['cherry_blossom'], [['back', -2.72, 3.12, 0.42, 0.3], ['back', -2.4, 2.92, 0.28, -0.3], ['back', -1.75, 3.1, 0.22, 0.6], ['left', -2.7, 3.02, 0.36, 0.1], ['left', -2.35, 3.16, 0.24, 0.5], ['left', -0.35, 3.0, 0.3, -0.2], ['left', 1.45, 3.05, 0.26, 0.3]]),
-    drift: { img: 'cherry_blossom', n: 14, s: 0.14, speed: -0.28 },
+    wall: [],
+    scene: SakuraRoom,
   },
   'room-stage': {
     neon: 'star',
@@ -53,11 +56,13 @@ const THEMES: Record<string, Theme> = {
 /** 棚の上のネオンの形（お部屋アイテムを敷いていなければハート） */
 export const neonOf = (id: string | undefined): NeonShape => THEMES[id ?? '']?.neon ?? 'heart';
 
-export function RoomTheme3D({ id, still = false }: { id: string | undefined; still?: boolean }) {
+export function RoomTheme3D({ id, still = false, night = false }: { id: string | undefined; still?: boolean; night?: boolean }) {
   const t = id ? THEMES[id] : undefined;
   if (!t) return null;
+  const Scene = t.scene;
   return (
     <Suspense fallback={null}>
+      {Scene ? <Scene still={still} night={night} /> : null}
       {t.wall.map((d, i) => (
         <WallDeco key={i} {...d} />
       ))}

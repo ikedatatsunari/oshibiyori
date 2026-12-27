@@ -16,7 +16,7 @@ import { areaLabel, canUndo, equip, equipArea, equippedNote, equipState, freshSp
 import { useAppFont } from '@/lib/fonts';
 import { gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { altarFor, newGachaState } from '@/lib/gacha/engine';
-import { itemById } from '@/lib/items';
+import { itemArt, itemById } from '@/lib/items';
 import { FLOORS } from '@/lib/room3d';
 import { useStore } from '@/lib/store';
 import { TEMPLATES } from '@/lib/studio';
@@ -228,7 +228,7 @@ function Preview({ area, item, data, on }: { area: EquipArea; item: GachaItem; d
       {area === 'theme' ? (
         (deco?.orn ?? []).slice(0, 2).map((o, i) => <ItemImg key={i} name={o} size={PIC * 0.34} style={{ position: 'absolute', top: PIC * (0.1 + i * 0.12), left: PIC * (0.12 + i * 0.42) }} />)
       ) : on ? (
-        <ItemImg name={deco?.img} size={PIC * 0.66} style={{ position: 'absolute', left: PIC * 0.17, bottom: PIC * 0.1 }} />
+        <ItemImg name={itemArt(deco?.id)} size={PIC * 0.66} style={{ position: 'absolute', left: PIC * 0.17, bottom: PIC * 0.1 }} />
       ) : (
         <View style={{ position: 'absolute', left: PIC * 0.22, bottom: PIC * 0.14, width: PIC * 0.56, height: PIC * 0.56, borderRadius: 10, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#FFFFFF' }} />
       )}

@@ -3,6 +3,8 @@
 // 弾は「きせかえコレクション」（series なし）と「画像づくりコレクション」（series: 'studio'）の2つ。
 // 推しごとではなく、すべての推しで共通に使う
 
+import { isSprite3D } from './item3d.ts';
+
 export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop' | 'template' | 'font';
 
 /** ガチャと同じレア度 */
@@ -59,8 +61,9 @@ export const RARITY: Record<Rarity, { label: string; colors: string[]; glow: str
   UR: { label: 'UR', colors: ['#FDE68A', '#F472B6', '#818CF8', '#5EEAD4'], glow: '#F472B6' },
 };
 
-/** 一覧などで代表として見せる3D画像 */
+/** 一覧などで代表として見せる3D画像（動く3Dのアイテムは、アイテムの id がそのまま絵の名前） */
 export function itemImage(i: Item): string | undefined {
+  if (isSprite3D(i.id)) return i.id;
   return i.img ?? i.orn?.[0];
 }
 
@@ -187,4 +190,10 @@ export function ownedItemIds(d: { login?: { owned?: string[] }; gacha?: { owned?
   const won = d.gacha?.owned ?? {};
   const old = new Set(d.login?.owned ?? []);
   return ITEMS.filter((i) => i.basic || (won[i.id] ?? 0) > 0 || old.has(i.id)).map((i) => i.id);
+}
+
+/** アイテムの絵の名前（ItemImg に渡す） */
+export function itemArt(id: string | undefined): string | undefined {
+  const i = itemById(id);
+  return i && itemImage(i);
 }

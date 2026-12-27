@@ -1,11 +1,18 @@
 // 背景アイテムとエフェクトアイテムの絵。画像ファイルを増やさず、グラデーションと図形（と同梱の Fluent 絵文字）で描く
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, Easing, Image, Text, View, type LayoutChangeEvent } from 'react-native';
+
+import { useReduceMotion } from '@/lib/reduce-motion';
 
 import { ItemImg } from './decor';
 import { GLOW_IMG } from './gacha/card-frame';
+import { Loop3D } from './item3d';
+import { HEART } from './item3d-assets';
+import { StarryArt } from './starry';
 import { STUDIO_BACKGROUNDS, STUDIO_EFFECTS, StudioBackground, StudioEffect } from './studio/art';
+
+export { useReduceMotion };
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -14,23 +21,6 @@ const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as c
 function rnd(i: number, k = 1) {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return x - Math.floor(x);
-}
-
-/** 端末の「視差効果を減らす」がオンか（オンならエフェクトは止めた絵にする） */
-export function useReduceMotion() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => alive && setOn(v))
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return on;
 }
 
 /** 自分の大きさを測ってから描く */
@@ -126,30 +116,7 @@ function BackgroundBody({ id, w, h }: { id: string; w: number; h: number }) {
       </>
     );
   }
-  if (id === 'bg-starry') {
-    // 星空: 夜の色に天の川の帯、たくさんの小さな星、光る星、流れ星
-    return (
-      <>
-        <LinearGradient colors={['#0B0A2E', '#1E1B4B', '#3B1F7A', '#6D28D9']} locations={[0, 0.35, 0.75, 1]} style={fill} />
-        <View style={{ position: 'absolute', left: -w * 0.3, top: h * 0.15, width: w * 1.6, height: h * 0.32, transform: [{ rotate: '-28deg' }], opacity: 0.55 }}>
-          <LinearGradient colors={['#C4B5FD00', '#C4B5FD55', '#F5D0FE66', '#93C5FD44', '#C4B5FD00']} style={{ flex: 1 }} />
-        </View>
-        {Array.from({ length: 70 }, (_, i) => {
-          const d = 1 + rnd(i, 5) * (i % 9 === 0 ? 2.6 : 1.4);
-          return <View key={i} style={{ position: 'absolute', left: rnd(i, 6) * w, top: rnd(i, 9) * h, width: d, height: d, borderRadius: d, backgroundColor: '#FFFFFF', opacity: 0.35 + rnd(i, 10) * 0.65 }} />;
-        })}
-        {Array.from({ length: 6 }, (_, i) => (
-          <View key={`g${i}`} style={{ position: 'absolute', left: rnd(i, 11) * w * 0.9, top: rnd(i, 12) * h * 0.85 }}>
-            <Star4 s={m * (0.05 + (i % 3) * 0.025)} glow="#C4B5FD" />
-          </View>
-        ))}
-        {/* 流れ星 */}
-        <View style={{ position: 'absolute', left: w * 0.5, top: h * 0.12, width: m * 0.45, height: 2, transform: [{ rotate: '-30deg' }] }}>
-          <LinearGradient colors={['#FFFFFF00', '#FFFFFFEE']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: 1 }} />
-        </View>
-      </>
-    );
-  }
+  if (id === 'bg-starry') return <StarryArt w={w} h={h} />;
   // 金屏風: 金の地に、屏風の折り目、金箔の四角い重なり、金の雲（すやり霞）
   const panels = 6;
   const pw = w / panels;
@@ -228,7 +195,7 @@ function useLoop(n: number, duration: number, animated: boolean, still?: number)
 function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; animated: boolean }) {
   const m = Math.min(w, h);
   const N = id === 'fx-snow' ? 22 : id === 'fx-confetti' ? 20 : id === 'fx-fireworks' ? 3 : id === 'fx-hearts' ? 10 : 14;
-  const dur = id === 'fx-sparkle' ? 2600 : id === 'fx-fireworks' ? 2400 : id === 'fx-snow' ? 9000 : id === 'fx-confetti' ? 6000 : 7000;
+  const dur = id === 'fx-sparkle' ? 2600 : id === 'fx-fireworks' ? 2400 : id === 'fx-snow' ? 9000 : id === 'fx-confetti' ? 6000 : 11000;
   // 止めた絵: 花火は全部開いた形で止める
   const vals = useLoop(N, dur, animated, id === 'fx-fireworks' ? 0.5 : undefined);
 
@@ -283,27 +250,29 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
     );
   }
   if (id === 'fx-hearts') {
-    // ハートの雨: ハートがふわふわ揺れながら上がる（小さなハートの粒も）
-    const names = ['pink_heart', 'two_hearts', 'sparkling_heart', 'growing_heart', 'revolving_hearts'];
+    // ハートの雨: ガラスのハートが、回りながらゆっくり舞い上がる。手前は大きく、奥は小さく遅い
     return (
       <>
         {vals.map((v, i) => {
-          const s = m * (0.08 + rnd(i, 41) * 0.08);
+          const near = i % 5 === 2;
+          const s = m * (near ? 0.24 : i % 2 ? 0.15 + rnd(i, 41) * 0.05 : 0.08 + rnd(i, 41) * 0.03);
+          // 手前の大きなハートは、まん中の推しにかからない左右の端に
+          const x = near ? (i % 2 ? -s * 0.35 : w - s * 0.65) : (((i * 0.618) % 1) * (w - s));
           return (
             <Animated.View
               key={i}
               style={{
                 position: 'absolute',
-                left: rnd(i, 42) * (w - s),
+                left: x,
                 top: h,
-                opacity: v.interpolate({ inputRange: [0, 0.1, 0.8, 1], outputRange: [0, 0.95, 0.95, 0] }),
+                opacity: v.interpolate({ inputRange: [0, 0.08, 0.86, 1], outputRange: [0, 1, 1, 0] }),
                 transform: [
-                  { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -h - s * 2] }) },
+                  { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -h - s * 1.2] }) },
                   { translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, m * 0.05, 0, -m * 0.05, 0] }) },
-                  { rotate: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-12deg', '12deg', '-12deg'] }) },
+                  { rotate: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-14deg', '14deg', '-14deg'] }) },
                 ],
               }}>
-              <ItemImg name={names[i % names.length]} size={s} />
+              <Loop3D asset={HEART} size={s} phase={(i * 0.37) % 1} />
             </Animated.View>
           );
         })}
