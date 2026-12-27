@@ -2,17 +2,33 @@
 // 絵は scripts/item3d で描いた自作の物。止まった絵（いちばんきれいな瞬間）と、コマを並べた動く絵の2枚で1組
 
 /** 1枚の絵として置ける物（スタンプ・インテリア・お部屋の見本）。id はアイテムの id と同じ */
-export const SPRITE3D_IDS = ['st-gem', 'prop-crystal', 'room-sakura'] as const;
+export const SPRITE3D_IDS = [
+  'st-gem', 'st-ryusei', 'st-unicorn', 'st-trophy', 'st-planet', 'st-rocket', 'st-medal',
+  'prop-crystal', 'prop-guitar', 'prop-flowers',
+  'room-sakura', 'room-ryusei', 'room-stage',
+] as const;
 export type Sprite3DId = (typeof SPRITE3D_IDS)[number];
 
 const sprites: ReadonlySet<string> = new Set(SPRITE3D_IDS);
 export const isSprite3D = (id: string | undefined): id is Sprite3DId => !!id && sprites.has(id);
 
 /** 立体の額（丸と四角の2つの形を持つ） */
-export const FRAME3D_IDS = ['frame-gold'] as const;
+export const FRAME3D_IDS = ['frame-gold', 'frame-ryusei', 'frame-flower', 'frame-rainbow', 'frame-crystal'] as const;
 export type Frame3DId = (typeof FRAME3D_IDS)[number];
 const frames: ReadonlySet<string> = new Set(FRAME3D_IDS);
 export const isFrame3D = (id: string | undefined): id is Frame3DId => !!id && frames.has(id);
+
+/** 光の流れる背景 */
+export const BACK3D_IDS = ['bg-starry', 'bg-gold', 'bg-satin', 'bg-glitter', 'bg-aurora', 'bg-stained'] as const;
+export type Back3DId = (typeof BACK3D_IDS)[number];
+const backs: ReadonlySet<string> = new Set(BACK3D_IDS);
+export const isBack3D = (id: string | undefined): id is Back3DId => !!id && backs.has(id);
+
+/** 立体のエフェクト */
+export const FX3D_IDS = ['fx-hearts', 'fx-confetti', 'fx-fireworks', 'fx-snow', 'fx-leak', 'fx-butterfly', 'fx-swirl', 'fx-live'] as const;
+export type Fx3DId = (typeof FX3D_IDS)[number];
+const fxs: ReadonlySet<string> = new Set(FX3D_IDS);
+export const isFx3D = (id: string | undefined): id is Fx3DId => !!id && fxs.has(id);
 
 /** 立体の額の絵の、写真の枠（size）に対する大きさと、写真の窓の大きさ・角の丸み */
 export const FRAME3D_FIT = { art: 1.214, window: 0.872, corner: 0.085 };
@@ -37,4 +53,45 @@ export function stepTable({ frames: n, cols }: LoopShape, size: number, phase = 
   at[at.length - 1] = 1;
   // 引き算の 0 は -0 になる
   return { at, x: x.map((v) => v || 0), y: y.map((v) => v || 0) };
+}
+
+/**
+ * くり返す動きの表（0〜1の時刻 → 値）。keys は1回分の動き（進みぐあい 0〜1 → 値）。
+ * phase だけ進んだ所から始め、1周のあいだに laps 回くり返して、同じ所にもどる
+ */
+export function phaseTable(phase: number, keys: readonly (readonly [number, number])[], laps = 1) {
+  const p = ((phase % 1) + 1) % 1;
+  const f = (u: number) => {
+    const k = keys.findIndex(([x]) => x >= u);
+    if (k <= 0) return keys[0][1];
+    const [a, va] = keys[k - 1];
+    const [b, vb] = keys[k];
+    return va + ((vb - va) * (u - a)) / (b - a || 1);
+  };
+  const pts: [number, number][] = [[0, f(p)]];
+  for (let n = 0; n <= laps; n++)
+    for (const [u, v] of keys) {
+      const t = (n + u - p) / laps;
+      if (t > 0 && t < 1) pts.push([t, v]);
+    }
+  pts.push([1, p ? f(p) : keys[keys.length - 1][1]]);
+  // 1回の終わりと次の始まりは同じ時刻なので、ほんの少しだけずらす
+  for (let i = 1; i < pts.length; i++) if (pts[i][0] <= pts[i - 1][0]) pts[i][0] = pts[i - 1][0] + 1e-5;
+  const end = pts[pts.length - 1][0];
+  return { at: pts.map(([t]) => t / end), out: pts.map(([, v]) => v) };
+}
+
+/**
+ * n 枚の絵を順に重ねかえるときの、i 枚目の濃さの表。
+ * solid（すき間のない絵）は、下の絵を見せたまま上の絵を濃くするので、途中で暗くならない
+ */
+export function fadeTable(i: number, n: number, solid: boolean) {
+  if (solid && i === 0) return { at: [0, 1], out: [1, 1] };
+  if (i === 0) return { at: [0, 1 / n, 1 - 1 / n, 1], out: [1, 0, 0, 1] };
+  const a = (i - 1) / n;
+  const b = i / n;
+  const c = (i + 1) / n;
+  const at = [0, ...(a > 0 ? [a] : []), b, c, ...(c < 1 ? [solid ? c + 1e-4 : c + 1e-6, 1] : [])];
+  const v = (t: number) => (t <= a ? 0 : t <= b ? (t - a) * n : t <= c ? (solid && i < n - 1 ? 1 : 1 - (t - b) * n) : 0);
+  return { at, out: at.map((t) => Math.min(1, Math.max(0, v(t)))) };
 }

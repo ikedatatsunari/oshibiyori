@@ -404,7 +404,7 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
               refs.current[id] = r;
             }}
             style={{ width: 360, height: 504 }}>
-            <GachaItemView item={it} oshi={oshi} w={360} />
+            <GachaItemView item={it} oshi={oshi} w={360} still />
           </View>
         ) : null;
       })}

@@ -6,6 +6,7 @@ import { Text, View, type TextStyle } from 'react-native';
 
 import { ItemImg } from '@/components/decor';
 import { DecoBody } from '@/components/gacha/deco-art';
+import { Live3D } from '@/components/item3d';
 import { AnniversaryCard, BirthdayCard } from '@/components/gacha/bday-art';
 import { AURORA, CardFrame, GOLD, ItemStage, NamePlate, RarityCrest, SILVER, SoftGlow, SoftRays, oshiMetal as metalOf, type Tier } from '@/components/gacha/card-frame';
 import { lighten } from '@/lib/colors';
@@ -410,18 +411,21 @@ function StickerSheet({ item, oshi, w }: { item: GachaItem; oshi?: GachaOshi; w:
   );
 }
 
+/** これより大きいカード（結果や詳しい画面の1枚）だけ、立体の景品を動かす。一覧の小さなカードは止めて軽くする */
+const LIVE_CARD = 170;
+
 /**
  * アイテム1つの見た目。bare=true なら台紙なし（祭壇に飾るとき）。
  * w はカードの幅（高さは w × 1.4）。
  */
-export function GachaItemView({ item, oshi, w, bare }: { item: GachaItem; oshi?: GachaOshi; w: number; bare?: boolean }) {
+export function GachaItemView({ item, oshi, w, bare, still }: { item: GachaItem; oshi?: GachaOshi; w: number; bare?: boolean; /** 絵として写し取るとき（立体の景品も動かさない） */ still?: boolean }) {
   if (item.type === 'frame') return <FrameCard item={item} oshi={oshi} w={w} />;
   if (item.type === 'bday') return item.text === 'anniversary' ? <AnniversaryCard item={item} oshi={oshi} w={w} /> : <BirthdayCard item={item} oshi={oshi} w={w} />;
   // 着せ替えのアイテム（全推し共通）。絵は lib/items.ts のアイテムから描く
   const deco = item.type === 'deco' ? itemById(item.id) : undefined;
   // 台紙（額縁）の中では、額縁と星の紋章にかからないよう少し小さく置く
   const body =
-    deco ? <DecoBody deco={deco} oshi={oshi} w={w * (bare ? 1.25 : 1)} tier={item.rarity} /> : item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare ? 0.9 : 0.7)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w * (bare ? 1 : 0.8)} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.84)} /> : <StickerSheet item={item} oshi={oshi} w={w * (bare ? 1 : 0.86)} />;
+    deco ? <Live3D on={!bare && !still && w >= LIVE_CARD}><DecoBody deco={deco} oshi={oshi} w={w * (bare ? 1.25 : 1)} tier={item.rarity} /></Live3D> : item.type === 'badge' ? <Badge item={item} oshi={oshi} d={w * (bare ? 0.9 : 0.7)} /> : item.type === 'cheki' ? <Cheki item={item} oshi={oshi} w={w * (bare ? 1 : 0.8)} /> : item.type === 'uchiwa' ? <Uchiwa item={item} oshi={oshi} w={w * (bare ? 1 : 0.84)} /> : <StickerSheet item={item} oshi={oshi} w={w * (bare ? 1 : 0.86)} />;
   if (bare) return <View style={{ width: w, height: w * CARD_RATIO, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;
   return (
     <Backdrop w={w} h={w * CARD_RATIO} r={item.rarity} oshi={oshi}>

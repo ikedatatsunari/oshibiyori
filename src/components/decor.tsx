@@ -107,7 +107,7 @@ function Frame3D({ id, oshi, size, round, photo }: { id: Frame3DId; oshi: Pick<O
   const fc = gradientColors(oshi.colors);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityRole="image" accessibilityLabel={`${oshi.name}の写真`}>
-      <View style={{ width: win, height: win, borderRadius: radius, backgroundColor: '#8A6420', shadowColor: '#000', shadowOpacity: 0.34, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.05 } }}>
+      <View style={{ width: win, height: win, borderRadius: radius, backgroundColor: FRAMES[id].back, shadowColor: '#000', shadowOpacity: 0.34, shadowRadius: size * 0.06, shadowOffset: { width: 0, height: size * 0.05 } }}>
         <View style={{ width: win, height: win, borderRadius: radius, overflow: 'hidden' }}>
           {photo ? (
             photo(win)

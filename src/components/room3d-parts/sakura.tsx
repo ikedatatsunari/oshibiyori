@@ -7,15 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { useFrame } from '../gacha3d/gl';
 import { radialTex, useDisposable, useGlQuality } from '../gacha3d/kit';
-
-/** 決まった並びの乱数（いつも同じ枝ぶりになる） */
-function dice(seed: number) {
-  let s = seed;
-  return (lo = 0, hi = 1) => {
-    s = (s * 16807) % 2147483647;
-    return lo + ((s - 1) / 2147483646) * (hi - lo);
-  };
-}
+import { dice, Drift3D } from './drift';
 
 /** 花びら1枚（根もとが原点、+y へのびる）。先に切れ込みがあり、根もとほど色が濃い */
 function petal(cup: number, nu = 5, nv = 4) {
@@ -58,13 +50,15 @@ function blossom() {
 type V = [number, number, number];
 /** 枝（通る点・太さ・花の数）。1本目は部屋の角の床から立つ幹。奥の壁（右へ）と左の壁（手前へ）の、額より上・電球の線の手前 */
 const BRANCHES: { at: V[]; r: number; n: number; /** 花の付き始め */ from?: number }[] = [
-  { at: [[-2.72, 0, -2.7], [-2.8, 1.0, -2.78], [-2.72, 2.1, -2.7], [-2.7, 2.95, -2.6], [-2.2, 3.4, -2.45], [-1.45, 3.45, -2.35], [-0.75, 3.7, -2.3]], r: 0.12, n: 105, from: 0.55 },
-  { at: [[-2.7, 2.9, -2.6], [-2.66, 3.38, -1.9], [-2.55, 3.45, -1.0], [-2.6, 3.72, 0.1], [-2.55, 3.66, 1.0]], r: 0.06, n: 110 },
-  { at: [[-2.2, 3.4, -2.45], [-1.9, 3.72, -1.9], [-1.55, 3.86, -1.35]], r: 0.04, n: 52 },
-  { at: [[-2.62, 3.4, -1.7], [-2.2, 3.74, -1.2], [-1.95, 3.9, -0.5]], r: 0.04, n: 52 },
+  { at: [[-2.62, 0, -2.6], [-2.74, 0.9, -2.72], [-2.62, 1.9, -2.6], [-2.6, 2.75, -2.52], [-2.2, 3.3, -2.42], [-1.45, 3.45, -2.35], [-0.75, 3.7, -2.3]], r: 0.24, n: 150, from: 0.5 },
+  { at: [[-2.63, 2.2, -2.56], [-2.6, 2.95, -2.2], [-2.55, 3.38, -1.6], [-2.5, 3.5, -0.8], [-2.55, 3.72, 0.1], [-2.5, 3.66, 1.0]], r: 0.15, n: 150, from: 0.22 },
+  { at: [[-2.61, 2.35, -2.56], [-2.5, 3.0, -2.35], [-2.2, 3.4, -2.05], [-1.8, 3.72, -1.75], [-1.45, 3.86, -1.35]], r: 0.12, n: 95, from: 0.3 },
+  { at: [[-2.55, 3.25, -1.8], [-2.2, 3.7, -1.2], [-1.95, 3.88, -0.5]], r: 0.06, n: 60 },
+  // 根もとの張り
+  { at: [[-2.66, 0.42, -2.64], [-2.45, 0.1, -2.42], [-2.2, -0.02, -2.25]], r: 0.12, n: 0 },
+  { at: [[-2.66, 0.42, -2.64], [-2.62, 0.1, -2.32], [-2.55, -0.02, -2.02]], r: 0.11, n: 0 },
 ];
 const PETALS = 46;
-const FALL = 4.0;
 
 function buildTree() {
   const d = dice(77);
@@ -73,14 +67,15 @@ function buildTree() {
   const z = new THREE.Vector3(0, 0, 1);
   for (const b of BRANCHES) {
     const curve = new THREE.CatmullRomCurve3(b.at.map((v) => new THREE.Vector3(...v)));
-    const tube = new THREE.TubeGeometry(curve, 22, 1, 7, false);
+    const tube = new THREE.TubeGeometry(curve, 30, 1, 9, false);
     // 先へいくほど細くする
     const p = tube.getAttribute('position');
     const mid = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
-      const t = Math.floor(i / 8) / 22;
+      const t = Math.floor(i / 10) / 30;
       curve.getPointAt(t, mid);
-      const k = b.r * (1 - 0.72 * t);
+      // 幹のでこぼこと、根もとの広がり
+      const k = b.r * (1 - 0.72 * t ** 0.8) * (1 + 0.09 * Math.sin((i % 10) * 2.8 + t * 9) + (b.r > 0.2 ? 0.45 * Math.exp(-t * 26) : 0));
       p.setXYZ(i, mid.x + (p.getX(i) - mid.x) * k, mid.y + (p.getY(i) - mid.y) * k, mid.z + (p.getZ(i) - mid.z) * k);
     }
     wood.push(tube);
@@ -100,8 +95,7 @@ function buildTree() {
     q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + d(-0.2, 0.2), 0, d(0, 6.28))),
     s: d(0.075, 0.12),
   }));
-  const falling = Array.from({ length: PETALS }, () => ({ x: d(-2.6, 2.2), z: d(-2.3, 2.2), y: d(0, FALL), v: d(0.24, 0.4), a: d(0, 6.28), spin: d(0.7, 1.6) * (d() < 0.5 ? -1 : 1), s: d(0.075, 0.125) }));
-  return { bark, at, lying, falling };
+  return { bark, at, lying };
 }
 
 const LANTERNS: { at: V; s: number }[] = [
@@ -124,38 +118,20 @@ export function SakuraRoom({ still, night }: { still: boolean; night: boolean })
     m.depthWrite = false;
     return m;
   }, [mat]));
-  const wood = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ color: '#5A3730', roughness: 0.85 }), []));
+  const wood = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ color: '#5A3730', roughness: 0.85, flatShading: true }), []));
   const flowers = useRef<THREE.InstancedMesh>(null);
   const floor = useRef<THREE.InstancedMesh>(null);
-  const fall = useRef<THREE.InstancedMesh>(null);
   const crown = useRef<THREE.Group>(null);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), s: new THREE.Vector3() }), []);
-  const count = low ? 18 : PETALS;
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), s: new THREE.Vector3() }), []);
   useEffect(() => {
     for (const [mesh, list] of [[flowers.current, tree.at], [floor.current, tree.lying]] as const) {
       list.forEach((o, i) => mesh?.setMatrixAt(i, tmp.m.compose(o.p, o.q, tmp.s.setScalar(o.s))));
       if (mesh) mesh.instanceMatrix.needsUpdate = true;
     }
   }, [tree, tmp, low]);
-  const placed = useRef(false);
   useFrame(({ clock }) => {
-    const mesh = fall.current;
-    if (!mesh || (still && placed.current)) return;
-    placed.current = true;
-    const t = still ? 0 : clock.elapsedTime;
-    // 風: ゆっくり強くなったり弱くなったりする
-    const wind = Math.sin(t * 0.33) * 0.5 + Math.sin(t * 0.21 + 1.3) * 0.5;
-    if (crown.current) crown.current.rotation.set(0.006 * Math.sin(t * 0.9), 0, 0.01 * wind);
-    for (let i = 0; i < count; i++) {
-      const f = tree.falling[i];
-      const y = FALL - ((f.y + t * f.v) % FALL);
-      // 出るときと床に着くときは小さくして、急に現れたり消えたりしないようにする
-      const k = Math.min(1, (FALL - y) * 2.5, y * 6);
-      tmp.p.set(f.x + Math.sin(t * 0.8 + f.a) * 0.3 + wind * 0.25 * (1 - y / FALL), y + 0.03, f.z + Math.cos(t * 0.6 + f.a * 2) * 0.22);
-      tmp.q.setFromEuler(tmp.e.set(f.a + t * f.spin, f.a * 2 + t * 0.5, Math.sin(t * 1.3 + f.a) * 0.9));
-      mesh.setMatrixAt(i, tmp.m.compose(tmp.p, tmp.q, tmp.s.setScalar(Math.max(0.001, f.s * k))));
-    }
-    mesh.instanceMatrix.needsUpdate = true;
+    const t = clock.elapsedTime;
+    if (!still) crown.current?.rotation.set(0.006 * Math.sin(t * 0.9), 0, 0.005 * (Math.sin(t * 0.33) + Math.sin(t * 0.21 + 1.3)));
   });
   return (
     <group>
@@ -169,7 +145,7 @@ export function SakuraRoom({ still, night }: { still: boolean; night: boolean })
         <Lantern key={i} {...l} still={still} phase={i * 2.1} glow={!low} night={night} />
       ))}
       <instancedMesh ref={floor} args={[leaf, mat, tree.lying.length]} frustumCulled={false} />
-      <instancedMesh key={count} ref={fall} args={[leaf, airy, count]} frustumCulled={false} renderOrder={1} />
+      <Drift3D geometry={leaf} material={airy} count={low ? 18 : PETALS} size={[0.075, 0.125]} speed={[0.24, 0.4]} still={still} />
     </group>
   );
 }

@@ -8,6 +8,7 @@ import { captureRef } from 'react-native-view-shot';
 import { DecoCanvas } from '@/components/deco-canvas';
 import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
+import { Live3D } from '@/components/item3d';
 import { Button, Chip, s } from '@/components/ui';
 import { boardLayers, goodsFullNote, goodsLeft, saveBoard } from '@/lib/goods';
 import { confirmDeleteGoods } from '@/lib/goods-delete';
@@ -37,6 +38,7 @@ export default function GoodsScreen() {
   const mode = useLocalSearchParams<{ view?: string }>().view === 'list' ? 'list' : 'board';
   const setMode = (view: 'board' | 'list') => router.setParams({ view });
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<string | undefined>();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const goods = data.goods ?? [];
@@ -55,11 +57,16 @@ export default function GoodsScreen() {
         Alert.alert('写真に保存できません', '設定アプリ → このアプリ → 写真 で「追加のみ」を許可してください。');
         return;
       }
+      // 立体の物を、いちばんきれいな瞬間で止めてから書き出す
+      setSaving(true);
+      await new Promise((r) => setTimeout(r, 120));
       const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
       await MediaLibrary.Asset.create(uri);
       Alert.alert('保存しました', 'Xやインスタでグッズ自慢に使えます。');
     } catch {
       Alert.alert('保存に失敗しました', 'もう一度お試しください。');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -140,7 +147,9 @@ export default function GoodsScreen() {
             ) : mode === 'board' ? (
               <View style={{ gap: 12 }}>
                 <View ref={ref} collapsable={false} style={{ width: w, height: h, borderRadius: 24, overflow: 'hidden' }}>
-                  <DecoCanvas width={w} height={h} layers={board} oshis={data.oshis} background={<BoardBg w={w} h={h} />} />
+                  <Live3D on={!saving}>
+                    <DecoCanvas width={w} height={h} layers={board} oshis={data.oshis} background={<BoardBg w={w} h={h} />} />
+                  </Live3D>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>

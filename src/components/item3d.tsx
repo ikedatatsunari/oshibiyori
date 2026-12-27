@@ -50,11 +50,11 @@ export function useCycle(secs: number, on: boolean) {
 /** これより小さい絵は、動かしても見えないので止めておく */
 const MIN_MOVING = 40;
 
-type Props = { asset: Loop3DAsset; size: number; style?: StyleProp<ViewStyle>; /** 影絵にする色（未入手の形だけを見せるとき） */ tint?: string; /** 同じ絵をいくつも出すとき、始まりをずらす（0〜1） */ phase?: number };
+type Props = { asset: Loop3DAsset; size: number; style?: StyleProp<ViewStyle>; /** 影絵にする色（未入手の形だけを見せるとき） */ tint?: string; /** 同じ絵をいくつも出すとき、始まりをずらす（0〜1） */ phase?: number; /** これより小さければ止めておく */ min?: number };
 
 /** 立体のアイテム1つ */
-export function Loop3D({ asset, size, style, tint, phase }: Props) {
-  const live = use(Live) && !tint && size >= MIN_MOVING;
+export function Loop3D({ asset, size, style, tint, phase, min = MIN_MOVING }: Props) {
+  const live = use(Live) && !tint && size >= min;
   // 動く絵を読み終えるまでは、止まった絵を見せておく（読めなければ、そのまま止まった絵）
   const [ready, setReady] = useState(false);
   const moving = live && ready;

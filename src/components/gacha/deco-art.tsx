@@ -3,7 +3,7 @@ import { Image, View } from 'react-native';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
 import { BackgroundArt, EffectArt, NIGHT_EFFECTS } from '@/components/decor-art';
-import { AURORA, CardFrame, GLOW_IMG, Glint, ItemStage, SoftGlow, SoftRays, tierMetal, type Tier } from '@/components/gacha/card-frame';
+import { AURORA, CardFrame, GLOW_IMG, Glint, ItemStage, SoftGlow, tierMetal, type Tier } from '@/components/gacha/card-frame';
 import { TemplateThumb } from '@/components/templates';
 import { CHARA } from '@/lib/chara';
 import { gradientColors } from '@/lib/colors';
@@ -24,13 +24,13 @@ const SAMPLE = { name: '推し', colors: ['#FFD6E8', '#E3D9FF'] };
 /**
  * きせかえコレクションの景品を「使ったときの見た目」で描く（展示台の上に置く中身）。
  * フレーム=推しの写真にはめた形、背景・エフェクト=画面に敷いた形、お部屋=小さな部屋、スタンプ=型抜きシール、インテリア=床に立つ置き物。
- * w はカードの幅。動かない絵だけで描く（一覧に何十枚並んでも重くならない）
+ * w はカードの幅。一覧では止まった絵だけで描き、1枚を大きく見せるとき（items.tsx の GachaItemView）だけ、立体の物が動く
  */
 export function DecoBody({ deco, oshi, w, tier, small }: { deco: Item; oshi?: GachaOshi; w: number; tier: Tier; small?: boolean }) {
   if (deco.type === 'frame') return <FramedPhoto oshi={oshi ?? SAMPLE} size={w * 0.64} frameId={deco.id} />;
   if (deco.type === 'background' || deco.type === 'effect') return <Screen deco={deco} oshi={oshi} w={w} tier={tier} photo={!(small && deco.type === 'background')} />;
   if (isSprite3D(deco.id)) return <Sprite3D id={deco.id} w={w} room={deco.type === 'room'} c={oshiMain(oshi)} />;
-  if (deco.type === 'room') return deco.id === 'room-stage' ? <StageRoom w={w} /> : <RoomBox deco={deco} w={w} tier={tier} />;
+  if (deco.type === 'room') return <RoomBox deco={deco} w={w} tier={tier} />;
   if (deco.type === 'template') return <TemplateCard deco={deco} oshi={oshi} w={w} tier={tier} small={small} />;
   if (deco.type === 'font') return <FontCard deco={deco} w={w} tier={tier} oshi={oshi} />;
   if (deco.type === 'sticker') return <Sticker name={deco.img} s={w * 0.58} tier={tier} />;
@@ -224,62 +224,6 @@ function RoomBox({ deco, w, tier }: { deco: Item; w: number; tier: Tier }) {
   );
 }
 
-/** URのステージ: 幕・照明・床の映り込み・マイクのある小さな舞台 */
-function StageRoom({ w }: { w: number }) {
-  const bw = w * 0.78;
-  const bh = bw * 0.92;
-  const r = bw * 0.08;
-  const floorTop = bh * 0.66;
-  const folds = 5;
-  const curtainW = bw * 0.2;
-  const velvet: G = ['#7A1240', '#C2255C', '#5A0A2E', '#B01E52', '#6A0E36'];
-  return (
-    <View style={{ width: bw, height: bh, borderRadius: r, backgroundColor: '#0B0A12', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: bw * 0.06, shadowOffset: { width: 0, height: bw * 0.04 } }}>
-      <LinearGradient colors={AURORA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[fill, { borderRadius: r }]} />
-      <View style={[fill, { margin: bw * 0.022, borderRadius: r * 0.7, overflow: 'hidden' }]}>
-        {/* 奥の暗い幕 */}
-        <LinearGradient colors={['#1A0A3A', '#2A1260', '#0B0620']} style={fill} />
-        {/* 上からのスポットライト（3色） */}
-        <SoftRays x={bw * 0.5} y={-bh * 0.06} len={bh * 0.95} width={bw * 0.14} colors={['#FF9CC2', '#FFE27A', '#8EF0C4', '#7FB8FF', '#C49CFF']} angles={[-28, -12, 0, 12, 28]} opacity={0.5} />
-        {/* 舞台の床（つやがあって光を映す） */}
-        <LinearGradient colors={['#3A2060', '#1A0C34', '#0B0620']} style={{ position: 'absolute', left: 0, right: 0, top: floorTop, bottom: 0 }} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: floorTop, height: 2, backgroundColor: '#FFE27A' }} />
-        {[{ x: 0.3, c: '#FF9CC2' }, { x: 0.5, c: '#FFE27A' }, { x: 0.7, c: '#7FB8FF' }].map((p, i) => (
-          <Image key={i} source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: bw * (p.x - 0.18), top: floorTop + bh * 0.04, width: bw * 0.36, height: bh * 0.14, opacity: 0.55, tintColor: p.c }} />
-        ))}
-        {/* 足もとの照明の列 */}
-        {Array.from({ length: 7 }, (_, i) => (
-          <Image key={i} source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: bw * (0.12 + i * 0.12) - bw * 0.03, top: bh * 0.9, width: bw * 0.06, height: bw * 0.06, tintColor: '#FFE9A3' }} />
-        ))}
-        {/* マイクスタンドと映り込み */}
-        <View style={{ position: 'absolute', left: bw * 0.5 - 1, top: floorTop - bh * 0.3, width: 2, height: bh * 0.3, backgroundColor: '#C9D2E0' }} />
-        <ItemImg name="microphone" size={bw * 0.2} style={{ position: 'absolute', left: bw * 0.42, top: floorTop - bh * 0.42, transform: [{ rotate: '20deg' }] }} />
-        <View style={{ position: 'absolute', left: bw * 0.42, top: floorTop + bh * 0.02, opacity: 0.25, transform: [{ scaleY: -0.5 }] }}>
-          <ItemImg name="microphone" size={bw * 0.2} style={{ transform: [{ rotate: '20deg' }] }} />
-        </View>
-        <ItemImg name="musical_notes" size={bw * 0.16} style={{ position: 'absolute', left: bw * 0.62, top: bh * 0.26 }} />
-        {/* 左右の幕（ひだ） */}
-        {[0, 1].map((side) => (
-          <View key={side} style={{ position: 'absolute', top: 0, bottom: bh * 0.06, width: curtainW, [side ? 'right' : 'left']: 0, flexDirection: 'row', borderBottomLeftRadius: side ? curtainW : 0, borderBottomRightRadius: side ? 0 : curtainW, overflow: 'hidden' }}>
-            {Array.from({ length: folds }, (_, i) => (
-              <LinearGradient key={i} colors={velvet} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
-            ))}
-          </View>
-        ))}
-        {/* 上の飾り幕と金のふさ */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: bh * 0.12, flexDirection: 'row' }}>
-          {Array.from({ length: 6 }, (_, i) => (
-            <LinearGradient key={i} colors={['#C2255C', '#7A1240']} style={{ flex: 1, borderBottomLeftRadius: bw * 0.08, borderBottomRightRadius: bw * 0.08 }} />
-          ))}
-        </View>
-        <View style={{ position: 'absolute', left: 0, right: 0, top: bh * 0.12 - 2, height: 2.5, backgroundColor: '#F2C75C' }} />
-      </View>
-      <Glint s={bw * 0.2} style={{ right: -bw * 0.05, top: -bw * 0.05 }} />
-      <Glint s={bw * 0.12} style={{ left: -bw * 0.03, bottom: bh * 0.2 }} />
-    </View>
-  );
-}
-
 /* ───────── スタンプ ───────── */
 
 const OUT = [
@@ -396,22 +340,12 @@ function Standing({ name, s, tier, c, drop }: { name?: string; s: number; tier: 
       <View style={{ position: 'absolute', left: cx - pw * 0.42, top: topY - pw * 0.42, width: pw * 0.84, height: pw * 0.84, borderRadius: pw, borderWidth: Math.max(1, pw * 0.02), borderColor: '#FFFFFFAA', transform: [{ scaleY: topH / pw }] }} />
       {/* 台座に映る置き物（上下を返して薄く） */}
       <View style={{ position: 'absolute', left: cx - pw / 2, top: topY - pw / 2, width: pw, height: pw, borderRadius: pw, overflow: 'hidden', transform: [{ scaleY: topH / pw }] }}>
-        {name === 'crystal_ball' ? (
-          <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: pw * 0.15, top: pw * 0.4, width: pw * 0.7, height: pw * 0.4, opacity: 0.8, tintColor: '#C49CFF' }} />
-        ) : (
-          <View style={{ position: 'absolute', left: (pw - s) / 2, top: pw / 2, opacity: 0.3, transform: [{ scaleY: -1 }] }}>
-            <ItemImg name={name} size={s} />
-          </View>
-        )}
+        <View style={{ position: 'absolute', left: (pw - s) / 2, top: pw / 2, opacity: 0.3, transform: [{ scaleY: -1 }] }}>
+          <ItemImg name={name} size={s} />
+        </View>
       </View>
       {/* 置き物（足もとを台座の面に置く） */}
-      {name === 'crystal_ball' ? (
-        <View style={{ position: 'absolute', left: cx - s * 0.42, top: topY - s * 0.86 }}>
-          <CrystalBall d={s * 0.84} />
-        </View>
-      ) : (
-        <ItemImg name={name} size={s} style={{ position: 'absolute', left: cx - s / 2, top: topY - s * 0.86 }} />
-      )}
+      <ItemImg name={name} size={s} style={{ position: 'absolute', left: cx - s / 2, top: topY - s * 0.86 }} />
       {/* 台座の上の光のたまり */}
       <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: cx - pw * 0.35, top: topY - topH * 0.3, width: pw * 0.7, height: topH * 0.6, opacity: 0.5 }} />
       {tier >= 2 ? <Glint s={s * 0.3} style={{ left: cx + s * 0.22, top: s * 0.02 }} /> : null}
@@ -442,45 +376,3 @@ export function DecoTile({ item, size, oshi }: { item: Item; size: number; oshi?
 /** 台座の金属。URは虹の真珠（緑が強く出ないよう、白からうすい紫と水色へ） */
 const PEDESTAL: Partial<Record<Tier, G>> = { 3: ['#FFFFFF', '#E9DAFF', '#A99CF0', '#BFE4FF', '#F3E8FF'] };
 const WALL_AT: [number, number, ...number[]] = [0, 0.22, 0.42, 0.7, 1];
-
-/** URの水晶玉: すき通ったガラスの玉。中に星雲と虹の光、星の粒。ふちだけが光る */
-function CrystalBall({ d }: { d: number }) {
-  const stars = [
-    [0.3, 0.34, 1.2],
-    [0.62, 0.28, 0.9],
-    [0.52, 0.56, 1.4],
-    [0.72, 0.58, 0.8],
-    [0.36, 0.66, 0.9],
-    [0.46, 0.22, 0.7],
-  ];
-  return (
-    <View style={{ width: d, height: d }}>
-      {/* 玉の後ろの光（ガラスを通って見える） */}
-      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: -d * 0.25, top: -d * 0.25, width: d * 1.5, height: d * 1.5, opacity: 0.55, tintColor: '#C49CFF' }} />
-      <View style={{ width: d, height: d, borderRadius: d, overflow: 'hidden' }}>
-        {/* ガラス: うすく色づいた透明 */}
-        <LinearGradient colors={['#B9A8FF66', '#3A2390AA', '#140A3ACC']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={fill} />
-        {/* 中の星雲（3色の光が重なる） */}
-        <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: d * 0.05, top: d * 0.22, width: d * 0.72, height: d * 0.62, opacity: 1, tintColor: '#FF5CB8' }} />
-        <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: d * 0.32, top: d * 0.12, width: d * 0.62, height: d * 0.62, opacity: 1, tintColor: '#4FA8FF' }} />
-        <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: d * 0.22, top: d * 0.42, width: d * 0.6, height: d * 0.5, opacity: 0.9, tintColor: '#5EE6B8' }} />
-        <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: d * 0.36, top: d * 0.34, width: d * 0.28, height: d * 0.26, opacity: 0.9 }} />
-        {/* 虹の帯（玉の中をななめに通る） */}
-        <LinearGradient colors={['#FF9CC200', '#FF9CC266', '#FFE27A77', '#8EF0C466', '#7FB8FF66', '#C49CFF00']} start={{ x: 0, y: 0.3 }} end={{ x: 1, y: 0.75 }} style={[fill, { opacity: 0.8 }]} />
-        {stars.map(([x, y, k], i) => (
-          <View key={i} style={{ position: 'absolute', left: x * d, top: y * d, width: d * 0.03 * k, height: d * 0.03 * k, borderRadius: d, backgroundColor: '#FFFFFF' }} />
-        ))}
-        {/* 下のふちの照り返し */}
-        <LinearGradient colors={['#FFFFFF00', '#FFFFFF00', '#E9D8FF80']} locations={[0, 0.7, 1]} style={fill} />
-      </View>
-      {/* ガラスのふち（細い光の線） */}
-      <View style={{ position: 'absolute', left: 0, top: 0, width: d, height: d, borderRadius: d, borderWidth: Math.max(1, d * 0.014), borderTopColor: '#FFFFFFEE', borderLeftColor: '#FFFFFFAA', borderRightColor: '#FFFFFF55', borderBottomColor: '#FFFFFF88' }} />
-      {/* 窓の映り込み（左上の小さな光）と右下の細い光 */}
-      <Image source={GLOW_IMG} resizeMode="stretch" style={{ position: 'absolute', left: d * 0.16, top: d * 0.1, width: d * 0.3, height: d * 0.2, opacity: 0.95 }} />
-      <View style={{ position: 'absolute', left: d * 0.22, top: d * 0.15, width: d * 0.12, height: d * 0.06, borderRadius: d, backgroundColor: '#FFFFFFEE', transform: [{ rotate: '-30deg' }] }} />
-      {/* 玉をのせる金の台（玉の手前） */}
-      <LinearGradient colors={['#9A6A1E', '#FFE9A3', '#F2C75C', '#B8841F']} locations={[0, 0.35, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: d * 0.3, width: d * 0.4, top: d * 0.88, height: d * 0.12, borderTopLeftRadius: d * 0.02, borderTopRightRadius: d * 0.02, borderBottomLeftRadius: d * 0.06, borderBottomRightRadius: d * 0.06 }} />
-      <Glint s={d * 0.5} style={{ left: d * 0.6, top: -d * 0.12 }} />
-    </View>
-  );
-}

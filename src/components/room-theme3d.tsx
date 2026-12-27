@@ -4,8 +4,10 @@ import { Suspense, useMemo, useRef, type ComponentType } from 'react';
 import * as THREE from 'three';
 
 import { useFrame } from '@/components/gacha3d/gl';
-import { radialTex, useDisposable, useTex } from '@/components/gacha3d/kit';
+import { radialTex, useTex } from '@/components/gacha3d/kit';
+import { RyuseiRoom } from '@/components/room3d-parts/ryusei';
 import { SakuraRoom } from '@/components/room3d-parts/sakura';
+import { StageRoom3D } from '@/components/room3d-parts/stage';
 import type { NeonShape } from '@/components/room3d-parts/lights';
 import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 
@@ -18,8 +20,6 @@ type Theme = {
   wall: Deco[];
   /** 部屋に降る・舞うもの。speed は上向きが正 */
   drift?: { img: ItemImageName; n: number; s: number; speed: number };
-  /** 天井からの光の筋 */
-  beams?: string[];
   /** SSR・UR: その部屋だけの立体 */
   scene?: ComponentType<{ still: boolean; night: boolean }>;
 };
@@ -30,27 +30,14 @@ const scatter = (imgs: ItemImageName[], spots: [Side, number, number, number, nu
 // 置ける高さは、額（2.65まで）と電球のガーランド（3.3から）のあいだ。奥の壁は棚の上のネオンと窓を避けて、左奥の角に寄せる
 const THEMES: Record<string, Theme> = {
   'room-pink': { neon: 'heart', wall: scatter(['pink_heart'], [['back', -2.55, 2.98, 0.3, 0.2], ['back', -1.75, 3.08, 0.22, -0.2], ['left', -2.4, 3.02, 0.24, -0.1], ['left', -0.35, 2.98, 0.3, 0.2], ['left', 1.45, 3.04, 0.24, -0.2]]) },
-  'room-ryusei': {
-    neon: 'moon',
-    wall: scatter(['sparkles'], [['back', -2.5, 3.0, 0.32], ['back', -1.7, 3.1, 0.22], ['left', -2.35, 3.05, 0.24], ['left', -0.4, 2.98, 0.32], ['left', 1.5, 3.05, 0.26]]),
-    drift: { img: 'sparkles', n: 7, s: 0.14, speed: 0.12 },
-  },
+  'room-ryusei': { neon: 'moon', wall: [], scene: RyuseiRoom },
   'room-night': {
     neon: 'moon',
     wall: scatter(['glowing_star', 'star'], [['back', -2.55, 3.0, 0.32], ['back', -1.75, 3.1, 0.2], ['left', -2.4, 3.06, 0.22], ['left', -0.35, 2.98, 0.32], ['left', 1.45, 3.05, 0.22]]),
     drift: { img: 'star', n: 6, s: 0.11, speed: 0.08 },
   },
-  'room-sakura': {
-    neon: 'flower',
-    wall: [],
-    scene: SakuraRoom,
-  },
-  'room-stage': {
-    neon: 'star',
-    wall: scatter(['musical_notes', 'sparkles'], [['back', -2.5, 3.0, 0.34, 0.2], ['back', -1.7, 3.1, 0.22], ['left', -2.35, 3.05, 0.26], ['left', -0.4, 2.98, 0.34, 0.2], ['left', 1.5, 3.05, 0.24]]),
-    drift: { img: 'sparkles', n: 10, s: 0.14, speed: 0.22 },
-    beams: ['#FF5CC8', '#5CC8FF', '#B86BFF'],
-  },
+  'room-sakura': { neon: 'flower', wall: [], scene: SakuraRoom },
+  'room-stage': { neon: 'star', wall: [], scene: StageRoom3D },
 };
 
 /** 棚の上のネオンの形（お部屋アイテムを敷いていなければハート） */
@@ -66,7 +53,6 @@ export function RoomTheme3D({ id, still = false, night = false }: { id: string |
       {t.wall.map((d, i) => (
         <WallDeco key={i} {...d} />
       ))}
-      {t.beams ? <Beams colors={t.beams} still={still} /> : null}
       {t.drift ? <Drift {...t.drift} still={still} /> : null}
     </Suspense>
   );
@@ -121,56 +107,6 @@ function Drift({ img, n, s, speed, still }: { img: ItemImageName; n: number; s: 
           scale={[s * (1 + (i % 3) * 0.35), s * (1 + (i % 3) * 0.35), 1]}>
           <spriteMaterial map={tex} transparent opacity={0.9} depthWrite={false} toneMapped={false} />
         </sprite>
-      ))}
-    </>
-  );
-}
-
-/** 光の筋の付け根。棚に飾った物を白くしないよう、棚の前は避ける */
-const BEAM_AT: [number, number, number][] = [
-  [-2.25, 4.2, -0.3],
-  [-1.95, 4.2, -2.1],
-  [2.5, 4.2, -2.0],
-];
-
-/** 下へいくほど消える筒（加算で重ねるので、黒＝光なし） */
-function beamCone(r: number) {
-  const g = new THREE.ConeGeometry(r, 4.2, 28, 8, true);
-  const p = g.getAttribute('position');
-  const cols = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) cols.fill(Math.max(0, p.getY(i) / 4.2 + 0.5) ** 1.5, i * 3, i * 3 + 3);
-  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  return g;
-}
-
-/** ステージの光の筋。太さのちがう筒を2つ重ねる */
-function Beams({ colors, still }: { colors: string[]; still: boolean }) {
-  const wide = useDisposable(useMemo(() => beamCone(0.55), []));
-  const slim = useDisposable(useMemo(() => beamCone(0.3), []));
-  const cones = [wide, slim];
-  const refs = useRef<(THREE.Group | null)[]>([]);
-  useFrame(({ clock }) => {
-    if (still) return;
-    refs.current.forEach((g, i) => {
-      if (g) g.rotation.z = Math.sin(clock.elapsedTime * 0.5 + i * 2) * 0.14 + (i - 1) * 0.12;
-    });
-  });
-  return (
-    <>
-      {colors.map((c, i) => (
-        <group
-          key={c}
-          ref={(g) => {
-            refs.current[i] = g;
-          }}
-          position={BEAM_AT[i % BEAM_AT.length]}
-          rotation={[0, 0, (i - 1) * 0.12]}>
-          {cones.map((g, k) => (
-            <mesh key={k} geometry={g} position={[0, -2.1, 0]} renderOrder={1}>
-              <meshBasicMaterial color={c} vertexColors transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} toneMapped={false} />
-            </mesh>
-          ))}
-        </group>
       ))}
     </>
   );
