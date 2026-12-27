@@ -5,7 +5,7 @@
 import { modelId } from 'expo-device';
 import { Image } from 'expo-image';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, Easing, PixelRatio, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, PixelRatio, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { startQuality } from '@/lib/gl-quality';
 import { stepTable } from '@/lib/item3d';
@@ -28,13 +28,16 @@ export function Live3D({ on = true, children }: { on?: boolean; children: ReactN
   return <Live value={on && visible && !reduce && startQuality(modelId) === 'high'}>{children}</Live>;
 }
 
+// ブラウザの部品は、true のままだと繰り返しが1回で終わる
+const NATIVE = Platform.OS !== 'web';
+
 /** 0→1 をくり返す値。動かさないときは 0 */
 export function useCycle(secs: number, on: boolean) {
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!on) return;
     v.setValue(0);
-    const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: secs * 1000, easing: Easing.linear, useNativeDriver: true, isInteraction: false }));
+    const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: secs * 1000, easing: Easing.linear, useNativeDriver: NATIVE, isInteraction: false }));
     a.start();
     return () => {
       a.stop();

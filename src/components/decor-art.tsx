@@ -194,7 +194,7 @@ function useLoop(n: number, duration: number, animated: boolean, still?: number)
 
 function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; animated: boolean }) {
   const m = Math.min(w, h);
-  const N = id === 'fx-snow' ? 22 : id === 'fx-confetti' ? 20 : id === 'fx-fireworks' ? 3 : id === 'fx-hearts' ? 10 : 14;
+  const N = id === 'fx-snow' ? 22 : id === 'fx-confetti' ? 20 : id === 'fx-fireworks' ? 3 : id === 'fx-hearts' ? 15 : 14;
   const dur = id === 'fx-sparkle' ? 2600 : id === 'fx-fireworks' ? 2400 : id === 'fx-snow' ? 9000 : id === 'fx-confetti' ? 6000 : 11000;
   // 止めた絵: 花火は全部開いた形で止める
   const vals = useLoop(N, dur, animated, id === 'fx-fireworks' ? 0.5 : undefined);
@@ -255,7 +255,7 @@ function EffectBody({ id, w, h, animated }: { id: string; w: number; h: number; 
       <>
         {vals.map((v, i) => {
           const near = i % 5 === 2;
-          const s = m * (near ? 0.24 : i % 2 ? 0.15 + rnd(i, 41) * 0.05 : 0.08 + rnd(i, 41) * 0.03);
+          const s = m * (near ? 0.27 : i % 2 ? 0.16 + rnd(i, 41) * 0.05 : 0.09 + rnd(i, 41) * 0.04);
           // 手前の大きなハートは、まん中の推しにかからない左右の端に
           const x = near ? (i % 2 ? -s * 0.35 : w - s * 0.65) : (((i * 0.618) % 1) * (w - s));
           return (

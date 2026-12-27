@@ -22,7 +22,7 @@ function petal(cup: number, nu = 5, nv = 4) {
   const g = new THREE.PlaneGeometry(1, 1, nv, nu);
   const p = g.getAttribute('position');
   const col = new Float32Array(p.count * 3);
-  const deep = new THREE.Color('#F0709F');
+  const deep = new THREE.Color('#E8518A');
   const pale = new THREE.Color('#FFE9F0');
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
@@ -56,12 +56,12 @@ function blossom() {
 }
 
 type V = [number, number, number];
-/** 枝 [通る点, 太さ, 花の数]。奥の壁（右へ）と左の壁（手前へ）の、額より上・電球の線の手前 */
-const BRANCHES: { at: V[]; r: number; n: number }[] = [
-  { at: [[-2.98, 2.35, -2.75], [-2.75, 3.0, -2.6], [-2.2, 3.4, -2.45], [-1.45, 3.45, -2.35], [-0.75, 3.7, -2.3]], r: 0.075, n: 78 },
-  { at: [[-2.75, 3.0, -2.6], [-2.66, 3.38, -1.9], [-2.55, 3.45, -1.0], [-2.6, 3.72, 0.1], [-2.55, 3.66, 1.0]], r: 0.06, n: 84 },
-  { at: [[-2.2, 3.4, -2.45], [-1.9, 3.72, -1.9], [-1.55, 3.86, -1.35]], r: 0.04, n: 40 },
-  { at: [[-2.62, 3.4, -1.7], [-2.2, 3.74, -1.2], [-1.95, 3.9, -0.5]], r: 0.04, n: 40 },
+/** 枝（通る点・太さ・花の数）。1本目は部屋の角の床から立つ幹。奥の壁（右へ）と左の壁（手前へ）の、額より上・電球の線の手前 */
+const BRANCHES: { at: V[]; r: number; n: number; /** 花の付き始め */ from?: number }[] = [
+  { at: [[-2.72, 0, -2.7], [-2.8, 1.0, -2.78], [-2.72, 2.1, -2.7], [-2.7, 2.95, -2.6], [-2.2, 3.4, -2.45], [-1.45, 3.45, -2.35], [-0.75, 3.7, -2.3]], r: 0.12, n: 105, from: 0.55 },
+  { at: [[-2.7, 2.9, -2.6], [-2.66, 3.38, -1.9], [-2.55, 3.45, -1.0], [-2.6, 3.72, 0.1], [-2.55, 3.66, 1.0]], r: 0.06, n: 110 },
+  { at: [[-2.2, 3.4, -2.45], [-1.9, 3.72, -1.9], [-1.55, 3.86, -1.35]], r: 0.04, n: 52 },
+  { at: [[-2.62, 3.4, -1.7], [-2.2, 3.74, -1.2], [-1.95, 3.9, -0.5]], r: 0.04, n: 52 },
 ];
 const PETALS = 46;
 const FALL = 4.0;
@@ -85,11 +85,11 @@ function buildTree() {
     }
     wood.push(tube);
     for (let i = 0; i < b.n; i++) {
-      const base = curve.getPointAt(d(0.2, 1));
+      const base = curve.getPointAt(d(b.from ?? 0.2, 1));
       // 部屋の中（手前・右・下）を向く
       const dir = new THREE.Vector3(d(-1, 1) + 0.55, d(-1, 1) - 0.1, d(-1, 1) + 0.6).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(z, dir).multiply(new THREE.Quaternion().setFromAxisAngle(z, d(0, 1.26)));
-      at.push({ p: base.addScaledVector(dir, d(0.04, 0.2)), q, s: d(0.1, 0.165) });
+      at.push({ p: base.addScaledVector(dir, d(0.04, 0.2)), q, s: d(0.11, 0.18) });
     }
   }
   const bark = mergeGeometries(wood)!;
@@ -116,7 +116,14 @@ export function SakuraRoom({ still, night }: { still: boolean; night: boolean })
   const flower = useDisposable(useMemo(() => blossom(), []));
   const leaf = useDisposable(useMemo(() => petal(0.55), []));
   // 花びらは光を少し通すので、影の側も暗く沈まないように自分でもうすく光らせる
-  const mat = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.62, emissive: '#FF9DBD', emissiveIntensity: night ? 0.3 : 0.2, envMapIntensity: 0.8 }), [night]));
+  const mat = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, color: night ? '#FFFFFF' : '#FFC2D4', side: THREE.DoubleSide, roughness: 0.6, emissive: '#FF7FA8', emissiveIntensity: night ? 0.3 : 0.14, envMapIntensity: 0.5 }), [night]));
+  // 舞う花びらは、飾った物より先に描く（推しの顔の上に重ねない）
+  const airy = useDisposable(useMemo(() => {
+    const m = mat.clone();
+    m.transparent = true;
+    m.depthWrite = false;
+    return m;
+  }, [mat]));
   const wood = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ color: '#5A3730', roughness: 0.85 }), []));
   const flowers = useRef<THREE.InstancedMesh>(null);
   const floor = useRef<THREE.InstancedMesh>(null);
@@ -162,7 +169,7 @@ export function SakuraRoom({ still, night }: { still: boolean; night: boolean })
         <Lantern key={i} {...l} still={still} phase={i * 2.1} glow={!low} night={night} />
       ))}
       <instancedMesh ref={floor} args={[leaf, mat, tree.lying.length]} frustumCulled={false} />
-      <instancedMesh key={count} ref={fall} args={[leaf, mat, count]} frustumCulled={false} />
+      <instancedMesh key={count} ref={fall} args={[leaf, airy, count]} frustumCulled={false} renderOrder={1} />
     </group>
   );
 }
@@ -220,7 +227,7 @@ function Lantern({ at, s, still, phase, glow, night }: { at: V; s: number; still
         {glow ? (
           <mesh ref={halo} renderOrder={2}>
             <planeGeometry args={[1.5, 1.5]} />
-            <meshBasicMaterial map={radialTex()} color="#FFB46A" transparent opacity={night ? 0.75 : 0.5} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial map={radialTex()} color="#FFB46A" transparent opacity={night ? 0.8 : 0.7} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
         ) : null}
       </group>

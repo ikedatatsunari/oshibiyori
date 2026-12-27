@@ -37,7 +37,10 @@ export function StarryArt({ w, h }: { w: number; h: number }) {
     );
   };
   const wave = (k: number, amp: number) => sway.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, amp, 0, -amp, 0].map((x) => x * k) });
-  const moon = m * 0.46;
+  const moon = m * 0.44;
+  // 推しの切り抜き（画面のまん中）に隠れない、左の上のほう
+  const mx = w * (wide ? 0.2 : 0.17);
+  const my = h * (wide ? 0.36 : 0.165);
   return (
     <>
       <Image source={STARRY.sky} style={fill} contentFit="cover" contentPosition={wide ? { left: '50%', top: '55%' } : 'center'} />
@@ -70,8 +73,8 @@ export function StarryArt({ w, h }: { w: number; h: number }) {
         </Animated.View>
       ) : null}
       {/* 月のまわりの光と、三日月 */}
-      <Image source={GLOW_IMG} tintColor="#FFC8F0" style={{ position: 'absolute', left: w * 0.27 - moon, top: h * 0.2 - moon, width: moon * 2, height: moon * 2, opacity: 0.42 }} contentFit="fill" />
-      <Animated.View style={{ position: 'absolute', left: w * 0.27 - moon / 2, top: h * 0.2 - moon / 2, transform: [{ translateY: wave(1, m * 0.008) }] }}>
+      <Image source={GLOW_IMG} tintColor="#FFC8F0" style={{ position: 'absolute', left: mx - moon, top: my - moon, width: moon * 2, height: moon * 2, opacity: 0.42 }} contentFit="fill" />
+      <Animated.View style={{ position: 'absolute', left: mx - moon / 2, top: my - moon / 2, transform: [{ translateY: wave(1, m * 0.008) }] }}>
         <Loop3D asset={STARRY.moon} size={moon} />
       </Animated.View>
       {strip('far', far, 1, wide ? 0 : 0.12)}

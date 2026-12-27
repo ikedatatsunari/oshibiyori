@@ -34,8 +34,8 @@ def _gem_env():
 @scene()
 def st_gem(t, **k):
     g = brilliant(0, .42, .95, .58).rot('y', 11 + 45 * t).rot('x', 17)
-    a = render(g, [Mat('glass', rough=0, ior=2.25, disp=.06, absorb=(.62, .13, .0))], _gem_env(), cam=(0, 0, 6.2), at=(0, -.2, 0), fov=22.5, depth=16, den=(3, 160, 10), **k)
-    return finish(a, .92, 1.15, (.2, 2.6, .4), [(.235, .265, .15, pulse(t, 0, .24)), (.80, .40, .10, pulse(t, .36, .2)), (.52, .70, .08, pulse(t, .68, .2))])
+    a = render(g, [Mat('glass', rough=0, ior=2.25, disp=.06, absorb=(.62, .13, .0))], _gem_env(), cam=(0, 0, 6.2), at=(0, -.24, 0), fov=19.6, depth=16, den=(3, 160, 10), **k)
+    return finish(a, .92, 1.15, (.2, 2.6, .4), [(.19, .235, .15, pulse(t, 0, .24)), (.85, .385, .10, pulse(t, .36, .2)), (.52, .73, .08, pulse(t, .68, .2))])
 
 
 # ───────── 水晶玉 ─────────
@@ -115,9 +115,9 @@ def _heart():
 @scene(frames=24, size=200, still=400)
 def fx_heart(t, **k):
     E = studio([(-40, 45, 40, 24, '#FFFFFF', 12, 1.5), (55, 10, 12, 80, '#FFFFFF', 7, 1), (170, 20, 60, 50, '#FFB0E8', 5, 4), (-120, -10, 40, 50, '#FF6AB0', 3, 4)], top=(1, .75, .95), mid=(.5, .22, .42), low=(.4, .08, .25))
-    g = _heart().rot('y', 180 * t + 24).rot('z', -8)
+    g = _heart().rot('y', 44 * math.cos(TAU * t) - 18).rot('x', 10 * math.sin(TAU * t)).rot('z', -8)
     M = [Mat('glass', rough=0, ior=1.45, disp=.03, absorb=(.02, 1.15, .42), alpha=.94)]
-    return finish(render(g, M, E, cam=(0, 0, 6.2), fov=23, depth=12, den=(3, 140, 10), **k), 1.0, 1.12, (.25, 2.4, .4))
+    return finish(render(g, M, E, cam=(0, 0, 6.2), fov=20.5, depth=12, den=(3, 140, 10), **k), 1.0, 1.12, (.25, 2.4, .4))
 
 
 # ───────── 金の額 ─────────
@@ -369,6 +369,8 @@ def cloud_strip(seed, W, H, near):
         out += c * (tr * q)[..., None]
         tr *= 1 - q
     a = np.concatenate([out, 1 - tr[..., None]], -1).transpose(1, 0, 2)
+    if not near:  # 奥の雲は、下を手前の雲へ溶けこませる
+        a *= np.clip((h - np.arange(h)) / (h * .24), 0, 1)[:, None, None] ** 1.3
     o = tone(a, 1.0, 1.15, fade=False)
     im = img(o)
     w = Image.new('RGBA', (K + 16, h))  # つなぎ目をまたいで大きくする
@@ -534,7 +536,7 @@ def room_sakura(t, **k):
     E = studio([(52, 44, 34, 34, '#FFE6CC', 17, 2), (-60, 30, 40, 60, '#FFD0E4', 3, 6)], top=(.50, .42, .62), mid=(.34, .23, .36), low=(.25, .14, .22))
     wood = Mat('paint', '#8A4A35', coat=.6, coat_rough=.15)
     M = [Mat('petal', '#FFFFFF', thru=.38), Mat('paint', '#FFD36B'), Mat('paint', '#FFD9E4', rough=.6), Mat('paint', '#C98A63', coat=.7, coat_rough=.12), wood, Mat('paint', '#C9D49A'), Mat('glow', emit=(2.0, 1.35, 1.25)), Mat('paint', '#F4F6FF', coat=1, coat_rough=.02), Mat('paint', '#4A2A28'), Mat('paint', '#F06A9A', coat=.15, coat_rough=.4), Mat('glow', emit=(3.4, 1.7, .75)), Mat('paint', '#E8447E')]
-    a = render(join(ms), M, E, cam=(5.6, 3.7, 6.2), at=(-.02, -.06, 0), fov=26.5, depth=7, den=(3, 110, 12), **k)
+    a = render(join(ms), M, E, cam=(5.6, 3.7, 6.2), at=(-.02, -.13, 0), fov=25.2, depth=7, den=(3, 110, 12), **k)
     return finish(a, 1.0, 1.1, (.45, 1.5, .3))
 
 

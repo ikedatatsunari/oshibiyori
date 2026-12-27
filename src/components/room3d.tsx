@@ -275,7 +275,7 @@ function RoomScene({ room, oshis, goods, accent, playing, still, look }: RoomVie
 /** 全画面で眺める部屋（ふだんの部屋とは別に、新しく開く3D） */
 export function RoomFull({ session, ...props }: RoomViewProps & { session: ViewSession }) {
   const { room, accent } = props;
-  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
+  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor, theme: room.theme }, accent), [room.wall, room.floor, room.theme, accent]);
   const scene = useMemo(() => roomViewScene(SLOTS.flatMap((x) => (room.slots[x.id] ? [x.id] : []))), [room.slots]);
   return (
     <ViewStage session={session} scene={scene} bg={look.bg} exposure={EXPOSURE}>
@@ -335,7 +335,7 @@ export function Room3DView({
   }, [room, selected, height]);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const size = useRef({ w: 1, h: 1 });
-  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor }, accent), [room.wall, room.floor, accent]);
+  const look = useMemo(() => roomLook({ wall: room.wall, floor: room.floor, theme: room.theme }, accent), [room.wall, room.floor, room.theme, accent]);
 
   // 部屋から外したガチャ景品の画像は、テクスチャを片付ける（端末のメモリを返す）
   const shown = useRef<{ uris: string[] }>({ uris: [] });
