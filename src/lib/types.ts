@@ -135,6 +135,8 @@ export type HomeTheme = {
   /** templates の FONTS の id */
   font?: string;
   effect: 'none' | 'hearts' | 'sparkle' | 'snow' | 'rain' | 'petals' | 'notes' | 'bubble' | 'uchiwa';
+  /** 背景エフェクトに使うエフェクトのアイテム（fx-snow など）。あれば effect の代わりにこれを出す */
+  fxItem?: string;
   /** 着せ替えの背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
   bgItem?: string;
   /** 推しの窓のまわりに置くスタンプのアイテムID（4つまで）。なければいつものキラキラ */

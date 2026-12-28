@@ -11,6 +11,7 @@ import { useGachaPick } from '@/components/gacha/hooks';
 import { BackgroundArt } from '@/components/decor-art';
 import { Live3D } from '@/components/item3d';
 import { FocusStatusBar } from '@/components/focus-status-bar';
+import { HomeItemEffect } from '@/components/home-effect';
 import { HomeIconButton, type HomeIconKind } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
@@ -92,6 +93,7 @@ export default function Home() {
     <View style={{ flex: 1 }}>
       <LinearGradient colors={tc.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {theme.bgItem ? <BackgroundArt id={theme.bgItem} colors={oshi.colors} /> : null}
+      <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="back" />
       {/* 暗い背景（星空・ナイト・龍青コラボ）では時計・電池を白に */}
       <FocusStatusBar light={tc.text === '#FFFFFF'} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
@@ -217,7 +219,7 @@ export default function Home() {
         <FooterLinks color={tc.sub} />
       </ScrollView>
       {/* カードの上に重ねる（下に置くとカードに隠れて、すき間にしか見えなかった）。タップは下に通す */}
-      <FallingEffect kind={theme.effect} oshi={oshi} front />
+      {theme.fxItem ? <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="front" /> : <FallingEffect kind={theme.effect} oshi={oshi} front />}
     </View>
     </Live3D>
   );
