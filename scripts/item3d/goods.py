@@ -1190,7 +1190,7 @@ def export_loop(name):
     SKIP_BACK = name not in BACK_MOVES
     fr, bk = [], []
     for i in range(FRAMES):
-        L = ITEMS[name](i / FRAMES, px=CELL[0] if TIER[name] > 1 else CELL_SMALL[0], spp=36)
+        L = ITEMS[name](i / FRAMES, px=CELL[0] if TIER[name] > 1 else CELL_SMALL[0], spp=36 if TIER[name] > 1 else 64)
         fr.append(_with_glints(L['over'], L.get('pts')))
         if name in BACK_MOVES:
             bk.append(_size(_back(L), BACK_CELL))

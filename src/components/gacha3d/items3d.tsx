@@ -57,17 +57,16 @@ function CutoutPlane({ src, maxW, maxH, x = 0, y = 0, z = 0, center = false }: {
   const a = aspectOf(tex);
   const h = Math.min(maxH, maxW / a);
   const w = h * a;
-  // 重なる順は板の位置の奥行きで決まるので、上下左右は形のほうでずらす（位置でずらすと、見上げ・見下ろしで前後が入れかわる）
-  const geo = useDisposable(useMemo(() => new THREE.PlaneGeometry(w, h).translate(x, center ? y : y + h / 2, 0), [w, h, x, y, center]));
   return (
-    <mesh geometry={geo} position={[0, 0, z]}>
+    <mesh position={[x, center ? y : y + h / 2, z]}>
+      <planeGeometry args={[w, h]} />
       <meshBasicMaterial map={tex} transparent alphaTest={0.06} toneMapped={false} side={THREE.DoubleSide} />
     </mesh>
   );
 }
 
 /** 前もって作った文字の画像。line があればフチを後ろに重ねる */
-export function TextPlane({ k, h, color, line, shadow, x = 0, y = 0, z = 0, rot = 0, glow, order }: { /** 立体の絵より後に描く（1）。位置が絵のまん中から離れていても、絵にかくれない */ order?: number; k: Text3DKey; h: number; color: string; line?: string; shadow?: string; x?: number; y?: number; z?: number; rot?: number; glow?: boolean }) {
+export function TextPlane({ k, h, color, line, shadow, x = 0, y = 0, z = 0, rot = 0, glow, order }: { /** 立体の絵より後に描く（2）。位置が絵のまん中から離れていても、絵にかくれない */ order?: number; k: Text3DKey; h: number; color: string; line?: string; shadow?: string; x?: number; y?: number; z?: number; rot?: number; glow?: boolean }) {
   const t = TEXT3D[k];
   const fill = useTex(t.fill);
   const lineTex = useTex((t.line ?? t.fill) as number);
@@ -110,7 +109,7 @@ function edgeWeighted(g: THREE.BufferGeometry, hw: number, hh: number) {
 function RainbowFilm({ w, h, z, strength = 1 }: { w: number; h: number; z: number; strength?: number }) {
   const geo = useDisposable(useMemo(() => edgeWeighted(new THREE.PlaneGeometry(w, h, 14, 18), w / 2, h / 2), [w, h]));
   return (
-    <mesh position={[0, 0, z]} geometry={geo}>
+    <mesh position={[0, 0, z]} geometry={geo} renderOrder={2}>
       <meshBasicMaterial map={rainbowBandTex()} vertexColors transparent opacity={0.75 * strength} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </mesh>
   );
@@ -128,7 +127,7 @@ const { w: VW, h: VH } = GOODS_VIEW;
  * グッズの絵1枚の板（絵のまん中が原点）。ふち・飾り・つやは、前もって立体で描いた絵なので、光を当て直さずそのまま出す。
  * color: 推し色の部分。r: 丸く切る（缶バッジ）。win: 四角く切る（写真の窓の奥の絵）
  */
-function ArtPlane({ src, z, color, r, win }: { src: number; z: number; color?: string; r?: number; win?: { w: number; h: number } }) {
+function ArtPlane({ src, z, color, r, win, order }: { src: number; z: number; order?: number; color?: string; r?: number; win?: { w: number; h: number } }) {
   const tex = useTex(src);
   const w = win?.w;
   const h = win?.h;
@@ -141,18 +140,21 @@ function ArtPlane({ src, z, color, r, win }: { src: number; z: number; color?: s
     return g;
   }, [r, w, h]));
   return (
-    <mesh geometry={geo} position={[0, 0, z]}>
+    <mesh renderOrder={order} geometry={geo} position={[0, 0, z]}>
       <meshBasicMaterial map={tex} color={color ?? '#FFFFFF'} transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }
 
-/** 手前の絵（推し色の部分と、ふち・飾り・つや） */
+/**
+ * 手前の絵（推し色の部分と、ふち・飾り・つや）。
+ * すける板の重なる順は、板のまん中までの奥行きで決まる。まん中の高さが切り抜きと違うと前後が入れかわるので、order で必ず後に描く
+ */
 function FrontArt({ art, color, z, r }: { art: GoodsAsset; color: string; z: number; r?: number }) {
   return (
     <>
-      {art.tint3d ? <ArtPlane src={art.tint3d} color={color} z={z} r={r} /> : null}
-      <ArtPlane src={art.over3d} z={z + 0.004} r={r} />
+      {art.tint3d ? <ArtPlane src={art.tint3d} color={color} z={z} r={r} order={1} /> : null}
+      <ArtPlane order={1} src={art.over3d} z={z + 0.004} r={r} />
     </>
   );
 }
@@ -250,10 +252,10 @@ function FadePlane({ w, h, color, bottom, y = 0, z }: { w: number; h: number; co
     const cols = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) cols.set([col.r, col.g, col.b, pos.getY(i) < 0 ? bottom : 0], i * 4);
     g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
-    return g.translate(0, y, 0);
-  }, [w, h, color, bottom, y]));
+    return g;
+  }, [w, h, color, bottom]));
   return (
-    <mesh geometry={geo} position={[0, 0, z]}>
+    <mesh geometry={geo} position={[0, y, z]}>
       <meshBasicMaterial vertexColors transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );
@@ -290,7 +292,7 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
         <PhotoPlane src={photoSrc3D(oshi)} w={w} h={h} z={0.002} top gloss={false} />
       )}
       <FadePlane w={w} h={h * 0.22} color="#000000" bottom={0.62} y={-h * 0.39} z={0.034} />
-      {item.series === 'shop' ? null : <TextPlane order={1} k={RARITY_KEY[item.rarity]} h={0.1} color={RARITY_INK[item.rarity]} line={RARITY_LINE[item.rarity]} x={-w / 2 + 0.14} y={-h / 2 + 0.09} z={0.036} />}
+      {item.series === 'shop' || item.type !== 'frame' ? null : <TextPlane order={2} k={RARITY_KEY[item.rarity]} h={0.1} color={RARITY_INK[item.rarity]} line={RARITY_LINE[item.rarity]} x={-w / 2 + 0.14} y={-h / 2 + 0.09} z={0.036} />}
       <FrontArt art={art} color={c} z={0.04} />
       {item.rarity === 3 ? <RainbowFilm w={w} h={h} z={0.05} strength={0.7} /> : null}
     </group>
@@ -317,7 +319,7 @@ function FaceCard3D({ item, tex }: { item: GachaItem; tex: THREE.Texture }) {
       <group scale={item.type === 'cheki' ? 0.78 : 0.88} rotation={[0, 0, item.type === 'cheki' ? -0.05 : 0]}>
         <CardBody kind={item.rarity === 3 ? 'aurora' : item.rarity === 2 ? 'gold' : 'white'} color="#FFFFFF" />
       </group>
-      <mesh position={[0, 0, 0.004]}>
+      <mesh position={[0, 0, 0.004]} renderOrder={1}>
         <planeGeometry args={[1, 1.4]} />
         <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
       </mesh>
@@ -369,12 +371,12 @@ function Cheki3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
         {sign ? (
           <group position={[slot.w * 0.16, -slot.h * 0.33, 0.016]} rotation={[0, 0, 0.25]}>
             <mesh geometry={sign} material={gold} />
-            <TextPlane order={1} k="heart" h={0.08} color="#FFE27A" x={0.25} y={0.02} z={0.002} />
+            <TextPlane order={2} k="heart" h={0.08} color="#FFE27A" x={0.25} y={0.02} z={0.002} />
           </group>
         ) : null}
       </group>
       <FrontArt art={art} color={c} z={0.006} />
-      <TextPlane order={1} k={CHEKI_TEXT[item.text ?? ''] ?? 'c_toutoi'} h={0.08} color={item.style === 'foil' ? '#5A3A00' : c} y={-0.5} z={0.014} rot={(slot.rot * Math.PI) / 180} />
+      <TextPlane order={2} k={CHEKI_TEXT[item.text ?? ''] ?? 'c_toutoi'} h={0.08} color={item.style === 'foil' ? '#5A3A00' : c} y={-0.5} z={0.014} rot={(slot.rot * Math.PI) / 180} />
     </group>
   );
 }
@@ -413,7 +415,7 @@ function Sticker3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
       {art.back3d ? <ArtPlane src={art.back3d} z={0} /> : null}
       {cut ? <CutoutPlane src={cut} maxW={die.w} maxH={die.h} x={die.x} y={die.y} z={0.008} center /> : <PhotoDisc src={photoSrc3D(oshi)} r={slot.r} x={slot.x} y={slot.y} z={0.006} top />}
       <FrontArt art={art} color={c} z={0.012} />
-      <TextPlane order={1} k="deco" h={0.045} color={tone(c, -0.15)} x={0.22} y={art.box[1] + 0.065} z={0.018} />
+      <TextPlane order={2} k="deco" h={0.045} color={tone(c, -0.15)} x={0.22} y={art.box[1] + 0.065} z={0.018} />
     </group>
   );
 }
