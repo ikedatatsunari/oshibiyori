@@ -66,6 +66,8 @@ test('誕生日カードの写し直し: 写真・名前・色・誕生日・飾
   // カード（誕生日・記念日・トレカ）がなければ写さない
   assert.equal(bdayCaptureKey(ryu, '2026-07-07', ['badge-gloss', 'cheki-white', null, null, null, null, null, null, null]), '');
   assert.deepEqual(bdayIdsOfKey(bdayCaptureKey(ryu, '2026-07-07', ['frame-aurora', null, null, null, null, null, null, null, null])), ['frame-aurora']);
+  // 名前のサインが入るチェキは写す
+  assert.deepEqual(bdayIdsOfKey(bdayCaptureKey(ryu, '2026-07-07', ['cheki-sign', 'cheki-white', null, null, null, null, null, null, null])), ['cheki-sign']);
 });
 
 test('祭壇の画面: 誕生日カードは目印（capKey）が変わったときだけ写し、古い画像ファイルを消す', () => {

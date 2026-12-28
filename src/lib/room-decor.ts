@@ -47,7 +47,7 @@ export function oshisWithPrizes<O extends { id: string }>(g: GachaState, oshis: 
 }
 
 /**
- * 部屋に飾る缶バッジの写し方。ratio: 写す範囲の高さ（幅に対する比）、lift: 絵を上へずらす量（幅に対する比）。
+ * 立体の絵にする前（PRIZE_ART_VERSION 4 まで）の、部屋に飾る缶バッジの写し方。まだ作り直していない画像を、前と同じ大きさで出すために残す。ratio: 写す範囲の高さ（幅に対する比）、lift: 絵を上へずらす量（幅に対する比）。
  * 缶バッジの影は下へ広がるので、下に余白をとって影のすそが切れないようにする（缶バッジの直径は幅の0.9）
  */
 export const BADGE_SHOT = { ratio: 1.02, lift: 0.03 } as const;
@@ -68,7 +68,7 @@ export function prizeArtFit(uri: unknown, aspect: number): { scale: number; drop
 }
 
 /** 景品の絵の描き方が変わったら上げる。部屋に飾った画像が、次に模様替えを開いたとき新しい絵になる */
-export const PRIZE_ART_VERSION = 4;
+export const PRIZE_ART_VERSION = 5;
 
 type ArtOshi = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
 const fileName = (uri?: string) => uri?.split('/').pop() ?? '';

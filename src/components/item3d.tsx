@@ -58,39 +58,46 @@ export function useCycle(secs: number, on: boolean) {
 /** これより小さい絵は、動かしても見えないので止めておく */
 const MIN_MOVING = 40;
 
-type Props = { asset: Loop3DAsset; size: number; style?: StyleProp<ViewStyle>; /** 影絵にする色（未入手の形だけを見せるとき） */ tint?: string; /** 同じ絵をいくつも出すとき、始まりをずらす（0〜1） */ phase?: number; /** これより小さければ止めておく */ min?: number };
+type Props = { asset: Loop3DAsset; size: number; /** 正方形でない絵の高さ */ height?: number; style?: StyleProp<ViewStyle>; /** 影絵にする色（未入手の形だけを見せるとき） */ tint?: string; /** 同じ絵をいくつも出すとき、始まりをずらす（0〜1） */ phase?: number; /** これより小さければ止めておく */ min?: number };
+
+/** 写し取る前に待ってもらう絵を1枚ふやす。返された関数を、読み終えたとき（読めなかったときも）に呼ぶ */
+export function useStillLoad() {
+  const loads = use(Loads);
+  const [loaded] = useState(() => loads?.begin());
+  useEffect(() => loaded, [loaded]);
+  return loaded;
+}
 
 /** 立体のアイテム1つ */
-export function Loop3D({ asset, size, style, tint, phase, min = MIN_MOVING }: Props) {
+export function Loop3D({ asset, size, height = size, style, tint, phase, min = MIN_MOVING }: Props) {
   const live = use(Live) && !tint && size >= min;
   // 動く絵を読み終えるまでは、止まった絵を見せておく（読めなければ、そのまま止まった絵）
   const [ready, setReady] = useState(false);
   const moving = live && ready;
   // 写し取る場所では、止まった絵を読み終えたことを知らせる（読めなかったときも待たせない）
-  const loads = use(Loads);
-  const [loaded] = useState(() => loads?.begin());
-  useEffect(() => loaded, [loaded]);
+  const loaded = useStillLoad();
   return (
-    <View pointerEvents="none" style={[{ width: size, height: size }, style]}>
-      <Image source={asset.still} style={{ width: size, height: size, opacity: moving ? 0 : 1 }} contentFit="contain" tintColor={tint} onLoad={loaded} onError={loaded} />
-      {live ? <Sheet asset={asset} size={size} phase={phase} on={moving} onReady={() => setReady(true)} /> : null}
+    <View pointerEvents="none" style={[{ width: size, height }, style]}>
+      <Image source={asset.still} style={{ width: size, height, opacity: moving ? 0 : 1 }} contentFit="contain" tintColor={tint} onLoad={loaded} onError={loaded} />
+      {live ? <Sheet asset={asset} size={size} height={height} phase={phase} on={moving} onReady={() => setReady(true)} /> : null}
     </View>
   );
 }
 
-function Sheet({ asset, size: want, phase, on, onReady }: { asset: Loop3DAsset; size: number; phase?: number; on: boolean; onReady: () => void }) {
+function Sheet({ asset, size: want, height: tall, phase, on, onReady }: { asset: Loop3DAsset; size: number; height: number; phase?: number; on: boolean; onReady: () => void }) {
   // となりのコマがはみ出さないよう、画面の点にそろえる
   const size = PixelRatio.roundToNearestPixel(want);
+  const height = PixelRatio.roundToNearestPixel(tall);
   const v = useCycle(asset.secs, on);
   const move = useMemo(() => {
-    const t = stepTable(asset, size, phase);
+    const t = stepTable(asset, size, phase, height);
     return [{ translateX: v.interpolate({ inputRange: t.at, outputRange: t.x }) }, { translateY: v.interpolate({ inputRange: t.at, outputRange: t.y }) }];
-  }, [asset, size, phase, v]);
+  }, [asset, size, height, phase, v]);
   const rows = Math.ceil(asset.frames / asset.cols);
   return (
-    <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, overflow: 'hidden', opacity: on ? 1 : 0 }}>
-      <Animated.View style={{ width: size * asset.cols, height: size * rows, transform: move }}>
-        <Image source={asset.loop} style={{ width: size * asset.cols, height: size * rows }} contentFit="fill" onLoad={onReady} />
+    <View style={{ position: 'absolute', left: 0, top: 0, width: size, height, overflow: 'hidden', opacity: on ? 1 : 0 }}>
+      <Animated.View style={{ width: size * asset.cols, height: height * rows, transform: move }}>
+        <Image source={asset.loop} style={{ width: size * asset.cols, height: height * rows }} contentFit="fill" onLoad={onReady} />
       </Animated.View>
     </View>
   );

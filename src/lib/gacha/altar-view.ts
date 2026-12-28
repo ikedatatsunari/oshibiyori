@@ -25,14 +25,16 @@ export function altarView(s: GachaState, oshiId: string, items: GachaItem[] = AL
 
 /** 2Dの絵を写して3Dに貼るアイテムの種類 */
 const FACE_TYPES: readonly string[] = ['bday', 'frame'];
+/** 名前のサインが入るチェキも、2Dと同じ文字を見せるために写す */
+const hasFace = (item: GachaItem | undefined) => !!item && (FACE_TYPES.includes(item.type) || item.style === 'sign');
 
 /**
  * 3Dのカード面に貼る絵（2Dのカードを画像にしたもの）を写し直すかどうかの目印。
- * 対象は誕生日・記念日カードとトレカ（2Dで当てたカードと同じ絵を祭壇に立てる）。
+ * 対象は誕生日・記念日カードとトレカ、サイン風チェキ（2Dで当てたカードと同じ絵を祭壇に立てる）。
  * 飾っているカードの種類・推しの写真・切り抜き・名前・推し色・誕生日が同じなら同じ文字列になり、写し直さない。
  */
 export function bdayCaptureKey(oshi: { id: string; name: string; colors: string[]; photoUri?: string; cutoutUri?: string } | undefined, birthday: string | undefined, ids: (string | null)[]): string {
-  const cards = [...new Set(ids.filter((id): id is string => !!id && FACE_TYPES.includes(gachaItemById(id)?.type ?? '')))].sort();
+  const cards = [...new Set(ids.filter((id): id is string => !!id && hasFace(gachaItemById(id))))].sort();
   if (!cards.length) return '';
   return JSON.stringify([cards, oshi?.id ?? '', oshi?.name ?? '', oshi?.colors?.[0] ?? '', oshi?.photoUri ?? '', oshi?.cutoutUri ?? '', birthday ?? '']);
 }

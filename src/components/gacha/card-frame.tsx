@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Image, Text, View, type ImageStyle, type ViewStyle } from 'react-native';
 
 import { GACHA_RARITIES, type GachaRarity } from '@/lib/gacha/catalog';
+import { bdayNameLayout } from '@/lib/gacha/text-fit';
 
 type G = [string, string, ...string[]];
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -249,13 +250,18 @@ const STAGE_GLINTS = [
 /** カード下の名前の札 */
 export function NamePlate({ w, tier, name, metal }: { w: number; tier: Tier; name: string; metal: G }) {
   const dark = tier === 2 || tier === 3;
+  // 長い名前は小さくし、それでも入らなければ2行に分ける
+  const { lines, size } = bdayNameLayout(name, w * 0.9);
+  const font = Math.min(size, w * 0.068);
   return (
     <View style={{ position: 'absolute', left: w * 0.05, right: w * 0.05, bottom: w * 0.045 }}>
       <LinearGradient colors={metal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: w * 0.025, padding: Math.max(1, w * 0.006) }}>
         <LinearGradient colors={dark ? ['#1A1030E8', '#0A0618F0'] : ['#0A1633D8', '#050913E8']} style={{ borderRadius: w * 0.02, paddingVertical: w * 0.018, paddingHorizontal: w * 0.04, alignItems: 'center' }}>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ color: tier === 2 ? '#FFE9A3' : '#FFFFFF', fontWeight: '900', fontSize: w * 0.068, letterSpacing: w * 0.004, textShadowColor: tier === 3 ? '#C49CFF' : '#000000', textShadowRadius: tier === 3 ? 6 : 2 }}>
-            {name}
-          </Text>
+          {lines.map((line, i) => (
+            <Text key={i} allowFontScaling={false} numberOfLines={1} style={{ color: tier === 2 ? '#FFE9A3' : '#FFFFFF', fontWeight: '900', fontSize: font, lineHeight: font * 1.25, letterSpacing: lines.length > 1 ? 0 : w * 0.004, textShadowColor: tier === 3 ? '#C49CFF' : '#000000', textShadowRadius: tier === 3 ? 6 : 2 }}>
+              {line}
+            </Text>
+          ))}
         </LinearGradient>
       </LinearGradient>
     </View>
