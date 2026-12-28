@@ -753,7 +753,7 @@ def g_sticker(t, tier, px=512, spp=64):
     col = lambda c: Mat('paint', c, rough=.35, coat=1, coat_rough=.015)
     GEM = Mat('metal', (.62, .62, .62), rough=.03)
     M = [W, col('#FF5E9C'), GEM, GOLD(.10), Mat('paint', '#FFFFFF', rough=.35, coat=1, coat_rough=.015), GOLD(.14), col('#A0A0A0'), col('#FFD94F'), col('#FF9BC4'), Mat('metal', '#FFFFFF', rough=.14, coat=1, coat_rough=.02)]
-    E = booth(t, .95) + .22
+    E = booth(t, .95, ang=22 if tier < 2 else 7) + .22  # 宝石は光を大きく動かすと、面の明暗が消えて平らに見える
     tinted = (2, 6)
     H, S, C, G, B, I = _p_heart(), _p_star(), _p_crown(), _p_gem(), _p_rainbow(), _p_ring()
     m = lambda g, k: Mesh(g.v, g.n, np.where(g.m == 1, k, g.m), g.c)
@@ -890,7 +890,7 @@ def g_bday(t, kind=3, px=512, spp=64):
     anniv = kind == 'anniv'
     M = [Mat('paint', '#FFF6E6', rough=.5, coat=.6, coat_rough=.2), Mat('paint', '#A8A8A8', rough=.4, coat=1, coat_rough=.06), {0: ROSE(.14), 1: SILVER(.12), 'anniv': ROSE(.12)}.get(kind, GOLD(.12)), Mat('paint', '#E0142F', coat=1, coat_rough=.05), Mat('paint', '#FFFFFF', coat=.8), PEARL('#FFFFFF'), Mat('paint', '#FF7DB4', coat=.8), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), Mat('petal', '#FFFFFF', thru=.2), Mat('glow', emit=(1, 1, 1)), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), Mat('metal', '#FFFFFF', rough=.12, coat=1),
          Mat('paint', {0: '#C2336E', 1: '#5B3B9C', 2: '#7A4B08', 3: '#231152', 'anniv': '#5A1533'}[kind], coat=1, coat_rough=.04)]
-    E = booth(t, .95) + .22
+    E = booth(t, .95, ang=22 if tier < 2 else 7) + .22  # 宝石は光を大きく動かすと、面の明暗が消えて平らに見える
     solid = {0: ('#FFB9D3', '#FF86B4'), 1: ('#E3D2FF', '#B897F0'), 2: ('#FFF0C8', '#F3CB78'), 'anniv': ('#FFE9D6', '#E99DB4')}.get(kind)
     if solid:
         a_, b_ = lin(solid[0]), lin(solid[1])
