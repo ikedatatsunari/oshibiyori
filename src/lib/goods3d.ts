@@ -63,7 +63,7 @@ export function goodsShape(id: GoodsArtId): GoodsShape {
   const [kind, n] = id.split('-') as [string, string | undefined];
   switch (kind) {
     case 'badge':
-      return { slot: { x: 0, y: 0, r: 0.43 }, coin: [0.47, 0.555, 0.575, 0.5][Number(n)], secs: 5 };
+      return { slot: { x: 0, y: 0, r: 0.43 }, coin: [0.47, 0.555, 0.575, 0.627][Number(n)], secs: 5 };
     case 'cheki':
       return { slot: CHEKI_SLOT, secs: 5 };
     case 'uchiwa':
@@ -90,4 +90,4 @@ export function fitGoods([x0, y0, x1, y1]: readonly number[], w: number, h: numb
 }
 
 /** 推し色を塗る所の色。うちわは白い紙に推し色の文字なので、白や黄色のような明るい推し色は濃くして読めるようにする */
-export const inkOn = (id: GoodsArtId, bright: boolean) => (bright && id.startsWith('uchiwa') ? -0.36 : 0);
+export const inkOn = (id: GoodsArtId, bright: boolean) => (!id.startsWith('uchiwa') ? 0 : bright ? -0.5 : -0.1);

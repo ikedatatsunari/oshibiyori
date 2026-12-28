@@ -251,7 +251,7 @@ const STAGE_GLINTS = [
 export function NamePlate({ w, tier, name, metal }: { w: number; tier: Tier; name: string; metal: G }) {
   const dark = tier === 2 || tier === 3;
   // 長い名前は小さくし、それでも入らなければ2行に分ける
-  const { lines, size } = bdayNameLayout(name, w * 0.96);
+  const { lines, size } = bdayNameLayout(name, w * 0.9);
   const font = Math.min(size, w * 0.068);
   return (
     <View style={{ position: 'absolute', left: w * 0.05, right: w * 0.05, bottom: w * 0.045 }}>

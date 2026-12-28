@@ -1177,7 +1177,6 @@ def export_still(name):
     if L.get('halo') is not None:
         h = _size(_white(L['halo']), (256, 344))
         img(h).save(f('-halo.webp'), quality=80, method=6)
-        _png(h, f('-halo3d.png'), 64)
     al = o[..., 3]
     ys, xs = np.where(al > .35)
     H, W = al.shape

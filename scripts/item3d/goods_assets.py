@@ -29,7 +29,7 @@ for i in IDS:
     if has(f'{i}-back.webp'):
         r += [f"back: {two('-back')}", f"back3d: {req(f'{i}-back3d.png')}"]
     if has(f'{i}-halo.webp'):
-        r += [f"halo: {req(f'{i}-halo.webp')}", f"halo3d: {req(f'{i}-halo3d.png')}"]
+        r += [f"halo: {req(f'{i}-halo.webp')}"]
     rows.append(f"  '{i}': {{ {', '.join(r)} }},")
 open(os.path.join(ROOT, 'src/components/goods3d-assets.ts'), 'w').write("""// scripts/item3d/goods_assets.py が作るファイル。手で直さない
 import type { GoodsArtId } from '@/lib/goods3d';
@@ -40,7 +40,7 @@ type Art = { still: number; loop?: number };
  * グッズ1つの絵。box: 見えている範囲 [左, 下, 右, 上]。over: 手前（ふち・飾り・つや）。tint: 推し色を塗る所。back: 写真の後ろ。halo: 推し色のにじみ。
  * 3d の付く絵は祭壇・痛バの3D用（iPhoneの3Dは WebP を読めないので PNG）
  */
-export type GoodsAsset = { box: readonly [number, number, number, number]; over: Art; over3d: number; tint?: number; tint3d?: number; back?: Art; back3d?: number; halo?: number; halo3d?: number };
+export type GoodsAsset = { box: readonly [number, number, number, number]; over: Art; over3d: number; tint?: number; tint3d?: number; back?: Art; back3d?: number; halo?: number };
 
 export const GOODS_ASSETS: Record<GoodsArtId, GoodsAsset> = {
 """ + '\n'.join(rows) + '\n};\n')
