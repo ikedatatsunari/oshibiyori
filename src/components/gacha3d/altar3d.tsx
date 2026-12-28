@@ -6,12 +6,14 @@ import * as THREE from 'three';
 
 import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
+import { isStage, STAGE_PLANS } from '@/lib/gacha/altar-stage';
 import { gachaItemById } from '@/lib/gacha/catalog';
 import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { BoardColor, Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, usePicture, useTex, type StageHandle } from './kit';
+import { BoardColor, Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useGlQuality, usePicture, useTex, type StageHandle } from './kit';
+import { STAGES } from './stages';
 import { ViewStage, type ViewSession } from './viewer';
 
 const W = 3.3;
@@ -23,7 +25,8 @@ const tierZ = (i: number) => -D * i;
 const ITEM_SCALE = 0.64;
 
 /** 枠 0..8（2Dと同じく 0〜2 が一番上の段） → 3Dの置き場所 */
-export function altarSlotPos(i: number): [number, number, number] {
+export function altarSlotPos(i: number, bg?: string): [number, number, number] {
+  if (isStage(bg)) return STAGE_PLANS[bg].slots[i];
   const row = Math.floor(i / 3);
   const col = i % 3;
   const tier = 2 - row;
@@ -193,8 +196,8 @@ function PickRing({ pos }: { pos: [number, number, number] }) {
   );
 }
 
-function Slot({ id, i, oshi, selected, still, face, onFaceGone, viewing }: { onFaceGone?: (src: string) => void; id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string; viewing: boolean }) {
-  const pos = altarSlotPos(i);
+function Slot({ bg, id, i, oshi, selected, still, face, onFaceGone, viewing }: { bg?: string; onFaceGone?: (src: string) => void; id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string; viewing: boolean }) {
+  const pos = altarSlotPos(i, bg);
   const it = gachaItemById(id ?? undefined);
   return (
     <group>
@@ -279,9 +282,23 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, onFa
   useEffect(() => {
     retainOshiTextures(oshiKey, [photo, cut, sticker]);
   }, [oshiKey, photo, cut, sticker]);
+  const low = useGlQuality() === 'low';
+  const Made = isStage(bg) ? STAGES[bg] : null;
   return (
     <BoardColor value={c}>
       <Env intensity={0.6} />
+      {Made ? <Made color={c} oshi={oshi} still={still} low={low} /> : <Hinadan c={c} look={look} oshi={oshi} still={still} />}
+      {ids.slice(0, 9).map((id, i) => (
+        <Slot key={i} bg={bg} id={id} i={i} oshi={oshi} selected={selected === i} still={still} face={id ? faces?.[id] : undefined} onFaceGone={onFaceGone} viewing={viewing} />
+      ))}
+    </BoardColor>
+  );
+}
+
+/** まだ作り直していない背景の、3段のひな壇 */
+function Hinadan({ c, look, oshi, still }: { c: string; look: Altar3DLook; oshi?: Oshi3D; still: boolean }) {
+  return (
+    <>
       <ambientLight intensity={0.35} />
       <hemisphereLight args={['#FFF4E6', tone(c, -0.5), 0.45]} />
       <spotLight position={[0, 5, 4.2]} angle={0.6} penumbra={0.7} intensity={2.6} decay={0} color="#FFF1DD" />
@@ -313,32 +330,32 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, onFa
           <Penlight color={tone(c, 0.3)} x={1.3} rot={-0.05} />
         </>
       ) : null}
-      {ids.slice(0, 9).map((id, i) => (
-        <Slot key={i} id={id} i={i} oshi={oshi} selected={selected === i} still={still} face={id ? faces?.[id] : undefined} onFaceGone={onFaceGone} viewing={viewing} />
-      ))}
       <Sparkles still={still} count={46} area={[4.6, 3.8, 2.4]} center={[0, 2.0, -0.7]} color={look.sparkle} size={0.09} />
-    </BoardColor>
+    </>
   );
 }
 
 const FOV = 40;
 const BG = '#07040C';
+const ALTAR_AT: [number, number, number] = [0, 1.45, -0.8];
+const STAGE_AT: [number, number, number] = [0, 1.65, -0.8];
 /** 眺めるときの見せ方：全体から、推しの写真、飾った物を1つずつ（上の段から左右に折り返す） */
-export function altarViewScene(ids: (string | null)[]): ViewScene {
+export function altarViewScene(ids: (string | null)[], bg?: string): ViewScene {
+  const plan = isStage(bg) ? STAGE_PLANS[bg] : null;
   const order = [0, 1, 2, 5, 4, 3, 6, 7, 8].filter((i) => gachaItemById(ids[i] ?? undefined));
   return {
     fov: FOV,
     at: [0, 1.7, -0.7],
     yaw: 0,
-    pitch: 0.27,
-    tallPitch: 0.36,
-    must: [[-1.78, 0, 0.36], [1.78, 0, 0.36], [-1.82, 1.4, 0.2], [1.82, 1.4, 0.2], [-0.6, 3.4, -1.86], [0.6, 3.4, -1.86]],
+    pitch: plan ? 0.2 : 0.27,
+    tallPitch: plan ? 0.26 : 0.36,
+    must: plan?.must ?? [[-1.78, 0, 0.36], [1.78, 0, 0.36], [-1.82, 1.4, 0.2], [1.82, 1.4, 0.2], [-0.6, 3.4, -1.86], [0.6, 3.4, -1.86]],
     limits: { yaw: [-0.62, 0.62], pitch: [0.02, 0.62], near: 2 },
     box: [[-1.6, 0.4, -1.9], [1.6, 3, 0.2]],
     stops: [
-      { at: [0, 2.72, -1.8], yaw: 0.12, pitch: 0.4, w: 1.7, h: 1.7 },
+      { at: plan?.photo.at ?? [0, 2.72, -1.8], yaw: 0.12, pitch: 0.4, w: 1.7, h: 1.7 },
       ...order.map((i) => {
-        const [x, y, z] = altarSlotPos(i);
+        const [x, y, z] = altarSlotPos(i, bg);
         return { at: [x, y + 0.42, z] as [number, number, number], yaw: x ? -Math.sign(x) * 0.22 : 0.18, pitch: 0.16, w: 1.2, h: 1.3 };
       }),
     ],
@@ -349,7 +366,7 @@ export type AltarViewProps = { ids: (string | null)[]; oshi?: Oshi3D; bg?: strin
 
 /** 全画面で眺める祭壇（ふだんの祭壇とは別に、新しく開く3D） */
 export function AltarFull({ ids, session, ...rest }: AltarViewProps & { session: ViewSession }) {
-  const scene = useMemo(() => altarViewScene(ids), [ids]);
+  const scene = useMemo(() => altarViewScene(ids, rest.bg), [ids, rest.bg]);
   return (
     <ViewStage session={session} scene={scene} bg={BG}>
       <AltarScene ids={ids} {...rest} still={session.still} viewing />
@@ -411,9 +428,9 @@ export function Altar3DView({
       fullHeight={fullHeight}
       height={height}
       bg={BG}
-      start={{ yaw: 0, pitch: 0.34, r: 6.6 }}
+      start={isStage(bg) ? { yaw: 0, pitch: 0.24, r: 7 } : { yaw: 0, pitch: 0.34, r: 6.6 }}
       limits={{ yaw: [-0.7, 0.7], pitch: [0.0, 0.6], r: [3.8, 8.6] }}
-      target={[0, 1.45, -0.8]}
+      target={isStage(bg) ? STAGE_AT : ALTAR_AT}
       fov={FOV}
       onFail={onFail}
       onReady={onReady}
