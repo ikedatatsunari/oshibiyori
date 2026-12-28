@@ -27,10 +27,10 @@ export function GachaBanner() {
         <View style={{ borderRadius: 18, overflow: 'hidden', height: 92, justifyContent: 'center', paddingHorizontal: 16 }}>
           <Image source={GACHA_IMAGES.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" contentPosition="center" />
           <LinearGradient colors={['#050913EE', '#05091355']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-          {/* 動く絵を増やさないよう、宝石は止めておく */}
+          {/* 動く絵を増やさないよう、宝石は止めておく。FREE の札があるときは札の左に置く */}
           {width >= 360 ? (
             <Allow3D on={false}>
-              <ItemImg name="st-gem" size={72} style={{ position: 'absolute', right: 34, top: 18 }} />
+              <ItemImg name="st-gem" size={72} style={{ position: 'absolute', right: free ? 76 : 34, top: 18 }} />
             </Allow3D>
           ) : null}
           <LinearGradient pointerEvents="none" colors={['#FFFFFF2E', '#FFFFFF00']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 34 }} />

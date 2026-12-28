@@ -13,6 +13,8 @@ export const ALTAR_BG_LOOK: Record<string, { colors: G; shelf: G; lip: G; deco?:
   live: { colors: ['#0B0614', '#1A0E2E', '#05030A'], shelf: ['#2E2E3A', '#16161E'], lip: ['#6A6A7A', '#2E2E3A', '#16161E'], deco: 'penlight' },
   sakura: { colors: ['#FFE3EE', '#F7B8CF', '#E58FB0'], shelf: ['#D9A07A', '#B57A55'], lip: ['#F2C9A8', '#C98E64', '#9C6440'], deco: 'sakura' },
   gold: { colors: ['#3A2400', '#7A5410', '#2A1800'], shelf: ['#E8C873', '#B8841F'], lip: ['#FFF6C9', '#F2C75C', '#B8841F'], deco: 'gold' },
+  cake: { colors: ['#FFF1F5', '#FFD9E5', '#F7B6CB'], shelf: ['#FFF7EC', '#F2DCC8'], lip: ['#FFC4D6', '#F29BB8', '#D9789A'] },
+  aqua: { colors: ['#0A5FA8', '#0B3F86', '#06204F'], shelf: ['#F6E3D8', '#D9B9BE'], lip: ['#FFF4EC', '#F0C9C8', '#B98FA6'] },
 };
 
 export function altarLook(id: string) {
