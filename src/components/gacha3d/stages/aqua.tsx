@@ -72,7 +72,7 @@ function Caustics({ still }: { still: boolean }) {
       {maps.map((m, i) => (
         <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03 + i * 0.004, -1]}>
           <circleGeometry args={[7, 48]} />
-          <meshBasicMaterial map={m} color="#9FF5FF" transparent opacity={0.26} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial map={m} color="#9FF5FF" transparent opacity={0.2} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
     </group>
@@ -82,16 +82,16 @@ function Caustics({ still }: { still: boolean }) {
 /** 岩の柱（上の平らな所が高さ h） */
 function rock(at: V, seed: number) {
   const h = at[1] - 0.05;
-  const g = new THREE.CylinderGeometry(0.4, 0.66 + h * 0.06, h + 0.3, 22, 9).translate(0, (h - 0.3) / 2, 0);
+  const g = new THREE.CylinderGeometry(0.4, 0.66 + h * 0.06, h + 0.3, 34, 16).translate(0, (h - 0.3) / 2, 0);
   warp(g, (p) => {
     const k = Math.min(1, (h - p.y) * 5);
-    const n = wave3(p.x * 3.4 + seed, p.y * 2.6 + seed * 2, p.z * 3.4) + 0.5 * wave3(p.x * 8, p.y * 7 + seed, p.z * 8);
+    const n = wave3(p.x * 3.4 + seed, p.y * 2.6 + seed * 2, p.z * 3.4) + 0.6 * wave3(p.x * 9, p.y * 8 + seed, p.z * 9);
     p.x *= 1 + 0.2 * n * k;
     p.z *= 1 + 0.2 * n * k;
   });
-  const lo = new THREE.Color('#1B3F78');
-  const hi = new THREE.Color('#7C8FC9');
-  const moss = new THREE.Color('#F08CB8');
+  const lo = new THREE.Color('#0C2350');
+  const hi = new THREE.Color('#3E62A8');
+  const moss = new THREE.Color('#B8478C');
   tint(g, (p, c) => {
     const n = wave3(p.x * 5 + seed, p.y * 5, p.z * 5);
     c.copy(lo).lerp(hi, THREE.MathUtils.clamp(0.25 + (p.y / (h + 0.2)) * 0.6 + n * 0.2, 0, 1)).lerp(moss, THREE.MathUtils.smoothstep(n, 0.35, 0.8) * 0.65);
@@ -101,7 +101,7 @@ function rock(at: V, seed: number) {
 
 /** 貝がら（根もとが原点、+y へ扇に開く。半径1） */
 function shell(cup: number, a: string, b: string) {
-  const g = new THREE.PlaneGeometry(1, 1, 90, 14);
+  const g = new THREE.PlaneGeometry(1, 1, 144, 14);
   const p = g.getAttribute('position');
   const ca = new THREE.Color(a);
   const cb = new THREE.Color(b);
@@ -113,7 +113,7 @@ function shell(cup: number, a: string, b: string) {
     const ang = u * 1.32;
     const rib = Math.cos(u * Math.PI * 9);
     const len = t * (1 - 0.24 * Math.abs(u) ** 2.6) * (1 + 0.035 * rib * t);
-    p.setXYZ(i, Math.sin(ang) * len, Math.cos(ang) * len, cup * (t * t - 0.55 * t * t * (1 - u * u)) + 0.032 * rib * t);
+    p.setXYZ(i, Math.sin(ang) * len, Math.cos(ang) * len, cup * (t * t - 0.55 * t * t * (1 - u * u)) + 0.02 * rib * t);
     c.copy(ca).lerp(cb, THREE.MathUtils.clamp(0.5 + 0.5 * Math.sin(t * 15) * 0.4 + (t - 0.5) * 0.9 - rib * 0.12, 0, 1));
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -328,7 +328,7 @@ export function AquaStage({ color, oshi, still, low }: StageProps) {
   const sand = useDisposable(useMemo(() => {
     const g = new THREE.CircleGeometry(8, 64).rotateX(-Math.PI / 2);
     const far = new THREE.Color('#0F5F98');
-    const near = new THREE.Color('#F3E2B8');
+    const near = new THREE.Color('#C9B48A');
     return tint(g, (p, c) => c.copy(near).lerp(far, THREE.MathUtils.smoothstep(Math.hypot(p.x, p.z), 1, 7)));
   }, []));
   const nacre = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.12, iridescence: 0.8, iridescenceIOR: 1.5, envMapIntensity: 0.8 }), []));
@@ -359,9 +359,9 @@ export function AquaStage({ color, oshi, still, low }: StageProps) {
   return (
     <group>
       <Sky paint={sky} />
-      <ambientLight intensity={0.6} color="#BFE8FF" />
-      <hemisphereLight args={['#D6FFFA', '#1C5C9C', 0.9]} />
-      <directionalLight position={[1.4, 6, 3]} intensity={1.7} color="#EFFFF6" />
+      <ambientLight intensity={0.3} color="#BFE8FF" />
+      <hemisphereLight args={['#D6FFFA', '#1C5C9C', 0.55]} />
+      <directionalLight position={[1.4, 6, 3]} intensity={1.05} color="#EFFFF6" />
       <pointLight position={[-1.8, 1.6, 1]} intensity={0.4} decay={0} distance={5} color={color} />
 
       <Shafts still={still} />
@@ -388,8 +388,8 @@ export function AquaStage({ color, oshi, still, low }: StageProps) {
         <Many geometry={pearl} material={pearlMat} list={pearls} />
       </group>
 
-      <School kind="tang" n={low ? 9 : 18} still={still} path={{ at: [0, 2.9, -2.9], rx: 2.7, rz: 1.1, speed: 0.22 }} scale={1.05} />
-      <School kind="clown" n={low ? 4 : 7} still={still} path={{ at: [0, 1.5, -1.4], rx: 2.25, rz: 1.5, speed: -0.17 }} scale={1.1} />
+      <School kind="tang" n={low ? 9 : 18} still={still} path={{ at: [0, 2.75, -3.6], rx: 2.7, rz: 0.75, speed: 0.22 }} scale={1.05} />
+      <School kind="clown" n={low ? 4 : 7} still={still} path={{ at: [0, 1.5, -2.2], rx: 2.35, rz: 0.75, speed: -0.17 }} scale={1.1} />
       <Jelly at={[-1.72, 3.55, -2.1]} s={0.95} paint="#FF9AE0" still={still} phase={0} />
       <Jelly at={[1.82, 3.3, -2.3]} s={0.8} paint={color} still={still} phase={2} />
       <Jelly at={[-2.4, 2.6, -3.3]} s={0.6} paint="#B9A2FF" still={still} phase={4} />

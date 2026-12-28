@@ -12,6 +12,7 @@
 | assets/gacha/bg.jpg | ガチャ画面の背景（900×1500） | 自社制作 | できる |
 | assets/gacha/cardbg.jpg | カードの背景（450×630） | 自社制作 | できる |
 | assets/gacha/fabric.png | 祭壇・痛バの布の質感（96×96、くり返し） | 自社制作 | できる |
+| assets/gacha/stage-*.jpg（4枚） | 祭壇ステージを選ぶときの小さな見本（360×270） | 自社制作（アプリの3Dをそのまま写した絵） | できる |
 | assets/gacha/charge.wav | 開封のためる音（1.2秒） | 自社制作 | できる |
 | assets/gacha/burst.wav | 開封の破裂音（1.4秒） | 自社制作 | できる |
 | assets/gacha/reveal.wav | カードが出る音（1.0秒） | 自社制作 | できる |

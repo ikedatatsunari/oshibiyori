@@ -1,6 +1,6 @@
 // マイ祭壇の背景（ダイヤで買える）。画像ファイルを使わず、グラデーションと記号で描く
 import { LinearGradient } from 'expo-linear-gradient';
-import { Text, View } from 'react-native';
+import { Image, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { tone } from './items';
 
@@ -61,9 +61,18 @@ export function AltarBackdrop({ bg, color }: { bg: string; color: string }) {
   );
 }
 
+/** 作り直したステージは、3Dの絵をそのまま写した見本（scripts は使わず、確認用の画面から書き出した自作の画像） */
+const SHOTS: Record<string, ImageSourcePropType> = {
+  live: require('../../../assets/gacha/stage-live.jpg'),
+  night: require('../../../assets/gacha/stage-night.jpg'),
+  cake: require('../../../assets/gacha/stage-cake.jpg'),
+  aqua: require('../../../assets/gacha/stage-aqua.jpg'),
+};
+
 /** 背景を選ぶときの小さな見本 */
 export function AltarSwatch({ bg, color, w }: { bg: string; color: string; w: number }) {
   const look = altarLook(bg);
+  if (SHOTS[bg]) return <Image source={SHOTS[bg]} style={{ width: w, height: w * 0.75, borderRadius: 10 }} />;
   return (
     <View style={{ width: w, height: w * 0.75, borderRadius: 10, overflow: 'hidden' }}>
       <AltarBackdrop bg={bg} color={color} />

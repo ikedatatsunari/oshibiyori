@@ -44,7 +44,7 @@ function icing(r: number, seed: number) {
 
 /** しぼったホイップ */
 function whip() {
-  const g = new THREE.PlaneGeometry(1, 1, 40, 14);
+  const g = new THREE.PlaneGeometry(1, 1, 24, 9);
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const a = (p.getX(i) + 0.5) * Math.PI * 2;
@@ -61,12 +61,10 @@ function strawberry() {
     const t = i / 14;
     return new THREE.Vector2(0.085 * Math.sin(Math.PI * t ** 0.62) ** 0.8 + 0.001, -0.09 + t * 0.19);
   });
-  const body = tint(new THREE.LatheGeometry(pts, 22), (p, c) => {
-    const seed = Math.sin(Math.atan2(p.x, p.z) * 9 + Math.round(p.y * 50) * 1.6) > 0.82 && p.y < 0.07;
-    c.set(seed ? '#FFD36B' : '#F0243F').lerp(new THREE.Color('#FF7A6B'), seed ? 0 : THREE.MathUtils.smoothstep(p.y, 0.03, 0.1) * 0.6);
-  });
+  const body = tint(new THREE.LatheGeometry(pts, 22), (p, c) => c.set('#E3122F').lerp(new THREE.Color('#FF6A5B'), THREE.MathUtils.smoothstep(p.y, 0.03, 0.1) * 0.6));
+  const seeds = pts.slice(3, 11).flatMap((q, k) => Array.from({ length: 6 }, (_, i) => tint(new THREE.OctahedronGeometry(0.0055).scale(0.8, 1.4, 0.8).translate(0, q.y, q.x).rotateY(((i + (k % 2) / 2) * Math.PI) / 3), '#FFD36B')));
   const leaves = Array.from({ length: 6 }, (_, i) => tint(new THREE.ConeGeometry(0.018, 0.075, 5).rotateX(1.9).translate(0, 0.1, 0.035).rotateY((i * Math.PI) / 3), '#3FA34D'));
-  return merge([body, ...leaves]);
+  return merge([body, ...seeds, ...leaves].map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
 function macaron(shell: string, cream: string) {
@@ -102,11 +100,11 @@ const GLOSS = { roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25, envMa
 
 function Cake({ color }: { color: string }) {
   const sponge = useDisposable(useMemo(() => {
-    const paints = ['#FFF3E2', mix('#FFFFFF', color, 0.42), '#FFD3E0'];
+    const paints = ['#FFF0DA', '#FFEBCB', mix('#FFFFFF', color, 0.5)];
     return merge(TIERS.map((t, i) => tint(new THREE.CylinderGeometry(t.r, t.r, t.y1 - t.y0, 96, 1).translate(0, (t.y0 + t.y1) / 2, 0), paints[i] as string)));
   }, [color]));
   const cream = useDisposable(useMemo(() => {
-    const paints = [mix('#FFFFFF', color, 0.62), '#FFFFFF', '#FF8FB4'];
+    const paints = ['#FF8FB2', '#5A2A1C', mix('#FFFFFF', color, 0.85)];
     return merge(TIERS.map((t, i) => tint(icing(t.r, 7 + i * 5).translate(0, t.y1, 0), paints[i] as string)));
   }, [color]));
   const white = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#FFFDF8', roughness: 0.45, clearcoat: 0.3, envMapIntensity: 0.6 }), []));
@@ -146,10 +144,10 @@ function Cake({ color }: { color: string }) {
 
 /** ろうそく。火はゆらぐ */
 function Candles({ still, color }: { still: boolean; color: string }) {
-  const at: V[] = [[-0.92, 2.14, -2.2], [-0.66, 2.14, -2.42], [0.66, 2.14, -2.42], [0.92, 2.14, -2.2]];
+  const at: V[] = [[-1.3, 1.32, -1.75], [-1.14, 1.32, -2.35], [1.14, 1.32, -2.35], [1.3, 1.32, -1.75]];
   const wax = useDisposable(useMemo(() => {
     const c0 = mix('#FFFFFF', color, 0.55);
-    return tint(new THREE.CylinderGeometry(0.04, 0.04, 0.95, 20, 60).translate(0, 0.475, 0), (p, c) => c.set('#FFFFFF').lerp(c0, Math.sin(p.y * 34 + Math.atan2(p.x, p.z)) > 0 ? 1 : 0));
+    return tint(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 20, 90).translate(0, 0.75, 0), (p, c) => c.set('#FFFFFF').lerp(c0, Math.sin(p.y * 34 + Math.atan2(p.x, p.z)) > 0 ? 1 : 0));
   }, [color]));
   const flame = useDisposable(useMemo(() => tint(new THREE.LatheGeometry([[0, 0], [0.03, 0.02], [0.04, 0.05], [0.028, 0.1], [0.01, 0.15], [0, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 14), (p, c) => c.set('#FFF7D6').lerp(new THREE.Color('#FF9A2E'), p.y / 0.18)), []));
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -166,7 +164,7 @@ function Candles({ still, color }: { still: boolean; color: string }) {
       <mesh geometry={wax}>
         <meshStandardMaterial vertexColors roughness={0.5} />
       </mesh>
-      <group position={[0, 0.98, 0]} ref={(g) => { refs.current[i] = g; }}>
+      <group position={[0, 1.53, 0]} ref={(g) => { refs.current[i] = g; }}>
         <mesh geometry={flame}>
           <meshBasicMaterial vertexColors toneMapped={false} />
         </mesh>
@@ -254,7 +252,7 @@ function Balloons({ still, color }: { still: boolean; color: string }) {
 export function CakeStage({ color, oshi, still, low }: StageProps) {
   const gold = useDisposable(useMemo(() => metalMaterial('gold', color), [color]));
   const painted = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, ...GLOSS }), []));
-  const cloth = useDisposable(useMemo(() => tent(mix('#FFFFFF', '#FF9EBE', 0.72), new THREE.Color('#FFF6EE')), []));
+  const cloth = useDisposable(useMemo(() => tent(mix('#FFFFFF', '#FF86AE', 0.85), new THREE.Color('#FFF6EE')), []));
   const bunting = useDisposable(useMemo(() => flags([color, '#FFD98A', '#FFFFFF', '#FF8FB4', '#A8E6CF']), [color]));
   const sweets = useDisposable(useMemo(() => {
     const kinds: [string, string][] = [['#FF9DBA', '#FFF3E2'], ['#BDE8C8', '#FFFFFF'], ['#FFE08A', '#FF9DBA'], ['#C9B4F5', '#FFF3E2']];
@@ -282,9 +280,9 @@ export function CakeStage({ color, oshi, still, low }: StageProps) {
   return (
     <group>
       <Sky paint={sky} />
-      <ambientLight intensity={0.85} color="#FFF3EC" />
-      <hemisphereLight args={['#FFFFFF', '#FFC9D8', 0.7]} />
-      <directionalLight position={[-2.6, 5, 4]} intensity={1.35} color="#FFF4E0" />
+      <ambientLight intensity={0.32} color="#FFF3EC" />
+      <hemisphereLight args={['#FFFFFF', '#FFC9D8', 0.35]} />
+      <directionalLight position={[-2.6, 5, 4]} intensity={1.05} color="#FFF4E0" />
       <pointLight position={[0, 3.4, -1.4]} intensity={0.4} decay={0} distance={4} color="#FFC27A" />
 
       <mesh geometry={cloth}>
@@ -292,7 +290,7 @@ export function CakeStage({ color, oshi, still, low }: StageProps) {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[14, 64]} />
-        <meshStandardMaterial color="#FFDCE6" roughness={0.5} envMapIntensity={0.4} />
+        <meshStandardMaterial color="#F7B9CC" roughness={0.5} envMapIntensity={0.3} />
       </mesh>
       <SoftShadow w={6.4} d={6} pos={[0, 0.004, -1.4]} opacity={0.32} />
       <mesh geometry={bunting}>

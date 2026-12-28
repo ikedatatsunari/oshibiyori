@@ -38,9 +38,9 @@ const DECKS = [
 function Decks({ color, still }: StageProps) {
   const body = useDisposable(useMemo(() => merge(DECKS.map((d) => deck(d.w, -2.5, d.side, d.front, d.y))), []));
   // 前の面に並ぶ、縦の光の板
-  const bars = useMemo(() => DECKS.flatMap((d, row) => Array.from({ length: 34 }, (_, i) => ({ row, i, at: edge(d.w - 0.16, d.side + 0.028, d.front + 0.028, (i + 0.5) / 34), y: d.y }))), []);
+  const bars = useMemo(() => DECKS.flatMap((d, row) => Array.from({ length: 34 }, (_, i) => ({ row, i, at: edge(d.w, d.side + 0.034, d.front + 0.034, 0.03 + (0.94 * i) / 33), y: d.y }))), []);
   const ref = useRef<THREE.InstancedMesh>(null);
-  const tmp = useMemo(() => ({ o: new THREE.Object3D(), a: mix(color, '#FFFFFF', 0.12), b: mix(color, '#FF4FD8', 0.6), w: new THREE.Color('#FFFFFF'), c: new THREE.Color() }), [color]);
+  const tmp = useMemo(() => ({ o: new THREE.Object3D(), a: mix(color, '#FFFFFF', 0.02), b: mix(color, '#FF3FD0', 0.75), w: new THREE.Color('#FFFFFF'), c: new THREE.Color() }), [color]);
   const last = useRef(-1);
   useEffect(() => {
     last.current = -1;
@@ -62,7 +62,7 @@ function Decks({ color, still }: StageProps) {
       tmp.o.scale.set(1, h, 1);
       tmp.o.updateMatrix();
       mesh.setMatrixAt(n, tmp.o.matrix);
-      mesh.setColorAt(n, tmp.c.copy(tmp.a).lerp(tmp.b, mid).multiplyScalar(0.55 + 0.45 * run).lerp(tmp.w, run * 0.55));
+      mesh.setColorAt(n, tmp.c.copy(tmp.a).lerp(tmp.b, mid).multiplyScalar(0.55 + 0.45 * run).lerp(tmp.w, run * 0.4));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -74,7 +74,7 @@ function Decks({ color, still }: StageProps) {
   return (
     <group>
       <mesh geometry={body}>
-        <meshPhysicalMaterial color="#14121E" roughness={0.22} metalness={0.35} clearcoat={1} clearcoatRoughness={0.12} envMapIntensity={0.7} />
+        <meshStandardMaterial color="#0D0B18" roughness={0.42} metalness={0.1} envMapIntensity={0.1} />
       </mesh>
       <mesh geometry={lines}>
         <meshBasicMaterial color={tone(color, 0.55)} toneMapped={false} />
@@ -86,8 +86,8 @@ function Decks({ color, still }: StageProps) {
       {/* 台の足もとからもれる光 */}
       {DECKS.map((d) => (
         <mesh key={d.y} position={[0, d.y + 0.006, d.side - 0.5]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-3}>
-          <planeGeometry args={[4.2, 1.1]} />
-          <meshBasicMaterial map={radialTex()} color={color} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} />
+          <planeGeometry args={[4.6, 1.5]} />
+          <meshBasicMaterial map={radialTex()} color={color} transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
     </group>
@@ -170,7 +170,7 @@ function Beams({ color, still, low }: StageProps) {
     if (!still) refs.current.forEach((g, i) => g?.rotation.set(...pose(i, clock.elapsedTime)));
   });
   return LAMPS.map((x, i) => (
-    <group key={x} position={[x, 4.3, -2.35]} ref={(g) => { refs.current[i] = g; }} rotation={pose(i, 2)}>
+    <group key={x} position={[x, 4.3, -3.0]} ref={(g) => { refs.current[i] = g; }} rotation={pose(i, 2)}>
       <mesh geometry={can}>
         <meshStandardMaterial color="#2C2838" metalness={0.8} roughness={0.35} side={THREE.DoubleSide} />
       </mesh>
@@ -263,7 +263,7 @@ export function LiveStage(props: StageProps) {
   const frame = useDisposable(useMemo(() => truss(), []));
   const sky = useMemo(() => {
     const top = new THREE.Color('#06040E');
-    const mid = mix('#1C1040', color, 0.28).multiplyScalar(0.55);
+    const mid = mix('#2A1060', color, 0.25).multiplyScalar(0.34);
     return (d: THREE.Vector3, c: THREE.Color) => void c.copy(top).lerp(mid, Math.exp(-(((d.y - 0.05) / 0.32) ** 2)) * (0.6 + 0.4 * Math.max(0, -d.z)));
   }, [color]);
   const tape = useDisposable(useMemo(() => {
@@ -277,14 +277,14 @@ export function LiveStage(props: StageProps) {
   return (
     <group>
       <Sky paint={sky} />
-      <ambientLight intensity={0.3} />
-      <spotLight position={[0, 5.4, 4]} angle={0.6} penumbra={0.8} intensity={1.8} decay={0} color="#FFF3E4" />
+      <ambientLight intensity={0.2} />
+      <spotLight position={[0, 5.4, 4]} angle={0.6} penumbra={0.8} intensity={0.8} decay={0} color="#FFF3E4" />
       <pointLight position={[-2.4, 3, -0.6]} intensity={1.3} decay={0} distance={5} color={color} />
       <pointLight position={[2.4, 3, -0.6]} intensity={1.3} decay={0} distance={5} color="#FF5CC8" />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.24, 0]}>
         <planeGeometry args={[16, 14]} />
-        <meshStandardMaterial color="#08060E" roughness={0.5} />
+        <meshStandardMaterial color="#050409" roughness={0.7} envMapIntensity={0.1} />
       </mesh>
       <mesh geometry={frame}>
         <meshStandardMaterial color="#D4D0E8" metalness={0.95} roughness={0.25} envMapIntensity={1.4} />

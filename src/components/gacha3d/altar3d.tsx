@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
-import { isStage, STAGE_PLANS } from '@/lib/gacha/altar-stage';
+import { isStage, STAGE_PLANS, type StagePlan } from '@/lib/gacha/altar-stage';
 import { gachaItemById } from '@/lib/gacha/catalog';
 import type { ViewScene } from '@/lib/view-mode';
 
@@ -14,6 +14,7 @@ import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
 import { BoardColor, Bulbs, Env, metalMaterial, radialTex, roundedRectShape, SoftShadow, Sparkles, Stage, coverUV, aspectOf, releaseTexture, repeatTex, retainOshiTextures, useDisposable, useGlQuality, usePicture, useTex, type StageHandle } from './kit';
 import { STAGES } from './stages';
+import { Bob } from './stages/parts';
 import { ViewStage, type ViewSession } from './viewer';
 
 const W = 3.3;
@@ -199,12 +200,14 @@ function PickRing({ pos }: { pos: [number, number, number] }) {
 function Slot({ bg, id, i, oshi, selected, still, face, onFaceGone, viewing }: { bg?: string; onFaceGone?: (src: string) => void; id: string | null; i: number; oshi?: Oshi3D; selected: boolean; still: boolean; face?: string; viewing: boolean }) {
   const pos = altarSlotPos(i, bg);
   const it = gachaItemById(id ?? undefined);
+  const plan: StagePlan | null = isStage(bg) ? STAGE_PLANS[bg] : null;
+  const pool = plan?.pool ?? 1;
   return (
-    <group>
+    <Bob i={i} lift={plan?.bob ?? 0} still={still || !plan?.bob}>
       {/* スポットの光だまり */}
       <mesh position={[pos[0], pos[1] + 0.003, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.0, 0.7]} />
-        <meshBasicMaterial map={radialTex()} color="#FFE6B8" transparent opacity={it ? 0.55 : 0.25} blending={THREE.AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial map={radialTex()} color="#FFE6B8" transparent opacity={(it ? 0.55 : 0.25) * pool} blending={THREE.AdditiveBlending} depthWrite={false} />
       </mesh>
       {selected ? <PickRing pos={pos} /> : null}
       {it ? (
@@ -223,7 +226,7 @@ function Slot({ bg, id, i, oshi, selected, still, face, onFaceGone, viewing }: {
       ) : viewing ? null : (
         <EmptyMark pos={pos} active={selected} still={still} />
       )}
-    </group>
+    </Bob>
   );
 }
 

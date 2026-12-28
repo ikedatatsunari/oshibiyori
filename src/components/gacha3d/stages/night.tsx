@@ -8,19 +8,19 @@ import { STAGE_PLANS } from '@/lib/gacha/altar-stage';
 import { dice } from '../../room3d-parts/drift';
 import { useFrame } from '../gl';
 import { metalMaterial, radialTex, sparkleTex, starShape, useDisposable } from '../kit';
-import { Glow, merge, mix, Points, Sky, StagePhoto, Sway, tint, wave3, type StageProps, type V } from './parts';
+import { Bob, Glow, merge, mix, Points, Sky, StagePhoto, Sway, tint, wave3, type StageProps, type V } from './parts';
 
-const { photo, slots } = STAGE_PLANS.night;
+const { photo, slots, bob } = STAGE_PLANS.night;
 
 /** 天の川の帯（空の向きから、帯のまん中への近さ） */
 const milky = (d: THREE.Vector3) => Math.exp(-(((d.y - 0.1 - d.x * 0.75 + 0.1 * wave3(d.x * 3, d.y * 3, d.z * 3)) / 0.26) ** 2));
 
 function sky(d: THREE.Vector3, c: THREE.Color) {
   const k = THREE.MathUtils.clamp(d.y * 0.9 + 0.42, 0, 1);
-  c.set('#5B4BC4').lerp(TOP, k ** 0.7);
+  c.set('#3B2C9C').lerp(TOP, k ** 0.6);
   const n = 0.5 + 0.5 * wave3(d.x * 5 + 3, d.y * 5, d.z * 5);
   const m = milky(d);
-  c.lerp(HAZE, m * (0.25 + 0.5 * n)).lerp(ROSE, m * m * 0.55 * (0.5 + 0.5 * wave3(d.x * 4, d.y * 6 + 5, d.z * 4)));
+  c.lerp(HAZE, m * (0.06 + 0.26 * n)).lerp(ROSE, m * m * 0.4 * (0.5 + 0.5 * wave3(d.x * 4, d.y * 6 + 5, d.z * 4)));
 }
 const TOP = new THREE.Color('#070B34');
 const HAZE = new THREE.Color('#6F7BFF');
@@ -30,25 +30,31 @@ const ROSE = new THREE.Color('#F08AE0');
 function islet() {
   const d = dice(17);
   const parts: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry) => {
+  const add = (g: THREE.BufferGeometry, facets = false) => {
     const flat = g.index ? g.toNonIndexed() : g;
     flat.computeVertexNormals();
+    // 結晶の面ごとに明るさを変えて、切り子に見せる
+    const c = flat.getAttribute('color');
+    if (facets) for (let i = 0; i < c.count; i += 3) {
+      const k = d(0.45, 1.5);
+      for (let j = i; j < i + 3; j++) c.setXYZ(j, c.getX(j) * k, c.getY(j) * k, c.getZ(j) * k);
+    }
     parts.push(flat);
   };
   // 下の結晶。まん中が長く、まわりに小さく
   const gem = (x: number, z: number, r: number, h: number, lean: number) => {
     const g = merge([new THREE.CylinderGeometry(r, r * 0.86, h * 0.35, 6, 1, true).translate(0, -h * 0.175, 0), new THREE.CylinderGeometry(r * 0.86, 0, h * 0.65, 6, 1, true).translate(0, -h * 0.675, 0)]);
-    const deep = new THREE.Color('#2E2AA8');
-    const tip = new THREE.Color('#BFE4FF');
+    const deep = new THREE.Color('#1C1A86');
+    const tip = new THREE.Color('#7FC4FF');
     tint(g, (p, c) => c.copy(tip).lerp(deep, THREE.MathUtils.clamp(1 + p.y / h, 0, 1)));
-    add(g.rotateZ(lean).translate(x, -0.05, z));
+    add(g.rotateZ(lean).translate(x, -0.05, z), true);
   };
-  gem(0, 0, 0.2, 0.62, 0);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + d(-0.2, 0.2);
-    gem(Math.cos(a) * 0.25, Math.sin(a) * 0.25, d(0.075, 0.115), d(0.24, 0.42), Math.cos(a) * 0.28);
+  gem(0, 0, 0.21, 0.82, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + d(-0.2, 0.2);
+    gem(Math.cos(a) * 0.25, Math.sin(a) * 0.25, d(0.1, 0.14), d(0.28, 0.5), Math.cos(a) * 0.28);
   }
-  add(tint(new THREE.CylinderGeometry(0.45, 0.36, 0.09, 48).translate(0, -0.05, 0), (p, c) => c.set(p.y > -0.01 ? '#8FA6FF' : '#3A3FB8')));
+  add(tint(new THREE.CylinderGeometry(0.45, 0.36, 0.09, 48).translate(0, -0.05, 0), (p, c) => c.set(p.y > -0.01 ? '#4A5CE0' : '#23268C')));
   return merge(parts);
 }
 
@@ -71,11 +77,11 @@ function Clouds({ still, low }: { still: boolean; low: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const list = useMemo(() => {
     const d = dice(9);
-    return Array.from({ length: low ? 34 : 70 }, (_, i) => ({ x: d(-5, 5), z: -4.6 + (i / 70) * 5.6, y: d(-0.75, -0.2), s: d(1.3, 2.6), v: d(0.02, 0.05), c: d() }));
+    return Array.from({ length: low ? 34 : 70 }, (_, i) => ({ x: d(-5, 5), z: -4.6 + (i / 60) * 5.6, y: d(-0.75, -0.2), s: d(1.3, 2.6), v: d(0.02, 0.05), c: d() }));
   }, [low]);
   const o = useMemo(() => new THREE.Object3D(), []);
   useEffect(() => {
-    list.forEach((p, i) => ref.current?.setColorAt(i, mix('#7C6BE8', p.c > 0.6 ? '#FFC2F0' : '#C9D4FF', p.c)));
+    list.forEach((p, i) => ref.current?.setColorAt(i, mix('#4A3CC0', p.c > 0.6 ? '#D79AE8' : '#8FA0F0', p.c)));
     if (ref.current?.instanceColor) ref.current.instanceColor.needsUpdate = true;
   }, [list]);
   useFrame(({ clock, camera }) => {
@@ -140,7 +146,7 @@ export function NightStage({ color, oshi, still, low }: StageProps) {
   const base = useDisposable(useMemo(() => islet(), []));
   const moon = useDisposable(useMemo(() => crescent(photo.size * 0.78), []));
   const rim = useDisposable(useMemo(() => metalMaterial('gold', color), [color]));
-  const crystal = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#3A3CC8', emissiveIntensity: 0.4, envMapIntensity: 1.2 }), []));
+  const crystal = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#3A3CC8', emissiveIntensity: 0.28, envMapIntensity: 0.8 }), []));
   const stars = useMemo(() => {
     const d = dice(51);
     const all = Array.from({ length: low ? 260 : 620 }, (_, i) => {
@@ -148,7 +154,7 @@ export function NightStage({ color, oshi, still, low }: StageProps) {
       // 半分は天の川に集める
       if (i % 2) v.y = v.y * 0.35 + 0.1 + v.x * 0.75 + d(-0.1, 0.1);
       v.normalize().multiplyScalar(12);
-      return { at: [v.x, v.y + 1.6, v.z - 1] as V, color: mix('#FFFFFF', ['#BFD0FF', '#FFD9F4', '#FFF0C2'][i % 3], d()).multiplyScalar(d(0.35, 1)) };
+      return { at: [v.x, v.y + 1.6, v.z - 1] as V, color: mix('#FFFFFF', ['#BFD0FF', '#FFD9F4', '#FFF0C2'][i % 3], d()).multiplyScalar(d(0.5, 1.3)) };
     });
     const big = Array.from({ length: 26 }, () => ({ at: [d(-6, 6), d(0.6, 7), d(-8, -5)] as V, color: new THREE.Color('#FFFFFF').multiplyScalar(d(0.5, 1)) }));
     return { all, big: [big.filter((_, i) => i % 2), big.filter((_, i) => !(i % 2))] };
@@ -157,12 +163,12 @@ export function NightStage({ color, oshi, still, low }: StageProps) {
   return (
     <group>
       <Sky paint={sky} />
-      <ambientLight intensity={0.55} color="#C9D0FF" />
-      <directionalLight position={[1.5, 5, 3]} intensity={1.5} color="#FFF1CF" />
-      <pointLight position={[0, 3.4, -1.6]} intensity={1.4} decay={0} distance={5} color="#FFDFA0" />
+      <ambientLight intensity={0.25} color="#C9D0FF" />
+      <directionalLight position={[1.5, 5, 3]} intensity={0.8} color="#FFF1CF" />
+      <pointLight position={[0, 3.4, -1.6]} intensity={0.7} decay={0} distance={5} color="#FFDFA0" />
       <pointLight position={[0, -0.6, 0.8]} intensity={0.9} decay={0} distance={4} color="#B47CFF" />
 
-      <Points list={stars.all} size={0.13} />
+      <Points list={stars.all} size={0.17} />
       {stars.big.map((l, i) => (
         <Twinkle key={i} still={still} phase={i * 2.4}>
           <Points list={l} size={0.85} map={sparkleTex()} />
@@ -202,13 +208,15 @@ export function NightStage({ color, oshi, still, low }: StageProps) {
       <HangingStars still={still} color={color} />
 
       {slots.map((p, i) => (
-        <group key={i} position={p}>
-          <mesh geometry={base} material={crystal} rotation={[0, i * 0.9, 0]} />
-          <mesh material={rim} position={[0, -0.012, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.452, 0.02, 10, 56]} />
-          </mesh>
-          <Glow at={[0, -0.25, -0.1]} size={1.7} color={i % 3 === 1 ? color : '#8C7CFF'} opacity={0.6} />
-        </group>
+        <Bob key={i} i={i} lift={bob} still={still}>
+          <group position={p}>
+            <mesh geometry={base} material={crystal} rotation={[0, i * 0.9, 0]} />
+            <mesh material={rim} position={[0, -0.012, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.452, 0.02, 10, 56]} />
+            </mesh>
+            <Glow at={[0, -0.25, -0.1]} size={1.7} color={i % 3 === 1 ? color : '#8C7CFF'} opacity={0.6} />
+          </group>
+        </Bob>
       ))}
       <Clouds still={still} low={low} />
     </group>

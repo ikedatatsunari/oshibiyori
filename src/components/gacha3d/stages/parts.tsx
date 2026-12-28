@@ -108,6 +108,13 @@ export function Sway({ at = [0, 0, 0], still, phase = 0, lift = 0, swing = 0, sp
   );
 }
 
+/** 浮き沈みする足場と、その上の物。同じ番号なら同じ動きになる */
+export const Bob = ({ i, lift, still, children }: { i: number; lift: number; still: boolean; children: ReactNode }) => (
+  <Sway still={still} phase={i * 1.7} lift={lift} speed={1.1}>
+    {children}
+  </Sway>
+);
+
 /** 同じ形をたくさん並べる（動かない物）。描くのは1回 */
 export function Many({ geometry, material, list }: { geometry: THREE.BufferGeometry; material: THREE.Material; list: { at: V; rot?: V; s?: number | V; color?: THREE.ColorRepresentation }[] }) {
   const set = (mesh: THREE.InstancedMesh | null) => {
