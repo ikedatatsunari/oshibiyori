@@ -64,7 +64,7 @@ def lamp_spots():
 
 #  0 壁（推し色） 1 白い木 2 金 3 床 4 光 5 台 6 カーテン 7 玉 8 線 9 ふち（窓枠） 10 宝石 11 布の帯
 @once
-def _bay(style):
+def _bay():
     ms = []
     R0, D = .90, -.95
     # 奥の壁と、丸い天井
@@ -99,18 +99,15 @@ def _bay(style):
             for a, b in zip(q[:-1], q[1:]):
                 ms.append(tube(np.array([[x + a[0], .185 + a[1], D + z], [x + b[0], .185 + b[1], D + z]]), .009, m, 10))
     # 床
-    if style == 'room':
-        r = np.random.default_rng(4)
-        z = .02
-        for j in range(9):
-            x = -1.1 + r.uniform(-.4, 0)
-            while x < 1.1:
-                L = r.uniform(.42, .62)
-                c = np.array(lin('#E3BE92')) * r.uniform(.80, 1.08) * np.array([1, r.uniform(.97, 1.02), r.uniform(.94, 1.03)])
-                ms.append(BOX(L - .004, .03, .108, .003, 3, 24).move(x + L / 2, -.015, z - .055 - j * .111).paint(lambda q, c=c: np.tile(c, (len(q), 1)) * (1 + .10 * noise3(np.c_[q[:, 0] * 2.2 + c[0] * 40, q[:, 1] * 0, q[:, 2] * 34 + 7], 2, 3))[:, None]))
-                x += L
-    else:
-        ms.append(BOX(2.2, .03, 1.02, .003, 3, 30).move(0, -.015, -.49))
+    r = np.random.default_rng(4)
+    z = .02
+    for j in range(9):
+        x = -1.1 + r.uniform(-.4, 0)
+        while x < 1.1:
+            L = r.uniform(.42, .62)
+            c = np.array(lin('#E3BE92')) * r.uniform(.80, 1.08) * np.array([1, r.uniform(.97, 1.02), r.uniform(.94, 1.03)])
+            ms.append(BOX(L - .004, .03, .108, .003, 3, 24).move(x + L / 2, -.015, z - .055 - j * .111).paint(lambda q, c=c: np.tile(c, (len(q), 1)) * (1 + .10 * noise3(np.c_[q[:, 0] * 2.2 + c[0] * 40, q[:, 1] * 0, q[:, 2] * 34 + 7], 2, 3))[:, None]))
+            x += L
     # 丸い台（推しが立つ）
     ms.append(lathe([(0, 0), (.50, 0), (.505, .012), (.505, .030), (.49, .040), (.455, .042), (.455, .058), (.44, .066), (0, .066)], 5, 140, 30).move(0, 0, -.44))
     ms.append(ring(.507, .0085, 2, 140, k=10).rot('x', 90).move(0, .012, -.44))
@@ -138,7 +135,7 @@ def _bay(style):
 
 
 @once
-def _frame(style):
+def _frame():
     ms = []
     prof = [(-.018, -.06), (-.020, .015), (-.012, .034), (.004, .040), (.012, .028), (.022, .030), (.040, .052), (.062, .060), (.082, .052), (.092, .034), (.102, .030), (.110, .012), (.112, -.05)]
     ms.append(molding(.90, prof, 9, y0=-.02))
@@ -171,21 +168,16 @@ def _frame(style):
     return join(ms)
 
 
-def mats(style):
+def mats():
     warm = np.array(lin('#FFE2B0'))
-    if style == 'room':
-        return [Mat('paint', (.5, .5, .5), rough=.6), Mat('paint', '#FBF6F0', rough=.4, coat=.6, coat_rough=.15), GOLD(.20), Mat('paint', '#FFFFFF', rough=.45, coat=.8, coat_rough=.10), Mat('glow', emit=tuple(warm * 7.0)), Mat('paint', '#FFFDFB', rough=.4, coat=1, coat_rough=.05), Mat('paint', '#FFF9F4', rough=.75), Mat('glow', emit=tuple(warm * 9)), Mat('paint', '#8A7A66', rough=.5), Mat('paint', '#FFFCF8', rough=.35, coat=1, coat_rough=.05), Mat('paint', (.5, .5, .5), coat=1, coat_rough=.02), GOLD(.25)]
-    cool = np.array(lin('#CFE2FF'))
-    return [Mat('paint', (.5, .5, .5), rough=.35, coat=.7, coat_rough=.12), Mat('paint', '#171B36', rough=.35, coat=1, coat_rough=.06), GOLD(.16), Mat('paint', '#0A0C1E', rough=.2, coat=1, coat_rough=.02), Mat('glow', emit=tuple(cool * 13.0)), Mat('paint', '#10142C', rough=.3, coat=1, coat_rough=.03), Mat('paint', (.42, .42, .42), rough=.55, coat=.25, coat_rough=.4), Mat('glow', emit=tuple(warm * 12)), Mat('paint', '#14172C', rough=.5), Mat('paint', '#1A1F42', rough=.3, coat=1, coat_rough=.04), Mat('paint', (.5, .5, .5), coat=1, coat_rough=.02, emit=(.12, .12, .12)), GOLD(.2)]
+    return [Mat('paint', (.5, .5, .5), rough=.6), Mat('paint', '#FBF6F0', rough=.4, coat=.6, coat_rough=.15), GOLD(.20), Mat('paint', '#FFFFFF', rough=.45, coat=.8, coat_rough=.10), Mat('glow', emit=tuple(warm * 7.0)), Mat('paint', '#FFFDFB', rough=.4, coat=1, coat_rough=.05), Mat('paint', '#FFF9F4', rough=.75), Mat('glow', emit=tuple(warm * 9)), Mat('paint', '#8A7A66', rough=.5), Mat('paint', '#FFFCF8', rough=.35, coat=1, coat_rough=.05), Mat('paint', (.5, .5, .5), coat=1, coat_rough=.02), GOLD(.25)]
 
 
-TINTED = {'room': (0, 10), 'stage': (0, 6, 10)}
+TINTED = (0, 10)  # 推し色で染まる材質（壁と宝石）
 
 
-def env(style):
-    if style == 'room':
-        return studio([(-35, 42, 50, 40, '#FFF6EA', 5.0, 4), (45, 25, 26, 80, '#FFFFFF', 3.2, 4), (0, -30, 160, 40, '#FFE4D0', .5, 10)], top=(1.0, .98, 1.0), mid=(.62, .59, .60), low=(.40, .34, .32))
-    return studio([(-35, 42, 40, 34, '#DDE8FF', 5.5, 3), (48, 20, 16, 80, '#C9B8FF', 5, 3), (0, 80, 160, 14, '#FFFFFF', 2, 5)], top=(.42, .44, .70), mid=(.20, .21, .38), low=(.08, .08, .16))
+def env():
+    return studio([(-35, 42, 50, 40, '#FFF6EA', 5.0, 4), (45, 25, 26, 80, '#FFFFFF', 3.2, 4), (0, -30, 160, 40, '#FFE4D0', .5, 10)], top=(1.0, .98, 1.0), mid=(.62, .59, .60), low=(.40, .34, .32))
 
 
 def _mask(mesh, idx, size, **k):
@@ -208,16 +200,15 @@ def tintable(a, mask, ref):
     return np.concatenate([col, ca * a[..., 3:].clip(0, 1)], -1)
 
 
-def window(style, spp=200, scale=1.0):
-    size = (int(SIZE[0] * scale), int(SIZE[1] * scale))
-    M, E = mats(style), env(style)
-    bay, fr = _bay(style), _frame(style)
-    both = bay + fr
-    a = render(both, M, E, size=size, spp=spp, depth=7, den=(4, 90, 14), **CAM)
-    mt = _mask(both, TINTED[style], size, **CAM)
-    ex = {'room': .84, 'stage': 1.25}[style]
-    a[..., :3] *= ex
-    full = tintable(a, mt, {'room': .33, 'stage': .20}[style])
+def window(spp=480):
+    """推しの窓。→ 全部の絵と、窓枠だけの絵（作った画像をホームに飾ったとき、写真の上に重ねる）"""
+    size = SIZE
+    fr = _frame()
+    both = _bay() + fr
+    a = render(both, mats(), env(), size=size, spp=spp, depth=7, den=(5, 90, 12), **CAM)
+    np.save('/tmp/home/room.npy', a)
+    a[..., :3] *= .84
+    full = tintable(a, _mask(both, TINTED, size, **CAM), .33)
     # 窓の外（壁の裏・カーテンの外がわ）は消す
     from PIL import ImageDraw
     k, S = size[1] / 1.8, 4
@@ -227,10 +218,9 @@ def window(style, spp=200, scale=1.0):
     hole = np.asarray(im.resize(size, Image.LANCZOS), np.float32) / 255
     fa = _mask(fr, (0,), size, **CAM)[..., 3]
     full[..., 3] *= np.maximum(hole, fa.clip(0, 1))
-    # 窓枠だけの絵（作った画像をホームに飾ったとき、写真の上に重ねる）
     frame = full.copy()
     frame[..., 3] = np.minimum(frame[..., 3], fa)
-    return full, frame, a
+    return full, frame
 
 
 
@@ -408,17 +398,10 @@ def button(name, size=300, spp=144):
 
 
 if __name__ == '__main__':
-    import sys, time
+    import sys
     os.makedirs('/tmp/home', exist_ok=True)
-    st, sc, sp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3])
-    if st in SMALL:
-        img(SMALL[st](spp=sp)).save(f'/tmp/home/{st}.png')
-        sys.exit()
-    if st in BUTTONS:
-        img(button(st, int(300 * sc), sp)).save(f'/tmp/home/btn-{st}.png')
-        sys.exit()
-    t = time.time()
-    full, frame, a = window(st, sp, sc)
-    img(full).save(f'/tmp/home/{st}-full.png')
-    img(frame).save(f'/tmp/home/{st}-frame.png')
-    print(time.time() - t)
+    out = os.path.join(HERE, '..', '..', 'assets', 'home')
+    for st in sys.argv[1:] or ['window', *BUTTONS, *SMALL]:
+        ims = dict(zip(('window', 'window-frame'), window())) if st == 'window' else {st: SMALL[st]() if st in SMALL else button(st)}
+        for n, im in ims.items():
+            img(im).save(f'{out}/{n}.webp', quality=88, method=6)

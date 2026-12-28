@@ -14,7 +14,10 @@ import { bokehTints, BOKEH, BUBBLES, FEATHERS, FX, PETALS, type P } from './stud
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 /** カードの文字が読めるように、手前に重ねるときの濃さ。はじめから薄い光や、端だけを通る物は濃いめ */
-const FRONT: Record<string, number> = { 'fx-komorebi': 0.45, 'fx-prism': 0.5, 'fx-leak': 0.5, 'fx-fireworks': 0.5, 'fx-swirl': 0.6, 'fx-butterfly': 0.85, 'fx-live': 0.8 };
+const FRONT: Record<string, number> = { 'fx-sparkle': 1, 'fx-komorebi': 0.85, 'fx-prism': 0.75, 'fx-leak': 0.85, 'fx-fireworks': 0.6, 'fx-feather': 0.95, 'fx-bokeh': 0.8, 'fx-swirl': 0.7, 'fx-butterfly': 0.85, 'fx-live': 0.6 };
+
+/** 客席を下げる分。下のタブの後ろに沈めて、カードの文字にかからないようにする */
+const CROWD_DROP = 34;
 
 /** 推しと光のリングの、画面の中の高さ */
 const FOCUS = 0.32;
@@ -31,7 +34,7 @@ export function HomeItemEffect({ id, colors, layer }: { id?: string; colors: str
   const drift = DRIFT[id];
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[fill, { overflow: 'hidden', opacity: layer === 'back' ? 1 : (FRONT[id] ?? 0.65) }]}>
-      {drift ? <Drift {...drift} w={w} h={h} tints={id === 'fx-bokeh' ? bokehTints(colors) : undefined} /> : isFx3D(id) ? <Fx3D id={id} w={w} h={h} colors={colors} focus={FOCUS} layer={split ? layer : undefined} few /> : id === 'fx-komorebi' || id === 'fx-prism' ? <Light src={id === 'fx-komorebi' ? FX.komorebi : FX.prism} w={w} /> : <EffectArt id={id} colors={colors} />}
+      {drift ? <Drift {...drift} w={w} h={h} tints={id === 'fx-bokeh' ? bokehTints(colors) : undefined} /> : isFx3D(id) ? <Fx3D id={id} w={w} h={id === 'fx-live' && layer === 'front' ? h + CROWD_DROP : h} colors={colors} focus={FOCUS} layer={split ? layer : undefined} few /> : id === 'fx-komorebi' || id === 'fx-prism' ? <Light src={id === 'fx-komorebi' ? FX.komorebi : FX.prism} w={w} /> : <EffectArt id={id} colors={colors} />}
     </View>
   );
 }
