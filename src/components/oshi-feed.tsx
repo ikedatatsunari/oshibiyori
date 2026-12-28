@@ -34,7 +34,7 @@ export function SnsButtons({ oshi, color = T.text }: { oshi: Oshi; color?: strin
         </Pressable>
       ))}
       <Pressable accessibilityRole="button" accessibilityLabel="SNSを登録" onPress={() => router.push({ pathname: '/oshi/links', params: { id: oshi.id } })} style={{ alignItems: 'center', gap: 3 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: T.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: '#D9B062', backgroundColor: '#FFFBF5', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: T.accent, fontSize: 20, fontWeight: '800' }}>{has.length ? '✎' : '＋'}</Text>
         </View>
         <Text style={{ fontSize: 10, color }}>{has.length ? '編集' : 'SNS登録'}</Text>

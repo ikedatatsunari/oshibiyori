@@ -35,7 +35,7 @@ export function roomOf(d: AppData): Room3D {
 
 /**
  * altar=引いた推しの祭壇 / room=マイホームの置き場所 / theme=マイホームの壁と床 / bg=ホームの背景 / font=ホームの文字 /
- * frame=ホームの推しの写真のフレーム / effect=ホームの推しの画面 / template=「画像を作る」を開いたときのテンプレート
+ * frame=ホームの推しの写真のフレーム / effect=ホームの背景エフェクトと、ホームの推しの画面（1回で両方が変わる） / template=「画像を作る」を開いたときのテンプレート
  */
 export type EquipArea = 'altar' | 'room' | 'theme' | 'bg' | 'font' | 'frame' | 'effect' | 'template';
 
@@ -74,7 +74,7 @@ export function areaLabel(d: AppData, area: EquipArea, oshiId: string): string {
     case 'frame':
       return '推しの写真のフレーム';
     case 'effect':
-      return '推しの画面のエフェクト';
+      return 'ホームの背景エフェクト';
     case 'template':
       return 'はじめのテンプレート';
   }
@@ -85,7 +85,9 @@ export function equippedNote(d: AppData, s: EquipState): string {
   const spot = spotLabel(s.at);
   if (spot) return `${spot}に飾っています`;
   if (s.area === 'template') return '「画像を作る」がこれで始まります';
-  if (s.area === 'frame' || s.area === 'effect') return `${homeOshiOf(d)?.name ?? '推し'}に使っています`;
+  const name = homeOshiOf(d)?.name ?? '推し';
+  if (s.area === 'frame') return `${name}に使っています`;
+  if (s.area === 'effect') return `ホームと、${name}の画面に使っています`;
   return 'いま使っています';
 }
 
@@ -99,12 +101,15 @@ export function spotLabel(at: number | string | undefined): string | undefined {
 
 type Look = Pick<Room3D, 'wall' | 'floor' | 'theme'>;
 /** 1つの値を選ぶだけの場所。before・after はアイテムID（なければ、はじめの状態） */
-type ValueArea = 'bg' | 'font' | 'frame' | 'effect' | 'template';
+type ValueArea = 'bg' | 'font' | 'frame' | 'template';
+/** エフェクトを使う2か所（ホームの背景と、推しの画面）の、いまのアイテムID */
+type FxPair = { home?: string; oshi?: string };
 
 export type Change =
   | { area: 'altar'; oshiId: string; cells: { at: number; before: string | null; after: string | null }[] }
   | { area: 'room'; cells: { at: string; before?: SlotItem; after?: SlotItem }[] }
   | { area: 'theme'; before: Look; after: Look }
+  | { area: 'effect'; oshiId: string; before: FxPair; after: FxPair }
   | { area: ValueArea; oshiId?: string; before?: string; after?: string };
 
 /** いま選んでいるアイテムのID */
@@ -125,6 +130,14 @@ function setValue(d: AppData, area: ValueArea, id: string | undefined, oshiId?: 
   const decor = (o: Oshi): Decor => ({ ...o.decor, [area]: id });
   return { ...d, oshis: d.oshis.map((o) => (o.id === oshiId ? { ...o, decor: decor(o) } : o)) };
 }
+
+const fxOf = (d: AppData, oshiId: string): FxPair => ({ home: homeThemeOf(d).fxItem, oshi: d.oshis.find((o) => o.id === oshiId)?.decor?.effect });
+
+const withFx = (d: AppData, oshiId: string, fx: FxPair): AppData => ({
+  ...d,
+  homeTheme: { ...homeThemeOf(d), fxItem: fx.home },
+  oshis: d.oshis.map((o) => (o.id === oshiId ? { ...o, decor: { ...o.decor, effect: fx.oshi } } : o)),
+});
 
 const withRoom = (d: AppData, room3d: Room3D): AppData => ({ ...d, home: { ...(d.home ?? DEFAULT_HOME), room3d } });
 const sameSpot = (a?: SlotItem, b?: SlotItem) => a?.kind === b?.kind && a?.ref === b?.ref;
@@ -150,13 +163,17 @@ export function applyChange(d: AppData, c: Change): AppData {
     return sameLook(lookOf(room), c.before) ? withRoom(d, { ...room, ...c.after }) : d;
   }
   if ((c.area === 'frame' || c.area === 'effect') && !d.oshis.some((o) => o.id === c.oshiId)) return d;
+  if (c.area === 'effect') {
+    const now = fxOf(d, c.oshiId);
+    return now.home === c.before.home && now.oshi === c.before.oshi ? withFx(d, c.oshiId, c.after) : d;
+  }
   return valueOf(d, c.area, c.oshiId) === c.before ? setValue(d, c.area, c.after, c.oshiId) : d;
 }
 
 function flip(c: Change): Change {
   if (c.area === 'altar') return { ...c, cells: c.cells.map((x) => ({ at: x.at, before: x.after, after: x.before })) };
   if (c.area === 'room') return { ...c, cells: c.cells.map((x) => ({ at: x.at, before: x.after, after: x.before })) };
-  if (c.area === 'theme') return { ...c, before: c.after, after: c.before };
+  if (c.area === 'theme' || c.area === 'effect') return { ...c, before: c.after, after: c.before } as Change;
   return { ...c, before: c.after, after: c.before };
 }
 
@@ -167,7 +184,7 @@ export function revertChange(d: AppData, c: Change): AppData {
   const next = applyChange(d, flip(c));
   if (next === d) return d;
   // まだ何も選んでいなかった人は、選んでいない状態に戻す（あとでホームの推しやグッズが変わったとき、はじめの見た目もついて変わるように）
-  if (c.area === 'bg' || c.area === 'font') {
+  if (c.area === 'bg' || c.area === 'font' || c.area === 'effect') {
     const none = { ...next, homeTheme: undefined };
     return same(next.homeTheme, homeThemeOf(none)) ? none : next;
   }
@@ -249,6 +266,13 @@ export function equipState(d: AppData, item: GachaItem, oshiId: string, keep: re
 
   const who = area === 'frame' || area === 'effect' ? homeOshiOf(d)?.id : undefined;
   if ((area === 'frame' || area === 'effect') && !who) return blocked('no-oshi');
+  if (area === 'effect') {
+    // どちらか片方だけで使っているとき（前の版で推しの画面に付けた人など）も、押せば両方で使える
+    const before = fxOf(d, who!);
+    if (before.home === item.id && before.oshi === item.id) return { area, on: true, plan: null };
+    const old = [before.home, before.oshi].find((id) => id && id !== item.id);
+    return { area, on: false, plan: { area, oshiId: who!, before, after: { home: item.id, oshi: item.id } }, replaces: itemById(old)?.name };
+  }
   const before = valueOf(d, area, who);
   if (before === item.id) return { area, on: true, plan: null };
   return { area, on: false, plan: { area, ...(who ? { oshiId: who } : {}), before, after: item.id }, replaces: itemById(before)?.name };
@@ -262,6 +286,7 @@ export function takeOff(d: AppData, item: GachaItem, oshiId: string): Change | n
   if (s.area === 'room') return { area: 'room', cells: [{ at: s.at as string, before: { kind: 'item', ref: item.id } }] };
   if (s.area === 'theme') return { area: 'theme', before: lookOf(roomOf(d)), after: { wall: WALLS[0].color, floor: 'wood', theme: undefined } };
   const who = s.area === 'frame' || s.area === 'effect' ? homeOshiOf(d)?.id : undefined;
+  if (s.area === 'effect') return { area: 'effect', oshiId: who!, before: { home: item.id, oshi: item.id }, after: {} };
   return { area: s.area, ...(who ? { oshiId: who } : {}), before: item.id };
 }
 

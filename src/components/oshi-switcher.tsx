@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 
+import { GoldRing } from '@/components/home-look';
 import { OshiAvatar } from '@/components/ui';
 import { T } from '@/lib/theme';
 import type { Oshi } from '@/lib/types';
@@ -103,8 +104,9 @@ export function OshiSwitcher({ oshis, current, sub, onSelect, onReorder }: { osh
           );
         })}
         {editing ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel="推しを追加" onPress={() => router.push('/oshi/edit')} style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 2, borderStyle: 'dashed', borderColor: sub, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: sub, fontSize: 22, marginTop: -2 }}>＋</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="推しを追加" onPress={() => router.push('/oshi/edit')} style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, backgroundColor: '#FFFBF5', alignItems: 'center', justifyContent: 'center' }}>
+            <GoldRing size={SIZE} />
+            <Text style={{ color: '#A8762A', fontSize: 22, marginTop: -2 }}>＋</Text>
           </Pressable>
         )}
       </ScrollView>
@@ -178,6 +180,7 @@ function Icon({
           ],
         }}>
         <OshiAvatar oshi={oshi} size={SIZE} />
+        <GoldRing size={SIZE} />
       </Animated.View>
     </GestureDetector>
   );

@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ART_BACKGROUNDS, ArtTile } from '@/components/decor-art';
+import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile } from '@/components/decor-art';
 import { ItemImg } from '@/components/decor';
 import { HOME_EFFECTS, MAX_HOME_STICKERS, themeColors } from '@/components/home-parts';
 import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
@@ -45,6 +45,7 @@ function KisekaeBody() {
   const nameOf = (i: { id: string; name: string }) => (ownedIds.has(i.id) ? i.name : `${i.name}（見本）`);
   const bgItems = ITEMS.filter((i) => i.type === 'background' && usable(i.id) && ART_BACKGROUNDS.includes(i.id));
   const stickers = ITEMS.filter((i) => i.type === 'sticker' && usable(i.id));
+  const fxItems = ITEMS.filter((i) => i.type === 'effect' && ownedIds.has(i.id) && ART_EFFECTS.includes(i.id));
   const picked = ht.stickers ?? [];
   const toggleSticker = (id: string) => {
     const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-MAX_HOME_STICKERS);
@@ -96,13 +97,31 @@ function KisekaeBody() {
         })}
       </ScrollView>
       {samples.length ? <Text style={{ color: T.sub, fontSize: 12 }}>（見本）は、はじめのホームの飾りです。外してこの画面を閉じると、次はガチャで当てたときに使えます</Text> : null}
-      <Text style={{ color: T.sub, fontSize: 12 }}>背景・スタンプ・フォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
+      <Text style={{ color: T.sub, fontSize: 12 }}>背景・スタンプ・エフェクト・フォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {HOME_EFFECTS.map((e) => (
-          <Chip key={e.id} label={e.label} selected={ht.effect === e.id} onPress={() => setHt({ effect: e.id })} />
+          <Chip key={e.id} label={e.label} selected={!ht.fxItem && ht.effect === e.id} onPress={() => setHt({ effect: e.id, fxItem: undefined })} />
         ))}
       </View>
+      <Label>アイテムの背景エフェクト</Label>
+      {fxItems.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {fxItems.map((i) => {
+            const sel = ht.fxItem === i.id;
+            return (
+              <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`背景エフェクト ${i.name}`} onPress={() => setHt({ fxItem: i.id })} style={{ alignItems: 'center', gap: 4 }}>
+                <View style={{ borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : 'transparent', padding: 1 }}>
+                  <ArtTile id={i.id} kind="effect" size={64} colors={homeOshi?.colors} />
+                </View>
+                <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700' }}>{i.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <Text style={{ color: T.sub, fontSize: 12 }}>ガチャでエフェクトのアイテムを当てると、ここで選べます</Text>
+      )}
       <Label>フォント</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {unlocked(FONTS, ownedIds).map((f) => (

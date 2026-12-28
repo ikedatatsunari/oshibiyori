@@ -15,7 +15,8 @@ import { BUTTERFLY, CONFETTI3D, FIREWORKS, HEART, LEAK, LEAK_ORB, LIVE, SNOW, ST
 
 type G = [string, string, ...string[]];
 type Keys = [u: number, value: number][];
-type Props = { w: number; h: number; colors?: string[]; layer?: 'back' | 'front'; focus: number };
+/** few=true は、同時に動かす絵の種類を減らす（ほかにも動く絵が多いホームで、メモリを抑える） */
+type Props = { w: number; h: number; colors?: string[]; layer?: 'back' | 'front'; focus: number; few?: boolean };
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 function rnd(i: number, k = 1) {
@@ -24,16 +25,16 @@ function rnd(i: number, k = 1) {
 }
 
 /** 進みぐあい phase から始めて、1周で laps 回くり返す動き */
-const run = (v: Animated.Value, phase: number, keys: Keys, laps = 1) => {
+export const run = (v: Animated.Value, phase: number, keys: Keys, laps = 1) => {
   const t = phaseTable(phase, keys, laps);
   return v.interpolate({ inputRange: t.at, outputRange: t.out });
 };
-const turn = (v: Animated.Value, phase: number, keys: Keys, laps = 1) => {
+export const turn = (v: Animated.Value, phase: number, keys: Keys, laps = 1) => {
   const t = phaseTable(phase, keys, laps);
   return v.interpolate({ inputRange: t.at, outputRange: t.out.map((x) => `${x}deg`) });
 };
 /** ゆらゆら（-a〜a） */
-const wave = (a: number): Keys => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i / 8, a * Math.sin((i / 8) * Math.PI * 2)]);
+export const wave = (a: number): Keys => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i / 8, a * Math.sin((i / 8) * Math.PI * 2)]);
 
 const FX: Record<Fx3DId, (p: Props) => ReactNode> = {
   'fx-hearts': Hearts,
@@ -83,7 +84,7 @@ function Hearts({ w, h, layer }: Props) {
 }
 
 /** 紙吹雪: 箔の紙と巻いたテープが、裏返りながら落ちる */
-function Confetti({ w, h, layer }: Props) {
+function Confetti({ w, h, layer, few }: Props) {
   const v = useCycle(14, useLive3D());
   if (layer === 'front') return null;
   const m = Math.min(w, h);
@@ -102,7 +103,7 @@ function Confetti({ w, h, layer }: Props) {
           top: -s * 1.2,
           transform: [{ translateY: run(v, at, [[0, 0], [1, h + s * 2.4]], laps) }, { translateX: run(v, at, wave(m * 0.05), laps) }, { rotate: turn(v, at, [[0, 0], [1, i % 2 ? 360 : -360]], laps) }],
         }}>
-        <Loop3D asset={CONFETTI3D[i % CONFETTI3D.length]} size={s} phase={rnd(i, 33)} min={12} />
+        <Loop3D asset={CONFETTI3D[i % (few ? 3 : CONFETTI3D.length)]} size={s} phase={rnd(i, 33)} min={12} />
       </Animated.View>
     );
   });

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -11,14 +12,16 @@ import { useGachaPick } from '@/components/gacha/hooks';
 import { BackgroundArt } from '@/components/decor-art';
 import { Live3D } from '@/components/item3d';
 import { FocusStatusBar } from '@/components/focus-status-bar';
+import { HomeItemEffect } from '@/components/home-effect';
 import { HomeIconButton, type HomeIconKind } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
+import { HOME_ART, HomeLight, HomePanel, HomeTitle } from '@/components/home-look';
 import { OshiFeed, SnsButtons } from '@/components/oshi-feed';
 import { OshiSwitcher } from '@/components/oshi-switcher';
 import { SwapOshiButton } from '@/components/swap-oshi-button';
 import { SongChip, useHomeSong } from '@/components/song-chip';
 import { fontStyle } from '@/components/templates';
-import { Button, Card, s } from '@/components/ui';
+import { Button, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
@@ -59,7 +62,7 @@ function FooterLinks({ color }: { color: string }) {
 export default function Home() {
   const { data, all, update } = useStore();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [gachaPick, setGachaPick] = useGachaPick();
   const list = useMemo(() => upcoming(all, new Date()), [all]);
   const oshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
@@ -92,6 +95,8 @@ export default function Home() {
     <View style={{ flex: 1 }}>
       <LinearGradient colors={tc.bg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {theme.bgItem ? <BackgroundArt id={theme.bgItem} colors={oshi.colors} /> : null}
+      <HomeLight w={width} h={height} dark={tc.text === '#FFFFFF'} plain={!theme.bgItem} tint={oshi.colors[0] ?? T.accent} />
+      <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="back" />
       {/* 暗い背景（星空・ナイト・龍青コラボ）では時計・電池を白に */}
       <FocusStatusBar light={tc.text === '#FFFFFF'} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
@@ -123,18 +128,20 @@ export default function Home() {
           />
         </Pressable>
         <SwapOshiButton />
-        <SongChip oshi={oshi} color={tc.text} card={tc.card} />
+        <SongChip oshi={oshi} />
 
         {/* 今日やること */}
         <Pressable
           accessibilityRole="button"
           onPress={() => (todos[0] ? router.push({ pathname: '/todo/edit', params: { id: todos[0].id } }) : router.push('/todo/edit'))}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tc.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1.5, borderColor: todos[0] && dueLabel(todos[0].due, now).startsWith('今日') ? T.accent : '#FFFFFF66' }}>
-          <Text style={{ fontSize: 16 }}>⏰</Text>
-          <Text style={[{ flex: 1, color: tc.text, fontWeight: '700' }, F]} numberOfLines={1}>
+        >
+          <HomePanel radius={22} hot={!!todos[0] && dueLabel(todos[0].due, now).startsWith('今日')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 14, minHeight: 38 }}>
+          <Image source={HOME_ART.clock} contentFit="contain" style={{ width: 32, height: 32 }} />
+          <Text style={[{ flex: 1, color: T.text, fontWeight: '700' }, F]} numberOfLines={1}>
             {todos[0] ? `${dueLabel(todos[0].due, now)}　${todos[0].title}` : '締切を登録しておくと、前日と3時間前に知らせます'}
           </Text>
           <Text style={{ color: T.accent, fontWeight: '800' }}>{todos[0] ? '›' : '＋'}</Text>
+          </HomePanel>
         </Pressable>
         {todos.length > 1 ? (
           <View style={{ gap: 6, marginTop: -8 }}>
@@ -158,9 +165,9 @@ export default function Home() {
 
         {/* 推しのSNSと新着 */}
         <View style={{ gap: 10 }}>
-          <Text style={[{ fontSize: 18, fontWeight: '900', color: tc.text }, F]}>{oshi.links?.youtubeChannelId || oshi.links?.feed ? '推しの新着' : '推しのSNS'}</Text>
+          <HomeTitle color={tc.text} font={F}>{oshi.links?.youtubeChannelId || oshi.links?.feed ? '推しの新着' : '推しのSNS'}</HomeTitle>
           <SnsButtons oshi={oshi} color={tc.text} />
-          <OshiFeed oshi={oshi} limit={6} color={tc.text} card={tc.card} />
+          <OshiFeed oshi={oshi} limit={6} />
         </View>
 
         {/* すぐできること */}
@@ -185,39 +192,39 @@ export default function Home() {
 
         {data.login ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/items')}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tc.card, borderRadius: 16, padding: 10 }}>
+            <HomePanel radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8 }}>
               <ItemImg name="gem_stone" size={30} />
-              <Text style={{ flex: 1, color: tc.text, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '700' }}>
                 ログイン{data.login.total}日目 · 明日のログインボーナスは💎{tomorrowBonus(data.login).dia.toLocaleString('ja-JP')}
               </Text>
-            </View>
+            </HomePanel>
           </Pressable>
         ) : null}
 
         {list.length > 0 ? (
           <>
-            <Text style={[{ fontSize: 18, fontWeight: '900', color: tc.text }, F]}>これからの記念日</Text>
-            <Card style={{ gap: 12, backgroundColor: tc.card }}>
+            <HomeTitle color={tc.text} font={F}>これからの記念日</HomeTitle>
+            <HomePanel radius={T.radius} style={{ gap: 12, padding: 14 }}>
               {list.slice(0, 6).map((x) => {
                 const o = data.oshis.find((y) => y.id === x.anniversary.oshiId);
                 return (
                   <Pressable key={x.anniversary.id} onPress={() => o && router.push({ pathname: '/create', params: { oshiId: o.id, anniversaryId: x.anniversary.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     {o ? <FramedPhoto oshi={o} size={30} frameId={o.decor?.frame} /> : null}
-                    <Text style={{ flex: 1, color: tc.text }} numberOfLines={1}>
+                    <Text style={{ flex: 1, color: T.text }} numberOfLines={1}>
                       {o?.name}の{x.anniversary.title}
                     </Text>
-                    <Text style={{ color: tc.sub, fontSize: 12 }}>{formatJP(x.date)}</Text>
+                    <Text style={{ color: T.sub, fontSize: 12 }}>{formatJP(x.date)}</Text>
                     <Text style={{ color: T.accent, fontWeight: '800', minWidth: 60, textAlign: 'right' }}>{countdownLabel(x.days)}</Text>
                   </Pressable>
                 );
               })}
-            </Card>
+            </HomePanel>
           </>
         ) : null}
         <FooterLinks color={tc.sub} />
       </ScrollView>
       {/* カードの上に重ねる（下に置くとカードに隠れて、すき間にしか見えなかった）。タップは下に通す */}
-      <FallingEffect kind={theme.effect} oshi={oshi} front />
+      {theme.fxItem ? <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="front" /> : <FallingEffect kind={theme.effect} oshi={oshi} front />}
     </View>
     </Live3D>
   );

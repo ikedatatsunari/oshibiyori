@@ -145,12 +145,9 @@ Yomogi、Kiwi Maru、Stick、Zen Antique、Potta One、Kaisei Decol、New Tegomi
 
 | ファイル | 中身 |
 |---|---|
-| assets/home/create.png | 「画像を作る」のカメラ（240×240、透過PNG） |
-| assets/home/goods.png | 「グッズ」のハートの紙袋（240×240、透過PNG） |
-| assets/home/live.png | 「ライブ」のマイクと音符（240×240、透過PNG） |
-| assets/home/altar.png | 「祭壇」の、星の額とペンライトと缶バッジを飾った2段の祭壇（240×240、透過PNG） |
-| assets/home/itabag.png | 「痛バ」の、窓に缶バッジを並べたバッグとリボン（240×240、透過PNG） |
+| assets/home/window.webp・window-frame.webp | 推しの窓「白い出窓」（全部の絵と、窓枠だけの絵。壁と宝石は半透明で、アプリの中で推し色に染める） |
+| assets/home/create.webp・goods.webp・live.webp・altar.webp・itabag.webp | 5つのボタン（カメラ、紙袋、マイクと音符、祭壇、痛バ） |
+| assets/home/clock.webp・emblem.webp・corner.webp | 締切の目覚まし時計、「推し認定」の勲章、カードの角の飾り |
 
-- 出所: 自社制作（2026-12-25。祭壇と痛バは 2026-12-27）。外部の素材・フォント・AIは使わず、図形の計算だけで描いた画像。作り方は scripts/gen-home-icons.py（Pillow で実行すると、同梱の画像とバイト単位で同じものができる）。
+- 出所: 自社制作（2026-12-28）。形・材質・光をすべて計算で作り、scripts/item3d/home.py と同じ所の描く道具（kit.py・trace.c）で描いた。外部の3Dモデル・素材・フォント・AI画像生成サービスは使っていない。
 - 商用利用: できる（自社の著作物）。
-- 金のふち・宝石の地・つやは画像ではなく、アプリ側のコード（src/components/home-icons.tsx）で描いている。

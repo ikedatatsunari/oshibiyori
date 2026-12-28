@@ -128,7 +128,7 @@ test('マイホーム: いっぱいでも、推しの写真・グッズ・景品
 });
 
 test('まだ部屋もホームも選んでいない人: 元に戻すと「選んでいない」に戻り、はじめの見た目がついて変わる', () => {
-  for (const id of ['prop-camera', 'room-sakura', 'bg-starry', 'font-yomogi']) {
+  for (const id of ['prop-camera', 'room-sakura', 'bg-starry', 'font-yomogi', 'fx-snow']) {
     const d = full();
     const r = equip(d, {}, it(id), 'a');
     const back = unequip(r.data, r.log, it(id), 'a').data;
@@ -163,6 +163,33 @@ test('フレームとエフェクトは、ホームの推しにだけ付く。�
   assert.equal(equip(lonely, {}, it('fx-snow'), 'ryusei').data, lonely);
 });
 
+test('エフェクト: 15種類とも、1回でホームの背景エフェクトと推しの画面の両方に使われる。外すと、選んであった無料のエフェクトに戻る', () => {
+  const effects = DECO_ITEMS.filter((i) => i.deco === 'effect');
+  assert.equal(effects.length, 15);
+  for (const item of effects) {
+    const d = full({ homeTheme: { bg: 'pastel', effect: 'rain' } });
+    const { data } = equip(d, {}, item, 'a');
+    assert.deepEqual(data.homeTheme, { bg: 'pastel', effect: 'rain', fxItem: item.id });
+    assert.equal(data.oshis[0].decor?.effect, item.id);
+    const off = unequip(data, {}, item, 'a').data;
+    assert.equal(off.homeTheme!.fxItem, undefined);
+    assert.equal(off.homeTheme!.effect, 'rain');
+    assert.equal(off.oshis[0].decor?.effect, undefined);
+  }
+});
+
+test('エフェクト: 前の版で推しの画面にだけ付けていた人も、押せばホームにも付き、元に戻すと推しの画面の分は残る', () => {
+  const d = full({ homeTheme: { bg: 'oshi', effect: 'hearts' } });
+  d.oshis[0].decor = { effect: 'fx-snow' };
+  assert.equal(equipState(d, it('fx-snow'), 'a').on, false);
+  assert.equal(equipState(d, it('fx-live'), 'a').replaces, it('fx-snow').name);
+  const r = equip(d, {}, it('fx-snow'), 'a');
+  assert.equal(r.data.homeTheme!.fxItem, 'fx-snow');
+  const back = unequip(r.data, r.log, it('fx-snow'), 'a').data;
+  assert.equal(homeThemeOf(back).fxItem, undefined);
+  assert.equal(back.oshis[0].decor?.effect, 'fx-snow');
+});
+
 test('元に戻す: ほかの画面で変えたあとは、その変更を消さない。間に増えたダイヤも消えない', () => {
   const r = equip(full(), {}, it('bg-starry'), 'a');
   const later: AppData = { ...r.data, homeTheme: { ...r.data.homeTheme!, bgItem: undefined, bg: 'night' }, gacha: { ...r.data.gacha!, free: 9999 } };
@@ -195,9 +222,10 @@ test('初回の人: 装備しても見本の飾りは残り、元に戻すと見
     const r = equip(d, {}, item, 'ryusei');
     assert.equal(equipState(r.data, item, 'ryusei').on, true, item.id);
     assert.equal(offerSwap(r.data, CHARA), true, item.id);
-    const { bgItem, font, ...rest } = homeThemeOf(r.data);
+    const { bgItem, font, fxItem, ...rest } = homeThemeOf(r.data);
     assert.deepEqual({ ...rest, bgItem: STARTER_THEME.bgItem }, STARTER_THEME, item.id);
     assert.ok(bgItem && (equipArea(item) === 'font') === !!font);
+    assert.equal(fxItem, equipArea(item) === 'effect' ? item.id : undefined);
     const [was, now] = [starterRoom(d.oshis, [], 'ryusei').slots, roomOf(r.data).slots];
     const changed = Object.keys(was).filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
     assert.equal(changed.length, equipArea(item) === 'room' ? 1 : 0, item.id);

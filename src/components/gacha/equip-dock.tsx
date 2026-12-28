@@ -11,7 +11,6 @@ import { themeColors } from '@/components/home-parts';
 import { fontStyle, TemplateThumb } from '@/components/templates';
 import { OshiAvatar } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
-import { gradientColors } from '@/lib/colors';
 import { areaLabel, canUndo, equip, equipArea, equippedNote, equipState, freshSpots, homeOshiOf, homeThemeOf, roomOf, spotLabel, unequip, type EquipArea, type EquipLog, type EquipState } from '@/lib/equip';
 import { useAppFont } from '@/lib/fonts';
 import { gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
@@ -201,16 +200,8 @@ const box = { width: PIC, height: PIC, borderRadius: 12, overflow: 'hidden' } as
 /** いまの見た目（装備すると、この絵がそのまま変わる） */
 function Preview({ area, item, data, on }: { area: EquipArea; item: GachaItem; data: AppData; on: boolean }) {
   const oshi = homeOshiOf(data) ?? SAMPLE;
-  if (area === 'bg' || area === 'font') return <MiniHome data={data} oshi={oshi} />;
+  if (area === 'bg' || area === 'font' || area === 'effect') return <MiniHome data={data} oshi={oshi} />;
   if (area === 'frame') return <FramedPhoto oshi={oshi} size={PIC} frameId={oshi.decor?.frame} />;
-  if (area === 'effect') {
-    return (
-      <LinearGradient colors={gradientColors(oshi.colors)} style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
-        <EffectArt key={oshi.decor?.effect} id={oshi.decor?.effect} animated={false} colors={oshi.colors} />
-        <OshiAvatar oshi={oshi} size={PIC * 0.5} />
-      </LinearGradient>
-    );
-  }
   if (area === 'template') {
     const def = TEMPLATES.find((t) => t.item && t.item === data.studioTemplate) ?? TEMPLATES[0];
     return (
@@ -236,7 +227,7 @@ function Preview({ area, item, data, on }: { area: EquipArea; item: GachaItem; d
   );
 }
 
-/** ホームの小さな見本（背景・推し・文字） */
+/** ホームの小さな見本（背景・エフェクト・推し・文字） */
 function MiniHome({ data, oshi }: { data: AppData; oshi: Oshi }) {
   const theme = homeThemeOf(data);
   const c = themeColors(theme, oshi);
@@ -246,6 +237,11 @@ function MiniHome({ data, oshi }: { data: AppData; oshi: Oshi }) {
       {theme.bgItem ? (
         <View key={theme.bgItem} style={fill}>
           <BackgroundArt id={theme.bgItem} colors={oshi.colors} />
+        </View>
+      ) : null}
+      {theme.fxItem ? (
+        <View key={`fx-${theme.fxItem}`} style={fill}>
+          <EffectArt id={theme.fxItem} animated={false} colors={oshi.colors} />
         </View>
       ) : null}
       <OshiAvatar oshi={oshi} size={PIC * 0.48} />

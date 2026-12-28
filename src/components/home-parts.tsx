@@ -12,11 +12,12 @@ import type { HomeTheme, Oshi } from '@/lib/types';
 
 import { CutoutSticker, FramedPhoto, ItemImg } from './decor';
 import { useReduceMotion } from './decor-art';
+import { SoftGlow } from './gacha/card-frame';
+import { GlossBand, HOME_ART, HomePanel, HomeWindow, STAND_Y } from './home-look';
 
 type G = [string, string, ...string[]];
 
-/** ホームの背景色 */
-export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G; text: string; card: string; sub: string } {
+function baseColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G; text: string; card: string; sub: string } {
   // 背景アイテムを敷くとき: 暗い絵（星空）は白い文字、明るい絵は濃い文字
   if (theme?.bgItem) {
     const it = itemById(theme.bgItem);
@@ -41,6 +42,12 @@ export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi): { bg: G;
   }
 }
 
+/** ホームの背景色と、背景にじかにのせる文字の色。ライブの光は会場を暗くするので、文字は白 */
+export function themeColors(theme: HomeTheme | undefined, oshi?: Oshi) {
+  const c = baseColors(theme, oshi);
+  return theme?.fxItem === 'fx-live' && c.text !== '#FFFFFF' ? { ...c, text: '#FFFFFF', sub: '#E4DDF2' } : c;
+}
+
 /** ホームに置けるスタンプの数 */
 export const MAX_HOME_STICKERS = 4;
 /** スタンプの場所。x は幅に対する左から、y は窓の高さに対する下から、s は幅に対する大きさ、r は傾き */
@@ -60,26 +67,25 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers }: {
   const hero = oshi.heroUri; // 「画像を作る」で作ってホームに設定した画像
   const cut = hero ? undefined : oshi.cutoutUri;
   const pop = cut ? w * 0.34 : 0; // 窓の上に飛び出す高さ
+  const feet = (w / 2) * STAND_Y;
   return (
     <View style={{ width: w, height: winH + pop, alignSelf: 'center' }}>
-      {/* 窓（アーチ） */}
-      <View style={{ position: 'absolute', bottom: 0, width: w, height: winH, borderTopLeftRadius: w / 2, borderTopRightRadius: w / 2, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, padding: 8, backgroundColor: '#FFFFFF', shadowColor: c[0], shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
-        <LinearGradient colors={[lighten(c[0], 0.15), c[c.length - 1], lighten(c[0], 0.5)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderTopLeftRadius: w / 2, borderTopRightRadius: w / 2, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-          {stickers?.length ? null : (
+      <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
+        <HomeWindow w={w} h={winH} colors={oshi.colors} hero={hero} heroLabel={`${oshi.name}のホーム画像`}>
+          {stickers?.length || hero ? null : (
             <>
               <ItemImg name="sparkles" size={44} style={{ position: 'absolute', top: '22%', left: '14%', opacity: 0.9 }} />
               <ItemImg name="glowing_star" size={30} style={{ position: 'absolute', top: '38%', right: '12%', opacity: 0.9 }} />
             </>
           )}
-          {/* 窓枠の十字 */}
-          <View style={{ position: 'absolute', top: 0, bottom: 0, width: 5, backgroundColor: '#FFFFFF55' }} />
-          <View style={{ position: 'absolute', left: 0, right: 0, top: '48%', height: 5, backgroundColor: '#FFFFFF55' }} />
-          {hero ? (
-            <Image source={{ uri: hero }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" accessibilityLabel={`${oshi.name}のホーム画像`} />
-          ) : !cut ? (
-            <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} />
-          ) : null}
-        </LinearGradient>
+          {hero || cut ? null : (
+            <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+              <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} />
+            </View>
+          )}
+          {/* 台に落ちる、推しの影 */}
+          {cut ? <SoftGlow color="#1A1030" style={{ left: w * 0.27, width: w * 0.46, bottom: feet - w * 0.035, height: w * 0.085, opacity: 0.75 }} /> : null}
+        </HomeWindow>
       </View>
       {/* きせかえで選んだスタンプ（推しの後ろ） */}
       {stickers?.slice(0, MAX_HOME_STICKERS).map((id, i) => (
@@ -87,53 +93,72 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers }: {
       ))}
       {/* 飛び出す推し */}
       {hero ? null : cut ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, height: winH + pop - 14, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <CutoutSticker uri={cut} size={winH + pop - 14} outline={5} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: feet, height: winH + pop - feet, alignItems: 'center', justifyContent: 'flex-end' }}>
+          <CutoutSticker uri={cut} size={winH + pop - feet} outline={5} />
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', left: 12, bottom: 14, backgroundColor: '#FFFFFFEE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-          <Text style={[{ color: T.accent, fontWeight: '800', fontSize: 12 }, font]}>✂︎ 切り抜いて飛び出させる</Text>
+        <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', left: 12, bottom: 14, backgroundColor: '#FFFBF5', borderRadius: 999, borderWidth: 1.4, borderColor: '#D9B062', paddingHorizontal: 12, paddingVertical: 7 }}>
+          <Text style={[{ color: '#D92B78', fontWeight: '800', fontSize: 12 }, font]}>✂︎ 切り抜いて飛び出させる</Text>
         </Pressable>
       )}
       {/* 写真の右下に「編集」 */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="推しの写真を編集"
-        hitSlop={8}
-        onPress={onPressEdit}
-        style={{ position: 'absolute', right: 12, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#2B2233CC', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: '#FFFFFF88' }}>
-        <Text style={[{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }, font]}>✎ 編集</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="推しの写真を編集" hitSlop={8} onPress={onPressEdit} style={{ position: 'absolute', right: 12, bottom: 14, borderRadius: 999, borderWidth: 1.4, borderColor: '#F3D489', overflow: 'hidden' }}>
+        <GlossBand colors={[deep(c[0]), deep(c[0], 0.4)]} style={{ paddingHorizontal: 12, paddingVertical: 7 }}>
+          <Text style={[{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }, font]}>✎ 編集</Text>
+        </GlossBand>
       </Pressable>
     </View>
   );
+}
+
+/** 推し色を暗くした色（白い文字をのせる） */
+function deep(hex: string, k = 0.55): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** 推しの会員証「推し証」 */
 export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fromZero }: { oshi: Oshi; index: number; next?: UpcomingItem; birthday?: UpcomingItem; start?: string; font?: TextStyle | null; onPress: () => void; fromZero?: boolean }) {
   const c = gradientColors(oshi.colors);
   const main = readableTextColor(c[0]) === '#FFFFFF' ? c[0] : '#2B2233';
-  const tile = (label: string, value: string, sub?: string, hot?: boolean) => (
-    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: hot ? c[0] : lighten(c[0], 0.88), gap: 2 }}>
-      <Text style={[{ fontSize: 11, color: hot ? readableTextColor(c[0]) : T.sub, fontWeight: '700' }, font]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text style={[{ fontSize: 22, fontWeight: '900', color: hot ? readableTextColor(c[0]) : T.text }, font]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      {sub ? (
-        <Text style={{ fontSize: 10, color: hot ? readableTextColor(c[0]) : T.sub }} numberOfLines={1}>
-          {sub}
+  // 帯の右端は2色目なので、白い文字には影をつけて読めるようにする
+  const band: TextStyle = { color: readableTextColor(c[0]), ...(readableTextColor(c[0]) === '#FFFFFF' ? { textShadowColor: '#00000099', textShadowRadius: 3 } : {}) };
+  const tile = (label: string, value: string, sub?: string, hot?: boolean) => {
+    const on = readableTextColor(c[0]);
+    const body = (
+      <>
+        <Text style={[{ fontSize: 11, color: hot ? on : T.sub, fontWeight: '700' }, font]} numberOfLines={1}>
+          {label}
         </Text>
-      ) : null}
-    </View>
-  );
+        <Text style={[{ fontSize: 22, fontWeight: '900', color: hot ? on : T.text }, font]} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+        {sub ? (
+          <Text style={{ fontSize: 10, color: hot ? on : T.sub }} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </>
+    );
+    const box = { borderRadius: 14, borderWidth: 1.2, padding: 9, gap: 2 } as const;
+    // 当日は推し色のつやのある板、ほかは白い板のくぼみ
+    return hot ? (
+      <GlossBand colors={[c[0]]} radius={14} style={[box, { flex: 1, borderColor: '#D9B062' }]}>
+        {body}
+      </GlossBand>
+    ) : (
+      <LinearGradient colors={[lighten(c[0], 0.8), lighten(c[0], 0.92)]} style={[box, { flex: 1, borderTopColor: '#C9AE7C', borderLeftColor: '#DCC79C', borderRightColor: '#EBDCBC', borderBottomColor: '#F6ECD6' }]}>
+        {body}
+      </LinearGradient>
+    );
+  };
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${oshi.name}の推し証`} onPress={onPress}>
-      <View style={{ borderRadius: 22, backgroundColor: '#FFFFFF', overflow: 'hidden', borderWidth: 2, borderColor: lighten(c[0], 0.5), shadowColor: '#C9608F', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}>
-        <LinearGradient colors={[c[0], c[c.length - 1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8 }}>
-          <Text style={[{ color: readableTextColor(c[0]), fontWeight: '900', letterSpacing: 2 }, font]}>推し証</Text>
-          <Text style={{ color: readableTextColor(c[0]), fontSize: 10, fontWeight: '700' }}>有効期限 ずっと　会員番号 No.{String(index + 1).padStart(3, '0')}</Text>
-        </LinearGradient>
+      <HomePanel radius={22} rim={2}>
+        <GlossBand colors={oshi.colors} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1.6, borderColor: '#D9B062' }}>
+          <Text style={[band, { fontWeight: '900', letterSpacing: 2 }, font]}>推し証</Text>
+          <Text style={[band, { fontSize: 10, fontWeight: '700' }]}>有効期限 ずっと　会員番号 No.{String(index + 1).padStart(3, '0')}</Text>
+        </GlossBand>
         <View style={{ padding: 14, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <FramedPhoto oshi={oshi} size={58} frameId={oshi.decor?.frame} />
@@ -143,12 +168,15 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fr
               </Text>
               <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>
                 {oshi.colors.map((col, i) => (
-                  <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: col, borderWidth: 1, borderColor: '#0001' }} />
+                  <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: col, borderWidth: 1, borderColor: '#C79538' }} />
                 ))}
               </View>
             </View>
-            <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: c[0], alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }}>
-              <Text style={[{ color: c[0] === '#F7F7F7' ? T.accent : c[0], fontSize: 11, fontWeight: '900', textAlign: 'center', lineHeight: 13 }, font]}>推し{'\n'}認定</Text>
+            {/* 推し認定の勲章（まん中は推し色で染まる） */}
+            <View style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }}>
+              <View style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderRadius: 24, backgroundColor: c[0] }} />
+              <Image source={HOME_ART.emblem} contentFit="contain" style={{ position: 'absolute', left: -5, top: -5, width: 64, height: 64 }} />
+              <Text maxFontSizeMultiplier={1.15} style={[{ color: readableTextColor(c[0]), fontSize: 11, fontWeight: '900', textAlign: 'center', lineHeight: 13 }, font]}>推し{'\n'}認定</Text>
             </View>
           </View>
           {next ? tile(`✦ ${next.anniversary.title}`, next.days === 0 ? '今日！' : countdownLabel(next.days), formatJP(next.date), next.days === 0) : null}
@@ -157,7 +185,11 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fr
             {start ? tile(oshi.countText?.before || '推し始めて', `${dayCountSince(start, new Date(), fromZero).toLocaleString()}${oshi.countText?.after || '日'}`) : null}
           </View>
         </View>
-      </View>
+        {/* 下の角の飾り */}
+        {[false, true].map((right) => (
+          <Image key={String(right)} source={HOME_ART.corner} contentFit="contain" style={{ position: 'absolute', bottom: 1, width: 40, height: 40, opacity: 0.9, ...(right ? { right: 1 } : { left: 1 }), transform: [{ scaleX: right ? -1 : 1 }, { scaleY: -1 }] }} />
+        ))}
+      </HomePanel>
     </Pressable>
   );
 }
