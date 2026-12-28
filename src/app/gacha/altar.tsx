@@ -12,7 +12,9 @@ import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarBackdrop, AltarSwatch, altarLook } from '@/components/gacha/altar-bg';
 import { nextFrame, preload } from '@/components/gacha/capture';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
-import { Badge, CARD_RATIO, GACHA_IMAGES, GachaItemView, NoPhotoCard, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
+import { CARD_RATIO, GACHA_IMAGES, GachaItemView, NoPhotoCard, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
+import { Badge } from '@/components/gacha/goods-art';
+import { StillLoadsScope } from '@/components/item3d';
 import { PrizeTile, TILE_FONT_MAX, tileWidth } from '@/components/gacha/prize-tile';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import type { StageHandle } from '@/components/gacha3d/kit';
@@ -27,6 +29,7 @@ import { deleteFileQuietly } from '@/lib/photos';
 import { ALL_ITEMS, ALTAR_BGS, gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { autoAltar, hasAltarBg, newGachaState, setAltarBg, setAltarFor } from '@/lib/gacha/engine';
 import { prizesOf } from '@/lib/room-decor';
+import { makeStillLoads } from '@/lib/item3d';
 import { useStore } from '@/lib/store';
 import { trail } from '@/lib/trail';
 import { T } from '@/lib/theme';
@@ -332,6 +335,7 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
   const refs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const last = useRef<Shot & { files: Record<string, string> }>({ key: '', gone: 0, shots: 0, files: {} });
   const ids = bdayIdsOfKey(capKey);
+  const [stills] = useState(makeStillLoads);
   useEffect(() => {
     if (!ready || !needsShot(last.current, capKey, gone)) return;
     let live = true;
@@ -341,6 +345,9 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
       await nextFrame();
       await nextFrame();
       await new Promise((r) => setTimeout(r, 250));
+      // 立体の絵を読み終えてから写す（読めなければ待ちすぎない）
+      await stills.wait(1500);
+      await nextFrame();
       const shoot = async () => {
         const out: Record<string, string> = {};
         try {
@@ -383,7 +390,7 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
     return () => {
       live = false;
     };
-  }, [capKey, gone, ready, oshi, onDone]);
+  }, [capKey, gone, ready, oshi, onDone, stills]);
   // この部品が消える（画面を出る・誕生日カードを外す）ときは画像も消す
   useEffect(() => {
     const box = last.current;
@@ -396,6 +403,7 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
   }, [onDone]);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: -4000, top: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <StillLoadsScope value={stills}>
       {ids.map((id) => {
         const it = gachaItemById(id);
         return it ? (
@@ -406,10 +414,11 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
               refs.current[id] = r;
             }}
             style={{ width: 360, height: 504 }}>
-            <GachaItemView item={it} oshi={oshi} w={360} still />
+            <GachaItemView item={it} oshi={oshi} w={360} bare still />
           </View>
         ) : null;
       })}
+      </StillLoadsScope>
     </View>
   );
 }
@@ -467,7 +476,7 @@ function AltarTray({ ids, prizes, oshi, slot, onSlot, put, onAuto, onUndo, onDon
                 const on = i === slot;
                 return (
                   <Pressable key={col} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${ROWS[row]}・${COLS[col]}、${it ? it.name : '空き'}`} onPress={() => onSlot(i)} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} style={{ width: cw, height: cw * 1.25, borderRadius: 9, borderWidth: 2, borderColor: on ? T.accent : '#FFFFFF26', backgroundColor: on ? '#FF5C9A33' : '#FFFFFF10', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                    {it ? <GachaItemView item={it} oshi={oshi} w={(cw * 1.25 - 8) / CARD_RATIO} bare={it.type !== 'frame'} /> : <Text allowFontScaling={false} style={{ color: '#FFFFFF77', fontSize: 16 }}>＋</Text>}
+                    {it ? <GachaItemView item={it} oshi={oshi} w={(cw * 1.25 - 8) / CARD_RATIO} bare /> : <Text allowFontScaling={false} style={{ color: '#FFFFFF77', fontSize: 16 }}>＋</Text>}
                   </Pressable>
                 );
               })}
@@ -543,7 +552,7 @@ function Altar({ ids, oshi, bg, selected, onSlot, viewing = false }: { ids: (str
                   <LinearGradient colors={['#FFF3D600', '#FFF3D633']} style={{ position: 'absolute', left: slot * 0.1, right: slot * 0.1, top: 0, bottom: 0, borderTopLeftRadius: slot, borderTopRightRadius: slot }} />
                   {it ? (
                     <View style={{ transform: [{ scale: 0.92 }], shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 6, shadowOffset: { width: 0, height: 6 } }}>
-                      <GachaItemView item={it} oshi={oshi} w={slot * 0.92} bare={it.type !== 'frame'} />
+                      <GachaItemView item={it} oshi={oshi} w={slot * 0.92} bare stand />
                     </View>
                   ) : viewing ? null : (
                     <View style={{ width: slot * 0.7, height: slot * 0.9, marginBottom: 8, borderRadius: 10, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#FFFFFF44', alignItems: 'center', justifyContent: 'center' }}>

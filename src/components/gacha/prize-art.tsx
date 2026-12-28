@@ -10,7 +10,7 @@ import type { GachaItem } from '@/lib/gacha/catalog';
 import { newGachaState } from '@/lib/gacha/engine';
 import { makeStillLoads } from '@/lib/item3d';
 import { deleteFileQuietly, storeGoodsImage } from '@/lib/photos';
-import { BADGE_SHOT, prizeArtKey, rememberArt, replaceGachaRef } from '@/lib/room-decor';
+import { prizeArtKey, rememberArt, replaceGachaRef } from '@/lib/room-decor';
 import { useStore } from '@/lib/store';
 import type { AppData, Oshi } from '@/lib/types';
 
@@ -23,20 +23,11 @@ const ART_PX = 640;
 /** 立体のアイテムの止まった絵を読み終えるのを、写す前にこれだけ待つ */
 const STILL_WAIT = 600;
 
-/**
- * 写す範囲の高さ（幅に対する比）。缶バッジは上下の余白を切って、台の上に大きく立つようにする。
- * 缶バッジの影は下へ広がる（幅300の写しで下に約24、上に約3）ので、高さを少しとって絵を上へずらし、影のすそが切れないようにする。
- * 部屋の側（prizeArtFit）が余白の分を打ち消して、前と同じ大きさ・高さで立てる
- */
-const shotRatio = (item: GachaItem) => (item.type === 'badge' ? BADGE_SHOT.ratio : CARD_RATIO);
-
-/** 写す景品の箱。部屋に飾る画像は、この箱をそのまま写す */
+/** 写す景品の箱。部屋に飾る画像は、この箱をそのまま写す（台の上に立つよう、下をそろえる） */
 export function PrizeArtBox({ item, oshi }: { item: GachaItem; oshi?: Oshi }) {
   return (
-    <View style={{ width: ART_W, height: ART_W * shotRatio(item), justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
-      <View style={item.type === 'badge' ? { transform: [{ translateY: -ART_W * BADGE_SHOT.lift }] } : null}>
-        <GachaItemView item={item} oshi={oshi} w={ART_W} bare={item.type !== 'frame'} />
-      </View>
+    <View style={{ width: ART_W, height: ART_W * CARD_RATIO }}>
+      <GachaItemView item={item} oshi={oshi} w={ART_W} bare stand />
     </View>
   );
 }
@@ -110,7 +101,7 @@ export function usePrizeArt(onReplace: (from: string, to: string) => void): { ma
         await stills?.wait(STILL_WAIT);
         await nextFrame();
         if (!alive || !host.current) return null;
-        return captureRef(host.current, { format: 'png', quality: 1, result: 'tmpfile', width: ART_PX, height: Math.round(ART_PX * shotRatio(job.item)) });
+        return captureRef(host.current, { format: 'png', quality: 1, result: 'tmpfile', width: ART_PX, height: Math.round(ART_PX * CARD_RATIO) });
       };
       let tmp: string | null = null;
       try {

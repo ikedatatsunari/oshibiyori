@@ -43,7 +43,7 @@ export const PrizeTile = memo(function PrizeTile({
       style={({ pressed }) => ({ width: w, gap: 3, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
       <View style={{ width: w, height: h, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: dark ? '#FFFFFF14' : T.bg, borderWidth: 2.5, borderColor: selected ? T.accent : dark ? '#FFFFFF1F' : T.line }}>
         <View style={{ opacity: busy ? 0.35 : 1 }}>
-          <GachaItemView item={item} oshi={oshi} w={art} bare={item.type !== 'frame'} />
+          <GachaItemView item={item} oshi={oshi} w={art} bare />
         </View>
         <View style={{ position: 'absolute', left: 4, top: 3 }}>
           <RarityTag r={item.rarity} size={9} />

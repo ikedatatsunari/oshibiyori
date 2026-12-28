@@ -1,20 +1,22 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // ガチャのアイテム（トレカ・缶バッジ・チェキ・うちわ・デコシール）を立体で作る。
-// 画像ファイルを増やさず、推しの写真・切り抜き・推し色と、前もって作った文字の画像から組み立てる。
+// 推しの写真・切り抜きに、前もって立体で描いた絵（assets/goods3d）と文字の画像を、少しずつ奥行きをつけて重ねる。
 // どれも「幅およそ1・高さおよそ1.4、原点は下の真ん中、正面は +z」にそろえてある。
 import { Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 
 import { tone } from '@/components/gacha/items';
+import { GOODS_ASSETS, type GoodsAsset } from '@/components/goods3d-assets';
+import { readableTextColor } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
 import type { GachaItem } from '@/lib/gacha/catalog';
-import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
+import { CARD_WINDOW, GOODS_VIEW, goodsArtId, goodsShape, inkOn, type GoodsArtId } from '@/lib/goods3d';
 import { noPhotoSrc } from '@/lib/oshi-photo';
 import { TEXT3D, type Text3DKey } from '@/lib/text3d';
 import type { Oshi } from '@/lib/types';
 
 import type { Src } from './gl';
-import { aspectOf, AURA, coverUV, glossyPrint, metalMaterial, radialTex, rainbowAuraTex, rainbowBandTex, roundedRectShape, sparkleTex, starShape, useDisposable, useImage, usePicture, useTex, type MetalKind } from './kit';
+import { aspectOf, AURA, coverUV, glossyPrint, metalMaterial, radialTex, rainbowAuraTex, rainbowBandTex, roundedRectShape, useDisposable, useImage, usePicture, useTex, type MetalKind } from './kit';
 
 export type Oshi3D = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
 
@@ -30,18 +32,21 @@ export const cutoutSrc3D = (o?: Oshi3D, sticker = false): Src | undefined => {
 
 /* ───────── 部品 ───────── */
 
+/** たて長の写真の上をそろえるときの、coverUV の focusY */
+const topFocus = (tex: number, plane: number) => (tex < plane ? 1 - tex / plane / 2 : 0.5);
+
 /** 写真を貼った板（はみ出して埋める） */
-function PhotoPlane({ src, w, h, z = 0, y = 0, x = 0, gloss = true, focusY = 0.5 }: { src: Src; w: number; h: number; z?: number; y?: number; x?: number; gloss?: boolean; focusY?: number }) {
+function PhotoPlane({ src, w, h, z = 0, y = 0, x = 0, gloss = true, top = false }: { src: Src; w: number; h: number; z?: number; y?: number; x?: number; gloss?: boolean; /** たて長の写真は上をそろえる */ top?: boolean }) {
   const tex = usePicture(src);
-  const geo = useDisposable(useMemo(() => coverUV(new THREE.PlaneGeometry(w, h), aspectOf(tex), w / h, focusY), [tex, w, h, focusY]));
+  const geo = useDisposable(useMemo(() => coverUV(new THREE.PlaneGeometry(w, h), aspectOf(tex), w / h, top ? topFocus(aspectOf(tex), w / h) : 0.5), [tex, w, h, top]));
   const mat = useDisposable(useMemo(() => (gloss ? glossyPrint(tex) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })), [tex, gloss]));
   return <mesh geometry={geo} material={mat} position={[x, y, z]} />;
 }
 
 /** 写真を丸く貼った板 */
-function PhotoDisc({ src, r, z = 0, y = 0, x = 0 }: { src: Src; r: number; z?: number; y?: number; x?: number }) {
+function PhotoDisc({ src, r, z = 0, y = 0, x = 0, top = false }: { src: Src; r: number; z?: number; y?: number; x?: number; top?: boolean }) {
   const tex = usePicture(src);
-  const geo = useDisposable(useMemo(() => coverUV(new THREE.CircleGeometry(r, 48), aspectOf(tex), 1, 0.55), [tex, r]));
+  const geo = useDisposable(useMemo(() => coverUV(new THREE.CircleGeometry(r, 48), aspectOf(tex), 1, top ? topFocus(aspectOf(tex), 1) : 0.55), [tex, r, top]));
   const mat = useDisposable(useMemo(() => glossyPrint(tex), [tex]));
   return <mesh geometry={geo} material={mat} position={[x, y, z]} />;
 }
@@ -101,8 +106,8 @@ function edgeWeighted(g: THREE.BufferGeometry, hw: number, hh: number) {
 }
 
 /** カードのふち寄りを流れる虹の帯（下の絵に光だけを足す。推しの顔のある真ん中には重ねない） */
-function RainbowFilm({ w, h, z, strength = 1, disc = false }: { w: number; h: number; z: number; strength?: number; disc?: boolean }) {
-  const geo = useDisposable(useMemo(() => edgeWeighted(disc ? new THREE.RingGeometry(w * 0.3, w / 2, 48, 4) : new THREE.PlaneGeometry(w, h, 14, 18), w / 2, h / 2), [w, h, disc]));
+function RainbowFilm({ w, h, z, strength = 1 }: { w: number; h: number; z: number; strength?: number }) {
+  const geo = useDisposable(useMemo(() => edgeWeighted(new THREE.PlaneGeometry(w, h, 14, 18), w / 2, h / 2), [w, h]));
   return (
     <mesh position={[0, 0, z]} geometry={geo}>
       <meshBasicMaterial map={rainbowBandTex()} vertexColors transparent opacity={0.75 * strength} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
@@ -110,33 +115,75 @@ function RainbowFilm({ w, h, z, strength = 1, disc = false }: { w: number; h: nu
   );
 }
 
-function Glints({ w, h, z, n = 8, color = '#FFFFFF' }: { w: number; h: number; z: number; n?: number; color?: string }) {
-  const pts = useMemo(() => Array.from({ length: n }, (_, i) => [(((i * 37) % 29) / 29 - 0.5) * w, (((i * 53) % 31) / 31 - 0.5) * h, 0.02 + ((i * 7) % 5) * 0.012] as const), [n, w, h]);
-  return (
-    <group position={[0, 0, z]}>
-      {pts.map(([x, y, s], i) => (
-        <mesh key={i} position={[x, y, 0]}>
-          <planeGeometry args={[s * 3, s * 3]} />
-          <meshBasicMaterial map={sparkleTex()} color={color} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 const RARITY_KEY: Text3DKey[] = ['r_R', 'r_SR', 'r_SSR', 'r_UR'];
 const RARITY_INK = ['#BFE3FF', '#EEF2F8', '#FFE27A', '#FFFFFF'];
 const RARITY_LINE = ['#0B3A6B', '#2B3448', '#5A3A00', '#7A3DB8'];
 
+/* ───────── 立体の絵の板 ───────── */
+
+const { w: VW, h: VH } = GOODS_VIEW;
+
+/**
+ * グッズの絵1枚の板（絵のまん中が原点）。ふち・飾り・つやは、前もって立体で描いた絵なので、光を当て直さずそのまま出す。
+ * color: 推し色の部分。r: 丸く切る（缶バッジ）。win: 四角く切る（写真の窓の奥の絵）
+ */
+function ArtPlane({ src, z, color, r, win, glow }: { src: number; z: number; color?: string; r?: number; win?: { w: number; h: number }; glow?: boolean }) {
+  const tex = useTex(src);
+  const w = win?.w;
+  const h = win?.h;
+  const geo = useDisposable(useMemo(() => {
+    const g = r ? new THREE.CircleGeometry(r, 48) : new THREE.PlaneGeometry(w ?? VW, h ?? VH);
+    const pos = g.getAttribute('position');
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / VW + 0.5, pos.getY(i) / VH + 0.5);
+    uv.needsUpdate = true;
+    return g;
+  }, [r, w, h]));
+  return (
+    <mesh geometry={geo} position={[0, 0, z]}>
+      <meshBasicMaterial map={tex} color={color ?? '#FFFFFF'} transparent depthWrite={false} toneMapped={false} blending={glow ? THREE.AdditiveBlending : THREE.NormalBlending} />
+    </mesh>
+  );
+}
+
+/** 手前の絵（推し色の部分と、ふち・飾り・つや） */
+function FrontArt({ art, color, z, r }: { art: GoodsAsset; color: string; z: number; r?: number }) {
+  return (
+    <>
+      {art.tint3d ? <ArtPlane src={art.tint3d} color={color} z={z} r={r} /> : null}
+      <ArtPlane src={art.over3d} z={z + 0.004} r={r} />
+    </>
+  );
+}
+
 /* ───────── 缶バッジ ───────── */
 
-/** 缶バッジ（直径 d、中心が原点、正面 +z）。少しふくらんだ面に写真、巻き込んだ金属のふち、裏はピン */
-export function Badge3D({ src, rim, d, color }: { src: Src; rim: MetalKind; d: number; color: string }) {
+const RIM_ART: Partial<Record<MetalKind, GoodsArtId>> = { oshi: 'badge-0', holo: 'badge-1', gold: 'badge-2', aurora: 'badge-3' };
+
+/** ガチャの缶バッジ（直径 d の丸い本体。まん中が原点、正面 +z）。deco: まわりの飾り（リボンなど）も出す */
+function GoodsBadge3D({ id, src, d, color, deco }: { id: GoodsArtId; src: Src; d: number; color: string; deco?: boolean }) {
+  const coin = goodsShape(id).coin ?? 0.5;
+  const back = useDisposable(useMemo(() => new THREE.CylinderGeometry(0.42, 0.4, 0.05, 40).rotateX(Math.PI / 2), []));
+  const metal = useDisposable(useMemo(() => metalMaterial('silver', color), [color]));
+  return (
+    <group scale={d / 2 / coin}>
+      <mesh geometry={back} material={metal} position={[0, 0, -0.03]} />
+      <PhotoDisc src={src} r={0.435} top />
+      <FrontArt art={GOODS_ASSETS[id]} color={color} z={0.012} r={deco ? undefined : coin} />
+    </group>
+  );
+}
+
+/** 缶バッジ（直径 d、中心が原点、正面 +z）。ガチャの物は立体の絵、手持ちグッズの物は少しふくらんだ面に写真と銀のふち */
+export function Badge3D(p: { src: Src; rim: MetalKind; d: number; color: string }) {
+  const art = RIM_ART[p.rim];
+  return art ? <GoodsBadge3D id={art} src={p.src} d={p.d} color={p.color} /> : <PlainBadge3D {...p} />;
+}
+
+function PlainBadge3D({ src, rim, d, color }: { src: Src; rim: MetalKind; d: number; color: string }) {
   const tex = usePicture(src);
   const R = d / 2;
-  // 虹のふちは少し太くして、並べたときも虹とわかるようにする
-  const shiny = rim === 'aurora' || rim === 'holo';
-  const fr = R * (shiny ? 0.89 : 0.93);
+  const fr = R * 0.93;
   const dome = R * 0.085;
   const face = useDisposable(useMemo(() => {
     const g = new THREE.CircleGeometry(fr, 48, 0, Math.PI * 2);
@@ -167,7 +214,6 @@ export function Badge3D({ src, rim, d, color }: { src: Src; rim: MetalKind; d: n
     <group>
       <mesh geometry={face} material={faceMat} />
       <mesh geometry={ring} material={rimMat} />
-      {rim === 'aurora' ? <RainbowFilm disc w={fr * 2} h={fr * 2} z={dome * 0.6 + 0.004 * d} strength={0.7} /> : null}
       {/* 裏（銀色のピン） */}
       <mesh position={[0, 0, -0.064 * d]} rotation={[0, Math.PI, 0]}>
         <circleGeometry args={[R * 0.95, 40]} />
@@ -179,132 +225,72 @@ export function Badge3D({ src, rim, d, color }: { src: Src; rim: MetalKind; d: n
 
 /* ───────── トレカ ───────── */
 
+/** カードの厚みになる板（絵のふちより少し小さい） */
+function CardBody({ kind, color, tint }: { kind: MetalKind; color: string; tint?: string }) {
+  const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.96, 1.36, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 }), []));
+  const mat = useDisposable(useMemo(() => (tint ? new THREE.MeshPhysicalMaterial({ color: tint, metalness: 0.75, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.08 }) : metalMaterial(kind, color)), [kind, color, tint]));
+  return (
+    <>
+      <mesh geometry={geo} material={mat} position={[0, 0, -0.028]} />
+      <mesh position={[0, 0, -0.036]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[0.92, 1.3]} />
+        <meshStandardMaterial color={tone(color, -0.55)} roughness={0.5} metalness={0.3} />
+      </mesh>
+    </>
+  );
+}
+
+/** 上から下へ濃くなる色の板 */
+function FadePlane({ w, h, color, bottom, y = 0, z }: { w: number; h: number; color: string; bottom: number; y?: number; z: number }) {
+  const geo = useDisposable(useMemo(() => {
+    const g = new THREE.PlaneGeometry(w, h, 1, 4);
+    const pos = g.getAttribute('position');
+    const col = new THREE.Color(color);
+    const cols = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i++) cols.set([col.r, col.g, col.b, pos.getY(i) < 0 ? bottom : 0], i * 4);
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
+    return g;
+  }, [w, h, color, bottom]));
+  return (
+    <mesh geometry={geo} position={[0, y, z]}>
+      <meshBasicMaterial vertexColors transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
+const CARD_METAL: MetalKind[] = ['oshi', 'silver', 'gold', 'aurora'];
+
 function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const c = oshiColor3D(oshi);
-  const w = 1;
-  const h = 1.4;
-  const t = 0.022;
-  const bev = 0.006;
-  const zf = t + bev;
-  const pat = item.pattern ?? 'basic';
-  const kind: MetalKind = item.rarity === 3 ? 'aurora' : pat === 'basic' ? 'oshi' : pat === 'lace' ? 'silver' : pat === 'stars' ? 'gold' : 'aurora';
-  const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(w - bev * 2, h - bev * 2, 0.05), { depth: t, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 10 }), []));
-  // ショップの色違いは、ふちの色だけ変える
-  const rimTint = item.tint?.[1];
-  const mat = useDisposable(useMemo(() => (rimTint ? new THREE.MeshPhysicalMaterial({ color: rimTint, metalness: 0.75, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.08 }) : metalMaterial(kind, c)), [kind, c, rimTint]));
-  const cw = w * 0.88;
-  const ch = h * 0.9;
+  const id = goodsArtId(item);
+  const art = GOODS_ASSETS[id];
+  const backId = goodsShape(id).backOf ?? id;
+  const back = GOODS_ASSETS[backId].back3d;
   // 切り抜きが読めないときは、写真で見せる
   const cutSrc = cutoutSrc3D(oshi);
   const cut = useImage(cutSrc) ? cutSrc : undefined;
-  const band = useDisposable(useMemo(() => {
-    const g = new THREE.PlaneGeometry(cw, ch * 0.22, 1, 4);
-    const pos = g.getAttribute('position');
-    const cols = new Float32Array(pos.count * 4);
-    for (let i = 0; i < pos.count; i++) cols.set([0, 0, 0, pos.getY(i) < 0 ? 0.72 : 0], i * 4);
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
-    return g;
-  }, [cw, ch]));
-  const tint = useDisposable(useMemo(() => {
-    const g = new THREE.PlaneGeometry(cw, ch, 1, 4);
-    const pos = g.getAttribute('position');
-    // 2Dのカードと同じく、SSRは金、URは紫の光を下から（R・SRは推し色）
-    const col = new THREE.Color(kind === 'gold' ? '#F2C75C' : kind === 'aurora' ? '#C49CFF' : c);
-    const cols = new Float32Array(pos.count * 4);
-    for (let i = 0; i < pos.count; i++) cols.set([col.r, col.g, col.b, pos.getY(i) < 0 ? 0.45 : kind === 'aurora' ? 0.18 : 0], i * 4);
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 4));
-    return g;
-  }, [cw, ch, c, kind]));
+  const { w, h } = CARD_WINDOW;
   return (
-    <group position={[0, h / 2, 0]}>
-      <mesh geometry={body} material={mat} />
-      {/* 裏面 */}
-      <mesh position={[0, 0, -bev - 0.001]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[w * 0.92, h * 0.93]} />
-        <meshStandardMaterial color={tone(c, -0.55)} roughness={0.5} metalness={0.3} />
-      </mesh>
-      {/* ふちの細い彫り */}
-      <mesh position={[0, 0, zf + 0.0005]}>
-        <planeGeometry args={[cw + 0.02, ch + 0.02]} />
-        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.75} />
-      </mesh>
-      <group position={[0, 0, zf + 0.001]}>
-        {cut ? (
-          <>
-            <PhotoPlane src={require('../../../assets/gacha/cardbg.jpg')} w={cw} h={ch} gloss={false} />
-            <mesh geometry={tint} position={[0, 0, 0.001]}>
-              <meshBasicMaterial vertexColors transparent depthWrite={false} />
-            </mesh>
-            {/* 切り抜きは少し手前に浮かせて、角度を変えると飛び出して見える */}
-            <CutoutPlane src={cut} maxW={cw * (kind === 'aurora' ? 1.08 : 0.98)} maxH={ch * (kind === 'aurora' ? 0.98 : 0.94)} y={-ch / 2} z={0.03} />
-          </>
-        ) : (
-          <PhotoPlane src={photoSrc3D(oshi)} w={cw} h={ch} />
-        )}
-        <mesh geometry={band} position={[0, -ch / 2 + ch * 0.11, 0.034]}>
-          <meshBasicMaterial vertexColors transparent depthWrite={false} />
-        </mesh>
-        {item.series === 'shop' ? null : <TextPlane k={RARITY_KEY[item.rarity]} h={0.1} color={RARITY_INK[item.rarity]} line={RARITY_LINE[item.rarity]} x={-cw / 2 + 0.12} y={-ch / 2 + 0.08} z={0.036} />}
-        {item.rarity >= 2 ? <RainbowFilm w={cw} h={ch} z={0.04} strength={item.rarity === 3 ? 1 : 0.4} /> : null}
-        {item.rarity === 3 ? <Glints w={cw} h={ch} z={0.042} n={10} /> : null}
-      </group>
-      {pat === 'lace'
-        ? Array.from({ length: 22 }, (_, i) => {
-            const side = i < 6 ? 0 : i < 11 ? 1 : i < 17 ? 2 : 3;
-            const k = side === 0 ? i : side === 1 ? i - 6 : side === 2 ? i - 11 : i - 17;
-            const x = side === 0 || side === 2 ? ((k + 0.5) / 6 - 0.5) * w : (side === 1 ? 1 : -1) * (w / 2 - 0.028);
-            const y = side === 1 || side === 3 ? ((k + 0.5) / 5 - 0.5) * h : (side === 0 ? 1 : -1) * (h / 2 - 0.028);
-            return (
-              <mesh key={i} position={[x, y, zf + 0.004]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.02, 0.02, 0.008, 16]} />
-                <meshPhysicalMaterial color="#FFFFFF" roughness={0.25} clearcoat={1} />
-              </mesh>
-            );
-          })
-        : null}
-      {pat === 'stars' ? <CardStars w={w} h={h} z={zf} /> : null}
-      {/* URは角に推し色の宝石（SSRは金の星が角を飾る） */}
-      {pat === 'aurora' ? <CornerGems w={w} h={h} z={zf} color={c} /> : null}
-    </group>
-  );
-}
-
-function CornerGems({ w, h, z, color }: { w: number; h: number; z: number; color: string }) {
-  const geo = useDisposable(useMemo(() => new THREE.OctahedronGeometry(1, 0), []));
-  const mat = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, emissive: new THREE.Color(color), emissiveIntensity: 0.18 }), [color]));
-  const d = 0.028;
-  return (
-    <group>
-      {[
-        [-1, 1],
-        [1, 1],
-        [1, -1],
-        [-1, -1],
-      ].map(([sx, sy], i) => (
-        <mesh key={i} geometry={geo} material={mat} position={[sx * (w / 2 - d * 1.3), sy * (h / 2 - d * 1.3), z + d * 0.5]} scale={[d, d, d * 0.55]} />
-      ))}
-    </group>
-  );
-}
-
-function CardStars({ w, h, z }: { w: number; h: number; z: number }) {
-  const geo = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(starShape(1), { depth: 0.25, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 1 }), []));
-  const mat = useDisposable(useMemo(() => metalMaterial('gold', '#F4C95A'), []));
-  const spots: [number, number, number][] = [
-    [-0.46, 0.47, 0.03],
-    [0.47, 0.45, 0.022],
-    [-0.47, -0.15, 0.018],
-    [0.47, 0.08, 0.026],
-    [0.0, 0.482, 0.018],
-    [0.46, -0.47, 0.03],
-    [-0.2, -0.482, 0.016],
-    [-0.47, 0.2, 0.016],
-  ];
-  return (
-    <group>
-      {spots.map(([x, y, s], i) => (
-        <mesh key={i} geometry={geo} material={mat} position={[x * w, y * h, z]} scale={[s, s, s]} rotation={[0, 0, i * 0.4]} />
-      ))}
+    <group position={[0, -art.box[1], 0]}>
+      <CardBody kind={CARD_METAL[item.rarity]} color={c} tint={item.tint?.[1]} />
+      {cut && back ? (
+        <>
+          <mesh position={[0, 0, 0.001]}>
+            <planeGeometry args={[w, h]} />
+            <meshBasicMaterial color={c} toneMapped={false} />
+          </mesh>
+          <ArtPlane src={back} win={CARD_WINDOW} z={0.002} />
+          {backId === 'card-1' ? <FadePlane w={w} h={h} color={c} bottom={0.5} z={0.003} /> : null}
+          {/* 切り抜きは少し手前に浮かせて、角度を変えると飛び出して見える */}
+          <CutoutPlane src={cut} maxW={w * 1.0} maxH={h * 0.95} y={-h / 2} z={0.03} />
+        </>
+      ) : (
+        <PhotoPlane src={photoSrc3D(oshi)} w={w} h={h} z={0.002} top gloss={false} />
+      )}
+      <FadePlane w={w} h={h * 0.22} color="#000000" bottom={0.62} y={-h * 0.39} z={0.034} />
+      {item.series === 'shop' ? null : <TextPlane k={RARITY_KEY[item.rarity]} h={0.1} color={RARITY_INK[item.rarity]} line={RARITY_LINE[item.rarity]} x={-w / 2 + 0.14} y={-h / 2 + 0.09} z={0.036} />}
+      <FrontArt art={art} color={c} z={0.04} />
+      {item.rarity === 3 ? <RainbowFilm w={w} h={h} z={0.05} strength={0.7} /> : null}
     </group>
   );
 }
@@ -321,35 +307,18 @@ function FaceCard({ item, src, instead, onGone }: { item: GachaItem; src: string
   return tex ? <FaceCard3D item={item} tex={tex} /> : instead;
 }
 
-/** 2Dで描いたカードの絵（画像）を、厚みのあるカードの表に貼る */
+/** 写したお祝いカードの絵（まわりは透明）を、厚みのあるカードの前に立てる */
 function FaceCard3D({ item, tex }: { item: GachaItem; tex: THREE.Texture }) {
-  const w = 1;
-  const h = 1.4;
-  const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(w - 0.012, h - 0.012, 0.05), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 }), []));
-  const edge = useDisposable(useMemo(() => metalMaterial(item.rarity === 3 ? 'aurora' : item.rarity === 2 ? 'gold' : 'white', '#FFFFFF'), [item.rarity]));
-  const faceGeo = useDisposable(useMemo(() => {
-    const g = new THREE.ShapeGeometry(roundedRectShape(w, h, 0.05), 10);
-    const pos = g.getAttribute('position');
-    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
-    uv.needsUpdate = true;
-    return g;
-  }, []));
-  const faceMat = useDisposable(useMemo(() => glossyPrint(tex), [tex]));
-  // SSR以上は、絵のまわりに少し盛り上がった金・虹のふちを付ける
-  const rim = useDisposable(useMemo(() => {
-    if (item.rarity < 2) return null;
-    const s = roundedRectShape(w, h, 0.05);
-    s.holes.push(roundedRectShape(w - 0.055, h - 0.055, 0.03));
-    return new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 10 });
-  }, [item.rarity]));
   return (
-    <group position={[0, h / 2, 0]}>
-      <mesh geometry={body} material={edge} />
-      <mesh geometry={faceGeo} material={faceMat} position={[0, 0, 0.0285]} />
-      {rim ? <mesh geometry={rim} material={edge} position={[0, 0, 0.026]} /> : null}
-      {item.rarity === 3 ? <RainbowFilm w={w * 0.95} h={h * 0.96} z={0.031} strength={0.9} /> : null}
-      {item.rarity === 3 ? <Glints w={w * 0.9} h={h * 0.9} z={0.032} n={10} /> : null}
+    <group position={[0, 0.7, 0]}>
+      <group scale={0.9}>
+        <CardBody kind={item.rarity === 3 ? 'aurora' : item.rarity === 2 ? 'gold' : 'white'} color="#FFFFFF" />
+      </group>
+      <mesh position={[0, 0, 0.004]}>
+        <planeGeometry args={[1, 1.4]} />
+        <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      {item.rarity === 3 ? <RainbowFilm w={0.78} h={1.1} z={0.012} strength={0.7} /> : null}
     </group>
   );
 }
@@ -365,17 +334,13 @@ const CHEKI_TEXT: Record<string, Text3DKey> = {
 
 function Cheki3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const c = oshiColor3D(oshi);
-  const style = item.style ?? 'white';
-  const cw = 0.86;
-  const ch = cw * (86 / 54);
-  const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(cw, ch, 0.012), { depth: 0.012, bevelEnabled: false, curveSegments: 4 }), [cw, ch]));
-  const mat = useDisposable(useMemo(() => (style === 'foil' ? metalMaterial('gold', c) : metalMaterial('white', c)), [style, c]));
-  const pw = cw * 0.85;
-  const ph = pw * (62 / 46);
-  const py = ch / 2 - cw * 0.09 - ph / 2;
-  const key = CHEKI_TEXT[item.text ?? ''] ?? 'c_toutoi';
+  const id = goodsArtId(item);
+  const art = GOODS_ASSETS[id];
+  const slot = goodsShape(id).slot;
+  const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.8, 1.27, 0.02), { depth: 0.014, bevelEnabled: false, curveSegments: 4 }), []));
+  const mat = useDisposable(useMemo(() => metalMaterial(item.style === 'foil' ? 'gold' : 'white', c), [item.style, c]));
   const sign = useDisposable(useMemo(() => {
-    if (style !== 'sign') return null;
+    if (item.style !== 'sign') return null;
     const pts = [
       [-0.18, -0.02],
       [-0.12, 0.06],
@@ -388,235 +353,66 @@ function Cheki3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
       [0.2, -0.06],
     ].map(([x, y]) => new THREE.Vector3(x, y, 0));
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.008, 6, false);
-  }, [style]));
+  }, [item.style]));
   const gold = useDisposable(useMemo(() => metalMaterial('gold', c), [c]));
+  if ('r' in slot) return null;
   return (
-    <group position={[0, ch / 2, 0]} rotation={[0, 0, -0.05]}>
-      <mesh geometry={body} material={mat} position={[0, 0, -0.012]} />
-      <mesh position={[0, 0, -0.0125]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[cw * 0.98, ch * 0.98]} />
-        <meshStandardMaterial color="#2B2B2B" roughness={0.8} />
-      </mesh>
-      {style === 'dots'
-        ? Array.from({ length: 36 }, (_, i) => {
-            const col = i % 6;
-            const row = Math.floor(i / 6);
-            const x = (col + 0.5 + (row % 2) * 0.5) * (cw / 6.5) - cw / 2;
-            const y = ch / 2 - (row + 0.5) * (ch / 6);
-            return (
-              <mesh key={i} position={[x, y, 0.0006]}>
-                <circleGeometry args={[cw * 0.022, 16]} />
-                <meshBasicMaterial color={c} transparent opacity={0.45} />
-              </mesh>
-            );
-          })
-        : null}
-      <mesh position={[0, py, 0.001]}>
-        <planeGeometry args={[pw + 0.006, ph + 0.006]} />
-        <meshBasicMaterial color="#1C1C1C" />
-      </mesh>
-      <PhotoPlane src={photoSrc3D(oshi)} w={pw} h={ph} y={py} z={0.002} />
-      {sign ? (
-        <group position={[pw * 0.18, py - ph * 0.3, 0.006]} rotation={[0, 0, 0.25]}>
-          <mesh geometry={sign} material={gold} />
-          <TextPlane k="heart" h={0.09} color="#FFE27A" x={0.27} y={0.02} z={0.002} />
-        </group>
-      ) : null}
-      <TextPlane k={key} h={cw * 0.1} color={style === 'foil' ? '#5A3A00' : c} x={0} y={-ch / 2 + cw * 0.12} z={0.002} rot={-0.03} />
-      {/* マステ */}
-      <mesh position={[0, ch / 2 + 0.005, 0.004]} rotation={[0, 0, 0.07]}>
-        <planeGeometry args={[cw * 0.38, cw * 0.12]} />
-        <meshStandardMaterial color={tone(c, 0.5)} transparent opacity={0.78} roughness={0.9} />
-      </mesh>
+    <group position={[0, -art.box[1], 0]}>
+      <group rotation={[0, 0, (slot.rot * Math.PI) / 180]}>
+        <mesh geometry={body} material={mat} position={[0, 0, -0.016]} />
+      </group>
+      <group position={[slot.x, slot.y, 0]} rotation={[0, 0, (slot.rot * Math.PI) / 180]}>
+        <PhotoPlane src={photoSrc3D(oshi)} w={slot.w + 0.01} h={slot.h + 0.01} z={0.001} top gloss={false} />
+        {sign ? (
+          <group position={[slot.w * 0.16, -slot.h * 0.33, 0.016]} rotation={[0, 0, 0.25]}>
+            <mesh geometry={sign} material={gold} />
+            <TextPlane k="heart" h={0.08} color="#FFE27A" x={0.25} y={0.02} z={0.002} />
+          </group>
+        ) : null}
+      </group>
+      <FrontArt art={art} color={c} z={0.006} />
+      <TextPlane k={CHEKI_TEXT[item.text ?? ''] ?? 'c_toutoi'} h={0.08} color={item.style === 'foil' ? '#5A3A00' : c} y={-0.5} z={0.014} rot={(slot.rot * Math.PI) / 180} />
     </group>
   );
 }
 
 /* ───────── うちわ ───────── */
 
-const UCHIWA_TEXT: Record<string, Text3DKey> = {
-  こっち: 'u_kocchi',
-  見て: 'u_mite',
-  ピース: 'u_peace',
-  して: 'u_shite',
-  ウインク: 'u_wink',
-  だい: 'u_dai',
-  すき: 'u_suki',
-};
-
 function Uchiwa3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const c = oshiColor3D(oshi);
-  const style = item.style ?? 'basic';
-  const neon = style === 'neon';
-  const r = 0.5;
-  const cy = 0.45 + r;
-  const face = useDisposable(useMemo(() => {
-    const g = new THREE.CircleGeometry(r * 0.97, 64);
-    const pos = g.getAttribute('position');
-    const a = new THREE.Color(neon ? '#1E1240' : '#FFFFFF');
-    const b = new THREE.Color(neon ? '#120A24' : tone(c, 0.82));
-    const k = new THREE.Color();
-    const cols = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      k.copy(a).lerp(b, Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)) / (r * 0.97)));
-      cols.set([k.r, k.g, k.b], i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    return g;
-  }, [neon, c]));
-  const ribs = useMemo(() => {
-    const out: { x: number; y: number; len: number; rot: number }[] = [];
-    const py = -r * 0.9;
-    for (let i = 0; i < 17; i++) {
-      const th = ((i - 8) * 10.5 * Math.PI) / 180;
-      const dx = Math.sin(th);
-      const dy = Math.cos(th);
-      // 支点から円のふちまでの長さ
-      const b = py * dy;
-      const len = -b + Math.sqrt(b * b - (py * py - (r * 0.95) ** 2));
-      out.push({ x: (dx * len) / 2, y: py + (dy * len) / 2, len, rot: -th });
-    }
-    return out;
-  }, []);
-  const rimMat = useDisposable(useMemo(() => {
-    if (style === 'gold') return metalMaterial('gold', c);
-    if (neon) return new THREE.MeshStandardMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: 2.2, roughness: 0.3, toneMapped: false });
-    if (style === 'double') return new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', roughness: 0.25, clearcoat: 1 });
-    return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.25, clearcoat: 1, metalness: 0.1 });
-  }, [style, neon, c]));
-  const handle = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(0.13, 0.52, 0.06), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 }), []));
+  const id = goodsArtId(item);
+  const art = GOODS_ASSETS[id];
+  const slot = goodsShape(id).slot;
+  const disc = useDisposable(useMemo(() => new THREE.CylinderGeometry(0.44, 0.44, 0.016, 48).rotateX(Math.PI / 2), []));
   const plastic = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ color: tone(c, 0.1), roughness: 0.22, clearcoat: 1, metalness: 0.05 }), [c]));
-  const [l1, l2] = item.lines ?? ['こっち', '見て'];
-  const ink = neon ? '#FFFFFF' : c;
-  const line = neon ? c : '#FFFFFF';
+  if (!('r' in slot)) return null;
   return (
-    <group>
-      {/* 持ち手 */}
-      <mesh geometry={handle} material={plastic} position={[0, 0.27, -0.022]} />
-      <mesh position={[0, 0.05, 0.02]}>
-        <circleGeometry args={[0.022, 20]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.55} />
-      </mesh>
-      {Array.from({ length: 6 }, (_, i) => (
-        <mesh key={i} position={[0, 0.42 - i * 0.045, 0.02]}>
-          <planeGeometry args={[0.09, 0.006]} />
-          <meshBasicMaterial color="#000000" transparent opacity={0.18} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.5, 0]}>
-        <boxGeometry args={[0.22, 0.1, 0.04]} />
-        <meshPhysicalMaterial color={tone(c, -0.1)} roughness={0.3} clearcoat={1} />
-      </mesh>
-      <group position={[0, cy, 0]}>
-        {neon ? (
-          <mesh position={[0, 0, -0.03]}>
-            <planeGeometry args={[r * 3.2, r * 3.2]} />
-            <meshBasicMaterial map={radialTex()} color={c} transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </mesh>
-        ) : null}
-        {/* 面（表・裏） */}
-        <mesh geometry={face}>
-          <meshPhysicalMaterial vertexColors roughness={0.45} clearcoat={0.6} side={THREE.DoubleSide} />
-        </mesh>
-        {ribs.map((b, i) => (
-          <mesh key={i} position={[b.x, b.y, 0.001]} rotation={[0, 0, b.rot]}>
-            <planeGeometry args={[i === 8 ? 0.008 : 0.004, b.len]} />
-            <meshBasicMaterial color={neon ? '#FFFFFF' : tone(c, -0.3)} transparent opacity={neon ? 0.08 : 0.16} depthWrite={false} />
-          </mesh>
-        ))}
-        <mesh material={rimMat}>
-          <torusGeometry args={[r * 0.975, 0.018, 12, 96]} />
-        </mesh>
-        {style === 'double' ? (
-          <mesh position={[0, 0, 0.002]}>
-            <ringGeometry args={[r * 0.88, r * 0.9, 96]} />
-            <meshBasicMaterial color={c} />
-          </mesh>
-        ) : null}
-        {/* 推しの写真 */}
-        <mesh position={[0, 0, 0.004]}>
-          <circleGeometry args={[r * 0.43, 48]} />
-          <meshBasicMaterial color="#FFFFFF" />
-        </mesh>
-        <PhotoDisc src={photoSrc3D(oshi)} r={r * 0.4} z={0.006} />
-        <TextPlane k={UCHIWA_TEXT[l1] ?? 'u_kocchi'} h={0.27} color={ink} line={line} shadow={neon ? undefined : '#000000'} y={r * 0.62} z={0.012} glow={neon} />
-        <TextPlane k={UCHIWA_TEXT[l2] ?? 'u_mite'} h={0.27} color={ink} line={line} shadow={neon ? undefined : '#000000'} y={-r * 0.62} z={0.012} glow={neon} />
-      </group>
+    <group position={[0, -art.box[1], 0]}>
+      {art.halo3d ? <ArtPlane src={art.halo3d} color={c} z={-0.024} glow /> : null}
+      <mesh geometry={disc} material={plastic} position={[0, slot.y, -0.012]} />
+      <PhotoDisc src={photoSrc3D(oshi)} r={slot.r + 0.005} x={slot.x} y={slot.y} z={0.001} top />
+      <FrontArt art={art} color={tone(c, inkOn(id, readableTextColor(c) !== '#FFFFFF'))} z={0.008} />
     </group>
   );
 }
 
 /* ───────── デコシール ───────── */
 
-const STICKER_SETS: Record<NonNullable<GachaItem['set']>, ItemImageName[]> = {
-  heart: ['pink_heart', 'sparkling_heart', 'two_hearts', 'heart_with_ribbon', 'red_heart'],
-  star: ['glowing_star', 'star', 'shooting_star', 'sparkles', 'dizzy'],
-  crown: ['crown', 'gem_stone', 'ring', 'trophy', 'sparkles'],
-  holo: ['rainbow', 'unicorn', 'milky_way', 'crystal_ball', 'sparkling_heart'],
-};
-const SPOTS = [
-  { x: 0.2, y: 0.24, s: 0.24, r: -12 },
-  { x: 0.79, y: 0.3, s: 0.24, r: 10 },
-  { x: 0.81, y: 0.86, s: 0.2, r: 14 },
-  { x: 0.17, y: 0.86, s: 0.19, r: -8 },
-  { x: 0.5, y: 0.1, s: 0.17, r: 4 },
-];
-
 function Sticker3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   const c = oshiColor3D(oshi);
-  const sw = 0.92;
-  const sh = sw * 1.25;
-  const holo = item.set === 'holo';
-  const body = useDisposable(useMemo(() => new THREE.ExtrudeGeometry(roundedRectShape(sw, sh, 0.045), { depth: 0.008, bevelEnabled: false, curveSegments: 8 }), [sw, sh]));
-  const mat = useDisposable(useMemo(() => (holo ? metalMaterial('holo', c) : new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', roughness: 0.4, clearcoat: 0.6 })), [holo, c]));
+  const id = goodsArtId(item);
+  const art = GOODS_ASSETS[id];
+  const { slot, die } = goodsShape(id);
   const cutSrc = cutoutSrc3D(oshi, true);
   const cut = useImage(cutSrc) ? cutSrc : undefined;
-  const imgs = STICKER_SETS[item.set ?? 'heart'];
+  if (!('r' in slot) || !die) return null;
   return (
-    <group position={[0, sh / 2, 0]} rotation={[0, 0, 0.035]}>
-      <mesh geometry={body} material={mat} position={[0, 0, -0.008]} />
-      <mesh position={[0, 0, 0.0005]}>
-        <planeGeometry args={[sw * 0.93, sh * 0.94]} />
-        <meshBasicMaterial color={holo ? '#F4F0FF' : tone(c, 0.9)} transparent opacity={holo ? 0.25 : 0.7} />
-      </mesh>
-      {/* 推しのシール */}
-      {cut ? (
-        <CutoutPlane src={cut} maxW={sw * 0.62} maxH={sw * 0.62} y={sh * 0.03} z={0.004} center />
-      ) : (
-        <>
-          <mesh position={[0, sh * 0.03, 0.003]}>
-            <circleGeometry args={[sw * 0.31, 48]} />
-            <meshBasicMaterial color="#FFFFFF" />
-          </mesh>
-          <PhotoDisc src={photoSrc3D(oshi)} r={sw * 0.28} y={sh * 0.03} z={0.004} />
-        </>
-      )}
-      {imgs.map((name, i) => {
-        const p = SPOTS[i];
-        const s = sw * p.s;
-        return (
-          <group key={i} position={[(p.x - 0.5) * sw, (0.5 - p.y) * sh, 0.006 + i * 0.001]} rotation={[0, 0, (p.r * Math.PI) / 180]}>
-            <mesh>
-              <circleGeometry args={[s / 2, 32]} />
-              <meshPhysicalMaterial color="#FFFFFF" roughness={0.3} clearcoat={1} />
-            </mesh>
-            <Emoji name={name} size={s * 0.88} />
-          </group>
-        );
-      })}
-      <TextPlane k="deco" h={sw * 0.05} color={c} x={sw * 0.24} y={-sh * 0.45} z={0.004} />
-      {holo ? <RainbowFilm w={sw * 0.95} h={sh * 0.95} z={0.012} strength={0.8} /> : null}
+    <group position={[0, -art.box[1], 0]}>
+      {art.back3d ? <ArtPlane src={art.back3d} z={0} /> : null}
+      {cut ? <CutoutPlane src={cut} maxW={die.w} maxH={die.h} x={die.x} y={die.y} z={0.008} center /> : <PhotoDisc src={photoSrc3D(oshi)} r={slot.r} x={slot.x} y={slot.y} z={0.006} top />}
+      <FrontArt art={art} color={c} z={0.012} />
+      <TextPlane k="deco" h={0.045} color={tone(c, -0.15)} x={0.22} y={art.box[1] + 0.065} z={0.018} />
     </group>
-  );
-}
-
-function Emoji({ name, size }: { name: ItemImageName; size: number }) {
-  const tex = useTex(ITEM_IMAGES[name] as number);
-  return (
-    <mesh position={[0, 0, 0.001]}>
-      <planeGeometry args={[size, size]} />
-      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={0.4} />
-    </mesh>
   );
 }
 
@@ -637,8 +433,8 @@ export function Item3D({ item, oshi, face, onFaceGone }: { item: GachaItem; oshi
   else
     body = (
       <group>
-        <group position={[0, 0.55, 0.02]}>
-          <Badge3D src={photoSrc3D(oshi)} rim={BADGE_RIM[item.rim ?? 'oshi']} d={0.86} color={c} />
+        <group position={[0, 0.62, 0.02]}>
+          <GoodsBadge3D id={goodsArtId(item)} src={photoSrc3D(oshi)} d={0.98} color={c} deco />
         </group>
         {/* イーゼル（透明アクリル） */}
         <mesh position={[0, 0.34, -0.1]} rotation={[-0.32, 0, 0]}>

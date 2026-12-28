@@ -5,8 +5,9 @@
 from scenes import *
 from scenes import _bead_ring, _blossom, _heart, _leaf, _petal, _star3
 from frames import DOME, _flower, hue
-from objects import BOX, PEARL
+from objects import BOX, PEARL, _bouquet
 
+SKIP_BACK = False  # 動く絵を描くとき、後ろが動かない物では後ろを描かない
 VIEW = (1.28, 1.72)
 CAM = 14.0
 ASSETS = os.path.join(HERE, '..', '..', 'assets')
@@ -327,7 +328,17 @@ def _corner(m4):
     return [(m4 * sx, sy) for sx in (1, -1) for sy in (1, -1)]
 
 
-def g_card(t, tier, px=512, spp=64):
+# ショップの色違い: もとの形とふちの金属
+SHOP = {
+    'pearl': (0, lambda: Mat('paint', '#FFFFFF', rough=.35, coat=1, coat_rough=.02, film=390)),
+    'rose': (0, lambda: ROSE(.15)),
+    'mint': (1, lambda: Mat('metal', (.42, .88, .70), rough=.12, coat=1, coat_rough=.03)),
+    'lavender': (1, lambda: Mat('metal', (.68, .52, .96), rough=.12, coat=1, coat_rough=.03)),
+    'noir': (2, lambda: Mat('paint', '#0B0A0E', rough=.3, coat=1, coat_rough=.02)),
+}
+
+
+def g_card(t, tier, px=512, spp=64, shop=None):
     inner = rrect(CW, CH, .045)
     M = [GOLD(.16), SILVER(.10), GOLD(.08), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), GREY(.20), Mat('metal', '#FFFFFF', rough=.12, coat=1, coat_rough=.02), Mat('glass', rough=0, ior=1.55, disp=.09, absorb=(.0, .0, .0)), GREY(.03), Mat('metal', '#FFFFFF', rough=.12, film=0)]
     E = booth(t, warm=tier == 2)
@@ -379,11 +390,16 @@ def g_card(t, tier, px=512, spp=64):
                 ms.append(sphere(.0105, 3, 12).move(x + math.sin(b) * .083, y * .668 + math.cos(b) * .083, .05))
         tinted = (7,)
         pts = [(.875, .095, .15, pulse(t, 0, .24)), (.12, .88, .10, pulse(t, .36, .2)), (.88, .62, .08, pulse(t, .68, .2))]
+    if shop:
+        M[(4, 1, 0)[tier]] = SHOP[shop][1]()
+        tinted = tuple(x for x in tinted if x != 4)
+        if shop == 'pearl':
+            E = E + .35
     ms.append(sweep(rrect(1.0, 1.4, .07), [(-.05, -.045), (.002, -.045), (.002, -.02), (-.05, -.02)], 4 if tier == 0 else 1 if tier == 1 else 0 if tier == 2 else 5))
     k = dict(px=px, spp=spp, depth=6)
     a = tone(shoot(ms, M, E, **k), 1.0, sat=1.08, bloom=.16, bloom_at=2.4, halo=.3, fade=False)
     pane = slab(CW, CH, .04, .000, .004, 0).warp(lambda p: p + np.c_[p[:, :1] * 0, p[:, :1] * 0, .05 * p[:, :1] ** 2 + .02 * p[:, 1:2] ** 2])
-    return pack(a, ms, M, E, tinted, px, gloss(ms, M, E, pane, **k), photo=[('rect', 0, 0, CW, CH, 0)], back=back_card(t, tier, px, spp), plate=tier, pts=pts)
+    return pack(a, ms, M, E, tinted, px, gloss(ms, M, E, pane, **k), photo=[('rect', 0, 0, CW, CH, 0)], back=None if shop or SKIP_BACK else back_card(t, tier, px, spp), plate=tier, pts=pts)
 
 
 @once
@@ -542,7 +558,7 @@ def g_cheki(t, tier, px=512, spp=64):
             ms.append(g.move(x, y, z))
         add(_bow3().mat(5).scale(.17).rot('x', -6).rot('y', 7 * q), -.24, QH / 2 + .015, .17, .10)
         add(brilliant(4, .4, .5, .56).scale(.050).rot('x', 90).rot('y', 16 * q), -.24, QH / 2 + .02, .0, .175)
-        add(_heart().mat(4).scale(.115).rot('y', 14 * q).rot('z', 10), .40, -.44, .115, .09)
+        add(_heart().mat(4).scale(.115).rot('z', 10), .40, -.44, .115, .09)
         add(_star3().mat(9).scale(.090).rot('y', -16 * q).rot('z', -14), -.41, -.55, .085, .09)
         add(_heart().mat(8).scale(.070).rot('z', -12), .43, .22, .07, .08)
         add(_star3().mat(7).scale(.066).rot('z', 16).rot('y', 14 * q), -.43, .13, .06, .08)
@@ -574,7 +590,7 @@ LINES = [('kocchi', 'mite'), ('peace', 'shite'), ('wink', 'shite'), ('dai', 'suk
 def g_uchiwa(t, tier, px=512, spp=64):
     q = math.sin(TAU * t)
     neon = tier == 3
-    M = [Mat('paint', '#FFFFFF', rough=.45, coat=.8, coat_rough=.08), Mat('paint', '#8F8F8F', rough=.3, coat=1, coat_rough=.03), Mat('paint', '#FFFFFF', rough=.4, coat=1, coat_rough=.04), GOLD(.16), Mat('paint', '#A0A0A0', coat=1, coat_rough=.02), Mat('metal', '#FFFFFF', rough=.2, bump=.5, coat=1, coat_rough=.02), Mat('metal', (.10, .08, .20), rough=.25, bump=.75, coat=1, coat_rough=.03), Mat('glow', emit=(1, 1, 1)), GOLD(.08), Mat('paint', '#17112E', coat=1, coat_rough=.04), SILVER(.12)]
+    M = [Mat('paint', '#FFFFFF', rough=.45, coat=.8, coat_rough=.08), Mat('paint', '#8F8F8F', rough=.3, coat=1, coat_rough=.03), Mat('paint', '#FFFFFF', rough=.4, coat=1, coat_rough=.04), GOLD(.16), Mat('paint', '#6E6E6E' if tier == 2 else '#A0A0A0', coat=1, coat_rough=.02), Mat('metal', '#FFFFFF', rough=.2, bump=.5, coat=1, coat_rough=.02), Mat('metal', (.10, .08, .20), rough=.25, bump=.75, coat=1, coat_rough=.03), Mat('glow', emit=(1, 1, 1)), GOLD(.08), Mat('paint', '#17112E', coat=1, coat_rough=.04), SILVER(.12)]
     E = booth(t, .9, warm=tier == 2) + (0 if neon else .30)
     r = .43
     tinted = (1, 4)
@@ -595,8 +611,6 @@ def g_uchiwa(t, tier, px=512, spp=64):
         ms += [sweep(PN, [(-.008, -.04)] + DOME(.010, .022, .028, .0) + [(.032, -.04)], 1), sweep(circ(r - .050, 360), DOME(.0, .008, .012, .004), 1), beads(circ(r - .025, 72), 0, .012, .0095, 2)]
     elif tier == 2:
         ms += [sweep(PN, [(-.012, -.04)] + DOME(.004, .018, .022, .004) + [(.05, .0), (.05, -.04)], 3), _rope(circ(r, 900), .034, .008, .020, 3, 52), beads(circ(r - .026, 96), 0, .010, .0075, 8)]
-        M[4] = GOLD(.14)
-        tinted = (1,)
     else:
         ms += [sweep(PN, [(-.014, -.04), (-.014, .012), (-.006, .022), (.046, .022), (.052, .012), (.052, -.04)], 9), sweep(PN, DOME(-.022, .009, .012, .012), 7)]
         P, N = circ(r + .020, 32)
@@ -618,7 +632,7 @@ def g_uchiwa(t, tier, px=512, spp=64):
             L.c[:] = 1.6
             ms += [relief(nm, H, .018, 9, 0, y, .012, kind='line', res=130), L]
         else:
-            ms += [relief(nm, H, .022, 2, 0, y, .012, kind='line', res=130, round_=.25), relief(nm, H, .028, 4, 0, y, .030, res=250, round_=.7)]
+            ms += [relief(nm, H, .022, 3 if tier == 2 else 2, 0, y, .012, kind='line', res=130, round_=.25), relief(nm, H, .028, 4, 0, y, .030, res=250, round_=.7)]
     # 持ち手
     hp = [(-.058, .02), (.058, .02), (.046, -.10), (.040, -.40), (.036, -.46), (.018, -.485), (-.018, -.485), (-.036, -.46), (-.040, -.40), (-.046, -.10)]
     ms.append(extrude(hp, .05, .016, 1 if tier != 3 else 9, 90).move(0, -r - .005, -.02))
@@ -852,56 +866,127 @@ def _balloon(m, c, x, y, s, q):
     return (b + L).scale(s).rot('z', 5 * q).move(x, y, -.02)
 
 
-def g_bday(t, tier=3, px=512, spp=64):
+PLATE = {'bday': (-.572, .235), 'anniv': (-.552, .275)}
+
+
+def _flame(x, y, z, t, i, s=1.0):
+    """ゆれる火"""
+    fl = .9 + .12 * math.sin(TAU * (2 * t + i * .33)) + .06 * math.sin(TAU * (3 * t + i * .5))
+    lean = .010 * math.sin(TAU * (2 * t + i * .4))
+    f = sphere(1, 9, 24).warp(lambda p: np.c_[p[:, 0] * (1 - .55 * p[:, 1].clip(0, 1)), p[:, 1], p[:, 2] * (1 - .55 * p[:, 1].clip(0, 1))]).scale(.016, .034 * fl, .016)
+    f = f.paint(lambda p: (lin('#FF7A1E') * np.clip(p[:, 1:2] / .05 + .45, 0, 1) + lin('#FFE9A0') * (1 - np.clip(p[:, 1:2] / .05 + .45, 0, 1))) * 4.2)
+    return f.warp(lambda p: p + np.c_[lean * (p[:, 1:2] + .03) / .06, p[:, 1:] * 0]).scale(s).move(x, y + .036 * s, z)
+
+
+def _candle(x, y, z, h, r, m):
+    a = np.linspace(0, 14 * h / .085, int(80 * h / .085))
+    st = tube(np.stack([x + r * 1.03 * np.cos(a), y + np.linspace(.002, h - .002, len(a)), z + r * 1.03 * np.sin(a)], 1), r * .28, m, 6)
+    return tube([[x, y, z], [x, y + h, z]], r, 4, 14) + st
+
+
+def g_bday(t, kind=3, px=512, spp=64):
+    """kind: 0=リボン 1=ろうそく 2=ケーキ 3=ステージ 'anniv'=記念日（花束）"""
     q = math.sin(TAU * t)
-    M = [Mat('paint', '#FFF6E6', rough=.5, coat=.6, coat_rough=.2), Mat('paint', '#A8A8A8', rough=.4, coat=1, coat_rough=.06), GOLD(.12), Mat('paint', '#E0142F', coat=1, coat_rough=.05), Mat('paint', '#FFFFFF', coat=.8), PEARL('#FFFFFF'), Mat('paint', '#FF7DB4', coat=.8), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), Mat('petal', '#FFFFFF', thru=.2), Mat('glow', emit=(1, 1, 1)), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), Mat('metal', '#FFFFFF', rough=.12, coat=1), Mat('paint', '#231152', coat=1, coat_rough=.04)]
+    anniv = kind == 'anniv'
+    M = [Mat('paint', '#FFF6E6', rough=.5, coat=.6, coat_rough=.2), Mat('paint', '#A8A8A8', rough=.4, coat=1, coat_rough=.06), {0: ROSE(.14), 1: SILVER(.12), 'anniv': ROSE(.12)}.get(kind, GOLD(.12)), Mat('paint', '#E0142F', coat=1, coat_rough=.05), Mat('paint', '#FFFFFF', coat=.8), PEARL('#FFFFFF'), Mat('paint', '#FF7DB4', coat=.8), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), Mat('petal', '#FFFFFF', thru=.2), Mat('glow', emit=(1, 1, 1)), Mat('paint', '#FFFFFF', coat=1, coat_rough=.02), Mat('metal', '#FFFFFF', rough=.12, coat=1),
+         Mat('paint', {0: '#C2336E', 1: '#5B3B9C', 2: '#7A4B08', 3: '#231152', 'anniv': '#5A1533'}[kind], coat=1, coat_rough=.04)]
     E = booth(t, .95) + .22
-    pal = lambda p: hue(np.arctan2(p[:, 0], p[:, 1]) / TAU * 1 + .05 + t * 0) * .55 + .45 * lin('#FFEFFA')
+    solid = {0: ('#FFB9D3', '#FF86B4'), 1: ('#E3D2FF', '#B897F0'), 2: ('#FFF0C8', '#F3CB78'), 'anniv': ('#FFE9D6', '#E99DB4')}.get(kind)
+    if solid:
+        a_, b_ = lin(solid[0]), lin(solid[1])
+        pal = lambda p: a_ + (b_ - a_) * (.5 + .5 * np.sin(np.arctan2(p[:, 0], p[:, 1]) * 2 + .6))[:, None]
+        bow = lambda p: a_ + (b_ - a_) * np.clip(.55 - p[:, 1:2] * .7, 0, 1)
+    else:
+        pal = lambda p: hue(np.arctan2(p[:, 0], p[:, 1]) / TAU + .05) * .55 + .45 * lin('#FFEFFA')
+        bow = lambda p: hue(p[:, 0] * .35 + .9) * .62 + .30
     ms = [_ruffle().paint(pal), sweep(rrect(CW, CH, .045), [(-.006, -.02), (-.006, .030), (.004, .040), (.016, .030), (.018, -.02)], 2), beads(rrect(CW, CH, .045, 110), .026, .030, .0105, 5)]
-    cake, top = _cake(3)
-    cy = -.425
-    c = [cake]
-    for i, x in enumerate((-.075, 0, .075)):  # ろうそくと、ゆれる火
-        z = .06 if i % 2 else .03
-        ca = tube([[x, top, z], [x, top + .085, z]], .0115, 4, 14)
-        st = tube(np.stack([x + .0118 * np.cos(np.linspace(0, 14, 80)), top + np.linspace(.002, .083, 80), z + .0118 * np.sin(np.linspace(0, 14, 80))], 1), .0032, 6 if i % 2 else 1, 6)
-        fl = .9 + .12 * math.sin(TAU * (2 * t + i * .33)) + .06 * math.sin(TAU * (3 * t + i * .5))
-        lean = .010 * math.sin(TAU * (2 * t + i * .4))
-        f = sphere(1, 9, 24).warp(lambda p: np.c_[p[:, 0] * (1 - .55 * p[:, 1].clip(0, 1)), p[:, 1], p[:, 2] * (1 - .55 * p[:, 1].clip(0, 1))]).scale(.016, .034 * fl, .016)
-        f = f.paint(lambda p: (lin('#FF7A1E') * np.clip(p[:, 1:2] / .05 + .45, 0, 1) + lin('#FFE9A0') * (1 - np.clip(p[:, 1:2] / .05 + .45, 0, 1))) * 4.2).warp(lambda p: p + np.c_[lean * (p[:, 1:2] + .03) / .06, p[:, 1:] * 0]).move(x, top + .085 + .036, z)
-        c += [ca, st, f]
-    ms.append(join(c).rot('x', 13).scale(.70).move(0, cy, .20))
-    # 風船
-    for m, cc, x, y, s, ph in ((1, None, -.350, .40, .082, 0), (10, hue(.93) * .6 + .1, -.250, .515, .066, .3), (11, hue(.14) * .5 + .4, .355, .38, .084, .5), (10, hue(.72) * .6 + .15, .255, .505, .066, .8)):
-        ms.append(_balloon(m, cc, x, y + .012 * math.sin(TAU * (t + ph)), s, math.sin(TAU * (t + ph))))
-    # 紙吹雪（ひらひら落ちて、1周でもどる）
     r = np.random.default_rng(6)
-    for i in range(26):
-        u = (t + r.random()) % 1
-        x, sp = r.uniform(.27, .43) * (-1) ** i, min(1, u * 8, (1 - u) * 8)
-        y = .60 - u * .75
-        g = BOX(1, .55, .05, .02, 10, 14).scale(.026 * sp + 1e-4).rot('x', 360 * t + i * 70).rot('z', i * 47)
-        g.c[:] = hue(i * .37) * .8 + .1
-        ms.append(g.move(x + .012 * math.sin(TAU * u * 2 + i), y, .10))
-    ms.append(_bow3().mat(8).paint(lambda p: hue(p[:, 0] * .35 + .9) * .62 + .30).scale(.185, .165, .185).rot('x', -8).rot('y', 7 * q).move(0, .690, .10))
-    ms.append(brilliant(1, .4, .5, .56).scale(.044).rot('x', 90).rot('y', 14 * q).move(0, .695, .17))
+    if kind in (2, 3):
+        cake, top = _cake(3) if kind == 3 else _cake1()
+        c = [cake]
+        for i, x in enumerate((-.075, 0, .075)):
+            z = .06 if i % 2 else .03
+            c += [_candle(x, top, z, .085, .0115, 6 if i % 2 else 1), _flame(x, top + .085, z, t, i)]
+        ms.append(join(c).rot('x', 13).scale(.66 if kind == 3 else .98).move(0, -.36, .20))
+    if kind == 1:  # 手前に並ぶ5本のろうそく
+        for i, x in enumerate((-.32, -.17, 0, .17, .32)):
+            h = (.15, .21, .17, .21, .15)[i]
+            ms += [lathe([(0, 0), (.040, 0), (.044, .010), (.030, .022), (.026, .034), (0, .034)], 2, 40).move(x, -.448, .24), _candle(x, -.42, .24, h, .019, 6 if i % 2 else 1), _flame(x, -.42 + h, .24, t, i, 1.7)]
+    if kind == 0:  # ふっくらしたハート
+        for i, (x, y, z, m) in enumerate(((-.355, .40, .085, 6), (.350, .30, .070, 1), (-.350, .10, .055, 1), (.365, .02, .080, 6), (.330, .50, .052, 6), (-.300, .545, .046, 1))):
+            ms.append(_heart().scale(z).mat(m).rot('y', 0 if m == 1 else 18 * math.sin(TAU * (t + i * .2))).rot('z', (-1) ** i * 12).move(x, y, .08))
+    if anniv:
+        n0 = len(M)
+        M += [Mat('petal', '#FFFFFF', thru=.30), Mat('paint', '#FFFFFF', rough=.5, coat=.4), Mat('paint', '#3F8F5A', rough=.4, coat=.8, coat_rough=.1), Mat('petal', '#FFF1E2', thru=.45), Mat('petal', '#FFD9C4', thru=.5), Mat('paint', '#F0508E', rough=.35, coat=.9, coat_rough=.12), Mat('glass', rough=0, ior=1.7, disp=.04, absorb=(.1, 1.4, .5))]
+        b = _bouquet().rot('y', 9 * q).scale(.235)
+        ms.append(Mesh(b.v, b.n, b.m + n0, b.c).move(0, -.125, .26))
+        for i in range(12):  # 舞う花びら（両はし）
+            u = (t + r.random()) % 1
+            z = r.uniform(.028, .040) * min(1, u * 7, (1 - u) * 7) + 1e-4
+            x = r.uniform(.27, .42) * (-1) ** i
+            ms.append(_petal(8, .5).paint(lambda p, i=i: np.broadcast_to(lin(('#FFB3C7', '#FFD9A8', '#F6A5C0')[i % 3]), p.shape)).scale(z).rot('x', 360 * t + 40 * i).rot('y', 57 * i).move(x + .015 * math.sin(TAU * u + i), .60 - .85 * u, .10))
+    if kind == 3:  # 風船。推し色の風船だけは動かさない（色を塗る形を1枚ですませるため）
+        for m, cc, x, y, z, ph in ((1, None, -.350, .40, .082, None), (10, hue(.93) * .6 + .1, -.250, .515, .066, .3), (11, hue(.14) * .5 + .4, .355, .38, .084, .5), (10, hue(.72) * .6 + .15, .255, .505, .066, .8)):
+            w = 0 if ph is None else math.sin(TAU * (t + ph))
+            ms.append(_balloon(m, cc, x, y + .012 * w, z, w))
+    if kind in (2, 3):  # 紙吹雪（ひらひら落ちて、1周でもどる）
+        for i in range(26 if kind == 3 else 16):
+            u = (t + r.random()) % 1
+            x, sp = r.uniform(.27, .43) * (-1) ** i, min(1, u * 8, (1 - u) * 8)
+            g = BOX(1, .55, .05, .02, 10 if kind == 3 else 2, 14).scale(.026 * sp + 1e-4).rot('x', 360 * t + i * 70).rot('z', i * 47)
+            if kind == 3:
+                g.c[:] = hue(i * .37) * .8 + .1
+            ms.append(g.move(x + .012 * math.sin(TAU * u * 2 + i), .60 - u * .75, .10))
+    ms.append(_bow3().mat(8).paint(bow).scale(.185, .165, .185).rot('x', -8).rot('y', 7 * q).move(0, .690, .10))
+    ms.append(brilliant(1, .4, .5, .56).scale(.044).rot('x', 90).move(0, .695, .17))
     # 名前の帯
-    ms += [sweep(rrect(.98, .200, .05), [(-.012, .23), (-.012, .262), (.0, .272), (.012, .262), (.012, .23)], 2).move(0, -.585, 0), slab(.97, .190, .045, .22, .245, 12).move(0, -.585, 0)]
+    py, ph = PLATE['anniv' if anniv else 'bday']
+    ms += [sweep(rrect(.98, ph, .05), [(-.012, .23), (-.012, .262), (.0, .272), (.012, .262), (.012, .23)], 2).move(0, py, 0), slab(.97, ph - .010, .045, .22, .245, 12).move(0, py, 0)]
     for s in (-1, 1):
-        ms.append(star3d(11, 2).scale(.062).rot('z', 10 * s).rot('y', 24 * q * s).move(s * .485, -.585, .32))
+        g = star3d(11, 2).scale(.062) if kind == 3 or kind == 2 else _heart().mat(2).scale(.052) if kind == 0 else brilliant(11, .4, .5, .56).scale(.040).rot('x', 90) if kind == 1 else _heart().mat(2).scale(.052)
+        ms.append(g.rot('z', 10 * s).rot('y', 24 * q * s).move(s * .485, py, .32))
     k = dict(px=px, spp=spp, depth=6)
     a = tone(shoot(ms, M, E, **k), 1.05, sat=1.1, bloom=.25, bloom_at=1.6, halo=.4, fade=False)
-    pts = [(.86, .10, .12, pulse(t, 0, .25)), (.15, .62, .09, pulse(t, .36, .2)), (.88, .56, .08, pulse(t, .68, .2))]
-    g = _foil(4, 150, .16).paint(lambda p: hue(.62 + p[:, 1] * .22 + p[:, 0] * .15) * .42 + .03)
-    b = tone(shoot([g], [Mat('metal', '#FFFFFF', rough=.20, coat=1, coat_rough=.03)], booth(t) + .1, px=px, spp=spp, depth=4), .9, sat=1.2, bloom=.2, bloom_at=2, fade=False)
-    return pack(a, ms, M, E, (1,), px, photo=[('rect', 0, 0, CW, CH, 0)], round=(0, .175, .30), back=dict(img=b), cut=(.195, .80), name=(0, -.585), pts=pts)
+    pts = [(.86, .10, .12, pulse(t, 0, .25)), (.15, .62, .09, pulse(t, .36, .2)), (.88, .56, .08, pulse(t, .68, .2))][:{0: 0, 1: 0, 2: 2}.get(kind, 3)]
+    if kind == 3 or anniv:
+        g = _foil(4, 150, .16).paint((lambda p: hue(.62 + p[:, 1] * .22 + p[:, 0] * .15) * .42 + .03) if kind == 3 else (lambda p: lin('#C2456E') * (.45 + .45 * np.clip(p[:, 1:2] / 1.4 + .5, 0, 1)) + .02))
+        m_ = Mat('metal', '#FFFFFF', rough=.20, coat=1, coat_rough=.03)
+    else:
+        g = satin(t, 1.0, 1.4)
+        m_ = Mat('metal', {0: (1, .50, .70), 1: (.68, .52, 1), 2: (1, .74, .34)}[kind], rough=.32)
+    b = None if SKIP_BACK else tone(shoot([g], [m_], booth(t) + (.1 if kind == 3 or anniv else .35), px=px, spp=spp, depth=4), .9, sat=1.2 if kind == 3 or anniv else 1.0, bloom=.2, bloom_at=2, fade=False)
+    return pack(a, ms, M, E, (1,), px, photo=[('rect', 0, 0, CW, CH, 0)], round=(0, .23, .27) if not anniv else (0, .30, .24), back=dict(img=b), cut={0: (.17, .83), 1: (.17, .83), 'anniv': (.27, .73)}.get(kind, (.22, .78)), name=(py, ph), sub='HAPPY ANNIVERSARY' if anniv else 'HAPPY BIRTHDAY 7.7', label='推し始めた日 3周年' if anniv else None, pts=pts)
+
+
+@once
+def _cake1():
+    """1段の、少し背の高いケーキ"""
+    r, h = .30, .17
+    ms = [lathe([(0, -.02), (.38, -.02), (.40, .0), (.39, .012), (0, .012)], 7, 96), lathe([(0, .012), (r - .008, .012), (r, .022), (r, .012 + h - .025), (r - .008, .012 + h - .006), (0, .012 + h)], 0, 96, 60)]
+    a = np.linspace(0, TAU, 300, endpoint=False)
+    d = .034 + .042 * (.5 + .5 * np.cos(a * 13)) ** 1.6 * (1 + .35 * np.sin(a * 3))
+    rows = []
+    for u in np.linspace(0, np.pi, 11):
+        rr = r + .014 * np.sin(u) + .002
+        rows.append(np.stack([np.sin(a) * rr, .012 + h - .006 - d * (u / np.pi), np.cos(a) * rr], -1))
+    ms += [gridmesh(np.array(rows), 1, loop_v=True, crease=180), lathe([(r + .003, h + .004), (r - .006, h + .020), (0, h + .020)], 1, 96, 60)]
+    for i in range(20):
+        b = TAU * i / 20
+        ms.append(sphere(.0185, 0 if i % 2 else 1, 14).move(math.sin(b) * (r + .008), .025, math.cos(b) * (r + .008)))
+        ms.append(sphere(.0075, 2, 10).move(math.sin(b) * (r + .001), .012 + h * .36, math.cos(b) * (r + .001)))
+    for i in range(12):
+        b = TAU * i / 12
+        ms.append(_berry().move(math.sin(b) * (r - .045), h + .035, math.cos(b) * (r - .045)))
+    return join(ms), h + .020
 
 
 ITEMS = {f'badge-{i}': functools.partial(g_badge, tier=i) for i in range(4)}
 ITEMS |= {f'cheki-{i}': functools.partial(g_cheki, tier=i) for i in range(4)}
 ITEMS |= {f'uchiwa-{i}': functools.partial(g_uchiwa, tier=i) for i in range(4)}
 ITEMS |= {f'sticker-{i}': functools.partial(g_sticker, tier=i) for i in range(4)}
-ITEMS |= {'bday-3': g_bday}
+ITEMS |= {f'bday-{i}': functools.partial(g_bday, kind=i) for i in range(4)}
+ITEMS |= {'anniv': functools.partial(g_bday, kind='anniv')}
+ITEMS |= {f'shop-{k}': functools.partial(g_card, tier=v[0], shop=k) for k, v in SHOP.items()}
 ITEMS |= {f'card-{i}': functools.partial(g_card, tier=i) for i in range(4)}
 
 
@@ -1004,10 +1089,13 @@ def compose(L, photo, cutout=None, color='#1E9BFF', name='水ノ都 龍青'):
         lay = Image.new('L', (w, h))
         d = ImageDraw.Draw(lay)
         fnt = lambda z: ImageFont.truetype('/usr/share/fonts/opentype/ipafont-gothic/ipagp.ttf', max(4, round(z * u)))
-        y0 = h / 2 - L['name'][1] * u
-        z = min(.070, .84 / max(1, len(name)))
-        d.text((w / 2, y0 + .030 * u), name, 255, fnt(z), anchor='mm', stroke_width=max(1, round(u * .0028)), stroke_fill=255)
-        d.text((w / 2, y0 - .040 * u), L.get('sub', 'HAPPY BIRTHDAY'), 255, fnt(.040), anchor='mm', stroke_width=max(0, round(u * .0012)), stroke_fill=255)
+        py, ph = L['name']
+        ls = [(L['sub'], .040, .0012)] + ([(L['label'], .036, .001)] if L['label'] else []) + [(name, min(.066, .84 / max(1, len(name))), .0028)]
+        yy = py + sum(z for _, z, _ in ls) * 1.28 / 2
+        for tx, z, b in ls:
+            yy -= z * .64
+            d.text((w / 2, h / 2 - yy * u), tx, 255, fnt(z), anchor='mm', stroke_width=max(0, round(u * b)), stroke_fill=255)
+            yy -= z * .64
         out = over(np.concatenate([np.broadcast_to([1, .95, .82], (h, w, 3)), np.asarray(lay)[..., None] / 255.], -1), out)
     if L.get('text'):
         _, tier, tx, ty, th, rot = L['text']
@@ -1030,3 +1118,95 @@ def compose(L, photo, cutout=None, color='#1E9BFF', name='水ノ都 龍青'):
         sq = np.pad(out, ((0, 0), (p, h - w - p), (0, 0)))
         out = glints(sq, [((x * w + p) / h, y, z * w / h, k) for x, y, z, k in L['pts']])[:, p:p + w]
     return out
+
+
+# ───────── 書き出し（アプリに入れる絵） ─────────
+OUT = os.path.join(ASSETS, 'goods3d')
+CELL = (400, 538)  # 動く絵の1コマ（SSR・UR）
+CELL_SMALL = (320, 430)  # 同じ（R・SR）
+BACK_MOVES = ('card-2', 'card-3', 'bday-3', 'anniv')  # 写真の後ろも動かす物
+FRAMES, COLS = 24, 6
+BACK_CELL = (240, 322)
+TIER = {**{f'{k}-{i}': i for k in ('card', 'badge', 'cheki', 'uchiwa', 'sticker', 'bday') for i in range(4)}, 'anniv': 3, 'shop-pearl': 0, 'shop-rose': 0, 'shop-mint': 1, 'shop-lavender': 1, 'shop-noir': 2}
+
+
+def _size(a, wh):
+    """RGBA を、ふちがにじまないよう不透明度をかけてから縮める"""
+    p = np.concatenate([a[..., :3] * a[..., 3:], a[..., 3:]], -1).clip(0, 1)
+    ch = [np.asarray(Image.fromarray(p[..., i].astype(np.float32), 'F').resize(wh, Image.LANCZOS)) for i in range(4)]
+    p = np.stack(ch, -1)
+    return np.concatenate([p[..., :3] / p[..., 3:].clip(1e-4), p[..., 3:]], -1).clip(0, 1)
+
+
+def _white(m):
+    return np.concatenate([np.ones((*m.shape, 3)), m[..., None]], -1)
+
+
+def _png(a, path, colors=256):
+    im = img(a)
+    im.quantize(colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(path, optimize=True)
+
+
+def _with_glints(a, pts):
+    if not pts:
+        return a
+    h, w = a.shape[:2]
+    p = (h - w) // 2
+    sq = np.pad(a, ((0, 0), (p, h - w - p), (0, 0)))
+    return glints(sq, [((x * w + p) / h, y, z * w / h, k) for x, y, z, k in pts])[:, p:p + w]
+
+
+def _back(L):
+    """写真の後ろの絵。推し色を塗るサテンだけは、すき間（推し色が見える所）がある"""
+    return (L.get('back') or {}).get('img') if L.get('under') is None else L['under']
+
+
+def export_still(name):
+    f = lambda k: os.path.join(OUT, f'{name}{k}')
+    L = ITEMS[name](0, px=800, spp=100)
+    o = _with_glints(L['over'], L.get('pts'))
+    img(o).save(f('.webp'), quality=88, method=6)
+    _png(_size(o, CELL), f('-3d.png'))
+    if L['tint'] is not None:
+        img(_white(L['tint'])).resize(CELL, Image.LANCZOS).save(f('-tint.webp'), quality=80, method=6)
+        _png(_size(_white(L['tint']), CELL), f('-tint3d.png'), 32)
+    b = _back(L)
+    if b is not None:
+        img(b).save(f('-back.webp'), quality=86, method=6)
+        _png(_size(b, CELL), f('-back3d.png'))
+    if L.get('halo') is not None:
+        h = _size(_white(L['halo']), (256, 344))
+        img(h).save(f('-halo.webp'), quality=80, method=6)
+        _png(h, f('-halo3d.png'), 64)
+    al = o[..., 3]
+    ys, xs = np.where(al > .35)
+    H, W = al.shape
+    u = W / VIEW[0]
+    box = [round(float(v), 3) for v in ((xs.min() - W / 2) / u, (H / 2 - ys.max() - 1) / u, (xs.max() + 1 - W / 2) / u, (H / 2 - ys.min()) / u)]
+    print(name, 'box', box, flush=True)
+
+
+def export_loop(name):
+    global SKIP_BACK
+    SKIP_BACK = name not in BACK_MOVES
+    fr, bk = [], []
+    for i in range(FRAMES):
+        L = ITEMS[name](i / FRAMES, px=CELL[0] if TIER[name] > 1 else CELL_SMALL[0], spp=36)
+        fr.append(_with_glints(L['over'], L.get('pts')))
+        if name in BACK_MOVES:
+            bk.append(_size(_back(L), BACK_CELL))
+    sheet(fr, COLS).save(os.path.join(OUT, f'{name}-loop.webp'), quality=80, method=6)
+    if bk:
+        sheet(bk, COLS).save(os.path.join(OUT, f'{name}-back-loop.webp'), quality=78, method=6)
+
+
+if __name__ == '__main__':
+    import sys
+    os.makedirs(OUT, exist_ok=True)
+    what, names = sys.argv[1], sys.argv[2:] or list(ITEMS)
+    for n in names:
+        if what == 'still':
+            export_still(n)
+        elif what == 'move':
+            export_loop(n)
+        print(n, what, 'ok', flush=True)

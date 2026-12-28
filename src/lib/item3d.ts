@@ -37,9 +37,9 @@ export type LoopShape = { frames: number; cols: number; secs: number };
 
 /**
  * コマを並べた絵を、1コマ分の窓の中で段々に動かすための表（0〜1の時刻 → 位置）。
- * phase だけ進んだコマから始める。止まった絵とつなげるときは 0
+ * phase だけ進んだコマから始める。止まった絵とつなげるときは 0。height: 1コマが正方形でないときの高さ
  */
-export function stepTable({ frames: n, cols }: LoopShape, size: number, phase = 0) {
+export function stepTable({ frames: n, cols }: LoopShape, size: number, phase = 0, height = size) {
   const at: number[] = [];
   const x: number[] = [];
   const y: number[] = [];
@@ -48,7 +48,7 @@ export function stepTable({ frames: n, cols }: LoopShape, size: number, phase = 
     const k = (i + from) % n;
     at.push(i / n, (i + 0.999) / n);
     x.push(-(k % cols) * size, -(k % cols) * size);
-    y.push(-Math.floor(k / cols) * size, -Math.floor(k / cols) * size);
+    y.push(-Math.floor(k / cols) * height, -Math.floor(k / cols) * height);
   }
   at[at.length - 1] = 1;
   // 引き算の 0 は -0 になる

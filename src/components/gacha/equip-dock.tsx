@@ -156,7 +156,7 @@ function AltarRow({ item, oshi, session, armed, at, width }: { item: GachaItem; 
                   onPress={() => session.put(item, i)}
                   hitSlop={{ top: 8, bottom: 12, left: 1, right: 1 }}
                   style={{ width: w, height: h, borderRadius: 7, borderWidth: me ? 2 : 1, borderColor: me ? '#8EF0C4' : '#FFFFFF33', backgroundColor: me ? '#8EF0C433' : '#FFFFFF12', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                  {it ? <GachaItemView item={it} oshi={oshi} w={(h - 5) / CARD_RATIO} bare={it.type !== 'frame'} /> : <Text allowFontScaling={false} style={{ color: '#FFFFFF77', fontSize: 14 }}>＋</Text>}
+                  {it ? <GachaItemView item={it} oshi={oshi} w={(h - 5) / CARD_RATIO} bare /> : <Text allowFontScaling={false} style={{ color: '#FFFFFF77', fontSize: 14 }}>＋</Text>}
                 </Pressable>
               );
               return me ? (
