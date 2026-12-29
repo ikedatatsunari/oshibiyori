@@ -52,11 +52,11 @@ function useBeat(): Beat {
 }
 
 /** 囲んだ物を光らせる。後ろにやわらかい光、ふちに金の線、外へ広がる輪。on=false なら何も足さない */
-export function Glow({ on = true, radius, hint, style, children }: { on?: boolean; radius: number; /** 右上に出す短い札（「ここをタップ」など） */ hint?: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+export function Glow({ on = true, halo = true, radius, hint, style, children }: { on?: boolean; /** 後ろのやわらかい光。何も囲まずに画面の一部を指すときは、中が白くなるので消す */ halo?: boolean; radius: number; /** 右上に出す短い札（「ここをタップ」など） */ hint?: string; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const b = useBeat();
   return (
     <View style={style}>
-      {on ? (
+      {on && halo ? (
         <Animated.View pointerEvents="none" style={[fill, { opacity: b.glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }]}>
           <View style={{ position: 'absolute', left: -34, right: -34, top: -30, bottom: -30 }}>
             <SoftGlow color={LIGHT} style={{ left: 0, top: 0, width: '100%', height: '100%' }} />
@@ -64,7 +64,7 @@ export function Glow({ on = true, radius, hint, style, children }: { on?: boolea
           </View>
         </Animated.View>
       ) : null}
-      {children}
+      {children ? <View>{children}</View> : null}
       {on ? (
         <>
           <Animated.View pointerEvents="none" style={[fill, { left: -4, right: -4, top: -4, bottom: -4, borderRadius: radius + 4, borderWidth: 2.5, borderColor: '#FFF3C4', opacity: b.glow.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }]} />
@@ -115,7 +115,7 @@ export function GlowButton({ title, onPress, disabled, hint, style }: { title: s
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <LinearGradient colors={GOLD} style={{ borderRadius: 999, minHeight: 52, paddingVertical: 13, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#FFFFFFCC', overflow: 'hidden' }}>
           <LinearGradient pointerEvents="none" colors={['#FFFFFF99', '#FFFFFF00']} style={{ position: 'absolute', left: 12, right: 12, top: 2, height: '45%', borderRadius: 999 }} />
-          <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#4A2E00', fontWeight: '900', fontSize: 17, textAlign: 'center' }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={FONT_MAX} style={{ color: '#4A2E00', fontWeight: '900', fontSize: 17, textAlign: 'center' }}>
             {title}
           </Text>
         </LinearGradient>

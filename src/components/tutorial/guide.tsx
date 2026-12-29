@@ -144,7 +144,7 @@ function GuideBody() {
             {tour ? (
               <TourStep step={step} still={still} top={insets.top + HEAD} onBack={prev ? () => go(prev) : undefined} onNext={forward} last={!next} />
             ) : (
-              <Enter key={step} still={reduce}>
+              <Enter key={step === 'gift' || step === 'offer' ? step : 'register'} still={reduce}>
                 <View style={{ flex: 1, paddingTop: insets.top + HEAD }}>
                   {step === 'gift' ? (
                     <GiftStep still={still} oshi={oshi} onBack={prev ? () => go(prev) : undefined} onPull={pullGift} onNext={forward} onRegister={steps.includes('photo') ? () => go('photo') : undefined} />
@@ -233,7 +233,7 @@ function Header({ step, steps, top, onPause, skip, onClose }: { step: GuideStep;
         })}
       </View>
       {skip ? (
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={skip} style={[round, { width: undefined, paddingHorizontal: 14 }]}>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={skip} style={[pill, { paddingHorizontal: 14 }]}>
           <Text maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
             スキップ
           </Text>
@@ -248,7 +248,8 @@ function Header({ step, steps, top, onPause, skip, onClose }: { step: GuideStep;
     </View>
   );
 }
-const round = { width: 38, height: 38, borderRadius: 19, backgroundColor: '#0A1633B8', borderWidth: 1, borderColor: '#FFFFFF66', alignItems: 'center', justifyContent: 'center' } as const;
+const pill = { height: 38, borderRadius: 19, backgroundColor: '#0A1633B8', borderWidth: 1, borderColor: '#FFFFFF66', alignItems: 'center', justifyContent: 'center' } as const;
+const round = { ...pill, width: 38 } as const;
 const bar = { width: 4, height: 14, borderRadius: 1.5, backgroundColor: '#FFFFFF' } as const;
 
 /** 登録とガチャの後ろ：ホームの見本と同じ夜の街あかり */

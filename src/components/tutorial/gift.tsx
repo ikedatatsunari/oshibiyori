@@ -68,7 +68,7 @@ export function GiftStep({ still, oshi, onBack, onPull, onNext, onRegister }: { 
                   const it = gachaItemById(FAN[i])!;
                   const side = i - 1;
                   return (
-                    <View key={it.id} style={{ position: 'absolute', transform: [{ translateX: side * cw * 0.62 }, { translateY: Math.abs(side) * cw * 0.1 }, { rotate: `${side * 11}deg` }, { scale: side ? 0.82 : 1 }] }}>
+                    <View key={it.id} style={{ position: 'absolute', transform: [{ translateX: side * cw * 0.54 }, { translateY: Math.abs(side) * cw * 0.1 }, { rotate: `${side * 11}deg` }, { scale: side ? 0.82 : 1 }] }}>
                       <GachaItemView item={it} oshi={oshi} w={cw} still />
                     </View>
                   );
@@ -128,7 +128,7 @@ function Odds({ onClose }: { onClose: () => void }) {
 export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; oshi?: Oshi; onHome: () => void; onGacha: () => void }) {
   const { data } = useStore();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [shop, setShop] = useState(false);
   const { price } = useDiaShop();
   // 開封の画面が閉じきる前にショップを開かない（iOS の画面の開け閉めを重ねない）
@@ -142,7 +142,7 @@ export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; os
   const passOn = !!g.passUntil && g.passUntil >= today;
   const bonus = firstBonus(g, pack);
   const ten = g.tickets >= TEN_COST;
-  const cw = Math.min(104, width * 0.27);
+  const cw = Math.min(104, width * 0.27, height * 0.12);
   const open = () => armed && setShop(true);
   return (
     <View style={{ flex: 1 }}>
@@ -159,7 +159,7 @@ export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; os
               <LinearGradient colors={['#FFF6C9', '#F2C75C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 8, borderRadius: 4, width: `${(have / all) * 100}%` }} />
             </View>
             <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#FFFFFFDD', fontSize: 13, lineHeight: 19 }}>
-              いまある分：チケット{g.tickets}枚・ダイヤ{diamonds(g).toLocaleString('ja-JP')}
+              いま：チケット{g.tickets}枚・ダイヤ{diamonds(g).toLocaleString('ja-JP')}
               {ten ? '\nチケットだけで、10回開封できます' : ''}
             </Text>
           </View>
@@ -167,7 +167,7 @@ export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; os
         {DIA_SHOP_ON_SALE ? (
           <View style={{ gap: 10 }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={FONT_MAX} style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 15 }}>もっと集めたいときは</Text>
-            {passOn ? null : <OfferRow p={pass} title={`推し活パス（${PASS_DAYS}日）`} text={`すぐにダイヤ${pass.paid}。さらに${PASS_DAYS}日間、開いた日に${PASS_DAILY}ずつ`} price={price(pass.sku)} icon="st-crown" onPress={open} />}
+            {passOn ? null : <OfferRow p={pass} title={`推し活パス（${PASS_DAYS}日）`} text={`すぐにダイヤ${pass.paid}。さらに${PASS_DAYS}日間、開いた日に${PASS_DAILY}ずつ`} price={price(pass.sku)} icon="crown" onPress={open} />}
             <OfferRow p={pack} title={bonus ? 'はじめてのダイヤは2倍' : pack.label} text={bonus ? `ダイヤ${pack.paid}に、初回だけ＋${bonus}（合計${pack.paid + bonus}）` : 'ガチャ1回分'} price={price(pack.sku)} icon="gem_stone" onPress={open} />
             <Text maxFontSizeMultiplier={1.2} style={{ color: '#FFFFFFA8', fontSize: 11, lineHeight: 16 }}>
               買わなくても、毎日1回の無料ガチャとログインボーナスで集められます。
@@ -178,7 +178,7 @@ export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; os
       <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 14, gap: 12 }}>
         {DIA_SHOP_ON_SALE ? <GlowButton title="ショップを見る" disabled={!armed} onPress={open} /> : <GlowButton title="ホームへ" onPress={onHome} />}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PlainButton title={ten ? 'チケットで10回引く' : 'ガチャを見る'} onPress={onGacha} style={{ flex: 1 }} />
+          <PlainButton title={ten ? 'チケットで引く' : 'ガチャを見る'} onPress={onGacha} style={{ flex: 1 }} />
           {DIA_SHOP_ON_SALE ? <PlainButton title="ホームへ" onPress={onHome} style={{ flex: 1 }} /> : null}
         </View>
       </View>

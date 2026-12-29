@@ -47,7 +47,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
         homeToTop();
         return spot === 'tabbar' ? { x: 0, y: height - insets.bottom - TABBAR, w: width, h: insets.bottom + TABBAR } : null;
       }
-      return bringSpot(spot, top + 14, insets.top + HOME_TOP, !still);
+      return bringSpot(spot, top + (spot === 'hero' ? 38 : 14), insets.top + HOME_TOP, !still);
     })()
       .catch(() => null)
       .then((rect) => live && setFound({ step, rect }));
@@ -64,7 +64,8 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
   // 説明の板は、窓が下のほうにあれば上に、そうでなければ下に置く
   const above = step === 'tabs' || (!!raw && raw.y > height * 0.5);
   const low = above ? height - 4 : height - panelH - 10;
-  const y = raw ? Math.max(top + 4, raw.y - pad) : 0;
+  // 窓の上の飾りは、推しの窓の枠より少し上に出る
+  const y = raw ? Math.max(top + 4, raw.y - (step === 'home' ? 34 : pad)) : 0;
   const hole = raw && { x: Math.max(4, raw.x - pad), y, w: Math.min(width - 8, raw.w + pad * 2), h: Math.max(40, Math.min(raw.y + raw.h + pad, low) - y) };
   const r = step === 'tabs' ? 20 : 24;
 
@@ -79,18 +80,19 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
   const name = oshi?.name ?? '推し';
   const body: { line: string; small?: string; extra?: ReactNode; button: ReactNode; other?: ReactNode } = {
     home: {
-      line: mine ? `ここが、${name}の場所だ。\n開くたびに会える。` : '今は俺が立ってる。\nお前の推しが来たら、代わってやる。',
-      small: mine ? '写真の切り抜きや着せ替えは「編集」から。' : 'ホームの「自分の推しに変える」から、いつでも登録できます。',
+      line: mine ? `ここが、${name}の場所だ。\n開くたびに会える。` : '今は俺が立ってる。\nお前の推しが来たら代わる。',
+      small: mine ? '写真は「編集」から変えられます' : 'ホームの「自分の推しに変える」から、いつでも登録できます',
       button: <GlowButton title="つぎへ" hint="ここをタップ" onPress={onNext} />,
     },
     count: {
-      line: hasDay ? 'あと何日かは、ここで数える。\n前の日と当日に、俺が知らせる。' : '記念日を入れると、ここで数える。\n前の日と当日に、俺が知らせる。',
-      small: '100日・1000日のキリ番も自動で数えます。',
+      line: hasDay ? 'あと何日かは、ここで数える。\n前の日と当日に知らせる。' : '記念日を入れたら数える。\n前の日と当日に知らせる。',
+      small: '100日・1000日のキリ番も数えます',
       button: <GlowButton title="通知を受け取る" disabled={asking} onPress={askNotify} />,
       other: <PlainButton title="通知はあとで" disabled={asking} onPress={onNext} />,
     },
     make: {
-      line: '画像、グッズ、ライブ、祭壇、痛バ。\n推し活は、ここから全部できる。',
+      line: '推し活は、\nここから全部できる。',
+      small: '画像づくり・グッズ・ライブ・祭壇・痛バ',
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     tabs: {
@@ -107,7 +109,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     widget: {
-      line: `iPhoneのホーム画面にも出せる。\n毎日、${mine ? name : '推し'}の顔が目に入る。`,
+      line: 'iPhoneの画面にも出せる。\n毎日、顔が目に入る。',
       extra: (
         <Rows
           rows={[
@@ -130,9 +132,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
         <View style={[fill, { backgroundColor: SHADE }]} />
       )}
       {hole ? (
-        <Glow radius={r} style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: hole.h }}>
-          <View />
-        </Glow>
+        <Glow halo={false} radius={r} style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: hole.h }} />
       ) : null}
       <View
         onLayout={(e) => setPanelH(e.nativeEvent.layout.height)}

@@ -22,6 +22,8 @@ import { Actions, Bubble, FONT_MAX, Glow, GlowButton, PlainButton } from './part
 const KINDS: GuideKind[] = ['birthday', 'oshi-start', 'debut'];
 /** 窓の高さは、幅のこれだけ（ホームの推しの窓と同じ） */
 const WINDOW = 0.78;
+/** 窓の上の飾りがはみ出す高さ（幅に対して） */
+const CREST = 0.09;
 /** 龍青が窓の上に飛び出す高さ（幅に対して。ホームと同じ） */
 const POP = 0.34;
 
@@ -38,11 +40,43 @@ export function RegisterStep({ step, still, onDraft, onSave, onGo }: Props) {
   const { data } = useStore();
   const [fresh] = useState<GuideDraft>(() => ({ oshiId: newId(), dayId: newId(), name: '', kind: 'birthday' }));
   const draft = data.tutorial?.draft ?? fresh;
-  const common = { draft, still, onDraft, onGo };
-  return step === 'greet' ? <Greet {...common} /> : step === 'photo' ? <PhotoStep {...common} /> : step === 'name' ? <NameStep {...common} /> : <DayStep {...common} onSave={onSave} />;
-}
+  // 窓は段が変わっても置いたままにするので、写真を選ぶところと名前は、ここで持つ
+  const photo = usePhoto(draft, onDraft);
+  const [name, setName] = useState(draft.name);
+  useEffect(() => {
+    if (name === draft.name) return;
+    // 打つたびには保存せず、手が止まったら残す（途中で閉じても、続きから打てる）
+    const t = setTimeout(() => onDraft({ ...draft, name }), 500);
+    return () => clearTimeout(t);
+  }, [name, draft, onDraft]);
 
-type StepProps = { draft: GuideDraft; still: boolean; onDraft: (d: GuideDraft) => void; onGo: (s: GuideStep) => void };
+  const choosing = step === 'photo';
+  return (
+    <Layout
+      stage={(w, h) =>
+        step === 'greet' ? (
+          h > 120 ? <GreetStage w={w} h={h} /> : null
+        ) : h > 170 ? (
+          <OshiWindow draft={{ ...draft, name: choosing ? '' : name }} w={w} h={h} onPick={choosing ? photo.pick : undefined} busy={photo.busy} glow={choosing && !draft.photoUri && !photo.busy} />
+        ) : h > 44 ? (
+          <FramedPhoto oshi={{ name, colors: ['#FF6FA5'], photoUri: draft.photoUri }} size={h - 10} />
+        ) : null
+      }>
+      {step === 'greet' ? (
+        <>
+          <Bubble still={still} line={`……${CHARA.name}だ。\nお前の推しの大事な日は、\n俺が覚えておく。`} small="入れるのは写真・名前・記念日だけです" />
+          <GlowButton title="はじめる" hint="ここをタップ" onPress={() => onGo('photo')} />
+        </>
+      ) : choosing ? (
+        <PhotoStep draft={draft} still={still} photo={photo} onGo={onGo} />
+      ) : step === 'name' ? (
+        <NameStep name={name} setName={setName} still={still} onGo={onGo} onDone={(n) => onDraft({ ...draft, name: n })} />
+      ) : (
+        <DayStep draft={draft} still={still} onDraft={onDraft} onGo={onGo} onSave={onSave} />
+      )}
+    </Layout>
+  );
+}
 
 /** 上に絵、下に吹き出しと操作。キーボードが出ると下がせり上がり、絵は残った高さに合わせて小さくなる */
 function Layout({ stage, children }: { stage: (w: number, h: number) => ReactNode; children: ReactNode }) {
@@ -51,7 +85,7 @@ function Layout({ stage, children }: { stage: (w: number, h: number) => ReactNod
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={{ flex: 1, minHeight: 0, overflow: 'hidden' }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{size && size.h > 70 ? stage(size.w, size.h) : null}</View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{size ? stage(size.w, size.h) : null}</View>
       </View>
       <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 14 }}>
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 34, paddingBottom: 14, gap: 16 }}>
@@ -62,36 +96,30 @@ function Layout({ stage, children }: { stage: (w: number, h: number) => ReactNod
   );
 }
 
-function Greet({ still, onGo }: StepProps) {
+function GreetStage({ w, h }: { w: number; h: number }) {
+  const ww = Math.min(w - 36, (h - 14) / (WINDOW + POP), 460);
+  const foot = (ww / 2) * STAND_Y;
   return (
-    <Layout
-      stage={(w, h) => {
-        const ww = Math.min(w - 36, (h - 14) / (WINDOW + POP), 460);
-        const tall = ww * (WINDOW + POP) - (ww / 2) * STAND_Y;
-        return (
-          <View style={{ width: ww, height: ww * (WINDOW + POP) }}>
-            <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
-              <HomeWindow w={ww} h={ww * WINDOW} colors={CHARA.colors}>
-                <SoftGlow color="#1A1030" style={{ left: ww * 0.27, width: ww * 0.46, bottom: (ww / 2) * STAND_Y - ww * 0.035, height: ww * 0.085, opacity: 0.75 }} />
-              </HomeWindow>
-            </View>
-            <Image source={CHARA_IMAGES.ryusei_sticker} accessibilityLabel={CHARA.name} contentFit="contain" contentPosition="bottom" style={{ position: 'absolute', left: 0, right: 0, bottom: (ww / 2) * STAND_Y, height: tall }} />
-          </View>
-        );
-      }}>
-      <Bubble still={still} line={`……${CHARA.name}だ。\nお前の推しの大事な日は、俺が覚えておく。`} small="入れるのは、写真・名前・記念日の3つだけです。" />
-      <GlowButton title="はじめる" hint="ここをタップ" onPress={() => onGo('photo')} />
-    </Layout>
+    <View style={{ width: ww, height: ww * (WINDOW + POP) }}>
+      <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
+        <HomeWindow w={ww} h={ww * WINDOW} colors={CHARA.colors}>
+          <SoftGlow color="#1A1030" style={{ left: ww * 0.27, width: ww * 0.46, bottom: foot - ww * 0.035, height: ww * 0.085, opacity: 0.75 }} />
+        </HomeWindow>
+      </View>
+      <Image source={CHARA_IMAGES.ryusei_sticker} accessibilityLabel={CHARA.name} contentFit="contain" contentPosition="bottom" style={{ position: 'absolute', left: 0, right: 0, bottom: foot, height: ww * (WINDOW + POP) - foot }} />
+    </View>
   );
 }
 
 /** 出窓の中の推し。写真がなければ、選ぶための丸い板 */
 function OshiWindow({ draft, w, h, onPick, busy, glow }: { draft: GuideDraft; w: number; h: number; onPick?: () => void; busy?: boolean; glow?: boolean }) {
-  const ww = Math.min(w - 36, (h - 12) / WINDOW, 460);
+  // 窓の上の飾りは、窓の高さより少し上に出る
+  const ww = Math.min(w - 40, (h - 8) / (WINDOW + CREST), 460);
   const wh = ww * WINDOW;
   const photo = wh * 0.62;
   const name = draft.name.trim();
   return (
+    <View style={{ paddingTop: ww * CREST }}>
     <HomeWindow w={ww} h={wh} colors={['#FF6FA5']}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: wh * 0.06, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
         {draft.photoUri || (name && !onPick) ? (
@@ -121,15 +149,18 @@ function OshiWindow({ draft, w, h, onPick, busy, glow }: { draft: GuideDraft; w:
         </View>
       ) : null}
     </HomeWindow>
+    </View>
   );
 }
 
-function PhotoStep({ draft, still, onDraft, onGo }: StepProps) {
+type Photo = { pick: () => Promise<void>; busy: boolean; note: 'none' | 'failed' | null };
+
+/** 写真を選んで端末に保存し、下書きに入れる */
+function usePhoto(draft: GuideDraft, onDraft: (d: GuideDraft) => void): Photo {
   const { data } = useStore();
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<'none' | 'failed' | null>(null);
+  const [note, setNote] = useState<Photo['note']>(null);
   const picking = useRef(false);
-
   const pick = async () => {
     // 写真を選ぶ画面を2つ開かない
     if (picking.current) return;
@@ -150,37 +181,34 @@ function PhotoStep({ draft, still, onDraft, onGo }: StepProps) {
       setBusy(false);
     }
   };
+  return { pick, busy, note };
+}
 
+function PhotoStep({ draft, still, photo: { pick, busy, note }, onGo }: { draft: GuideDraft; still: boolean; photo: Photo; onGo: Props['onGo'] }) {
   const has = !!draft.photoUri;
-  const line = has ? '……いい顔だ。\n大事にしろ。' : note === 'failed' ? 'その写真は読めなかった。\n別の一枚を選べ。' : note === 'none' ? '急がなくていい。\n写真は、あとからでも入る。' : 'まず、顔だ。\nいちばん好きな一枚を選べ。';
+  const line = note === 'failed' ? 'その写真は読めなかった。\n別の一枚を選べ。' : has ? '……いい顔だ。\n大事にしろ。' : note === 'none' ? '急がなくていい。\n写真は、あとからでも入る。' : 'まず、顔だ。\nいちばん好きな一枚を選べ。';
   return (
-    <Layout stage={(w, h) => <OshiWindow draft={{ ...draft, name: '' }} w={w} h={h} onPick={pick} busy={busy} glow={!has && !busy} />}>
-      <Bubble still={still} line={line} small={has ? undefined : '写真は端末の中だけに保存され、外部に送信されません。'} />
+    <>
+      <Bubble still={still} line={line} small={has ? undefined : '写真は端末の中だけに保存されます'} />
       <Actions onBack={() => onGo('greet')}>
         {has ? <GlowButton title="つぎへ" disabled={busy} onPress={() => onGo('name')} /> : <GlowButton title="写真を選ぶ" hint="ここをタップ" disabled={busy} onPress={pick} />}
       </Actions>
       <PlainButton title={has ? '写真を選び直す' : '写真はあとで'} disabled={busy} onPress={has ? pick : () => onGo('name')} />
-    </Layout>
+    </>
   );
 }
 
-function NameStep({ draft, still, onDraft, onGo }: StepProps) {
-  const [name, setName] = useState(draft.name);
+function NameStep({ name, setName, still, onGo, onDone }: { name: string; setName: (s: string) => void; still: boolean; onGo: Props['onGo']; onDone: (name: string) => void }) {
   const [focused, setFocused] = useState(false);
   const trimmed = name.trim();
-  // 打つたびには保存せず、手が止まったら残す（途中で閉じても、続きから打てる）
-  useEffect(() => {
-    if (name === draft.name) return;
-    const t = setTimeout(() => onDraft({ ...draft, name }), 500);
-    return () => clearTimeout(t);
-  }, [name, draft, onDraft]);
   const next = () => {
     if (!trimmed) return;
-    onDraft({ ...draft, name: trimmed });
+    setName(trimmed);
+    onDone(trimmed);
     onGo('day');
   };
   return (
-    <Layout stage={(w, h) => <OshiWindow draft={{ ...draft, name }} w={w} h={h} />}>
+    <>
       <Bubble still={still} line={trimmed ? `${trimmed}。\n……覚えた。` : '名前を教えろ。\n間違えずに呼ぶ。'} />
       <Glow on={!trimmed} radius={16} hint={focused ? undefined : 'ここに入力'}>
         <TextInput
@@ -202,13 +230,13 @@ function NameStep({ draft, still, onDraft, onGo }: StepProps) {
         <GlowButton title="つぎへ" disabled={!trimmed} onPress={next} />
       </Actions>
       {trimmed || focused ? null : <PlainButton title="推しの登録はあとで" onPress={() => onGo('home')} />}
-    </Layout>
+    </>
   );
 }
 
-const LINES: Record<GuideKind, string> = { birthday: '誕生日は、いつだ。', 'oshi-start': 'いつから推してる。', debut: 'デビューした日は、いつだ。' };
+const LINES: Record<GuideKind, string> = { birthday: '誕生日は、いつだ。', 'oshi-start': '推し始めた日は、いつだ。', debut: 'デビューした日は、いつだ。' };
 
-function DayStep({ draft, still, onDraft, onGo, onSave }: StepProps & { onSave: (d: GuideDraft) => void }) {
+function DayStep({ draft, still, onDraft, onGo, onSave }: { draft: GuideDraft } & Omit<Props, 'step'>) {
   const [now] = useState(() => new Date());
   const today = formatYMD(now);
   const value = draft.date ? toLocalDate(parseYMD(draft.date)) : now;
@@ -223,22 +251,15 @@ function DayStep({ draft, still, onDraft, onGo, onSave }: StepProps & { onSave: 
   const [m, d] = (draft.date ?? '').split('-').slice(1).map(Number);
   const count = draft.date ? (draft.kind === 'oshi-start' ? `推して ${dayCountSince(draft.date, now).toLocaleString('ja-JP')}日目` : left === 0 ? `${KIND_LABELS[draft.kind]}は 今日！` : `${KIND_LABELS[draft.kind]}まで あと${left}日`) : undefined;
   return (
-    <Layout
-      stage={(w, h) =>
-        h > 190 ? (
-          <OshiWindow draft={draft} w={w} h={h} />
-        ) : (
-          <FramedPhoto oshi={{ name: draft.name, colors: ['#FF6FA5'], photoUri: draft.photoUri }} size={Math.min(110, h - 12)} />
-        )
-      }>
-      <Bubble still={still} line={draft.date ? `${m}月${d}日か。\nもう忘れない。` : `${draft.name}の${LINES[draft.kind]}`} small={count} />
+    <>
+      <Bubble still={still} line={draft.date ? `${m}月${d}日か。\nもう忘れない。` : `${draft.name}の\n${LINES[draft.kind]}`} small={count} />
       <HomePanel radius={20} style={{ padding: 10, gap: 6, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
           {KINDS.map((k) => (
             <Chip key={k} label={KIND_LABELS[k]} selected={draft.kind === k} onPress={() => pickKind(k)} />
           ))}
         </View>
-        <Glow on={!draft.date} radius={14} hint={draft.date ? undefined : '回して選ぶ'} style={{ alignSelf: 'stretch', marginHorizontal: 6 }}>
+        <Glow on={!draft.date} radius={14} hint={draft.date ? undefined : '回して選ぶ'} style={{ alignSelf: 'stretch', marginHorizontal: 6, marginTop: draft.date ? 0 : 20 }}>
           <View style={{ height: 150, borderRadius: 14, backgroundColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
             <DateTimePicker
               value={value}
@@ -263,6 +284,6 @@ function DayStep({ draft, still, onDraft, onGo, onSave }: StepProps & { onSave: 
         <GlowButton title="登録する" disabled={!draft.date} onPress={() => onSave(draft)} />
       </Actions>
       <PlainButton title="記念日はあとで" onPress={() => onSave({ ...draft, date: undefined })} />
-    </Layout>
+    </>
   );
 }

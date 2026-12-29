@@ -43,14 +43,16 @@ export async function bringSpot(k: Spot, at: number, homeTop: number, animated: 
   const [node, top] = await Promise.all([measure(k), measure('top')]);
   if (!node || !top) return null;
   scroller?.scrollTo({ y: Math.max(0, node.y - top.y + homeTop - at), animated });
+  // 目当ての高さに着くか、動いたあとに止まるまで待つ（中身が短いと、目当ての高さまで上がらない）
   let last = node;
-  for (let i = 0; i < 24; i++) {
+  let rest = 0;
+  for (let i = 0; i < 40; i++) {
     await wait(50);
     const now = await measure(k);
     if (!now) return null;
-    // 動き出す前を「止まった」と数えないよう、はじめの少しは待つ
-    if (i > 3 && Math.abs(now.y - last.y) < 0.5) return now;
+    rest = Math.abs(now.y - last.y) < 0.5 ? rest + 1 : 0;
     last = now;
+    if (Math.abs(now.y - at) < 1.5 || (rest > 3 && Math.abs(now.y - node.y) > 1)) break;
   }
   return last;
 }
