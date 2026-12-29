@@ -13,7 +13,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { confirmLockOn } from '@/components/app-lock';
 import { TabHeader } from '@/components/tab-header';
-import { Tutorial } from '@/components/tutorial';
 import { Button, Card, Chip, Label, s } from '@/components/ui';
 import { createBackup, readBackup } from '@/lib/backup';
 import { CHARA } from '@/lib/chara';
@@ -23,6 +22,7 @@ import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotific
 import { PLUS_ON_SALE } from '@/lib/plus';
 import { restoreProgress } from '@/lib/restore';
 import { useStore } from '@/lib/store';
+import { restartGuide, restoredGuide } from '@/lib/tutorial';
 import { versionText } from '@/lib/trail-lines';
 import { T } from '@/lib/theme';
 import { trailText } from '@/lib/trail';
@@ -32,13 +32,18 @@ const DAY_LABEL = (d: number) => (d === 0 ? '当日' : d === 1 ? '前日' : `${d
 
 export default function Settings() {
   const { data, update, addChara } = useStore();
-  const [guide, setGuide] = useState(false);
   const hasChara = data.oshis.some((o) => o.id === CHARA.id);
   const ns = notifySettings(data);
   const [busy, setBusy] = useState<string | null>(null);
   const time = new Date(2000, 0, 1, ns.hour, ns.minute);
 
   const setNotify = (patch: Partial<typeof ns>) => update((d) => ({ ...d, notify: { ...notifySettings(d), ...patch } }));
+
+  // 案内はホームの上に重ねて出すので、ホームに移ってから開く
+  const openGuide = () => {
+    router.navigate('/');
+    update((d) => restartGuide(d, CHARA));
+  };
 
   const backup = async () => {
     setBusy('backup');
@@ -78,6 +83,7 @@ export default function Settings() {
                   // Plus の加入状態は App Store の購入から決まるので、バックアップの値ではなくこの端末のものを使う
                   plus: d.plus,
                   plusOshis: d.plusOshis,
+                  tutorial: restoredGuide(restored.tutorial),
                   ...restoreProgress(d, restored, formatYMD(new Date()), CHARA.id),
                 }));
                 Alert.alert(
@@ -127,7 +133,7 @@ export default function Settings() {
       <Card style={{ gap: 10 }}>
         <Text style={s.h2}>公式キャラクター {CHARA.name}</Text>
         <Text style={s.sub}>「{CHARA.catch}」</Text>
-        <Button title={`${CHARA.shortName}に使い方を聞く`} kind="secondary" onPress={() => setGuide(true)} />
+        <Button title={`${CHARA.shortName}に使い方を聞く`} kind="secondary" onPress={openGuide} />
         {hasChara ? null : <Button title={`${CHARA.shortName}を推しに追加する`} kind="secondary" onPress={addChara} />}
       </Card>
       <Text style={s.h2}>通知</Text>
@@ -209,7 +215,6 @@ export default function Settings() {
         />
       </Card>
       <Text style={[s.sub, { textAlign: 'center' }]}>推し日和 ver {versionText(Constants.expoConfig?.version ?? '', nativeBuildVersion)}</Text>
-      <Tutorial visible={guide} onClose={() => setGuide(false)} />
     </ScrollView>
   );
 }

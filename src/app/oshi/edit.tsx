@@ -66,7 +66,7 @@ function OshiLimitNotice() {
 }
 
 function EditOshiForm() {
-  const { id, group, first, swap } = useLocalSearchParams<{ id?: string; group?: string; first?: string; swap?: string }>();
+  const { id, group, swap } = useLocalSearchParams<{ id?: string; group?: string; swap?: string }>();
   const existing = useOshi(id);
   const { saveOshi, deleteOshi, swapChara, data } = useStore();
   const [name, setName] = useState(existing?.name ?? '');
@@ -81,7 +81,7 @@ function EditOshiForm() {
   const touched = canSwap && charaTouched(data, CHARA);
   // はじめての登録は、名前・写真・色だけですぐ終わるようにする
   const [more, setMore] = useState(!canSwap || group === '1');
-  const [replace, setReplace] = useState(canSwap && (swap === '1' || first === '1'));
+  const [replace, setReplace] = useState(canSwap && swap === '1');
   const [countBefore, setCountBefore] = useState(existing?.countText?.before ?? '');
   const [countAfter, setCountAfter] = useState(existing?.countText?.after ?? '');
   const [likes, setLikes] = useState<string[]>(existing?.likes?.length ? existing.likes : ['']);
@@ -130,7 +130,7 @@ function EditOshiForm() {
     });
     if (!existing) {
       // 自分の推しを初めて登録したら: 通知の許可 → そのまま記念日の登録へ（最初の数分で「あと何日」まで届ける）
-      const firstOwn = first === '1' || !data.oshis.some((o) => o.id !== CHARA.id);
+      const firstOwn = !data.oshis.some((o) => o.id !== CHARA.id);
       if (firstOwn) {
         await ensurePermission().catch(() => false);
         router.replace({ pathname: '/anniversary/edit', params: { oshiId, first: '1', ...(replace ? { home: '1' } : {}) } });

@@ -31,6 +31,8 @@ export type GachaState = {
   annivUsed?: Record<string, string>;
   /** 以前の版の記念日特典を使った日（新しい順）。読むだけで使わない */
   annivDays?: string[];
+  /** 案内の最後の確定ガチャを引いた日（1人1回。これがあれば引けない） */
+  starterPull?: string;
   /** これまでに引いた数 */
   total: number;
   /** マイ祭壇（9枠） */
@@ -655,6 +657,8 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
     owned,
     total: Math.max(c.total, b.total),
     art: { ...(c.art ?? {}), ...(b.art ?? {}) },
+    // どちらかで引いていれば、もう引けない
+    ...(c.starterPull || b.starterPull ? { starterPull: c.starterPull ?? b.starterPull } : {}),
     ...(oshiOwned ? { oshiOwned } : {}),
     ...(c.oshiAltar || b.oshiAltar ? { oshiAltar: { ...(other.oshiAltar ?? {}), ...(base.oshiAltar ?? {}) } } : {}),
     ...(cosmetics.length ? { cosmetics } : {}),
@@ -763,6 +767,24 @@ export function pull(s: GachaState, count: 1 | 10, opt: PullOptions): { state: G
     results.push(gain ? { item, isNew, shards: gain } : { item, isNew });
   }
   return { state: next, results, pay };
+}
+
+/** 案内の最後の確定ガチャ：第1弾の推しのグッズから、SSR以上を1つ（割合は確定枠と同じ） */
+export const STARTER_FLOOR: GachaRarity = 2;
+
+/**
+ * 確定ガチャを引く。1人1回で、引いたことがあれば null。
+ * ふつうのガチャとは別の贈り物なので、チケット・無料の1回・天井・引いた回数は動かさない
+ */
+export function pullStarter(s: GachaState, opt: { rng?: Rng; today: string; oshiId: string }): { state: GachaState; result: PullResult } | null {
+  const base = assignLegacyOwned(s, opt.oshiId);
+  if (base.starterPull) return null;
+  const rng = opt.rng ?? Math.random;
+  const item = pickItem(rng, rollRarity(rng, STARTER_FLOOR), GACHA_ITEMS);
+  const isNew = !(ownedFor(base, opt.oshiId)[item.id] ?? 0);
+  const gain = isNew ? 0 : SHARD_GAIN[item.rarity];
+  const next = giveItem({ ...base, starterPull: opt.today }, opt.oshiId, item.id);
+  return { state: { ...next, shards: (next.shards ?? 0) + gain }, result: gain ? { item, isNew, shards: gain } : { item, isNew } };
 }
 
 export function bestRarity(results: PullResult[]): GachaRarity {
