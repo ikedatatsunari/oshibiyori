@@ -141,6 +141,21 @@ export function moveArt(art: Record<string, string> | undefined, from: string, t
   return { art: next, old };
 }
 
+/** 写真を替えたグッズの画像。部屋に飾ってある物（shown）は次に部屋を開いたとき作り直し、飾っていない物は忘れて old で返す */
+export function staleArt(art: Record<string, string> | undefined, changed: { oshiId: string; itemId: string }[], shown: ReadonlySet<string>): { art?: Record<string, string>; old: string[] } {
+  if (!art) return { old: [] };
+  const bases = new Set(changed.map((c) => artBase(c.itemId, c.oshiId)));
+  const next: Record<string, string> = {};
+  const old: string[] = [];
+  for (const [k, v] of Object.entries(art)) {
+    const base = k.split(':').slice(0, 2).join(':');
+    if (!bases.has(base)) next[k] = v;
+    else if (shown.has(v)) next[`${base}:${REDRAW}`] = v;
+    else old.push(v);
+  }
+  return { art: next, old };
+}
+
 /** 部屋に飾ってある画像のうち、入れ替えた推しの絵に作り直す物 */
 export function needsRedraw(art: Record<string, string> | undefined, room: Room3D): { uri: string; itemId: string; oshiId: string }[] {
   const uris = new Set(Object.values(room.slots).flatMap((v) => (v?.kind === 'gacha' ? [v.ref] : [])));

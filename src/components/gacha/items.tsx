@@ -2,7 +2,7 @@
 import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Text, View, type TextStyle } from 'react-native';
+import { PixelRatio, Text, View, type TextStyle } from 'react-native';
 
 import { DecoBody } from '@/components/gacha/deco-art';
 import { Live3D, useStillLoad } from '@/components/item3d';
@@ -11,6 +11,7 @@ import { GoodsArt } from '@/components/gacha/goods-art';
 import { lighten } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
 import { nameInitial } from '@/lib/oshi-photo';
+import { cropRect, GOODS_PHOTO_SMALL, type OwnPhoto } from '@/lib/goods-photo';
 import { GACHA_RARITIES, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
 import { itemById } from '@/lib/items';
 import type { Oshi } from '@/lib/types';
@@ -22,6 +23,8 @@ export const GACHA_IMAGES = {
 };
 
 export type GachaOshi = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
+/** グッズに自分で選んだ写真があるときの推し。切り抜きは推しの写真の物なので使わない */
+export type GoodsOshi = GachaOshi & { own?: OwnPhoto };
 
 export const CARD_RATIO = 1.4;
 
@@ -45,12 +48,21 @@ export function photoSource(oshi?: GachaOshi): ImageSource | number | undefined 
 }
 
 /** 推しの写真を枠いっぱいに。写真のない推しは、推しの色と名前の頭文字のカード */
-export function OshiPhoto({ oshi, top, size }: { oshi?: GachaOshi; /** たて長の写真は上をそろえる（顔が切れないように） */ top?: boolean; /** 枠の幅がわかっているとき */ size?: number }) {
+export function OshiPhoto({ oshi, top, size, ratio = 1 }: { oshi?: GoodsOshi; /** 枠の幅÷高さ（自分で選んだ写真の位置を合わせるため） */ ratio?: number; /** たて長の写真は上をそろえる（顔が切れないように） */ top?: boolean; /** 枠の幅がわかっているとき */ size?: number }) {
   const src = photoSource(oshi);
   const loaded = useStillLoad();
+  const own = oshi?.own;
+  const [gone, setGone] = useState<string | null>(null);
   useEffect(() => {
     if (!src && oshi) loaded?.();
   }, [src, oshi, loaded]);
+  // 選んだ写真のファイルが読めないときは、推しの写真で見せる
+  if (own && gone !== own.photo.id) {
+    const r = cropRect(own.photo.w / own.photo.h, ratio, own.crop);
+    const big = !size || size * PixelRatio.get() * own.crop.zoom > GOODS_PHOTO_SMALL;
+    const place = { position: 'absolute', left: `${(-r.left / r.w) * 100}%`, top: `${(-r.top / r.h) * 100}%`, width: `${100 / r.w}%`, height: `${100 / r.h}%` } as const;
+    return <Image source={{ uri: big ? own.photo.uri : own.photo.small }} style={place} contentFit="fill" onLoad={loaded} onError={() => setGone(own.photo.id)} />;
+  }
   if (src || !oshi) return <Image source={src ?? CHARA_IMAGES.ryusei_upper} style={fill} contentFit="cover" contentPosition={top ? 'top center' : 'center'} onLoad={loaded} onError={loaded} />;
   return <NoPhotoCard oshi={oshi} size={size} />;
 }
@@ -77,7 +89,8 @@ export function NoPhotoCard({ oshi, size }: { oshi: GachaOshi; size?: number }) 
 }
 
 /** 切り抜き（あれば）。龍青はちびキャラ */
-export function cutoutSource(oshi?: GachaOshi): ImageSource | number | undefined {
+export function cutoutSource(oshi?: GoodsOshi): ImageSource | number | undefined {
+  if (oshi?.own) return undefined;
   if (oshi?.cutoutUri) return { uri: oshi.cutoutUri };
   if (!oshi || oshi.id === 'ryusei') return CHARA_IMAGES.ryusei_chibi;
   return undefined;

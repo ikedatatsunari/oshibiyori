@@ -14,6 +14,7 @@ import { nextFrame, preload } from '@/components/gacha/capture';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, NoPhotoCard, oshiMain, tone, type GachaOshi } from '@/components/gacha/items';
 import { Badge } from '@/components/gacha/goods-art';
+import { GoodsPhotoList } from '@/components/gacha/goods-photo-editor';
 import { StillLoadsScope } from '@/components/item3d';
 import { PrizeTile, TILE_FONT_MAX, tileWidth } from '@/components/gacha/prize-tile';
 import { OshiChips } from '@/components/gacha/oshi-chips';
@@ -23,6 +24,7 @@ import { openView, ViewButton } from '@/components/view-mode';
 import { badgeFrac, gachaBagLayout } from '@/lib/bag-layout';
 import { altarView, bdayCaptureKey, bdayIdsOfKey } from '@/lib/gacha/altar-view';
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
+import { ownPhoto, ownPhotos, photoMark } from '@/lib/goods-photo';
 import { needsShot, nextShot, type Shot } from '@/lib/image-tries';
 import { noPhotoSrc } from '@/lib/oshi-photo';
 import { deleteFileQuietly } from '@/lib/photos';
@@ -71,6 +73,7 @@ export default function AltarScreen() {
   // 飾りつけ中（下に景品の棚を出す）と、いま選んでいる枠
   const [editing, setEditing] = useState(false);
   const [slot, setSlot] = useState(0);
+  const [photoList, setPhotoList] = useState(false);
   const [past, setPast] = useState<(string | null)[][]>([]);
   const [rootH, setRootH] = useState(0);
   const shot = useRef<ComponentRef<typeof View>>(null);
@@ -93,11 +96,13 @@ export default function AltarScreen() {
   // 写し直すのは、飾っている誕生日カード・推しの写真・名前・色・誕生日が変わったときだけ（中身の文字列で比べる）
   const birthday = data.anniversaries.find((a) => a.oshiId === oshiId && a.kind === 'birthday')?.date;
   // 記念日カードの文字（記念日の名前・◯周年）が変わったときも写し直す
-  const bdayKey = bdayCaptureKey(oshi, `${birthday ?? ''}|${annivCardLabel(data.gacha?.annivCardText, data.anniversaries, oshiId) ?? ''}`, altar);
+  const bdayKey = bdayCaptureKey(oshi, `${birthday ?? ''}|${annivCardLabel(data.gacha?.annivCardText, data.anniversaries, oshiId) ?? ''}|${photoMark(g, oshiId, altar)}`, altar);
   // 写真のない推しは、2Dと同じ「推しの色と頭文字」のカードを画像にして3Dの写真の代わりにする（写すまでは色の板）
   const [noPhotoFace, setNoPhotoFace] = useState<{ key: string; uri: string } | null>(null);
   const faceKey = noPhotoSrc(oshi) && oshi ? `${oshi.id}|${oshi.name}|${oshi.colors[0] ?? ''}` : '';
-  const oshi3D = oshi && faceKey && noPhotoFace?.key === faceKey ? { ...oshi, photoUri: noPhotoFace.uri } : oshi;
+  // グッズごとに選んだ写真（3Dは画面の外からデータを読めないので、まとめて渡す）
+  const goods = ownPhotos(g, oshiId);
+  const oshi3D = oshi ? { ...oshi, goods, ...(faceKey && noPhotoFace?.key === faceKey ? { photoUri: noPhotoFace.uri } : {}) } : undefined;
 
   const deco = editing && tab === 'altar';
   const write = (next: (string | null)[]) => update((d) => ({ ...d, gacha: setAltarFor(d.gacha ?? newGachaState(), oshiId, next) }));
@@ -145,7 +150,12 @@ export default function AltarScreen() {
     oshiKey: oshiId,
     points: layout.points,
     badgeD: badgeFrac(layout.shape, layout.size),
-    badges: layout.points.map((_, i) => (view.badges[i] ? { src: oshi3D?.photoUri ?? noPhotoSrc(oshi3D) ?? CHARA_UPPER, rim: BADGE_RIM3D[view.badges[i].rim ?? 'oshi'] } : null)),
+    badges: layout.points.map((_, i) => {
+      const it = view.badges[i];
+      if (!it) return null;
+      const own = goods[it.id];
+      return { src: own?.photo.small ?? oshi3D?.photoUri ?? noPhotoSrc(oshi3D) ?? CHARA_UPPER, rim: BADGE_RIM3D[it.rim ?? 'oshi'], ...(own ? { crop: own.crop } : {}) };
+    }),
   };
   const enjoy = () => {
     if (v3.on) openView(tab === 'altar' ? { kind: 'altar', props: { ids: view.ids, oshi: oshi3D, bg: view.bg, faces } } : { kind: 'bag', props: bag3D });
@@ -222,6 +232,11 @@ export default function AltarScreen() {
             <Btn label="画像で保存" onPress={save} />
           </View>
         )}
+        {deco || !oshi ? null : (
+          <Pressable accessibilityRole="button" onPress={() => setPhotoList(true)} style={({ pressed }) => ({ borderRadius: 999, borderWidth: 1, borderColor: '#BFE3FF99', paddingVertical: 11, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ color: '#BFE3FF', fontWeight: '900' }}>{tab === 'bag' ? '缶バッジの写真を変える' : 'グッズの写真を変える'}</Text>
+          </Pressable>
+        )}
         {!deco && tab === 'altar' ? (
           <View style={{ gap: 8 }}>
             <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>背景</Text>
@@ -260,6 +275,7 @@ export default function AltarScreen() {
         {deco ? null : <View3DSwitch state={v3.state} error={v3.error} onChange={v3.set} />}
       </ScrollView>
 
+      {photoList && oshi ? <GoodsPhotoList oshi={oshi} only={tab === 'bag' ? 'badge' : undefined} onClose={() => setPhotoList(false)} /> : null}
       {deco ? (
         <AltarTray
           ids={view.ids}
@@ -336,11 +352,16 @@ function BdayFaces({ capKey, gone, oshi, ready, onDone }: { capKey: string; gone
   const last = useRef<Shot & { files: Record<string, string> }>({ key: '', gone: 0, shots: 0, files: {} });
   const ids = bdayIdsOfKey(capKey);
   const [stills] = useState(makeStillLoads);
+  const { data } = useStore();
+  const latest = useRef(data.gacha);
+  useEffect(() => {
+    latest.current = data.gacha;
+  });
   useEffect(() => {
     if (!ready || !needsShot(last.current, capKey, gone)) return;
     let live = true;
     (async () => {
-      await preload(oshi);
+      await preload(oshi, bdayIdsOfKey(capKey).map((id) => ownPhoto(latest.current, oshi?.id, id)));
       // 写真・文字が画面の外のカードに描かれるまで待つ
       await nextFrame();
       await nextFrame();

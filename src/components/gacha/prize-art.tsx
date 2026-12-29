@@ -8,6 +8,7 @@ import { StillLoadsScope } from '@/components/item3d';
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import type { GachaItem } from '@/lib/gacha/catalog';
 import { newGachaState } from '@/lib/gacha/engine';
+import { ownPhoto, photoMark } from '@/lib/goods-photo';
 import { makeStillLoads } from '@/lib/item3d';
 import { deleteFileQuietly, storeGoodsImage } from '@/lib/photos';
 import { prizeArtKey, rememberArt, replaceGachaRef } from '@/lib/room-decor';
@@ -38,7 +39,8 @@ type Job = { item: GachaItem; oshi?: Oshi; key: string; done: (uri: string | nul
 export function artKeyOf(d: AppData, item: GachaItem, oshi?: Oshi): string {
   const birthday = d.anniversaries.find((a) => a.oshiId === oshi?.id && a.kind === 'birthday')?.date ?? '';
   const label = item.type !== 'bday' ? '' : item.text === 'anniversary' ? (annivCardLabel(d.gacha?.annivCardText, d.anniversaries, oshi?.id) ?? '') : birthday;
-  return prizeArtKey(item.id, oshi, label);
+  // 自分で写真を選んだグッズだけ、写真と位置も見る
+  return prizeArtKey(item.id, oshi, label + photoMark(d.gacha, oshi?.id, [item.id]));
 }
 
 /**
@@ -92,7 +94,7 @@ export function usePrizeArt(onReplace: (from: string, to: string) => void): { ma
       // 同じ景品を続けて押したとき、前の回で写し終わっていればそれを使う
       const have = latest.current.gacha?.art?.[job.key];
       if (have) return finish(have);
-      await preload(job.oshi);
+      await preload(job.oshi, [ownPhoto(latest.current.gacha, job.oshi?.id, job.item.id)]);
       const shoot = async () => {
         await nextFrame();
         await nextFrame();

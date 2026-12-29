@@ -14,6 +14,7 @@ import {
   type GachaRarity,
   type GachaSeries,
 } from './catalog.ts';
+import { cleanPhotos, joinPhotos, type GoodsPhoto, type PhotoUse } from '../goods-photo.ts';
 
 export type GachaState = {
   tickets: number;
@@ -71,6 +72,10 @@ export type GachaState = {
   actions?: number;
   /** ガチャ・図鑑・交換所・祭壇で選んでいる推し（どの推しのグッズにするか）。なければホームの推し */
   oshiPick?: string;
+  /** グッズ用に取り込んだ写真（新しい順。全部の推しで使い回せる。枚数の上限は goods-photo.ts） */
+  photos?: GoodsPhoto[];
+  /** グッズごとに選んだ写真（推しID → アイテムID → 写真と見せ方）。ここにないグッズは推しの写真を使う */
+  photoUse?: Record<string, Record<string, PhotoUse>>;
 };
 
 export type AgeGroup = 'u16' | 'u18' | 'adult';
@@ -294,8 +299,10 @@ export function normalizeGachaState(raw: unknown): GachaState {
     }
   }
   const oshiOwned = s.oshiOwned && typeof s.oshiOwned === 'object' && !Array.isArray(s.oshiOwned) ? cleanOshiOwned(s.oshiOwned) : undefined;
+  const { photos, photoUse, ...rest } = s;
   return {
-    ...s,
+    ...rest,
+    ...cleanPhotos({ photos, photoUse }),
     ...(oshiOwned ? { oshiOwned } : {}),
     // かけらが入る前の版：持っているダブりを、いまのレートでかけらにしておく（ダブり自体は残す）
     shards: s.shards === undefined ? legacyShards(owned) : toCount(s.shards),
@@ -374,7 +381,7 @@ export function setAltarFor(s: GachaState, oshiId: string, altar: (string | null
 }
 
 /**
- * from の推しの分を、すべて to の推しに移す（持ち物・祭壇・祭壇の背景・記念日カードの文字）。
+ * from の推しの分を、すべて to の推しに移す（持ち物・祭壇・祭壇の背景・記念日カードの文字・グッズに選んだ写真）。
  * 移すだけなので、合計（owned）・かけら・ダイヤ・天井は変わらない。from の分は空になり、もう一度呼んでも何も起きない。
  * to にもう分があるときは、持ち物は足し、祭壇・背景・文字は to のものを残す
  */
@@ -397,6 +404,7 @@ export function moveOshiGacha(raw: GachaState, from: string, to: string): GachaS
   };
   if (s.altarBg) next.altarBg = move(s.altarBg, (mine, moved) => mine ?? moved);
   if (s.annivCardText) next.annivCardText = move(s.annivCardText, (mine, moved) => mine ?? moved);
+  if (s.photoUse) next.photoUse = move(s.photoUse, (mine, moved) => ({ ...moved, ...mine }));
   return next;
 }
 
@@ -648,6 +656,7 @@ export function restoreGacha(current: unknown, backup: unknown): GachaState | un
   const cosmetics = [...new Set([...(c.cosmetics ?? []), ...(b.cosmetics ?? [])])];
   return {
     ...base,
+    ...joinPhotos(c, b),
     // 相手側でもう使ったダイヤは戻さない：足すのは、相手側がいま持っている残高まで（有償・無償それぞれ）
     paid: (base.paid ?? 0) + Math.min(extra.reduce((a, p) => a + add(p.paid), 0), other.paid ?? 0),
     free: (base.free ?? 0) + Math.min(extra.reduce((a, p) => a + add(p.free), 0), other.free ?? 0),

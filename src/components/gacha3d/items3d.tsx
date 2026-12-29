@@ -10,21 +10,23 @@ import { GOODS_ASSETS, type GoodsAsset } from '@/components/goods3d-assets';
 import { readableTextColor } from '@/lib/colors';
 import { CHARA_IMAGES } from '@/lib/chara';
 import type { GachaItem } from '@/lib/gacha/catalog';
+import type { Crop, OwnPhoto } from '@/lib/goods-photo';
 import { CARD_WINDOW, GOODS_VIEW, goodsArtId, goodsShape, inkOn, type GoodsArtId } from '@/lib/goods3d';
 import { noPhotoSrc } from '@/lib/oshi-photo';
 import { TEXT3D, type Text3DKey } from '@/lib/text3d';
 import type { Oshi } from '@/lib/types';
 
 import type { Src } from './gl';
-import { aspectOf, AURA, coverUV, glossyPrint, metalMaterial, radialTex, rainbowAuraTex, rainbowBandTex, roundedRectShape, useDisposable, useImage, usePicture, useTex, type MetalKind } from './kit';
+import { aspectOf, AURA, coverUV, cropUV, glossyPrint, metalMaterial, radialTex, rainbowAuraTex, rainbowBandTex, roundedRectShape, useDisposable, useImage, usePicture, useTex, type MetalKind } from './kit';
 
-export type Oshi3D = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'>;
+export type Oshi3D = Pick<Oshi, 'id' | 'name' | 'colors' | 'photoUri' | 'cutoutUri'> & { /** グッズに選んだ写真（アイテムID → 写真） */ goods?: Record<string, OwnPhoto>; /** 見ているグッズに選んだ写真の見せ方。photoUri がその写真のとき */ crop?: Crop };
 
 export const oshiColor3D = (o?: Oshi3D) => o?.colors[0] ?? '#1E9BFF';
 /** 推しの写真。写真のない推し（龍青以外）は推しの色の板（ほかの人の写真は出さない） */
 export const photoSrc3D = (o?: Oshi3D): Src => o?.photoUri ?? noPhotoSrc(o) ?? CHARA_IMAGES.ryusei_upper;
 /** 切り抜き（あれば）。龍青はちびキャラ */
 export const cutoutSrc3D = (o?: Oshi3D, sticker = false): Src | undefined => {
+  if (o?.crop) return undefined;
   if (o?.cutoutUri) return o.cutoutUri;
   if (!o || o.id === 'ryusei') return sticker ? CHARA_IMAGES.ryusei_sticker : CHARA_IMAGES.ryusei_chibi;
   return undefined;
@@ -36,17 +38,17 @@ export const cutoutSrc3D = (o?: Oshi3D, sticker = false): Src | undefined => {
 const topFocus = (tex: number, plane: number) => (tex < plane ? 1 - tex / plane / 2 : 0.5);
 
 /** 写真を貼った板（はみ出して埋める） */
-function PhotoPlane({ src, w, h, z = 0, y = 0, x = 0, gloss = true, top = false }: { src: Src; w: number; h: number; z?: number; y?: number; x?: number; gloss?: boolean; /** たて長の写真は上をそろえる */ top?: boolean }) {
+function PhotoPlane({ src, w, h, z = 0, y = 0, x = 0, gloss = true, top = false, crop }: { crop?: Crop; src: Src; w: number; h: number; z?: number; y?: number; x?: number; gloss?: boolean; /** たて長の写真は上をそろえる */ top?: boolean }) {
   const tex = usePicture(src);
-  const geo = useDisposable(useMemo(() => coverUV(new THREE.PlaneGeometry(w, h), aspectOf(tex), w / h, top ? topFocus(aspectOf(tex), w / h) : 0.5), [tex, w, h, top]));
+  const geo = useDisposable(useMemo(() => (crop ? cropUV(new THREE.PlaneGeometry(w, h), aspectOf(tex), w / h, crop) : coverUV(new THREE.PlaneGeometry(w, h), aspectOf(tex), w / h, top ? topFocus(aspectOf(tex), w / h) : 0.5)), [tex, w, h, top, crop]));
   const mat = useDisposable(useMemo(() => (gloss ? glossyPrint(tex) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })), [tex, gloss]));
   return <mesh geometry={geo} material={mat} position={[x, y, z]} />;
 }
 
 /** 写真を丸く貼った板 */
-function PhotoDisc({ src, r, z = 0, y = 0, x = 0, top = false }: { src: Src; r: number; z?: number; y?: number; x?: number; top?: boolean }) {
+function PhotoDisc({ src, r, z = 0, y = 0, x = 0, top = false, crop }: { crop?: Crop; src: Src; r: number; z?: number; y?: number; x?: number; top?: boolean }) {
   const tex = usePicture(src);
-  const geo = useDisposable(useMemo(() => coverUV(new THREE.CircleGeometry(r, 48), aspectOf(tex), 1, top ? topFocus(aspectOf(tex), 1) : 0.55), [tex, r, top]));
+  const geo = useDisposable(useMemo(() => (crop ? cropUV(new THREE.CircleGeometry(r, 48), aspectOf(tex), 1, crop) : coverUV(new THREE.CircleGeometry(r, 48), aspectOf(tex), 1, top ? topFocus(aspectOf(tex), 1) : 0.55)), [tex, r, top, crop]));
   const mat = useDisposable(useMemo(() => glossyPrint(tex), [tex]));
   return <mesh geometry={geo} material={mat} position={[x, y, z]} />;
 }
@@ -164,23 +166,23 @@ function FrontArt({ art, color, z, r }: { art: GoodsAsset; color: string; z: num
 const RIM_ART: Partial<Record<MetalKind, GoodsArtId>> = { oshi: 'badge-0', holo: 'badge-1', gold: 'badge-2', aurora: 'badge-3' };
 
 /** ガチャの缶バッジ（直径 d の丸い本体。まん中が原点、正面 +z）。deco: まわりの飾り（リボンなど）も出す */
-function GoodsBadge3D({ id, src, d, color, deco }: { id: GoodsArtId; src: Src; d: number; color: string; deco?: boolean }) {
+function GoodsBadge3D({ id, src, crop, d, color, deco }: { crop?: Crop; id: GoodsArtId; src: Src; d: number; color: string; deco?: boolean }) {
   const coin = goodsShape(id).coin ?? 0.5;
   const back = useDisposable(useMemo(() => new THREE.CylinderGeometry(0.42, 0.4, 0.05, 40).rotateX(Math.PI / 2), []));
   const metal = useDisposable(useMemo(() => metalMaterial('silver', color), [color]));
   return (
     <group scale={d / 2 / coin}>
       <mesh geometry={back} material={metal} position={[0, 0, -0.03]} />
-      <PhotoDisc src={src} r={0.435} top />
+      <PhotoDisc src={src} crop={crop} r={0.435} top />
       <FrontArt art={GOODS_ASSETS[id]} color={color} z={0.012} r={deco ? undefined : coin} />
     </group>
   );
 }
 
 /** 缶バッジ（直径 d、中心が原点、正面 +z）。ガチャの物は立体の絵、手持ちグッズの物は少しふくらんだ面に写真と銀のふち */
-export function Badge3D(p: { src: Src; rim: MetalKind; d: number; color: string }) {
+export function Badge3D(p: { src: Src; /** 自分で選んだ写真の見せ方 */ crop?: Crop; rim: MetalKind; d: number; color: string }) {
   const art = RIM_ART[p.rim];
-  return art ? <GoodsBadge3D id={art} src={p.src} d={p.d} color={p.color} /> : <PlainBadge3D {...p} />;
+  return art ? <GoodsBadge3D id={art} src={p.src} crop={p.crop} d={p.d} color={p.color} /> : <PlainBadge3D {...p} />;
 }
 
 function PlainBadge3D({ src, rim, d, color }: { src: Src; rim: MetalKind; d: number; color: string }) {
@@ -289,7 +291,7 @@ function Card3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
           <CutoutPlane src={cut} maxW={w * 1.0} maxH={h * place.height} y={(place.bottom - 0.5) * h} z={0.03} />
         </>
       ) : (
-        <PhotoPlane src={photoSrc3D(oshi)} w={w} h={h} z={0.002} top gloss={false} />
+        <PhotoPlane src={photoSrc3D(oshi)} crop={oshi?.crop} w={w} h={h} z={0.002} top gloss={false} />
       )}
       <FadePlane w={w} h={h * 0.22} color="#000000" bottom={0.62} y={-h * 0.39} z={0.034} />
       {item.series === 'shop' || item.type !== 'frame' ? null : <TextPlane order={2} k={RARITY_KEY[item.rarity]} h={0.1} color={RARITY_INK[item.rarity]} line={RARITY_LINE[item.rarity]} x={-w / 2 + 0.14} y={-h / 2 + 0.09} z={0.036} />}
@@ -367,7 +369,7 @@ function Cheki3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
         <mesh geometry={body} material={mat} position={[0, 0, -0.016]} />
       </group>
       <group position={[slot.x, slot.y, 0]} rotation={[0, 0, (slot.rot * Math.PI) / 180]}>
-        <PhotoPlane src={photoSrc3D(oshi)} w={slot.w + 0.01} h={slot.h + 0.01} z={0.001} top gloss={false} />
+        <PhotoPlane src={photoSrc3D(oshi)} crop={oshi?.crop} w={slot.w + 0.01} h={slot.h + 0.01} z={0.001} top gloss={false} />
         {sign ? (
           <group position={[slot.w * 0.16, -slot.h * 0.33, 0.016]} rotation={[0, 0, 0.25]}>
             <mesh geometry={sign} material={gold} />
@@ -394,7 +396,7 @@ function Uchiwa3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   return (
     <group position={[0, -art.box[1], 0]}>
       <mesh geometry={disc} material={plastic} position={[0, slot.y, -0.012]} />
-      <PhotoDisc src={photoSrc3D(oshi)} r={slot.r + 0.005} x={slot.x} y={slot.y} z={0.001} top />
+      <PhotoDisc src={photoSrc3D(oshi)} crop={oshi?.crop} r={slot.r + 0.005} x={slot.x} y={slot.y} z={0.001} top />
       <FrontArt art={art} color={tone(c, inkOn(id, readableTextColor(c) !== '#FFFFFF'))} z={0.008} />
     </group>
   );
@@ -413,7 +415,7 @@ function Sticker3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
   return (
     <group position={[0, -art.box[1], 0]}>
       {art.back3d ? <ArtPlane src={art.back3d} z={0} /> : null}
-      {cut ? <CutoutPlane src={cut} maxW={die.w} maxH={die.h} x={die.x} y={die.y} z={0.008} center /> : <PhotoDisc src={photoSrc3D(oshi)} r={slot.r} x={slot.x} y={slot.y} z={0.006} top />}
+      {cut ? <CutoutPlane src={cut} maxW={die.w} maxH={die.h} x={die.x} y={die.y} z={0.008} center /> : <PhotoDisc src={photoSrc3D(oshi)} crop={oshi?.crop} r={slot.r} x={slot.x} y={slot.y} z={0.006} top />}
       <FrontArt art={art} color={c} z={0.012} />
       <TextPlane order={2} k="deco" h={0.045} color={tone(c, -0.15)} x={0.22} y={art.box[1] + 0.065} z={0.018} />
     </group>
@@ -425,7 +427,9 @@ function Sticker3D({ item, oshi }: { item: GachaItem; oshi?: Oshi3D }) {
 export const BADGE_RIM: Record<NonNullable<GachaItem['rim']>, MetalKind> = { oshi: 'oshi', holo: 'holo', gold: 'gold', aurora: 'aurora' };
 
 /** アイテム1つ（幅およそ1、原点は下の真ん中）。缶バッジは小さなイーゼルに立てる */
-export function Item3D({ item, oshi, face, onFaceGone }: { item: GachaItem; oshi?: Oshi3D; face?: string; /** 写した絵が読めなかった */ onFaceGone?: (src: string) => void }) {
+export function Item3D({ item, oshi: base, face, onFaceGone }: { item: GachaItem; oshi?: Oshi3D; face?: string; /** 写した絵が読めなかった */ onFaceGone?: (src: string) => void }) {
+  const own = base?.goods?.[item.id];
+  const oshi = own && base ? { ...base, photoUri: own.photo.small, crop: own.crop } : base;
   const c = oshiColor3D(oshi);
   let body;
   if (item.type === 'frame') body = <Card3D item={item} oshi={oshi} />;
@@ -438,7 +442,7 @@ export function Item3D({ item, oshi, face, onFaceGone }: { item: GachaItem; oshi
     body = (
       <group>
         <group position={[0, 0.62, 0.02]}>
-          <GoodsBadge3D id={goodsArtId(item)} src={photoSrc3D(oshi)} d={0.98} color={c} deco />
+          <GoodsBadge3D id={goodsArtId(item)} src={photoSrc3D(oshi)} crop={oshi?.crop} d={0.98} color={c} deco />
         </group>
         {/* イーゼル（透明アクリル） */}
         <mesh position={[0, 0.34, -0.1]} rotation={[-0.32, 0, 0]}>

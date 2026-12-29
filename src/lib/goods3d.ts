@@ -79,6 +79,9 @@ export function goodsShape(id: GoodsArtId): GoodsShape {
   }
 }
 
+/** 自分で選んだ写真が入る所（切り抜きは使わないので、丸い写真か、枠いっぱいの写真になる） */
+export const photoSlot = (id: GoodsArtId): Slot => goodsShape(id).round ?? goodsShape(id).slot;
+
 /** 絵の見えている範囲 [左, 下, 右, 上] を、w×h の枠にいっぱいに入れるときの、長さ1の大きさ（px）と絵の左上の位置 */
 export function fitGoods([x0, y0, x1, y1]: readonly number[], w: number, h: number, stand = false): { unit: number; left: number; top: number } {
   const unit = Math.min(w / (x1 - x0), h / (y1 - y0));

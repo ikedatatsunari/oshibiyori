@@ -11,7 +11,7 @@ import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { cutoutSrc3D, Item3D, oshiColor3D, photoSrc3D, type Oshi3D } from './items3d';
-import { BoardColor, Env, radialTex, releaseTexture, retainOshiTextures, Stage, useGlQuality, type StageHandle } from './kit';
+import { BoardColor, Env, holdKey, holdPhotoTextures, radialTex, releaseTexture, retainOshiTextures, Stage, useGlQuality, type StageHandle } from './kit';
 import { STAGES } from './stages';
 import { Moving } from './stages/parts';
 import { ViewStage, type ViewSession } from './viewer';
@@ -87,6 +87,9 @@ export function AltarScene({ ids, oshi, selected, still = false, bg, faces, onFa
   useEffect(() => {
     retainOshiTextures(oshiKey, [photo, cut, sticker]);
   }, [oshiKey, photo, cut, sticker]);
+  // 写した絵を貼るカードの写真も入れる（写した絵を読む間だけ、写真のカードを見せるため）
+  const own = holdKey(ids.map((id) => (id ? oshi?.goods?.[id]?.photo.small : undefined)));
+  useEffect(() => holdPhotoTextures(own ? own.split('\n') : []), [own]);
   const low = useGlQuality() === 'low';
   return (
     <BoardColor value={c}>
