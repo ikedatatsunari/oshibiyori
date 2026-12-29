@@ -12,6 +12,7 @@ import { HoloCard } from '@/components/gacha/holo';
 import { useEquip } from '@/components/gacha/equip-dock';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, ShardIcon, ShopTag } from '@/components/gacha/items';
+import { OddsBlock } from '@/components/gacha/odds';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { OpenSequence } from '@/components/gacha/open-gate';
 import { holoFor, Zoom } from '@/components/gacha/open-sequence';
@@ -19,7 +20,7 @@ import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { OshiAvatar } from '@/components/ui';
 import { ADS_ON, showRewardedAd } from '@/lib/ads';
 import { formatYMD, upcoming } from '@/lib/dates';
-import { CATALOG_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, SHARED_SERIES, typeLabel, placeLabel, type GachaItem, type GachaRarity, type GachaType } from '@/lib/gacha/catalog';
+import { CATALOG_ITEMS, GACHA_RARITIES, GACHA_SERIES, GACHA_TYPE_LABELS, gachaItemById, itemSeries, seriesPool, SHARED_SERIES, typeLabel, placeLabel, type GachaItem, type GachaType } from '@/lib/gacha/catalog';
 import {
   activeBanners,
   annivCooling,
@@ -30,10 +31,8 @@ import {
   DIA_ONE,
   DIA_TEN,
   diamonds,
-  formatRate,
   grantAd,
   newGachaState,
-  oddsTable,
   ownedFor,
   payFor,
   PITY_MAX,
@@ -415,37 +414,6 @@ function OddsSheet({ visible, pool, title, onClose }: { visible: boolean; pool: 
         />
       </ScrollView>
     </Sheet>
-  );
-}
-
-function OddsBlock({ pool, title, note, floor = 0 }: { pool: GachaItem[]; title: string; note: string; floor?: GachaRarity }) {
-  const table = oddsTable(pool, floor);
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={{ gap: 4 }}>
-        <Text style={{ color: '#FFE9A3', fontWeight: '900', fontSize: 15 }}>{title}</Text>
-        <Text style={{ color: '#BFE3FF', fontSize: 12, lineHeight: 18 }}>{note}</Text>
-      </View>
-      {table.map((r) => (
-        <View key={r.label} style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <RarityTag r={r.rarity} size={14} />
-            <Text style={{ color: '#FFF', fontWeight: '900' }}>{formatRate(r.rate)}</Text>
-          </View>
-          {r.items.map((x) => (
-            <View key={x.item.id} style={{ flexDirection: 'row', paddingLeft: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>
-                  {x.item.name}（{typeLabel(x.item)}）
-                </Text>
-                {placeLabel(x.item) ? <Text style={{ color: '#BFE3FFB3', fontSize: 11 }}>{placeLabel(x.item)}</Text> : null}
-              </View>
-              <Text style={{ color: '#FFFFFFCC', fontSize: 13 }}>{x.rate.toFixed(2)}%</Text>
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
   );
 }
 

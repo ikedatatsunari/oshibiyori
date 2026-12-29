@@ -12,6 +12,7 @@ import { useGachaPick } from '@/components/gacha/hooks';
 import { BackgroundArt } from '@/components/decor-art';
 import { Live3D } from '@/components/item3d';
 import { FocusStatusBar } from '@/components/focus-status-bar';
+import { GuideCard } from '@/components/tutorial/guide-card';
 import { HomeItemEffect } from '@/components/home-effect';
 import { HomeIconButton, type HomeIconKind } from '@/components/home-icons';
 import { FallingEffect, OshiCard, OshiHero, themeColors } from '@/components/home-parts';
@@ -31,6 +32,7 @@ import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
+import { HOME_TOP, markActions, markCard, markHero, markScroll, markTop } from '@/lib/tour-spot';
 
 const ACTIONS = [
   { kind: 'create', label: '画像を作る', href: (id: string) => ({ pathname: '/create', params: { oshiId: id } }) },
@@ -99,8 +101,9 @@ export default function Home() {
       <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="back" />
       {/* 暗い背景（星空・ナイト・龍青コラボ）では時計・電池を白に */}
       <FocusStatusBar light={tc.text === '#FFFFFF'} />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
+      <ScrollView ref={markScroll} contentContainerStyle={{ paddingTop: insets.top + HOME_TOP, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
         {/* 推しの切り替え（長押しで並び替え） */}
+        <View ref={markTop} collapsable={false}>
         <OshiSwitcher
           oshis={data.oshis}
           current={oshi.id}
@@ -108,7 +111,9 @@ export default function Home() {
           onSelect={(id) => update((d) => ({ ...d, homeOshiId: id }))}
           onReorder={(ids) => update((d) => ({ ...d, oshis: ids.map((id) => d.oshis.find((o) => o.id === id)!).filter(Boolean) }))}
         />
+        </View>
 
+        <View ref={markHero} collapsable={false}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${oshi.name}の画面を開く`} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })}>
           <OshiHero
             oshi={oshi}
@@ -127,6 +132,8 @@ export default function Home() {
             }
           />
         </Pressable>
+        </View>
+        <GuideCard />
         <SwapOshiButton />
         <SongChip oshi={oshi} />
 
@@ -158,7 +165,9 @@ export default function Home() {
           </View>
         ) : null}
 
+        <View ref={markCard} collapsable={false}>
         <OshiCard oshi={oshi} fromZero={!!data.countFromZero} index={data.oshis.indexOf(oshi)} next={next} birthday={birthday} start={start} font={F} onPress={() => router.push({ pathname: '/oshi/[id]', params: { id: oshi.id } })} />
+        </View>
 
         {/* 推しカードガチャ（毎日1回無料） */}
         <GachaBanner />
@@ -171,7 +180,7 @@ export default function Home() {
         </View>
 
         {/* すぐできること */}
-        <View style={{ flexDirection: 'row' }}>
+        <View ref={markActions} collapsable={false} style={{ flexDirection: 'row' }}>
           {ACTIONS.map((a) => (
             <HomeIconButton
               key={a.kind}

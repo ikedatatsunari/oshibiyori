@@ -25,6 +25,8 @@ export function removeOshi(d: AppData, id: string): { data: AppData; files: stri
       home: d.home ? { ...d.home, oshiIds: drop(d.home.oshiIds) } : d.home,
       widgetOshiId: d.widgetOshiId === id ? undefined : d.widgetOshiId,
       homeOshiId: d.homeOshiId === id ? undefined : d.homeOshiId,
+      // 案内で登録した推しなら、案内の下書きも消す（消えた写真を指したままにしない）
+      tutorial: d.tutorial?.draft?.oshiId === id ? { ...d.tutorial, draft: undefined } : d.tutorial,
       gacha: d.gacha?.oshiPick === id ? { ...d.gacha, oshiPick: undefined } : d.gacha,
     },
   };

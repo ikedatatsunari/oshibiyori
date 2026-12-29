@@ -1,4 +1,5 @@
 import type { GachaState } from './gacha/engine.ts';
+import type { GuideState } from './tutorial.ts';
 
 export type AnniversaryKind = 'birthday' | 'debut' | 'oshi-start' | 'event';
 
@@ -232,8 +233,10 @@ export type AppData = {
   home?: HomeState;
   /** 月の推し活予算（円） */
   budget?: number;
-  /** 初回チュートリアルを見たか */
+  /** はじめての案内を見たか（途中で閉じた人も true） */
   tutorialDone?: boolean;
+  /** 龍青の案内の途中（終わると消える。lib/tutorial.ts） */
+  tutorial?: GuideState;
   /** ホームでテーマソングを自動で流す（初期値オン） */
   songAutoplay?: boolean;
   goods?: GoodsItem[];
