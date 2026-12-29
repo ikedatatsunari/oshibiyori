@@ -120,16 +120,6 @@ export default function Settings() {
           <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
         </LinearGradient>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/kisekae')}>
-        <LinearGradient colors={['#FFE3EF', '#E8E0FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Text style={{ fontSize: 30 }}>🎨</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: T.text, fontWeight: '900', fontSize: 16 }}>きせかえ</Text>
-            <Text style={{ color: T.sub, fontSize: 12 }}>ホームの背景・エフェクト・フォント、ウィジェットのデザイン</Text>
-          </View>
-          <Text style={{ color: T.sub, fontSize: 20 }}>›</Text>
-        </LinearGradient>
-      </Pressable>
       <Card style={{ gap: 10 }}>
         <Text style={s.h2}>公式キャラクター {CHARA.name}</Text>
         <Text style={s.sub}>「{CHARA.catch}」</Text>

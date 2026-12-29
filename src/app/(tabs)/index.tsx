@@ -38,9 +38,9 @@ const ACTIONS = [
   { kind: 'create', label: '画像を作る', href: (id: string) => ({ pathname: '/create', params: { oshiId: id } }) },
   { kind: 'goods', label: 'グッズ', href: () => '/goods' },
   { kind: 'live', label: 'ライブ', href: () => '/live' },
-  // ガチャの「祭壇・痛バ」と同じ画面の、それぞれの側を開く
-  { kind: 'altar', label: '祭壇', href: () => '/gacha/altar' },
-  { kind: 'itabag', label: '痛バ', href: () => '/gacha/altar?tab=bag' },
+  // 痛バは、開いた画面の上の切り替えから
+  { kind: 'altar', label: '祭壇・痛バ', href: () => '/gacha/altar' },
+  { kind: 'kisekae', label: 'きせかえ', href: () => '/kisekae' },
 ] as const satisfies readonly { kind: HomeIconKind; label: string; href: (id: string) => Href }[];
 
 function FooterLinks({ color }: { color: string }) {
@@ -189,7 +189,7 @@ export default function Home() {
               size={Math.min(64, (width - 32) / ACTIONS.length - 10)}
               onPress={() => {
                 // 祭壇と痛バは、いまホームで見ている推しのものを開く
-                if ((a.kind === 'altar' || a.kind === 'itabag') && gachaPick?.id !== oshi.id) setGachaPick(oshi.id);
+                if (a.kind === 'altar' && gachaPick?.id !== oshi.id) setGachaPick(oshi.id);
                 router.push(a.href(oshi.id));
               }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.4} style={[{ fontSize: 11, color: tc.text, fontWeight: '700' }, F]}>

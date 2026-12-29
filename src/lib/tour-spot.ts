@@ -38,10 +38,11 @@ function measure(k: Spot | 'top'): Promise<SpotRect | null> {
   });
 }
 
-/** 場所が画面の高さ at に来るまでホームを動かし、止まってから場所を返す */
-export async function bringSpot(k: Spot, at: number, homeTop: number, animated: boolean): Promise<SpotRect | null> {
+/** 場所が画面の高さ place(場所の高さ) に来るまでホームを動かし、止まってから場所を返す */
+export async function bringSpot(k: Spot, place: (h: number) => number, homeTop: number, animated: boolean): Promise<SpotRect | null> {
   const [node, top] = await Promise.all([measure(k), measure('top')]);
   if (!node || !top) return null;
+  const at = place(node.h);
   scroller?.scrollTo({ y: Math.max(0, node.y - top.y + homeTop - at), animated });
   // 目当ての高さに着くか、動いたあとに止まるまで待つ（中身が短いと、目当ての高さまで上がらない）
   let last = node;
@@ -52,7 +53,8 @@ export async function bringSpot(k: Spot, at: number, homeTop: number, animated: 
     if (!now) return null;
     rest = Math.abs(now.y - last.y) < 0.5 ? rest + 1 : 0;
     last = now;
-    if (Math.abs(now.y - at) < 1.5 || (rest > 3 && Math.abs(now.y - node.y) > 1)) break;
+    // はじめから動かないとき（もう一番上にいるなど）も、長くは待たない
+    if (Math.abs(now.y - at) < 1.5 || rest > (Math.abs(now.y - node.y) > 1 ? 3 : 7)) break;
   }
   return last;
 }

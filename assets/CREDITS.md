@@ -156,7 +156,7 @@ Yomogi、Kiwi Maru、Stick、Zen Antique、Potta One、Kaisei Decol、New Tegomi
 | ファイル | 中身 |
 |---|---|
 | assets/home/window.webp・window-frame.webp | 推しの窓「白い出窓」（全部の絵と、窓枠だけの絵。壁と宝石は半透明で、アプリの中で推し色に染める） |
-| assets/home/create.webp・goods.webp・live.webp・altar.webp・itabag.webp | 5つのボタン（カメラ、紙袋、マイクと音符、祭壇、痛バ） |
+| assets/home/create.webp・goods.webp・live.webp・altar.webp・kisekae.webp | 5つのボタン（カメラ、紙袋、マイクと音符、祭壇、絵の具のパレット。kisekae.webp は2026-12-30に同じ道具で描いた） |
 | assets/home/clock.webp・emblem.webp・corner.webp | 締切の目覚まし時計、「推し認定」の勲章、カードの角の飾り |
 
 - 出所: 自社制作（2026-12-28）。形・材質・光をすべて計算で作り、scripts/item3d/home.py と同じ所の描く道具（kit.py・trace.c）で描いた。外部の3Dモデル・素材・フォント・AI画像生成サービスは使っていない。

@@ -94,6 +94,37 @@ export function Glow({ on = true, halo = true, radius, hint, style, children }: 
   );
 }
 
+/** 幕の暗さ。まわりの様子はうっすら分かり、紹介する所だけが目に入る */
+const SHADE = '#050913CC';
+
+/**
+ * 画面をおおう暗い幕に、角の丸い窓を1つあける。
+ * 上下左右の4枚と、四すみの小さな絵で作る。太いふち（borderWidth）1つでまん中をあけると、iPhone ではふちの太さの2倍の大きさの
+ * 絵を描こうとして、幕が出ない（2026-12-30）
+ */
+export function Veil({ hole, radius: r }: { hole: { x: number; y: number; w: number; h: number } | null; radius: number }) {
+  if (!hole) return <View pointerEvents="none" style={[fill, { backgroundColor: SHADE }]} />;
+  const { x, y, w, h } = hole;
+  const side = { position: 'absolute', backgroundColor: SHADE } as const;
+  return (
+    <View pointerEvents="none" style={fill}>
+      <View style={[side, { left: 0, right: 0, top: 0, height: y }]} />
+      <View style={[side, { left: 0, right: 0, top: y + h, bottom: 0 }]} />
+      <View style={[side, { left: 0, width: x, top: y, height: h }]} />
+      <View style={[side, { left: x + w, right: 0, top: y, height: h }]} />
+      {[0, 1, 2, 3].map((i) => {
+        const right = i % 2 === 1;
+        const bottom = i > 1;
+        return (
+          <View key={i} style={{ position: 'absolute', left: right ? x + w - r : x, top: bottom ? y + h - r : y, width: r, height: r, overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', left: right ? -2 * r : -r, top: bottom ? -2 * r : -r, width: 4 * r, height: 4 * r, borderRadius: 2 * r, borderWidth: r, borderColor: SHADE }} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function TapHint({ label }: { label: string }) {
   const b = useBeat();
   return (
