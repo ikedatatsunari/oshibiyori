@@ -8,7 +8,7 @@ import { ITEM_TYPE_LABELS, ITEM_USES, ITEMS, ownedItemIds, RARITY, type ItemType
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
-const ORDER: ItemType[] = ['frame', 'sticker', 'background', 'effect', 'room', 'prop', 'template', 'font'];
+const ORDER: ItemType[] = ['frame', 'sticker', 'background', 'effect', 'room', 'prop', 'widget', 'template', 'font'];
 
 export default function Items() {
   const { data } = useStore();

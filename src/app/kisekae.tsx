@@ -1,19 +1,23 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile } from '@/components/decor-art';
 import { ItemImg } from '@/components/decor';
 import { HOME_EFFECTS, MAX_HOME_STICKERS, themeColors } from '@/components/home-parts';
-import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
+import { photoUri } from '@/components/gacha/items';
+import { Button, Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
+import { WidgetCard } from '@/components/widget-card';
 import { CHARA } from '@/lib/chara';
-import type { HomeTheme } from '@/lib/types';
-import { countdownLabel, upcoming } from '@/lib/dates';
+import type { AppData, HomeTheme } from '@/lib/types';
+import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
 import { itemArt, ITEMS, ownedItemIds } from '@/lib/items';
 import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { FONTS, unlocked } from '@/lib/studio';
 import { T } from '@/lib/theme';
+import { isWidgetSkin } from '@/lib/widget-skin';
 import { WIDGET_STYLES, widgetPalette } from '@/lib/widget-sync';
 
 export default function Kisekae() {
@@ -23,10 +27,19 @@ export default function Kisekae() {
 
 function KisekaeBody() {
   const { data, all, update } = useStore();
+  const { width } = useWindowDimensions();
   const current = data.widgetStyle ?? 'gradient';
   const items = upcoming(all, new Date());
   const oshi = data.oshis.find((o) => o.id === (data.widgetOshiId ?? items[0]?.anniversary.oshiId)) ?? data.oshis[0];
-  const next = oshi ? items.find((x) => x.anniversary.oshiId === oshi.id) : undefined;
+  const mine = oshi ? items.filter((x) => x.anniversary.oshiId === oshi.id) : [];
+  const next = mine[0];
+  const skin = isWidgetSkin(data.widgetItem) ? data.widgetItem : undefined;
+  const setWidget = (p: Pick<AppData, 'widgetStyle' | 'widgetItem'>) => update((d) => ({ ...d, ...p }));
+  const widgetWords = (wide: boolean) => ({
+    count: next && countdownLabel(next.days),
+    title: next ? (wide ? `${next.anniversary.title} · ${formatJP(next.date)}` : next.anniversary.title) : '記念日を追加しよう',
+    next: mine[1] && `次：${mine[1].anniversary.title} ${countdownLabel(mine[1].days)}`,
+  });
 
   const homeOshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const ht: HomeTheme = currentTheme(data, homeOshi, CHARA.id);
@@ -46,6 +59,8 @@ function KisekaeBody() {
   const bgItems = ITEMS.filter((i) => i.type === 'background' && usable(i.id) && ART_BACKGROUNDS.includes(i.id));
   const stickers = ITEMS.filter((i) => i.type === 'sticker' && usable(i.id));
   const fxItems = ITEMS.filter((i) => i.type === 'effect' && ownedIds.has(i.id) && ART_EFFECTS.includes(i.id));
+  const skinW = (width - 32) * 0.47 - 10;
+  const skins = ITEMS.filter((i) => i.type === 'widget' && ownedIds.has(i.id));
   const picked = ht.stickers ?? [];
   const toggleSticker = (id: string) => {
     const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-MAX_HOME_STICKERS);
@@ -130,18 +145,48 @@ function KisekaeBody() {
       </ScrollView>
 
       <Text style={[s.h2, { marginTop: 8 }]}>ウィジェットの着せ替え</Text>
+      <Label>ガチャで当てたデザイン</Label>
+      {skins.length && oshi ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
+          {skins.map((i) => {
+            if (!isWidgetSkin(i.id)) return null;
+            const id = i.id;
+            const sel = skin === id;
+            return (
+              <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`${i.name}のデザイン`} onPress={() => setWidget({ widgetItem: id })} style={{ width: '47%', gap: 6, alignItems: 'center' }}>
+                <View style={{ borderRadius: 27, borderWidth: 3, borderColor: sel ? T.accent : 'transparent', padding: 2 }}>
+                  <WidgetCard id={id} oshi={oshi} photo={photoUri(oshi)} width={skinW} words={widgetWords(false)} />
+                </View>
+                <Text numberOfLines={1} style={{ color: sel ? T.accent : T.text, fontWeight: '700' }}>{i.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <Card style={{ gap: 8 }}>
+          <Text style={s.sub}>ガチャの「きせかえ」で当てると、写真を額や窓にはめた立体のデザインに替えられます。</Text>
+          <Button title="ガチャを見る" kind="secondary" onPress={() => router.push('/gacha?series=deco')} />
+        </Card>
+      )}
+      {skin && oshi ? (
+        <View style={{ gap: 6 }}>
+          <Label>いまのデザイン（中サイズ）</Label>
+          <WidgetCard id={skin} fam="m" oshi={oshi} photo={photoUri(oshi)} width={Math.min(338, width - 32)} words={widgetWords(true)} />
+        </View>
+      ) : null}
+      <Label>はじめからあるデザイン</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
         {WIDGET_STYLES.map((st) => {
           const pal = widgetPalette(st.id, oshi?.colors ?? []);
           const c = (pal.colors.length >= 2 ? pal.colors : [pal.colors[0], pal.colors[0]]) as [string, string, ...string[]];
-          const sel = current === st.id;
+          const sel = !skin && current === st.id;
           return (
             <Pressable
               key={st.id}
               accessibilityRole="button"
               accessibilityState={{ selected: sel }}
               accessibilityLabel={`${st.label}のデザイン`}
-              onPress={() => update((d) => ({ ...d, widgetStyle: st.id }))}
+              onPress={() => setWidget({ widgetStyle: st.id, widgetItem: undefined })}
               style={{ width: '47%', gap: 6, alignItems: 'center' }}>
               <LinearGradient
                 colors={c}
@@ -166,7 +211,7 @@ function KisekaeBody() {
           );
         })}
       </View>
-      <Text style={s.sub}>ホーム画面のウィジェットにすぐ反映されます（反映まで数秒かかることがあります）。</Text>
+      <Text style={s.sub}>ホーム画面のウィジェットにすぐ反映されます（反映まで数秒かかることがあります）。ロック画面と、色つき・クリアの表示では、文字が読みやすい、いつもの形で出ます。</Text>
 
       <Card style={{ gap: 8 }}>
         <Text style={s.h2}>ウィジェットの追加方法</Text>

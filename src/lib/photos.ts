@@ -1,3 +1,4 @@
+import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -80,6 +81,26 @@ export async function storeOshiPhoto(oshiId: string, pickedUri: string) {
     widgetPhotoUri = wFile.uri;
   }
   return { photoUri: appFile.uri, widgetPhotoUri };
+}
+
+/**
+ * アプリに入っているウィジェットの着せ替えの絵を、ウィジェットから読める場所に置く。もう置いてあれば何もしない。
+ * 途中で止まったときに欠けた絵が残らないよう、別の名前で写してから名前を変える。置けなければ null
+ */
+export async function placeWidgetSkin(name: string, module: number): Promise<string | null> {
+  const dir = widgetDir();
+  if (!dir) return null;
+  const file = new File(dir, name);
+  if (file.exists) return file.uri;
+  const asset = Asset.fromModule(module);
+  await asset.downloadAsync();
+  if (!asset.localUri) return null;
+  const tmp = new File(dir, `${name}.tmp`);
+  if (tmp.exists) tmp.delete();
+  await new File(asset.localUri).copy(tmp);
+  if (file.exists) tmp.delete();
+  else await tmp.move(file);
+  return file.uri;
 }
 
 export function deleteFileQuietly(uri?: string) {

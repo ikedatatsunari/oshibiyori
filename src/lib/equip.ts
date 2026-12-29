@@ -35,9 +35,10 @@ export function roomOf(d: AppData): Room3D {
 
 /**
  * altar=引いた推しの祭壇 / room=マイホームの置き場所 / theme=マイホームの壁と床 / bg=ホームの背景 / font=ホームの文字 /
- * frame=ホームの推しの写真のフレーム / effect=ホームの背景エフェクトと、ホームの推しの画面（1回で両方が変わる） / template=「画像を作る」を開いたときのテンプレート
+ * frame=ホームの推しの写真のフレーム / effect=ホームの背景エフェクトと、ホームの推しの画面（1回で両方が変わる） / template=「画像を作る」を開いたときのテンプレート /
+ * widget=iPhoneのホーム画面に置くウィジェット
  */
-export type EquipArea = 'altar' | 'room' | 'theme' | 'bg' | 'font' | 'frame' | 'effect' | 'template';
+export type EquipArea = 'altar' | 'room' | 'theme' | 'bg' | 'font' | 'frame' | 'effect' | 'template' | 'widget';
 
 export function equipArea(item: GachaItem): EquipArea {
   switch (item.deco) {
@@ -77,6 +78,8 @@ export function areaLabel(d: AppData, area: EquipArea, oshiId: string): string {
       return 'ホームの背景エフェクト';
     case 'template':
       return 'はじめのテンプレート';
+    case 'widget':
+      return 'ウィジェット';
   }
 }
 
@@ -85,6 +88,7 @@ export function equippedNote(d: AppData, s: EquipState): string {
   const spot = spotLabel(s.at);
   if (spot) return `${spot}に飾っています`;
   if (s.area === 'template') return '「画像を作る」がこれで始まります';
+  if (s.area === 'widget') return 'ホーム画面のウィジェットに使っています';
   const name = homeOshiOf(d)?.name ?? '推し';
   if (s.area === 'frame') return `${name}に使っています`;
   if (s.area === 'effect') return `ホームと、${name}の画面に使っています`;
@@ -101,7 +105,7 @@ export function spotLabel(at: number | string | undefined): string | undefined {
 
 type Look = Pick<Room3D, 'wall' | 'floor' | 'theme'>;
 /** 1つの値を選ぶだけの場所。before・after はアイテムID（なければ、はじめの状態） */
-type ValueArea = 'bg' | 'font' | 'frame' | 'template';
+type ValueArea = 'bg' | 'font' | 'frame' | 'template' | 'widget';
 /** エフェクトを使う2か所（ホームの背景と、推しの画面）の、いまのアイテムID */
 type FxPair = { home?: string; oshi?: string };
 
@@ -115,6 +119,7 @@ export type Change =
 /** いま選んでいるアイテムのID */
 function valueOf(d: AppData, area: ValueArea, oshiId?: string): string | undefined {
   if (area === 'template') return d.studioTemplate;
+  if (area === 'widget') return d.widgetItem;
   if (area === 'bg') return homeThemeOf(d).bgItem;
   if (area === 'font') {
     const id = homeThemeOf(d).font;
@@ -125,6 +130,7 @@ function valueOf(d: AppData, area: ValueArea, oshiId?: string): string | undefin
 
 function setValue(d: AppData, area: ValueArea, id: string | undefined, oshiId?: string): AppData {
   if (area === 'template') return { ...d, studioTemplate: id };
+  if (area === 'widget') return { ...d, widgetItem: id };
   if (area === 'bg') return { ...d, homeTheme: { ...homeThemeOf(d), bgItem: id } };
   if (area === 'font') return { ...d, homeTheme: { ...homeThemeOf(d), font: (id && FONTS.find((f) => f.item === id)?.id) || id } };
   const decor = (o: Oshi): Decor => ({ ...o.decor, [area]: id });

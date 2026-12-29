@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'u
 
 test('動く3D: SSR・UR の背景・エフェクト・フレーム・スタンプ・お部屋・インテリアは、全部そろって立体', () => {
   const made = [...SPRITE3D_IDS, ...FRAME3D_IDS, ...BACK3D_IDS, ...FX3D_IDS].sort();
-  const want = ITEMS.filter((i) => /^(SSR|UR)$/.test(i.rarity) && !['template', 'font'].includes(i.type)).map((i) => i.id).sort();
+  const want = ITEMS.filter((i) => /^(SSR|UR)$/.test(i.rarity) && !['template', 'font', 'widget'].includes(i.type)).map((i) => i.id).sort();
   assert.deepEqual(made, want);
   assert.equal(want.length, 32);
   assert.ok(!isSprite3D('st-star') && !isFrame3D('frame-heart') && !isSprite3D(undefined));

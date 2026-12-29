@@ -229,6 +229,8 @@ export type AppData = {
   widgetOshiId?: string;
   logs?: LogEntry[];
   widgetStyle?: WidgetStyle;
+  /** ウィジェットの着せ替えアイテム（wg-cafe など）。あれば widgetStyle の色の代わりにその絵を使う */
+  widgetItem?: string;
   login?: LoginState;
   home?: HomeState;
   /** 月の推し活予算（円） */

@@ -198,8 +198,8 @@ test('元に戻す: ほかの画面で変えたあとは、その変更を消さ
   assert.equal(unequip(rich, r.log, it('bg-starry'), 'a').data.gacha!.free, 9999);
 });
 
-test('着せ替えの8種類は、どれもどこかに装備される', () => {
-  assert.deepEqual([...new Set(DECO_ITEMS.map(equipArea))].sort(), ['bg', 'effect', 'font', 'frame', 'room', 'template', 'theme']);
+test('着せ替えの9種類は、どれもどこかに装備される', () => {
+  assert.deepEqual([...new Set(DECO_ITEMS.map(equipArea))].sort(), ['bg', 'effect', 'font', 'frame', 'room', 'template', 'theme', 'widget']);
 });
 
 /** 初回起動の人（龍青の見本のホーム）。着せ替えのアイテムと、龍青のグッズを全部当てた */

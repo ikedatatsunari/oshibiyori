@@ -9,11 +9,15 @@ import {
   frame,
   lineLimit,
   minimumScaleFactor,
+  offset,
   opacity,
   padding,
   resizable,
+  rotationEffect,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+
+import type { SkinArt } from '../lib/widget-skin';
 
 export type OshiWidgetEvent = { title: string; countdown: string; dateLabel: string; days: number };
 
@@ -24,6 +28,8 @@ export type OshiWidgetProps = {
   textColor: string;
   photoUri: string;
   events: OshiWidgetEvent[];
+  /** 着せ替えの絵。なければ colors のグラデーション */
+  skin: { s: SkinArt; m: SkinArt } | null;
 };
 
 // ウィジェットは独立した環境で動くため、この関数の外の変数・関数は使えない
@@ -90,6 +96,40 @@ const OshiWidget = (props: OshiWidgetProps, env: WidgetEnvironment) => {
           <Text modifiers={[font({ size: 12 }), opacity(0.85)]}>記念日を追加しよう</Text>
         )}
       </VStack>
+    );
+  }
+
+  // ── 着せ替えアイテム：写真の上に、窓のあいた立体の絵を重ね、看板に文字をのせる ──
+  // 色つき・クリアのホーム画面（accented）では絵も文字も白く塗られて読めなくなるので、いつもの並びにする
+  const art = env.widgetRenderingMode === 'accented' ? null : family === 'systemMedium' ? props.skin?.m : props.skin?.s;
+  if (art) {
+    const { photo: p, text: t, font: f, ink } = art;
+    const round = p.r * 2 >= p.w - 0.5;
+    const next = props.events[1];
+    return (
+      <ZStack modifiers={[containerBackground(bg, 'widget')]}>
+        {props.photoUri ? (
+          <Image
+            uiImage={props.photoUri}
+            modifiers={[resizable(), aspectRatio({ contentMode: 'fill' }), frame({ width: p.w, height: p.h }), clipShape(round ? 'circle' : 'roundedRectangle', p.r), rotationEffect(p.rot), offset({ x: p.x, y: p.y })]}
+          />
+        ) : (
+          <Image systemName="heart.fill" size={p.h * 0.42} color={props.textColor} modifiers={[offset({ x: p.x, y: p.y })]} />
+        )}
+        <Image uiImage={art.uri} modifiers={[resizable(), frame({ width: art.w, height: art.h })]} />
+        <VStack spacing={art.gap} modifiers={[frame({ width: t.w, height: t.h }), offset({ x: t.x, y: t.y })]}>
+          <Text modifiers={[font({ size: f.name, weight: 'bold' }), foregroundStyle(ink.text), lineLimit(1), minimumScaleFactor(0.7)]}>{props.name}</Text>
+          {first ? (
+            <Text modifiers={[font({ size: f.count, weight: 'heavy', design: 'rounded' }), foregroundStyle(ink.count), lineLimit(1), minimumScaleFactor(0.5)]}>{first.countdown}</Text>
+          ) : null}
+          <Text modifiers={[font({ size: f.title, weight: 'semibold' }), foregroundStyle(ink.text), lineLimit(1), minimumScaleFactor(0.7)]}>
+            {!first ? '記念日を追加しよう' : f.next ? `${first.title} · ${first.dateLabel}` : first.title}
+          </Text>
+          {f.next && next ? (
+            <Text modifiers={[font({ size: f.next }), foregroundStyle(ink.text), opacity(0.85), lineLimit(1), minimumScaleFactor(0.7)]}>{`次：${next.title} ${next.countdown}`}</Text>
+          ) : null}
+        </VStack>
+      </ZStack>
     );
   }
 
@@ -172,4 +212,5 @@ export default createWidget<OshiWidgetProps>('OshiWidget', OshiWidget, {
   textColor: '#FFFFFF',
   photoUri: '',
   events: [],
+  skin: null,
 });

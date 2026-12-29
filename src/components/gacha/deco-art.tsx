@@ -5,6 +5,7 @@ import { FramedPhoto, ItemImg } from '@/components/decor';
 import { BackgroundArt, EffectArt, NIGHT_EFFECTS } from '@/components/decor-art';
 import { AURORA, CardFrame, GLOW_IMG, Glint, ItemStage, SoftGlow, tierMetal, type Tier } from '@/components/gacha/card-frame';
 import { TemplateThumb } from '@/components/templates';
+import { SAMPLE_WORDS, WidgetCard } from '@/components/widget-card';
 import { CHARA } from '@/lib/chara';
 import { gradientColors } from '@/lib/colors';
 import { FONT_SAMPLES } from '@/lib/font-samples';
@@ -12,8 +13,9 @@ import { isSprite3D, type Sprite3DId } from '@/lib/item3d';
 import type { Item } from '@/lib/items';
 import { FONTS, TEMPLATES } from '@/lib/studio';
 import type { Oshi } from '@/lib/types';
+import { isWidgetSkin, type WidgetSkinId } from '@/lib/widget-skin';
 
-import { oshiMain, tone, type GachaOshi } from './items';
+import { oshiMain, photoUri, tone, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 type G = [string, string, ...string[]];
@@ -23,13 +25,14 @@ const SAMPLE = { name: '推し', colors: ['#FFD6E8', '#E3D9FF'] };
 
 /**
  * きせかえコレクションの景品を「使ったときの見た目」で描く（展示台の上に置く中身）。
- * フレーム=推しの写真にはめた形、背景・エフェクト=画面に敷いた形、お部屋=小さな部屋、スタンプ=型抜きシール、インテリア=床に立つ置き物。
+ * フレーム=推しの写真にはめた形、背景・エフェクト=画面に敷いた形、お部屋=小さな部屋、ウィジェット=写真と文字を入れた形、スタンプ=型抜きシール、インテリア=床に立つ置き物。
  * w はカードの幅。一覧では止まった絵だけで描き、1枚を大きく見せるとき（items.tsx の GachaItemView）だけ、立体の物が動く
  */
 export function DecoBody({ deco, oshi, w, tier, small }: { deco: Item; oshi?: GachaOshi; w: number; tier: Tier; small?: boolean }) {
   if (deco.type === 'frame') return <FramedPhoto oshi={oshi ?? SAMPLE} size={w * 0.64} frameId={deco.id} />;
   if (deco.type === 'background' || deco.type === 'effect') return <Screen deco={deco} oshi={oshi} w={w} tier={tier} photo={!(small && deco.type === 'background')} />;
   if (isSprite3D(deco.id)) return <Sprite3D id={deco.id} w={w} room={deco.type === 'room'} c={oshiMain(oshi)} />;
+  if (isWidgetSkin(deco.id)) return <WidgetTile id={deco.id} oshi={oshi} w={w} tier={tier} />;
   if (deco.type === 'room') return <RoomBox deco={deco} w={w} tier={tier} />;
   if (deco.type === 'template') return <TemplateCard deco={deco} oshi={oshi} w={w} tier={tier} small={small} />;
   if (deco.type === 'font') return <FontCard deco={deco} w={w} tier={tier} oshi={oshi} />;
@@ -45,6 +48,18 @@ function Sprite3D({ id, w, room, c }: { id: Sprite3DId; w: number; room: boolean
       <SoftGlow color={tone(c, 0.35)} style={{ left: -s * 0.12, top: -s * 0.12, width: s * 1.24, height: s * 1.24, opacity: 0.75 }} />
       {room ? null : <SoftGlow color="#000000" style={{ left: s * 0.14, top: s * 0.84, width: s * 0.72, height: s * 0.16, opacity: 0.55 }} />}
       <ItemImg name={id} size={s} />
+    </View>
+  );
+}
+
+/** ウィジェット: 推しの写真と「あと何日」を入れた、小さいウィジェットの形 */
+function WidgetTile({ id, oshi, w, tier }: { id: WidgetSkinId; oshi?: GachaOshi; w: number; tier: Tier }) {
+  const s = w * 0.74;
+  return (
+    <View style={{ width: s, height: s, borderRadius: s * 0.15, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: w * 0.045, shadowOffset: { width: 0, height: w * 0.03 } }}>
+      <WidgetCard id={id} oshi={oshi ?? CHARA} photo={photoUri(oshi)} width={s} words={SAMPLE_WORDS} />
+      {tier >= 2 ? <Glint s={w * 0.18} style={{ right: -w * 0.05, top: -w * 0.05 }} /> : null}
+      {tier === 3 ? <Glint s={w * 0.11} style={{ left: -w * 0.03, bottom: w * 0.05 }} /> : null}
     </View>
   );
 }
@@ -358,7 +373,7 @@ function Standing({ name, s, tier, c, drop }: { name?: string; s: number; tier: 
 
 const TIER_OF: Record<Item['rarity'], Tier> = { R: 0, SR: 1, SSR: 2, UR: 3 };
 /** 四角に収める大きさ（中身は縦長のカード用の大きさなので、種類ごとに縮める） */
-const TILE_SCALE: Record<Item['type'], number> = { frame: 1.3, background: 0.96, effect: 0.96, room: 1.28, sticker: 1.2, prop: 1.05, template: 1.06, font: 1.2 };
+const TILE_SCALE: Record<Item['type'], number> = { frame: 1.3, background: 0.96, effect: 0.96, room: 1.28, sticker: 1.2, prop: 1.05, template: 1.06, font: 1.2, widget: 1.1 };
 
 /** 一覧の小さな四角。ガチャ景品と同じ額縁・展示台・中身を、四角に縮めて描く */
 export function DecoTile({ item, size, oshi }: { item: Item; size: number; oshi?: GachaOshi }) {
