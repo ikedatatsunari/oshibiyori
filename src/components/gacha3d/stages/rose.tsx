@@ -23,14 +23,14 @@ function sky(d: THREE.Vector3, c: THREE.Color) {
 const BLUE = new THREE.Color('#2F8CE4');
 const WHITE = new THREE.Color('#FFFFFF');
 
-/** バラの花（正面が +z、直径およそ1） */
-function rose() {
+/** バラの花（正面が +z、直径およそ1）。lite は遠くと足もとに使う、形の粗い花 */
+function rose(lite = false) {
   const parts: THREE.BufferGeometry[] = [];
   const deep = new THREE.Color('#6A6A6A');
   // 根もとは軸に寄り、上へ立ち上がってふちが外へ反る花びらを、内から外へ重ねる
   const ring = (n: number, r0: number, r1: number, h: number, curl: number, wide: number, turn: number) => {
     for (let i = 0; i < n; i++) {
-      const g = new THREE.PlaneGeometry(1, 1, 4, 3);
+      const g = lite ? new THREE.PlaneGeometry(1, 1, 3, 2) : new THREE.PlaneGeometry(1, 1, 4, 3);
       const p = g.getAttribute('position');
       const col = new Float32Array(p.count * 3);
       const c = new THREE.Color();
@@ -50,16 +50,16 @@ function rose() {
       parts.push(g);
     }
   };
-  ring(2, 0.0, 0.07, 0.5, 0.02, 1.7, 0);
+  if (!lite) ring(2, 0.0, 0.07, 0.5, 0.02, 1.7, 0);
   ring(3, 0.03, 0.15, 0.49, 0.04, 1.25, 0.9);
   ring(4, 0.06, 0.24, 0.44, 0.07, 1.0, 0.3);
-  ring(5, 0.08, 0.32, 0.36, 0.12, 0.85, 0.8);
+  if (!lite) ring(5, 0.08, 0.32, 0.36, 0.12, 0.85, 0.8);
   ring(6, 0.08, 0.38, 0.25, 0.16, 0.72, 0.1);
   return merge(parts);
 }
 
-function leafGeo() {
-  const g = new THREE.PlaneGeometry(0.5, 1, 4, 6);
+function leafGeo(lite = false) {
+  const g = lite ? new THREE.PlaneGeometry(0.5, 1, 2, 3) : new THREE.PlaneGeometry(0.5, 1, 4, 6);
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const t = p.getY(i) + 0.5;
@@ -85,17 +85,19 @@ function hedgeWall() {
 }
 
 const ARCH_X = 1.98;
+const ARCH_RISE = 1.45;
 const ARCH_Z = [-0.15, -1.95];
+/** 奥の大きいアーチ。縦に長い画面で眺めるとき、上の空をうめる（ふだんの画面では外にある） */
+const FAR = { x: 2.7, legs: 3.9, rise: 1.75, z: -2.75 };
 /** アーチの上の線（t: 0=左の足もと、1=右の足もと） */
-function arch(t: number): [number, number] {
-  const legs = 3.1;
+function arch(t: number, ax = ARCH_X, legs = 3.1, rise = ARCH_RISE): [number, number] {
   const over = Math.PI * 1.15;
   const total = legs * 2 + over * 1.35;
   const s = t * total;
-  if (s < legs) return [-ARCH_X, s];
-  if (s > total - legs) return [ARCH_X, total - s];
+  if (s < legs) return [-ax, s];
+  if (s > total - legs) return [ax, total - s];
   const a = Math.PI * (1 - (s - legs) / (total - legs * 2));
-  return [ARCH_X * Math.cos(a), legs + 1.28 * Math.sin(a)];
+  return [ax * Math.cos(a), legs + rise * Math.sin(a)];
 }
 
 type Bloom = { at: V; rot: V; s: number; color: THREE.Color };
@@ -107,10 +109,13 @@ function plants(color: string, low: boolean) {
   const leaves: Bloom[] = [];
   const put = (x: number, y: number, z: number, s: number, up = 0) => {
     const look: V = [d(-0.5, 0.5) - up, d(-0.7, 0.7) + Math.atan2(x, 6) * 0.6, d(0, 6.28)];
-    roses.push({ at: [x, y, z], rot: look, s, color: tones[Math.floor(d(0, 4.99))] });
+    to.roses.push({ at: [x, y, z], rot: look, s, color: tones[Math.floor(d(0, 4.99))] });
   };
-  const green = (x: number, y: number, z: number, s: number) => leaves.push({ at: [x, y, z], rot: [d(-1, 1), d(-1.4, 1.4), d(0, 6.28)], s, color: mix('#17521F', '#6FB843', d()) });
+  const green = (x: number, y: number, z: number, s: number) => to.leaves.push({ at: [x, y, z], rot: [d(-1, 1), d(-1.4, 1.4), d(0, 6.28)], s, color: mix('#17521F', '#6FB843', d()) });
   const many = low ? 0.5 : 1;
+  const near = { roses, leaves };
+  const lite = { roses: [] as Bloom[], leaves: [] as Bloom[] };
+  let to = near;
   for (const z of ARCH_Z) {
     const front = z > -1;
     const n = (front ? 105 : 60) * many;
@@ -134,7 +139,27 @@ function plants(color: string, low: boolean) {
     const s = i % 2 ? 1 : -1;
     green(s * d(1.6, 3.5), d(0, 0.62), d(-1.5, 0.6), d(0.2, 0.34));
   }
-  return { roses, leaves };
+  // 奥の大きいアーチ
+  to = lite;
+  for (let i = 0; i < 60 * many; i++) {
+    const [x, y] = arch(d(0.2, 0.8), FAR.x, FAR.legs, FAR.rise);
+    put(x + d(-0.2, 0.2), y + d(-0.2, 0.2), FAR.z + d(0.05, 0.25), d(0.26, 0.46));
+  }
+  for (let i = 0; i < 260 * many; i++) {
+    const [x, y] = arch(d(0.1, 0.9), FAR.x, FAR.legs, FAR.rise);
+    green(x + d(-0.34, 0.34), y + d(-0.32, 0.32), FAR.z + d(-0.2, 0.15), d(0.26, 0.42));
+  }
+  // 手前の小道の両わきの花だん
+  for (let i = 0; i < 46 * many; i++) {
+    const s = i % 2 ? 1 : -1;
+    const z = d(1.0, 3.6);
+    put(s * d(1.05, 2.1), d(0.12, 0.42), z, d(0.17, 0.3), 0.8);
+  }
+  for (let i = 0; i < 190 * many; i++) {
+    const s = i % 2 ? 1 : -1;
+    green(s * d(0.98, 2.3), d(0, 0.32), d(0.9, 3.8), d(0.18, 0.32));
+  }
+  return { ...near, lite };
 }
 
 /** つるした板1枚（ロープと小さな花つき） */
@@ -144,7 +169,7 @@ function Plank({ row, still, gold }: { row: number; still: boolean; gold: THREE.
   const x = 1.52 + row * 0.07;
   const board = useDisposable(useMemo(() => boxes([{ size: [x * 2 + 0.22, 0.07, 0.62], at: [0, y - 0.035, z], round: 0.025 }]), [x, y, z]));
   const ropes = useDisposable(useMemo(() => {
-    const top = 3.1 + 1.28 * Math.sqrt(1 - (x / ARCH_X) ** 2);
+    const top = 3.1 + ARCH_RISE * Math.sqrt(1 - (x / ARCH_X) ** 2);
     const parts: THREE.BufferGeometry[] = [];
     for (const s of [-1, 1]) for (const dz of [-0.24, 0.24]) {
       const a = new THREE.Vector3(s * x, y - 0.06, z + dz);
@@ -214,6 +239,8 @@ function Butterfly({ still, phase, path, paint }: { still: boolean; phase: numbe
 export function RoseStage({ color, oshi, still, low }: StageProps) {
   const flower = useDisposable(useMemo(() => rose(), []));
   const leaf = useDisposable(useMemo(() => leafGeo(), []));
+  const flowerLite = useDisposable(useMemo(() => rose(true), []));
+  const leafLite = useDisposable(useMemo(() => leafGeo(true), []));
   const garden = useMemo(() => plants(color, low), [color, low]);
   const petalMat = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, envMapIntensity: 0.4 }), []));
   const leafMat = useDisposable(useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.45 }), []));
@@ -226,6 +253,7 @@ export function RoseStage({ color, oshi, still, low }: StageProps) {
       const f = 1 - k / 2;
       return new THREE.Vector3(x * f, y > 3.1 ? 3.1 + (y - 3.1) * f : y, z);
     })), 120, 0.03, 8));
+    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => new THREE.Vector3(...arch(i / 40, FAR.x, FAR.legs, FAR.rise), FAR.z))), 80, 0.045, 8));
     // 前と後ろをつなぐ横木
     for (let i = 0; i <= 26; i++) {
       const [x, y] = arch(i / 26);
@@ -257,7 +285,7 @@ export function RoseStage({ color, oshi, still, low }: StageProps) {
   const lawn = useDisposable(useMemo(() => tint(new THREE.CircleGeometry(1, 80).rotateX(-Math.PI / 2), '#5C9E42'), []));
   const paving = useDisposable(useMemo(() => {
     const d = dice(17);
-    return merge(Array.from({ length: 30 }, (_, i) => tint(new THREE.CylinderGeometry(d(0.2, 0.33), d(0.22, 0.35), 0.03, 7).scale(1.2, 1, 0.9).rotateY(d(0, 6)).translate(((i % 5) - 2) * 0.62 + d(-0.1, 0.1), 0.012, -0.6 + Math.floor(i / 5) * 0.62 + d(-0.08, 0.08)), mix('#C9B498', '#9C876C', d()))));
+    return merge(Array.from({ length: 40 }, (_, i) => tint(new THREE.CylinderGeometry(d(0.2, 0.33), d(0.22, 0.35), 0.03, 7).scale(1.2, 1, 0.9).rotateY(d(0, 6)).translate(((i % 5) - 2) * 0.62 + d(-0.1, 0.1), 0.012, -0.6 + Math.floor(i / 5) * 0.62 + d(-0.08, 0.08)), mix('#C9B498', '#9C876C', d()))));
   }, []));
   const ribbon = useMemo(() => {
     // 写真を囲む花輪
@@ -296,6 +324,8 @@ export function RoseStage({ color, oshi, still, low }: StageProps) {
       <mesh geometry={frame} material={white} />
       <Many geometry={leaf} material={leafMat} list={garden.leaves} />
       <Many geometry={flower} material={petalMat} list={garden.roses} />
+      <Many geometry={leafLite} material={leafMat} list={garden.lite.leaves} />
+      <Many geometry={flowerLite} material={petalMat} list={garden.lite.roses} />
       <Suspense fallback={null}>
         {[0, 1, 2].map((r) => (
           <Plank key={r} row={r} still={still} gold={gold} />

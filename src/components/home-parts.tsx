@@ -119,6 +119,8 @@ function deep(hex: string, k = 0.55): string {
 
 /** 推しの会員証「推し証」 */
 export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fromZero }: { oshi: Oshi; index: number; next?: UpcomingItem; birthday?: UpcomingItem; start?: string; font?: TextStyle | null; onPress: () => void; fromZero?: boolean }) {
+  // 次の記念日が誕生日なら、上の大きい札だけにする（同じ「あと何日」を2つ並べない）
+  const bday = birthday?.anniversary.id === next?.anniversary.id ? undefined : birthday;
   const c = gradientColors(oshi.colors);
   const main = readableTextColor(c[0]) === '#FFFFFF' ? c[0] : '#2B2233';
   // 帯の右端は2色目なので、白い文字には影をつけて読めるようにする
@@ -180,10 +182,12 @@ export function OshiCard({ oshi, index, next, birthday, start, font, onPress, fr
             </View>
           </View>
           {next ? tile(`✦ ${next.anniversary.title}`, next.days === 0 ? '今日！' : countdownLabel(next.days), formatJP(next.date), next.days === 0) : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {birthday ? tile('誕生日まで', birthday.days === 0 ? '今日！' : `あと${birthday.days}日`, formatJP(birthday.date), birthday.days === 0) : null}
-            {start ? tile(oshi.countText?.before || '推し始めて', `${dayCountSince(start, new Date(), fromZero).toLocaleString()}${oshi.countText?.after || '日'}`) : null}
-          </View>
+          {bday || start ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {bday ? tile('誕生日まで', bday.days === 0 ? '今日！' : `あと${bday.days}日`, formatJP(bday.date), bday.days === 0) : null}
+              {start ? tile(oshi.countText?.before || '推し始めて', `${dayCountSince(start, new Date(), fromZero).toLocaleString()}${oshi.countText?.after || '日'}`) : null}
+            </View>
+          ) : null}
         </View>
         {/* 下の角の飾り */}
         {[false, true].map((right) => (
