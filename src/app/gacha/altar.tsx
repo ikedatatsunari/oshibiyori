@@ -238,7 +238,7 @@ export default function AltarScreen() {
                     onPress={() => (have ? update((d) => ({ ...d, gacha: setAltarBg(d.gacha ?? newGachaState(), oshiId, b.id) })) : router.push('/gacha/exchange?tab=dia'))}
                     style={{ gap: 4, alignItems: 'center' }}>
                     <View style={{ borderRadius: 12, borderWidth: 2, borderColor: on ? '#FFFFFF' : 'transparent', padding: 2 }}>
-                      <AltarSwatch bg={b.id} color={c} w={Math.min(110, W / 3.4)} />
+                      <AltarSwatch bg={b.id} w={Math.min(110, W / 3.4)} />
                       {have ? null : (
                         <View style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 10, backgroundColor: '#0007', alignItems: 'center', justifyContent: 'center' }}>
                           <Text maxFontSizeMultiplier={1.3} style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>💎{b.dia}</Text>

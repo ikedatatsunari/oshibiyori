@@ -10,7 +10,7 @@ import { radialTex, useDisposable, useGlQuality } from '../gacha3d/kit';
 import { dice, Drift3D } from './drift';
 
 /** 花びら1枚（根もとが原点、+y へのびる）。先に切れ込みがあり、根もとほど色が濃い */
-function petal(cup: number, nu = 5, nv = 4) {
+export function petal(cup: number, nu = 5, nv = 4) {
   const g = new THREE.PlaneGeometry(1, 1, nv, nu);
   const p = g.getAttribute('position');
   const col = new Float32Array(p.count * 3);
@@ -30,7 +30,7 @@ function petal(cup: number, nu = 5, nv = 4) {
   return g;
 }
 
-function blossom() {
+export function blossom() {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) parts.push(petal(0.42, 3, 4).translate(0, 0.05, 0).rotateZ((i * Math.PI * 2) / 5));
   const gold = new THREE.Color('#FFC94A');
@@ -151,7 +151,7 @@ export function SakuraRoom({ still, night }: { still: boolean; night: boolean })
 }
 
 /** ぼんぼり。中の灯りで紙が光り、まわりにやわらかくにじむ */
-function Lantern({ at, s, still, phase, glow, night }: { at: V; s: number; still: boolean; phase: number; glow: boolean; night: boolean }) {
+export function Lantern({ at, s, still, phase, glow, night }: { at: V; s: number; still: boolean; phase: number; glow: boolean; night: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const halo = useRef<THREE.Mesh>(null);
   const paper = useDisposable(

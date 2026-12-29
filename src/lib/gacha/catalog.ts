@@ -231,4 +231,7 @@ export const ALTAR_BGS: { id: string; name: string; dia: number }[] = [
   { id: 'gold', name: '金の舞台', dia: 500 },
   { id: 'cake', name: 'パーティーケーキ', dia: 500 },
   { id: 'aqua', name: '海の底のステージ', dia: 500 },
+  { id: 'matsuri', name: '夏祭りの屋台', dia: 500 },
+  { id: 'rose', name: 'バラの庭', dia: 500 },
+  { id: 'ice', name: '氷の城', dia: 500 },
 ];

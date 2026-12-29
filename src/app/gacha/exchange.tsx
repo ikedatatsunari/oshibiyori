@@ -9,7 +9,7 @@ import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'r
 import { FocusStatusBar } from '@/components/focus-status-bar';
 import { AltarSwatch } from '@/components/gacha/altar-bg';
 import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
-import { GachaItemView, oshiMain, RarityTag, ShardIcon } from '@/components/gacha/items';
+import { GachaItemView, RarityTag, ShardIcon } from '@/components/gacha/items';
 import { OshiChips } from '@/components/gacha/oshi-chips';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { formatYMD } from '@/lib/dates';
@@ -299,7 +299,7 @@ export default function ExchangeScreen() {
                 const have = hasAltarBg(g, bg.id);
                 return (
                   <Pressable key={bg.id} accessibilityRole="button" accessibilityLabel={`${bg.name}${have ? '（持っています。タップで祭壇に使う）' : `、ダイヤ${bg.dia}`}`} onPress={() => buyBg(bg)} style={{ width: (width - 28 - 8) / 2, gap: 6, opacity: !have && dia < bg.dia ? 0.6 : 1 }}>
-                    <AltarSwatch bg={bg.id} color={oshiMain(oshi)} w={(width - 28 - 8) / 2} />
+                    <AltarSwatch bg={bg.id} w={(width - 28 - 8) / 2} />
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Text style={{ flex: 1, color: '#FFF', fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
                         {bg.name}

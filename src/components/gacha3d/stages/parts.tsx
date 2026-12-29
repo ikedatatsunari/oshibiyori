@@ -3,6 +3,8 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 
+import type { StagePlan } from '@/lib/gacha/altar-stage';
+
 import { merge } from '../../room3d-parts/geometry';
 import { useFrame } from '../gl';
 import { photoSrc3D, type Oshi3D } from '../items3d';
@@ -108,12 +110,17 @@ export function Sway({ at = [0, 0, 0], still, phase = 0, lift = 0, swing = 0, sp
   );
 }
 
-/** 浮き沈みする足場と、その上の物。同じ番号なら同じ動きになる */
-export const Bob = ({ i, lift, still, children }: { i: number; lift: number; still: boolean; children: ReactNode }) => (
-  <Sway still={still} phase={i * 1.7} lift={lift} speed={1.1}>
-    {children}
-  </Sway>
-);
+/** 枠 i の足場と、その上の物を一緒に動かす。横ゆれは段（3つずつ）でそろえる */
+export function Moving({ i, move, still, children }: { i: number; move: StagePlan['move']; still: boolean; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (still || !move || !ref.current) return;
+    const row = Math.floor(i / 3);
+    if (move.kind === 'float') ref.current.position.y = Math.sin(clock.elapsedTime * 1.1 + i * 1.7) * move.by;
+    else ref.current.position.x = Math.sin(clock.elapsedTime * (0.8 + row * 0.07) + row * 1.4) * move.by * (1 + row * 0.35);
+  });
+  return <group ref={ref}>{children}</group>;
+}
 
 /** 同じ形をたくさん並べる（動かない物）。描くのは1回 */
 export function Many({ geometry, material, list }: { geometry: THREE.BufferGeometry; material: THREE.Material; list: { at: V; rot?: V; s?: number | V; color?: THREE.ColorRepresentation }[] }) {
