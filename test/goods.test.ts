@@ -127,13 +127,16 @@ test('ボードから全部外しても、並び直さない。外したグッ�
   assert.deepEqual(d.goodsOff, ['g1']);
 });
 
-test('Plus はどのプランでも上限なし。始まると追加でき、終わると登録済みは残って追加だけ止まる', () => {
-  for (const sku of ['oshi10', 'oshi20', 'oshi30']) {
+test('Plus はどのプランでも50個まで。始まると追加でき、51個目は足さない。終わると登録済みは残って追加だけ止まる', () => {
+  for (const sku of ['oshi5', 'oshi10', 'oshi20']) {
     const oshis = oshisFromSkus([`jp.oshikinenbi.app.plus.${sku}`]);
     let d = { ...withGoods(10), plus: !!oshis, plusOshis: oshis };
-    assert.equal(goodsLeft(d), Infinity);
-    for (let i = 0; i < 40; i++) d = saveGoods(d, item(`p${i}`));
+    assert.equal(goodsLeft(d), 40);
+    for (let i = 0; i < 45; i++) d = saveGoods(d, item(`p${i}`));
     assert.equal(ids(d).length, 50);
+    assert.equal(goodsLeft(d), 0);
+    assert.equal(saveGoods(d, item('over')), d);
+    assert.equal(saveGoods(d, item('p0', { name: '50個でも直せる' })).goods!.find((g) => g.id === 'p0')!.name, '50個でも直せる');
 
     const ended = { ...d, plus: false, plusOshis: undefined };
     assert.equal(goodsLeft(ended), 0);
@@ -151,10 +154,14 @@ test('ダイヤの購入や推し活パスでは、グッズの上限は変わ�
 test('復元: バックアップの15個は全部戻る。Plus かどうかはこの端末の状態で決まる', () => {
   // settings.tsx の復元と同じ重ね方
   const restore = (device: AppData, backup: AppData): AppData => ({ ...backup, plus: device.plus, plusOshis: device.plusOshis, ...restoreProgress(device, backup, '2026-12-26', 'ryusei') });
-  const backup = withGoods(15, { plus: true, plusOshis: 30 });
+  const backup = withGoods(15, { plus: true, plusOshis: 20 });
   const free = restore(withGoods(2), backup);
   assert.equal(ids(free).length, 15);
   assert.equal(goodsLeft(free), 0);
   const plus = restore(withGoods(2, { plus: true, plusOshis: 10 }), backup);
-  assert.equal(goodsLeft(plus), Infinity);
+  assert.equal(goodsLeft(plus), 35);
+  // 60個入ったバックアップ（以前の上限なしの版など）も全部戻り、Plus でも追加だけ止まる
+  const big = restore(withGoods(2, { plus: true, plusOshis: 5 }), withGoods(60));
+  assert.equal(ids(big).length, 60);
+  assert.equal(goodsLeft(big), 0);
 });

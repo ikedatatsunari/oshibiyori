@@ -9,7 +9,7 @@ import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
 import { CHARA } from '@/lib/chara';
 import { canAddOshi, countedOshis } from '@/lib/oshi-limit';
 import { removeOshiMessage } from '@/lib/oshi-ops';
-import { FREE_OSHIS, PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit } from '@/lib/plus';
+import { FREE_OSHIS, PLUS_MAX_OSHIS, PLUS_ON_SALE, oshiLimit, PLUS_TIER_LABEL } from '@/lib/plus';
 import { charaTouched, onlyChara } from '@/lib/starter';
 import { newId, useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -50,7 +50,7 @@ function OshiLimitNotice() {
               ? `${PLUS_MAX_OSHIS}人がいちばん上のプランです。ほかの推しを削除すると、新しい推しを追加できます。`
               : plusOshis
                 ? `上のプランに変えると、推しを最大${PLUS_MAX_OSHIS}人まで登録できます。`
-                : `推し日和 Plus なら、10人・20人・${PLUS_MAX_OSHIS}人のプランから選べます。`}
+                : `推し日和 Plus なら、${PLUS_TIER_LABEL}のプランから選べます。`}
         </Text>
       </View>
       <Card style={{ gap: 6 }}>

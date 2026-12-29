@@ -29,27 +29,30 @@ test('上限より多く登録済み: データはそのまま、追加だけ止
   assert.equal(countedOshis(list(SAMPLE, 'a', 'b', 'c', 'd'), SAMPLE), 4);
   assert.equal(canAddOshi(list(SAMPLE, 'a', 'b', 'c', 'd'), undefined, SAMPLE), false);
   assert.equal(oshisLeft(list(SAMPLE, 'a', 'b', 'c', 'd'), undefined, SAMPLE), 0);
-  // 30人プランから10人プランに下げた人
-  assert.equal(canAddOshi(many(25), 10, SAMPLE), false);
-  assert.equal(oshisLeft(many(25), 10, SAMPLE), 0);
+  // 20人プランから5人プランに下げた人
+  assert.equal(canAddOshi(many(18), 5, SAMPLE), false);
+  assert.equal(oshisLeft(many(18), 5, SAMPLE), 0);
 });
 
-test('Plus のプランごとの上限: 10人・20人・30人', () => {
+test('Plus のプランごとの上限: 5人・10人・20人', () => {
+  assert.equal(canAddOshi(many(4), 5, SAMPLE), true);
+  assert.equal(canAddOshi(many(5), 5, SAMPLE), false);
   assert.equal(canAddOshi(many(9), 10, SAMPLE), true);
   assert.equal(canAddOshi(many(10), 10, SAMPLE), false);
   assert.equal(canAddOshi(many(19), 20, SAMPLE), true);
   assert.equal(canAddOshi(many(20), 20, SAMPLE), false);
-  assert.equal(canAddOshi(many(29), 30, SAMPLE), true);
-  assert.equal(canAddOshi(many(30), 30, SAMPLE), false);
+  // 同梱の龍青は数えないので、20人プランなら龍青と合わせて21人並ぶ
+  assert.equal(canAddOshi([{ id: SAMPLE }, ...many(19)], 20, SAMPLE), true);
   assert.equal(oshisLeft(many(3), 10, SAMPLE), 7);
 });
 
-test('Plus の特典は推しの登録数とグッズの上限なし（痛バ配置・遠征・割り勘は入れない）', () => {
+test('Plus の特典は推しの登録数とグッズ50個（痛バ配置・遠征・割り勘は入れない）', () => {
   const text = PLUS_FEATURES.map((f) => f.title + f.body).join('\n');
   assert.equal(PLUS_FEATURES.length, 2);
   assert.doesNotMatch(text, /痛バ|遠征|割り勘|無制限/);
-  assert.match(text, /10人・20人・30人/);
-  assert.match(text, /グッズの登録が上限なし/);
+  assert.match(text, /5人・10人・20人/);
+  assert.match(text, /グッズを50個まで登録/);
+  assert.doesNotMatch(text, /上限なし|30人/);
   assert.match(text, /無料版は10個まで/);
   assert.equal(PLUS_EXTRAS, false);
 });

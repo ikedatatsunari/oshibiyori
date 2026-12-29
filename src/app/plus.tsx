@@ -10,7 +10,7 @@ import { SITE_URL } from '@/lib/config';
 import { usePlusShop } from '@/lib/iap';
 import { CHARA } from '@/lib/chara';
 import { countedOshis } from '@/lib/oshi-limit';
-import { FREE_GOODS, FREE_OSHIS, PLUS_FEATURES, PLUS_MAX_OSHIS, PLUS_ON_SALE, PLUS_TIERS } from '@/lib/plus';
+import { FREE_GOODS, FREE_OSHIS, PLUS_FEATURES, PLUS_GOODS, PLUS_MAX_OSHIS, PLUS_ON_SALE, PLUS_TIERS } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -89,7 +89,7 @@ function PlusShop() {
       </View>
 
       <Text style={[s.sub, { textAlign: 'center' }]}>
-        {current ? `いまのプラン: 推し${current}人まで（登録 ${mine}人）\nグッズは上限なし（登録 ${goods}個）` : `いまは無料版: 推し${FREE_OSHIS}人まで（登録 ${mine}人）\nグッズ${FREE_GOODS}個まで（登録 ${goods}個）`}
+        {current ? `いまのプラン: 推し${current}人まで（登録 ${mine}人）\nグッズ${PLUS_GOODS}個まで（登録 ${goods}個）` : `いまは無料版: 推し${FREE_OSHIS}人まで（登録 ${mine}人）\nグッズ${FREE_GOODS}個まで（登録 ${goods}個）`}
       </Text>
 
       {!shop.available ? (

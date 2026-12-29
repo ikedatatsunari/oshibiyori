@@ -1,23 +1,32 @@
-// グッズの登録・削除と、登録数の上限（無料は10個まで、Plus はどのプランでも上限なし）。
+// グッズの登録・削除と、登録数の上限（無料は10個まで、Plus はどのプランでも50個まで）。
 // 画面やストアを読み込まないので、テストからそのまま使える。
-import { FREE_GOODS } from './plus.ts';
+import { FREE_GOODS, PLUS_GOODS } from './plus.ts';
 import type { AppData, GoodsItem, Layer } from './types.ts';
 
 type GoodsData = Pick<AppData, 'goods' | 'plus'>;
 
-/**
- * あと何個登録できるか。Plus は Infinity。
- * 数えるのは自分で登録したグッズ（推し全員の合計）。同じグッズの「個数」やガチャの景品は数えない。
- * 上限を入れる前の登録・復元・Plus の終了で10個を超えていても、登録済みのグッズは消さず、残りを0とするだけ。
- */
-export function goodsLeft(d: GoodsData): number {
-  if (d.plus) return Infinity;
-  return Math.max(0, FREE_GOODS - (d.goods?.length ?? 0));
+/** 登録できるグッズの数（無料は10個、Plus はどのプランでも50個） */
+export function goodsLimit(d: Pick<AppData, 'plus'>): number {
+  return d.plus ? PLUS_GOODS : FREE_GOODS;
 }
 
-/** 無料の上限に達した人への、また追加できるようになる条件の文。超えて登録済みなら、何個削除すればよいかも伝える */
-export function goodsFullNote(count: number): string {
-  const over = count - FREE_GOODS;
+/** 上限の言い方（「無料版は10個まで」「Plus は50個まで」） */
+export function goodsLimitLabel(d: Pick<AppData, 'plus'>): string {
+  return d.plus ? `Plus は${PLUS_GOODS}個まで` : `無料版は${FREE_GOODS}個まで`;
+}
+
+/**
+ * あと何個登録できるか。
+ * 数えるのは自分で登録したグッズ（推し全員の合計）。同じグッズの「個数」やガチャの景品は数えない。
+ * 上限を入れる前の登録・復元・Plus の終了で上限を超えていても、登録済みのグッズは消さず、残りを0とするだけ。
+ */
+export function goodsLeft(d: GoodsData): number {
+  return Math.max(0, goodsLimit(d) - (d.goods?.length ?? 0));
+}
+
+/** 上限に達した人への、また追加できるようになる条件の文。超えて登録済みなら、何個削除すればよいかも伝える */
+export function goodsFullNote(count: number, limit: number = FREE_GOODS): string {
+  const over = count - limit;
   return over > 0 ? `いま${count}個なので、${over + 1}個削除するとまた追加できます。` : '登録済みのグッズを削除すると、また追加できます。';
 }
 

@@ -4,10 +4,10 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 
 import { CutoutSticker } from '@/components/decor';
 import { Button, Card, Chip, Field, Label, s } from '@/components/ui';
-import { goodsFullNote, goodsLeft, saveGoods } from '@/lib/goods';
+import { goodsFullNote, goodsLeft, goodsLimit, goodsLimitLabel, saveGoods } from '@/lib/goods';
 import { confirmDeleteGoods } from '@/lib/goods-delete';
 import { deleteFileQuietly, pickPhoto, storeGoodsImage, takePhoto } from '@/lib/photos';
-import { FREE_GOODS, PLUS_ON_SALE } from '@/lib/plus';
+import { PLUS_GOODS, PLUS_ON_SALE } from '@/lib/plus';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { GoodsItem } from '@/lib/types';
@@ -36,19 +36,19 @@ function GoodsLimitNotice() {
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { alignItems: 'stretch', paddingTop: 32, gap: 16 }]}>
       <View style={{ alignItems: 'center', gap: 10 }}>
         <Text style={{ fontSize: 56 }}>🛍️</Text>
-        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>グッズの登録は無料で{FREE_GOODS}個まで</Text>
+        <Text style={{ fontSize: 20, fontWeight: '900', color: T.text, textAlign: 'center' }}>{data.plus ? `グッズの登録は${PLUS_GOODS}個まで` : `グッズの登録は無料で${goodsLimit(data)}個まで`}</Text>
         <Text style={[s.sub, { textAlign: 'center', lineHeight: 20 }]}>
-          {goodsFullNote(data.goods?.length ?? 0)}
+          {goodsFullNote(data.goods?.length ?? 0, goodsLimit(data))}
         </Text>
       </View>
       <Card style={{ gap: 6 }}>
         <Text style={{ color: T.text, fontSize: 13 }}>・登録済みのグッズは、そのまま見たり、直したり、飾ったりできます</Text>
         <Text style={{ color: T.text, fontSize: 13 }}>・同じグッズは「個数」を増やしても1個と数えます</Text>
         <Text style={{ color: T.text, fontSize: 13 }}>・ガチャで当てたグッズは数に入りません</Text>
-        {PLUS_ON_SALE ? <Text style={{ color: T.text, fontSize: 13 }}>・推し日和 Plus なら、グッズの登録は上限なしです</Text> : null}
+        {PLUS_ON_SALE && !data.plus ? <Text style={{ color: T.text, fontSize: 13 }}>・推し日和 Plus なら、グッズを{PLUS_GOODS}個まで登録できます</Text> : null}
       </Card>
       <Button title="登録したグッズを見る" onPress={() => router.dismissTo({ pathname: '/goods', params: { view: 'list' } })} />
-      {PLUS_ON_SALE ? <Button title="Plus を見る" kind="secondary" onPress={() => router.replace('/plus')} /> : null}
+      {PLUS_ON_SALE && !data.plus ? <Button title="Plus を見る" kind="secondary" onPress={() => router.replace('/plus')} /> : null}
       <Button title="もどる" kind="secondary" onPress={() => router.back()} />
     </ScrollView>
   );
@@ -108,7 +108,7 @@ function GoodsEditForm() {
       if (!saved) {
         // 入力している間に Plus が終わったなど。入力はこの画面に残す
         deleteFileQuietly(imageUri);
-        Alert.alert('グッズを追加できませんでした', `グッズの登録は無料で${FREE_GOODS}個までです。${goodsFullNote(data.goods?.length ?? 0)}`);
+        Alert.alert('グッズを追加できませんでした', `グッズの登録は${goodsLimitLabel(data)}です。${goodsFullNote(data.goods?.length ?? 0, goodsLimit(data))}`);
         return;
       }
       router.back();
@@ -173,7 +173,7 @@ function GoodsEditForm() {
         </>
       ) : null}
 
-      {!prev && left !== Infinity ? <Text style={[s.sub, { textAlign: 'center' }]}>あと{left}個登録できます（無料版は{FREE_GOODS}個まで）</Text> : null}
+      {!prev ? <Text style={[s.sub, { textAlign: 'center' }]}>あと{left}個登録できます（{goodsLimitLabel(data)}）</Text> : null}
       <Button title="保存" onPress={save} disabled={busy || !name.trim() || !shown} />
       {prev ? <Button title="このグッズを削除" kind="danger" onPress={remove} disabled={busy} /> : null}
     </ScrollView>
