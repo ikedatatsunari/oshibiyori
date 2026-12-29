@@ -140,6 +140,8 @@ export type HomeTheme = {
   fxItem?: string;
   /** 着せ替えの背景アイテム（bg-pastel など）。あれば bg の代わりにその絵を敷く */
   bgItem?: string;
+  /** 推しの後ろのステージのアイテム（stage-carousel など）。なければ、はじめからの白い出窓 */
+  stageItem?: string;
   /** 推しの窓のまわりに置くスタンプのアイテムID（4つまで）。なければいつものキラキラ */
   stickers?: string[];
 };

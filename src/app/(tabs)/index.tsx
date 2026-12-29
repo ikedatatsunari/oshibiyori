@@ -119,6 +119,7 @@ export default function Home() {
             oshi={oshi}
             font={F}
             stickers={theme.stickers}
+            stageItem={theme.stageItem}
             onPressCutout={() => router.push({ pathname: '/oshi/cutout', params: { id: oshi.id } })}
             onPressEdit={() =>
               Alert.alert('推しの写真を変える', undefined, [

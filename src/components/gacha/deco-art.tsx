@@ -5,11 +5,13 @@ import { FramedPhoto, ItemImg } from '@/components/decor';
 import { BackgroundArt, EffectArt, NIGHT_EFFECTS } from '@/components/decor-art';
 import { AURORA, CardFrame, GLOW_IMG, Glint, ItemStage, SoftGlow, tierMetal, type Tier } from '@/components/gacha/card-frame';
 import { TemplateThumb } from '@/components/templates';
+import { StageArt, StageThumb } from '@/components/home-stage';
 import { CHARA } from '@/lib/chara';
 import { gradientColors } from '@/lib/colors';
 import { FONT_SAMPLES } from '@/lib/font-samples';
 import { isSprite3D, type Sprite3DId } from '@/lib/item3d';
 import type { Item } from '@/lib/items';
+import { isStage } from '@/lib/stages';
 import { FONTS, TEMPLATES } from '@/lib/studio';
 import type { Oshi } from '@/lib/types';
 
@@ -29,6 +31,7 @@ const SAMPLE = { name: '推し', colors: ['#FFD6E8', '#E3D9FF'] };
 export function DecoBody({ deco, oshi, w, tier, small }: { deco: Item; oshi?: GachaOshi; w: number; tier: Tier; small?: boolean }) {
   if (deco.type === 'frame') return <FramedPhoto oshi={oshi ?? SAMPLE} size={w * 0.64} frameId={deco.id} />;
   if (deco.type === 'background' || deco.type === 'effect') return <Screen deco={deco} oshi={oshi} w={w} tier={tier} photo={!(small && deco.type === 'background')} />;
+  if (isStage(deco.id)) return small ? <StageThumb id={deco.id} w={w * 0.96} /> : <StageArt id={deco.id} w={w * 0.92} />;
   if (isSprite3D(deco.id)) return <Sprite3D id={deco.id} w={w} room={deco.type === 'room'} c={oshiMain(oshi)} />;
   if (deco.type === 'room') return <RoomBox deco={deco} w={w} tier={tier} />;
   if (deco.type === 'template') return <TemplateCard deco={deco} oshi={oshi} w={w} tier={tier} small={small} />;
@@ -358,7 +361,7 @@ function Standing({ name, s, tier, c, drop }: { name?: string; s: number; tier: 
 
 const TIER_OF: Record<Item['rarity'], Tier> = { R: 0, SR: 1, SSR: 2, UR: 3 };
 /** 四角に収める大きさ（中身は縦長のカード用の大きさなので、種類ごとに縮める） */
-const TILE_SCALE: Record<Item['type'], number> = { frame: 1.3, background: 0.96, effect: 0.96, room: 1.28, sticker: 1.2, prop: 1.05, template: 1.06, font: 1.2 };
+const TILE_SCALE: Record<Item['type'], number> = { frame: 1.3, background: 0.96, effect: 0.96, room: 1.28, sticker: 1.2, prop: 1.05, template: 1.06, font: 1.2, stage: 0.98 };
 
 /** 一覧の小さな四角。ガチャ景品と同じ額縁・展示台・中身を、四角に縮めて描く */
 export function DecoTile({ item, size, oshi }: { item: Item; size: number; oshi?: GachaOshi }) {

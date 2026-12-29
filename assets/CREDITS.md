@@ -151,6 +151,12 @@ Yomogi、Kiwi Maru、Stick、Zen Antique、Potta One、Kaisei Decol、New Tegomi
 - assets/items/（96点）: Microsoft Fluent UI Emoji、MIT License（商用可。ライセンス文は同じフォルダ）。
 - assets/images/ の react-logo・expo-logo・expo-badge・tabIcons など: Expo のひな形の残り（MIT）。アプリのコードからは使っていません。
 
+## ホームの推しの後ろのステージ10種（自社制作・2026-12-29）
+
+- assets/stage/*.webp（メリーゴーラウンド、天使の翼、オルゴール、大時計、鳥居、本の塔、水晶の洞くつ、ネオンの夜街、クレーンゲーム、気球）。
+- 出所: 自社制作。形・材質・光をすべて計算で作り、scripts/item3d/stages.py と同じ所の描く道具（kit.py・trace.c）で描いた。外部の3Dモデル・素材・フォント・AI画像生成サービスは使っていない。既存の作品・キャラクター・商品には似せていない。
+- 商用利用: できる（自社の著作物）。
+
 ## ホームの5つのボタンの絵（自社制作）
 
 | ファイル | 中身 |

@@ -418,7 +418,7 @@ function OddsSheet({ visible, pool, title, onClose }: { visible: boolean; pool: 
 }
 
 const TYPES: GachaType[] = ['frame', 'badge', 'cheki', 'uchiwa', 'sticker'];
-const DECO_TYPES: ItemType[] = ['template', 'font', 'frame', 'sticker', 'background', 'effect', 'room', 'prop'];
+const DECO_TYPES: ItemType[] = ['template', 'font', 'stage', 'frame', 'sticker', 'background', 'effect', 'room', 'prop'];
 
 /** 図鑑（推しごと・弾ごと） */
 function BookSheet({ visible, oshis, value, onPick, ownedOf, onClose }: { visible: boolean; oshis: Oshi[]; value?: string; onPick: (id: string) => void; ownedOf: (oshiId: string | undefined) => Record<string, number>; onClose: () => void }) {

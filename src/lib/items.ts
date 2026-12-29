@@ -5,7 +5,7 @@
 
 import { isSprite3D } from './item3d.ts';
 
-export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop' | 'template' | 'font';
+export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop' | 'template' | 'font' | 'stage';
 
 /** ガチャと同じレア度 */
 export type Rarity = 'R' | 'SR' | 'SSR' | 'UR';
@@ -40,6 +40,7 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   prop: 'インテリア',
   template: 'テンプレート',
   font: 'フォント',
+  stage: 'ホームのステージ',
 };
 
 /** 種類ごとの使う場所（アイテム画面・ガチャ・交換所に出す）。使える画面を増やしたら、ここも直す */
@@ -52,6 +53,7 @@ export const ITEM_USES: Record<ItemType, string> = {
   prop: '画像を作る・マイホーム',
   template: '画像を作る',
   font: '画像を作る・ホームの文字',
+  stage: 'ホームの推しの後ろ',
 };
 
 export const RARITY: Record<Rarity, { label: string; colors: string[]; glow: string }> = {
@@ -130,6 +132,17 @@ export const ITEMS: Item[] = [
   { id: 'frame-crystal', type: 'frame', name: 'クリスタル', rarity: 'UR', colors: ['#E0F7FF', '#A5F3FC', '#C7D2FE', '#F5F3FF'], orn: ['gem_stone', 'gem_stone'] },
   { id: 'st-dove', type: 'sticker', name: 'はと', rarity: 'SR', img: 'dove' },
   { id: 'prop-candle', type: 'prop', name: 'キャンドル', rarity: 'R', img: 'candle' },
+  // ───── ホームの推しの後ろのステージ（2026-12-29 オーナーの依頼で追加。SSR・UR だけ。絵は components/stage-art.ts） ─────
+  { id: 'stage-carousel', type: 'stage', name: '夢のメリーゴーラウンド', rarity: 'UR' },
+  { id: 'stage-wings', type: 'stage', name: '天使の翼', rarity: 'UR' },
+  { id: 'stage-musicbox', type: 'stage', name: '宝石箱のオルゴール', rarity: 'UR' },
+  { id: 'stage-clock', type: 'stage', name: '時計じかけの大時計', rarity: 'UR' },
+  { id: 'stage-torii', type: 'stage', name: '紅葉の鳥居', rarity: 'SSR' },
+  { id: 'stage-library', type: 'stage', name: '魔法の本の塔', rarity: 'SSR' },
+  { id: 'stage-crystal', type: 'stage', name: '水晶の洞くつ', rarity: 'SSR' },
+  { id: 'stage-neon', type: 'stage', name: 'ネオンの夜街', rarity: 'SSR' },
+  { id: 'stage-crane', type: 'stage', name: 'ぬいぐるみクレーン', rarity: 'SSR' },
+  { id: 'stage-balloon', type: 'stage', name: '虹と気球', rarity: 'SSR' },
   // ───── 画像づくりコレクション（2026-12-26 オーナーの依頼で追加。テンプレート・フォント・背景・エフェクトを10種ずつ） ─────
   // テンプレート（配置は components/studio/premium.tsx）
   { id: 'tpl-scrap', type: 'template', series: 'studio', name: 'スクラップブック', rarity: 'R', orn: ['cherry_blossom'] },

@@ -198,8 +198,8 @@ test('元に戻す: ほかの画面で変えたあとは、その変更を消さ
   assert.equal(unequip(rich, r.log, it('bg-starry'), 'a').data.gacha!.free, 9999);
 });
 
-test('着せ替えの8種類は、どれもどこかに装備される', () => {
-  assert.deepEqual([...new Set(DECO_ITEMS.map(equipArea))].sort(), ['bg', 'effect', 'font', 'frame', 'room', 'template', 'theme']);
+test('着せ替えの9種類は、どれもどこかに装備される', () => {
+  assert.deepEqual([...new Set(DECO_ITEMS.map(equipArea))].sort(), ['bg', 'effect', 'font', 'frame', 'room', 'stage', 'template', 'theme']);
 });
 
 /** 初回起動の人（龍青の見本のホーム）。着せ替えのアイテムと、龍青のグッズを全部当てた */
@@ -222,10 +222,11 @@ test('初回の人: 装備しても見本の飾りは残り、元に戻すと見
     const r = equip(d, {}, item, 'ryusei');
     assert.equal(equipState(r.data, item, 'ryusei').on, true, item.id);
     assert.equal(offerSwap(r.data, CHARA), true, item.id);
-    const { bgItem, font, fxItem, ...rest } = homeThemeOf(r.data);
+    const { bgItem, font, fxItem, stageItem, ...rest } = homeThemeOf(r.data);
     assert.deepEqual({ ...rest, bgItem: STARTER_THEME.bgItem }, STARTER_THEME, item.id);
     assert.ok(bgItem && (equipArea(item) === 'font') === !!font);
     assert.equal(fxItem, equipArea(item) === 'effect' ? item.id : undefined);
+    assert.equal(stageItem, equipArea(item) === 'stage' ? item.id : undefined);
     const [was, now] = [starterRoom(d.oshis, [], 'ryusei').slots, roomOf(r.data).slots];
     const changed = Object.keys(was).filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
     assert.equal(changed.length, equipArea(item) === 'room' ? 1 : 0, item.id);

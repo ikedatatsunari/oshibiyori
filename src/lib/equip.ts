@@ -35,9 +35,10 @@ export function roomOf(d: AppData): Room3D {
 
 /**
  * altar=引いた推しの祭壇 / room=マイホームの置き場所 / theme=マイホームの壁と床 / bg=ホームの背景 / font=ホームの文字 /
+ * stage=ホームの推しの後ろのステージ /
  * frame=ホームの推しの写真のフレーム / effect=ホームの背景エフェクトと、ホームの推しの画面（1回で両方が変わる） / template=「画像を作る」を開いたときのテンプレート
  */
-export type EquipArea = 'altar' | 'room' | 'theme' | 'bg' | 'font' | 'frame' | 'effect' | 'template';
+export type EquipArea = 'altar' | 'room' | 'theme' | 'bg' | 'stage' | 'font' | 'frame' | 'effect' | 'template';
 
 export function equipArea(item: GachaItem): EquipArea {
   switch (item.deco) {
@@ -69,6 +70,8 @@ export function areaLabel(d: AppData, area: EquipArea, oshiId: string): string {
       return 'マイホームの壁と床';
     case 'bg':
       return 'ホームの背景';
+    case 'stage':
+      return '推しの後ろのステージ';
     case 'font':
       return 'ホームの文字';
     case 'frame':
@@ -101,7 +104,7 @@ export function spotLabel(at: number | string | undefined): string | undefined {
 
 type Look = Pick<Room3D, 'wall' | 'floor' | 'theme'>;
 /** 1つの値を選ぶだけの場所。before・after はアイテムID（なければ、はじめの状態） */
-type ValueArea = 'bg' | 'font' | 'frame' | 'template';
+type ValueArea = 'bg' | 'stage' | 'font' | 'frame' | 'template';
 /** エフェクトを使う2か所（ホームの背景と、推しの画面）の、いまのアイテムID */
 type FxPair = { home?: string; oshi?: string };
 
@@ -116,6 +119,7 @@ export type Change =
 function valueOf(d: AppData, area: ValueArea, oshiId?: string): string | undefined {
   if (area === 'template') return d.studioTemplate;
   if (area === 'bg') return homeThemeOf(d).bgItem;
+  if (area === 'stage') return homeThemeOf(d).stageItem;
   if (area === 'font') {
     const id = homeThemeOf(d).font;
     return FONTS.find((f) => f.id === id)?.item ?? id;
@@ -126,6 +130,7 @@ function valueOf(d: AppData, area: ValueArea, oshiId?: string): string | undefin
 function setValue(d: AppData, area: ValueArea, id: string | undefined, oshiId?: string): AppData {
   if (area === 'template') return { ...d, studioTemplate: id };
   if (area === 'bg') return { ...d, homeTheme: { ...homeThemeOf(d), bgItem: id } };
+  if (area === 'stage') return { ...d, homeTheme: { ...homeThemeOf(d), stageItem: id } };
   if (area === 'font') return { ...d, homeTheme: { ...homeThemeOf(d), font: (id && FONTS.find((f) => f.item === id)?.id) || id } };
   const decor = (o: Oshi): Decor => ({ ...o.decor, [area]: id });
   return { ...d, oshis: d.oshis.map((o) => (o.id === oshiId ? { ...o, decor: decor(o) } : o)) };
@@ -184,7 +189,7 @@ export function revertChange(d: AppData, c: Change): AppData {
   const next = applyChange(d, flip(c));
   if (next === d) return d;
   // まだ何も選んでいなかった人は、選んでいない状態に戻す（あとでホームの推しやグッズが変わったとき、はじめの見た目もついて変わるように）
-  if (c.area === 'bg' || c.area === 'font' || c.area === 'effect') {
+  if (c.area === 'bg' || c.area === 'stage' || c.area === 'font' || c.area === 'effect') {
     const none = { ...next, homeTheme: undefined };
     return same(next.homeTheme, homeThemeOf(none)) ? none : next;
   }
