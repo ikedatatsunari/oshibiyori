@@ -8,9 +8,9 @@ import { STAGE_PLANS } from '@/lib/gacha/altar-stage';
 import { dice } from '../../room3d-parts/drift';
 import { useFrame } from '../gl';
 import { metalMaterial, radialTex, sparkleTex, starShape, useDisposable } from '../kit';
-import { Bob, Glow, merge, mix, Points, Sky, StagePhoto, Sway, tint, wave3, type StageProps, type V } from './parts';
+import { Glow, merge, mix, Moving, Points, Sky, StagePhoto, Sway, tint, wave3, type StageProps, type V } from './parts';
 
-const { photo, slots, bob } = STAGE_PLANS.night;
+const { photo, slots, move } = STAGE_PLANS.night;
 
 /** 天の川の帯（空の向きから、帯のまん中への近さ） */
 const milky = (d: THREE.Vector3) => Math.exp(-(((d.y - 0.1 - d.x * 0.75 + 0.1 * wave3(d.x * 3, d.y * 3, d.z * 3)) / 0.26) ** 2));
@@ -208,7 +208,7 @@ export function NightStage({ color, oshi, still, low }: StageProps) {
       <HangingStars still={still} color={color} />
 
       {slots.map((p, i) => (
-        <Bob key={i} i={i} lift={bob} still={still}>
+        <Moving key={i} i={i} move={move} still={still}>
           <group position={p}>
             <mesh geometry={base} material={crystal} rotation={[0, i * 0.9, 0]} />
             <mesh material={rim} position={[0, -0.012, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -216,7 +216,7 @@ export function NightStage({ color, oshi, still, low }: StageProps) {
             </mesh>
             <Glow at={[0, -0.25, -0.1]} size={1.7} color={i % 3 === 1 ? color : '#8C7CFF'} opacity={0.6} />
           </group>
-        </Bob>
+        </Moving>
       ))}
       <Clouds still={still} low={low} />
     </group>

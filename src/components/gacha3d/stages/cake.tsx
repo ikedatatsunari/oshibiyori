@@ -201,6 +201,58 @@ function tent(a: THREE.Color, b: THREE.Color) {
   return g;
 }
 
+/** 天井からたれる花かざりと、上のふちのたれ幕 */
+function ceiling(colors: THREE.ColorRepresentation[]) {
+  const d = dice(61);
+  const parts: THREE.BufferGeometry[] = [];
+  // 紙の花（ポンポン）
+  for (const [x, y, z, r, k] of [[-1.5, 5.5, -2.4, 0.36, 0], [-0.62, 6.05, -2.8, 0.3, 1], [0.4, 5.62, -2.6, 0.34, 3], [1.5, 5.85, -2.4, 0.4, 2], [-2.5, 6.2, -2.8, 0.34, 2], [2.5, 5.3, -2.7, 0.3, 0]]) {
+    for (let i = 0; i < 44; i++) {
+      const dir = new THREE.Vector3(d(-1, 1), d(-1, 1), d(-1, 1)).normalize();
+      const g = new THREE.CircleGeometry(r * 0.42, 6).toNonIndexed().rotateZ(d(0, 3)).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir)).translate(x + dir.x * r * 0.8, y + dir.y * r * 0.8, z + dir.z * r * 0.8);
+      parts.push(tint(g, new THREE.Color(colors[k]).multiplyScalar(d(0.8, 1.05))));
+    }
+    parts.push(tint(new THREE.CylinderGeometry(0.006, 0.006, 4, 4).translate(x, y + r + 2, z).toNonIndexed(), '#FFFFFF'));
+  }
+  for (let i = 0; i < 15; i++) {
+    const a = ((i + 0.5) / 15 - 0.5) * 3.3;
+    const s = new THREE.Shape();
+    s.moveTo(-0.6, 0);
+    s.lineTo(0.6, 0);
+    s.absarc(0, 0, 0.6, 0, Math.PI, true);
+    parts.push(tint(new THREE.ShapeGeometry(s, 14).toNonIndexed().rotateY(-a).translate(Math.sin(a) * 4.95, 6.95, -Math.cos(a) * 4.95), i % 2 ? '#FFFFFF' : '#FF8FB4'));
+  }
+  return merge(parts);
+}
+
+/** 手前の床: 丸いしきもの、プレゼントの箱、散った紙吹雪 */
+function floorParty(color: string) {
+  const d = dice(37);
+  const parts: THREE.BufferGeometry[] = [];
+  const paints = [color, '#FFD36B', '#FF8FB4', '#8FDCB4', '#FFFFFF'];
+  for (let i = 0; i < 24; i++) {
+    const a = ((i + 0.5) / 24) * Math.PI * 2;
+    parts.push(tint(new THREE.CylinderGeometry(0.42, 0.42, 0.012, 22).translate(Math.sin(a) * 3.05, 0.008, -1 + Math.cos(a) * 3.05).toNonIndexed(), i % 2 ? '#FFFFFF' : '#FF9EBE'));
+  }
+  parts.push(tint(new THREE.CylinderGeometry(3.1, 3.1, 0.014, 72).translate(0, 0.01, -1).toNonIndexed(), '#FFF3EC'));
+  for (let i = 0; i < 90; i++) parts.push(tint(new THREE.CircleGeometry(d(0.025, 0.055), 7).rotateX(-Math.PI / 2).translate(d(-2.4, 2.4), 0.024, d(0.9, 4)).toNonIndexed(), paints[i % 5]));
+  const gift = (x: number, z: number, s: number, turn: number, box: string, bow: string) => {
+    const g = [
+      tint(new THREE.BoxGeometry(1, 0.8, 1).translate(0, 0.4, 0), box),
+      tint(new THREE.BoxGeometry(1.08, 0.18, 1.08).translate(0, 0.86, 0), box),
+      tint(new THREE.BoxGeometry(0.2, 0.97, 1.1).translate(0, 0.48, 0), bow),
+      tint(new THREE.BoxGeometry(1.1, 0.97, 0.2).translate(0, 0.48, 0), bow),
+      ...[-1, 1].map((k) => tint(new THREE.TorusGeometry(0.2, 0.06, 8, 22).scale(1.3, 0.8, 1).rotateZ(k * 0.5).translate(k * 0.24, 1.08, 0), bow)),
+    ];
+    parts.push(merge(g).scale(s, s, s).rotateY(turn).translate(x, 0.02, z));
+  };
+  gift(-1.5, 1.55, 0.56, 0.4, '#FFFFFF', '#FF6C9A');
+  gift(-0.86, 1.95, 0.38, -0.3, color, '#FFFFFF');
+  gift(1.42, 1.62, 0.5, -0.5, '#FFE08A', '#FF6C9A');
+  gift(0.84, 2.1, 0.34, 0.25, '#FF9EBE', '#FFFFFF');
+  return merge(parts);
+}
+
 /** 旗のガーランド */
 function flags(colors: THREE.ColorRepresentation[]) {
   const parts: THREE.BufferGeometry[] = [];
@@ -253,6 +305,8 @@ export function CakeStage({ color, oshi, still, low }: StageProps) {
   const gold = useDisposable(useMemo(() => metalMaterial('gold', color), [color]));
   const painted = useDisposable(useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, ...GLOSS }), []));
   const cloth = useDisposable(useMemo(() => tent(mix('#FFFFFF', '#FF86AE', 0.85), new THREE.Color('#FFF6EE')), []));
+  const above = useDisposable(useMemo(() => ceiling([color, '#FFD98A', '#FFFFFF', '#FF8FB4']), [color]));
+  const party = useDisposable(useMemo(() => floorParty(color), [color]));
   const bunting = useDisposable(useMemo(() => flags([color, '#FFD98A', '#FFFFFF', '#FF8FB4', '#A8E6CF']), [color]));
   const sweets = useDisposable(useMemo(() => {
     const kinds: [string, string][] = [['#FF9DBA', '#FFF3E2'], ['#BDE8C8', '#FFFFFF'], ['#FFE08A', '#FF9DBA'], ['#C9B4F5', '#FFF3E2']];
@@ -296,6 +350,11 @@ export function CakeStage({ color, oshi, still, low }: StageProps) {
       <mesh geometry={bunting}>
         <meshStandardMaterial vertexColors roughness={0.8} side={THREE.DoubleSide} />
       </mesh>
+      {[above, party].map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial vertexColors roughness={0.75} side={THREE.DoubleSide} envMapIntensity={0.5} />
+        </mesh>
+      ))}
       <Balloons still={still} color={color} />
       <mesh geometry={sweets} material={painted} />
       <Cake color={color} />

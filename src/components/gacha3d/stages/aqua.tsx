@@ -266,11 +266,11 @@ function Bubbles({ still, low }: { still: boolean; low: boolean }) {
 /** 水面から差しこむ光 */
 function Shafts({ still }: { still: boolean }) {
   const geo = useDisposable(useMemo(() => {
-    const g = new THREE.PlaneGeometry(1, 6.6, 8, 12).translate(0, -3.3, 0);
+    const g = new THREE.PlaneGeometry(1, 10, 8, 14).translate(0, -5, 0);
     const p = g.getAttribute('position');
     const col = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
-      const t = -p.getY(i) / 6.6;
+      const t = -p.getY(i) / 10;
       col.fill(Math.max(0, 1 - t) ** 1.4 * Math.cos(p.getX(i) * Math.PI) ** 2, i * 3, i * 3 + 3);
       p.setX(i, p.getX(i) * (0.5 + t * 1.3));
     }
@@ -289,7 +289,7 @@ function Shafts({ still }: { still: boolean }) {
   return (
     <group ref={ref}>
       {list.map(([x, w, r], i) => (
-        <mesh key={i} geometry={geo} position={[x, 5.7, -3.4 + (i % 2) * 0.5]} rotation={[0, 0, r]} scale={[w, 1, 1]} renderOrder={-8}>
+        <mesh key={i} geometry={geo} position={[x, 9, -3.4 + (i % 2) * 0.5]} rotation={[0, 0, r]} scale={[w, 1, 1]} renderOrder={-8}>
           <meshBasicMaterial color="#A8FFF4" vertexColors transparent opacity={0.4} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}

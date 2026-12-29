@@ -188,7 +188,7 @@ function Beams({ color, still, low }: StageProps) {
 function Crowd({ color, still, low }: StageProps) {
   const seats = useMemo(() => {
     const d = dice(31);
-    const front = Array.from({ length: low ? 40 : 84 }, () => ({ at: [d(-2.3, 2.3), d(-0.14, 0.02), d(0.95, 2.1)] as V, k: d(0.85, 1.15), ph: d(-0.35, 0.35) }));
+    const front = Array.from({ length: low ? 50 : 130 }, () => ({ at: [d(-2.3, 2.3), d(-0.14, 0.02), d(0.95, 3.3)] as V, k: d(0.85, 1.15), ph: d(-0.35, 0.35) }));
     const side = Array.from({ length: low ? 40 : 110 }, (_, i) => {
       const z = d(-2.2, 1);
       const up = d();
