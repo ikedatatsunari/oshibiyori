@@ -9,7 +9,7 @@ import type { StageId } from '@/lib/stages';
 
 import { run, turn, wave } from './fx3d';
 import { SoftGlow } from './gacha/card-frame';
-import { useCycle, useLive3D } from './item3d';
+import { useCycle, useLive3D, useStillLoad } from './item3d';
 import { STAGE_ART, type StageLayer } from './stage-art';
 
 /** 絵の縦横（幅を1として） */
@@ -80,9 +80,10 @@ const MOVES: Record<StageId, { layers: Record<string, Move>; sparks?: Spark; fal
 
 /** 一覧や見本に出す、止まった1枚の絵 */
 export function StageThumb({ id, w, style, tint }: { id: StageId; w: number; style?: StyleProp<ViewStyle>; tint?: string }) {
+  const loaded = useStillLoad();
   return (
     <View pointerEvents="none" style={[{ width: w, height: w * STAGE_RATIO }, style]}>
-      <Image source={STAGE_ART[id].thumb} contentFit="fill" tintColor={tint} style={{ width: w, height: w * STAGE_RATIO }} />
+      <Image source={STAGE_ART[id].thumb} contentFit="fill" tintColor={tint} onLoad={loaded} onError={loaded} style={{ width: w, height: w * STAGE_RATIO }} />
     </View>
   );
 }
@@ -132,7 +133,8 @@ export function StageArt({ id, w, children }: { id: StageId; w: number; children
 function Layer({ l, w, h, v, move }: { l: StageLayer; w: number; h: number; v: Animated.Value; move?: Move }) {
   const [x, y, bw, bh] = l.box;
   const at = { position: 'absolute', left: x * w, top: y * h, width: bw * w, height: bh * h } as const;
-  const image = <Image source={l.img} contentFit="fill" style={{ width: bw * w, height: bh * h }} />;
+  const loaded = useStillLoad();
+  const image = <Image source={l.img} contentFit="fill" onLoad={loaded} onError={loaded} style={{ width: bw * w, height: bh * h }} />;
   if (!move) return <View pointerEvents="none" style={at}>{image}</View>;
   return (
     <Animated.View pointerEvents="none" style={[at, moving(move, l, w, h, v)]}>

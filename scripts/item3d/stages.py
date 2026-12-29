@@ -1,6 +1,7 @@
 """ホームの推しの後ろの「ステージ」10種（SSR・UR）。形はすべて計算で作った自社制作。
 1つのステージは、動かない絵（back）と、動く小物の絵、手前の絵（front）の重ね。どれも同じカメラで描くので、置き場所は絵の中の位置のまま。
 単位は home.py と同じ: 窓の幅の半分=1。床が y=0、推しは z=-.44 のあたりに立つ。推しの体で |x|<.45 はほとんど隠れる"""
+import kit
 from home import *
 from home import _mask
 from objects import ell, rcone
@@ -160,7 +161,7 @@ def carousel_parts():
     ms.append(around(sphere(.0175, BU, 12).move(0, 1.30, R0 + .062), 60))
     # てっぺん
     ms.append(lathe([(.10, 2.0), (.12, 2.02), (.09, 2.05), (.05, 2.06), (.075, 2.10), (.05, 2.15), (0, 2.16)], G, 40, 40).move(0, -.28, 0))
-    ms.append(_star3().scale(.085).mat(G).move(0, 1.92, 0))
+    ms.append(_star3().scale(.075).mat(G).move(0, 1.875, 0))
     base = join(ms).move(0, 0, C)
     # 木馬
     H, gold = _horse(), 1
@@ -490,7 +491,7 @@ def musicbox_parts():
     ms.append(cl)
     ms += [sphere(.015, PE, 14).move(x, y, D + .024) for x, y in bt]
     for i, q in enumerate(lid(.075)[::10]):
-        ms.append(sphere(.022 if i % 5 else .034, PE if i % 5 else G1, 16).move(*q, D + .040))
+        ms.append(sphere(.022 if i % 5 else .034, PE if i % 5 else RG, 16).move(*q, D + .040))
     # だ円の鏡と、花の冠
     a = np.linspace(0, TAU, 200, endpoint=False)
     ov = np.stack([np.cos(a) * .52, .90 + np.sin(a) * .60, np.full(200, D + .06)], 1)
@@ -520,9 +521,9 @@ def musicbox_parts():
     fl, bt = tufted(lambda x, y: (np.abs(x) < .985) & (y > .03) & (y < .98), VE, 0, cell=.15, puff=.028)
     ms.append(fl.rot('x', -90).move(0, .040, .0))
     # 回る台
-    ms.append(lathe([(0, .100), (.43, .100), (.445, .092), (.455, .07), (.47, .062), (.48, .04), (0, .03)][::-1], CR, 140, 30).move(0, 0, -.44))
-    ms += [ring(.452, .010, G, 140, k=10).rot('x', 90).move(0, .078, -.44), ring(.36, .005, G, 140, k=8).rot('x', 90).move(0, .101, -.44)]
-    ms.append(around(sphere(.0125, PE, 12).move(0, .060, .478), 60, center=(0, 0, -.44)))
+    ms.append(lathe([(0, .100), (.43, .100), (.445, .092), (.455, .07), (.47, .062), (.48, .04), (0, .03)][::-1], CR, 140, 30).scale(.93, 1, .93).move(0, 0, -.49))
+    ms += [ring(.452 * .93, .010, G, 140, k=10).rot('x', 90).move(0, .078, -.49), ring(.33, .005, G, 140, k=8).rot('x', 90).move(0, .101, -.49)]
+    ms.append(around(sphere(.0125, PE, 12).move(0, .060, .440), 60, center=(0, 0, -.49)))
     # 左: 真珠のネックレス・指輪・大きな宝石　右: 香水びん・ティアラ・リング
     r = rng(4)
     for pts, k, c in (([(-.98, .55, -.72), (-.90, .30, -.55), (-.80, .13, -.36), (-.62, .10, -.22), (-.52, .10, -.12), (-.66, .11, -.03), (-.86, .10, -.06), (-1.02, .06, .02), (-1.00, -.05, .04)], 58, PE), ([(.99, .50, -.72), (.93, .28, -.52), (.80, .13, -.34), (.60, .10, -.16), (.72, .11, -.05), (.92, .10, -.09), (1.02, .04, .02)], 46, PE)):
@@ -581,12 +582,12 @@ def clock_parts():
     a = np.linspace(0, TAU, 220, endpoint=False)
     P = np.stack([np.stack([np.cos(a) * (R0 + o), np.sin(a) * (R0 + o), np.full(220, zz)], 1) for o, zz in prof], 1)
     c.append(gridmesh(P, G, loop_u=True, loop_v=True, crease=35))
-    c += [ring(R0 * .985, .008, BL, 160, k=8).move(0, 0, .01), ring(R0 * .70, .006, G, 160, k=8).move(0, 0, .008), ring(R0 * .34, .010, G, 120, k=8).move(0, 0, .010)]
+    c += [ring(R0 * .985, .008, BL, 160, k=8).move(0, 0, .01), ring(R0 * .655, .006, G, 160, k=8).move(0, 0, .008), ring(R0 * .34, .010, G, 120, k=8).move(0, 0, .010)]
     for i in range(60):
         big = i % 5 == 0
-        c.append(BOX(.016 if big else .007, .052 if big else .030, .016, .003, DK, 16).move(0, R0 * .915, .010).rot('z', i * 6))
+        c.append(BOX(.016 if big else .007, .036 if big else .026, .016, .003, DK, 16).move(0, R0 * .945, .010).rot('z', i * 6))
     for i, t in enumerate(('XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI')):
-        c.append(bars(t, .125, BL).move(0, R0 * .805, .016).rot('z', -30 * i))
+        c.append(bars(t, .125, BL).move(0, R0 * .795, .016).rot('z', -30 * i))
         c.append(sphere(.022, RD if i % 3 == 0 else G, 16).scale(1, 1, .6).move(0, R0 + .052, .095).rot('z', -30 * i))
     for i in range(16):  # まん中の透かしの花
         t = np.linspace(0, np.pi, 20)
@@ -1129,6 +1130,22 @@ OUT = os.path.join(HERE, '..', '..', 'assets', 'stage')
 FALLING = {'torii': 'leaf', 'wings': 'feather'}
 
 
+_blur0 = kit.blur
+
+
+def _fast_blur(a, s):
+    """大きなぼかしは、縮めた絵でぼかして戻す（見た目は同じで、何倍も速い）"""
+    k = int(min(8, s // 3))
+    if k < 2 or a.shape[0] % 100 or a.shape[1] % 100:
+        return _blur0(a, s)
+    h, w = a.shape[0] // k, a.shape[1] // k
+    re = lambda q, wh, f: np.stack([np.asarray(Image.fromarray(q[..., i].astype(np.float32), 'F').resize(wh, f)) for i in range(q.shape[2])], -1)
+    return re(_blur0(re(a, (w, h), Image.BOX), s / k), (a.shape[1], a.shape[0]), Image.BICUBIC).clip(0, None)
+
+
+kit.blur = _fast_blur
+
+
 def finish_layer(a, name=''):
     if name == 'neon':  # ネオンのまわりは、光をにじませる
         return tone(a, .92, sat=1.16, bloom=1.1, bloom_at=1.25, halo=1.5, fade=False)
@@ -1146,29 +1163,43 @@ def falling(kind, size=110, spp=196):
     return finish_layer(render(m, [M], day(), cam=(0, 0, 9), at=(0, 0, 0), fov=2 * math.degrees(math.atan(1.12 / 9)), size=size, spp=spp, depth=4, den=(3, 90, 12)))
 
 
+def save(im, n):
+    im.save(f'{OUT}/{n}.webp', quality=86, method=6)
+
+
+def export_one(n):
+    """1つのステージを切り出す → stage-art.ts の行"""
+    ims = []
+    for k in LAYERS[n]:
+        a = finish_layer(np.load(f'/tmp/stage/{n}.{k}.npy'), n)
+        if n in ('wings', 'balloon'):  # 雲の下の端は、まっすぐ切れずに消えていく
+            t = np.clip((a.shape[0] - np.arange(a.shape[0])) / 60, 0, 1)
+            a[..., 3] *= (t * t * (3 - 2 * t))[:, None]
+        ims.append((k, a))
+    save(stack(ims).resize((440, 360), Image.LANCZOS), n)
+    ts = [f"  'stage-{n}': {{", f"    thumb: require('../../assets/stage/{n}.webp'),"]
+    if n in FALLING:
+        save(img(falling(FALLING[n])), FALLING[n])
+        ts.append(f"    leaf: require('../../assets/stage/{FALLING[n]}.webp'),")
+    ts.append('    layers: [')
+    for k, a in ims:
+        ys, xs = np.where(a[..., 3] > .004)
+        H, W = a.shape[:2]
+        x0, x1, y0, y1 = max(xs.min() - 2, 0), min(xs.max() + 3, W), max(ys.min() - 2, 0), min(ys.max() + 3, H)
+        save(img(a[y0:y1, x0:x1]), f'{n}-{k}')
+        b = ', '.join(f'{v:.4f}' for v in (x0 / W, y0 / H, (x1 - x0) / W, (y1 - y0) / H))
+        ts.append(f"      {{ name: '{k}', img: require('../../assets/stage/{n}-{k}.webp'), box: [{b}] }},")
+    return ts + ['    ],', '  },']
+
+
 def export():
     """描き終えた層（/tmp/stage の .npy）を切り出して、assets/stage と components/stage-art.ts へ"""
+    from multiprocessing import Pool
     os.makedirs(OUT, exist_ok=True)
     ts = ['// scripts/item3d/stages.py が書き出した一覧（手で直さない）。box は絵の中の位置 [左, 上, 幅, 高さ]（0〜1）', "import type { StageId } from '@/lib/stages';", '', 'export type StageLayer = { name: string; img: number; box: readonly [number, number, number, number] };', '', '/** layers は奥から順。front は推しの手前。leaf は舞い落ちる物、thumb は止まった1枚 */', 'export const STAGE_ART: Record<StageId, { thumb: number; leaf?: number; layers: StageLayer[] }> = {']
-    save = lambda im, n, q=86: im.save(f'{OUT}/{n}.webp', quality=q, method=6)
-    for n in STAGES:
-        names = LAYERS[n]
-        ims = [(k, finish_layer(np.load(f'/tmp/stage/{n}.{k}.npy'), n)) for k in names]
-        save(stack(ims).resize((440, 360), Image.LANCZOS), n)
-        ts.append(f"  'stage-{n}': {{")
-        ts.append(f"    thumb: require('../../assets/stage/{n}.webp'),")
-        if n in FALLING:
-            save(img(falling(FALLING[n])), FALLING[n])
-            ts.append(f"    leaf: require('../../assets/stage/{FALLING[n]}.webp'),")
-        ts.append('    layers: [')
-        for k, a in ims:
-            ys, xs = np.where(a[..., 3] > .004)
-            H, W = a.shape[:2]
-            x0, x1, y0, y1 = max(xs.min() - 2, 0), min(xs.max() + 3, W), max(ys.min() - 2, 0), min(ys.max() + 3, H)
-            save(img(a[y0:y1, x0:x1]), f'{n}-{k}')
-            b = ', '.join(f'{v:.4f}' for v in (x0 / W, y0 / H, (x1 - x0) / W, (y1 - y0) / H))
-            ts.append(f"      {{ name: '{k}', img: require('../../assets/stage/{n}-{k}.webp'), box: [{b}] }},")
-        ts += ['    ],', '  },']
+    with Pool(4) as p:
+        for q in p.map(export_one, STAGES, 1):
+            ts += q
     ts.append('};')
     open(os.path.join(HERE, '..', '..', 'src', 'components', 'stage-art.ts'), 'w').write('\n'.join(ts) + '\n')
 

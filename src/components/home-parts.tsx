@@ -87,7 +87,8 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers, sta
       ))}
       {cut ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: feet, height: winH + pop - feet, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <CutoutSticker uri={cut} size={winH + pop - feet} outline={5} />
+          {/* ステージの飾りが見えるよう、少しだけ小さく立たせる */}
+          <CutoutSticker uri={cut} size={(winH + pop - feet) * (stage ? 0.88 : 1)} outline={5} />
         </View>
       ) : null}
     </>
