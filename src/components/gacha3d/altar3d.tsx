@@ -105,14 +105,14 @@ const BG = '#07040C';
 const LOOK_AT: [number, number, number] = [0, 1.65, -0.8];
 /** 眺めるときの見せ方：全体から、推しの写真、飾った物を1つずつ（上の段から左右に折り返す） */
 export function altarViewScene(ids: (string | null)[], bg?: string): ViewScene {
-  const plan = STAGE_PLANS[stageOf(bg)];
+  const plan: StagePlan = STAGE_PLANS[stageOf(bg)];
   const order = [0, 1, 2, 5, 4, 3, 6, 7, 8].filter((i) => gachaItemById(ids[i] ?? undefined));
   return {
     fov: FOV,
     at: [0, 1.7, -0.7],
     yaw: 0,
     pitch: 0.2,
-    tallPitch: 0.26,
+    tallPitch: plan.tallPitch ?? 0.26,
     must: plan.must,
     limits: { yaw: [-0.62, 0.62], pitch: [0.02, 0.62], near: 2 },
     box: [[-1.6, 0.4, -2.6], [1.6, 3.7, 0.2]],

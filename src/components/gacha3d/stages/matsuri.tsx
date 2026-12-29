@@ -328,7 +328,7 @@ export function MatsuriStage({ color, oshi, still, low }: StageProps) {
   const path = useDisposable(useMemo(() => {
     const d = dice(15);
     const parts: THREE.BufferGeometry[] = [];
-    for (let z = 0; z < 9; z++) for (let x = 0; x < 7; x++) parts.push(tint(new THREE.BoxGeometry(0.98, 0.04, 0.62).translate(-3.1 + x * 1.03 + (z % 2) * 0.5, 0, -1.4 + z * 0.66), mix('#4A4560', '#6E6580', d())));
+    for (let z = 0; z < 15; z++) for (let x = 0; x < 7; x++) parts.push(tint(new THREE.BoxGeometry(0.98, 0.04, 0.62).translate(-3.1 + x * 1.03 + (z % 2) * 0.5, 0, -1.4 + z * 0.66), mix('#4A4560', '#6E6580', d())));
     return merge(parts);
   }, []));
   // 奥の鳥居と、並ぶ屋台の影
