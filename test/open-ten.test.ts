@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { GachaRarity } from '../src/lib/gacha/catalog.ts';
+import { momentAt } from '../src/lib/gacha/open-show.ts';
+import { allSettledAt, openTen, planTen, poseTen, settled, tapTen, tenCues } from '../src/lib/gacha/open-ten.ts';
+
+const ROLL: GachaRarity[] = [0, 1, 0, 2, 0, 0, 3, 1, 0, 0];
+
+test('3Dの10回: 光の色は、いちばん高いレア度まで。それより上は見せない', () => {
+  for (const roll of [ROLL, ROLL.map((r) => Math.min(r, 2) as GachaRarity)]) {
+    const p = planTen(roll);
+    const best = Math.max(...roll);
+    for (let t = 0; t < p.dealt; t += 1 / 60) assert.ok(momentAt(p.show, t).tier <= best);
+  }
+});
+
+test('3Dの10回: 何もしなくても全部めくれて、裏のまま残らない', () => {
+  const p = planTen(ROLL);
+  const end = allSettledAt(p);
+  ROLL.forEach((_, i) => {
+    assert.ok(settled(p, i, end));
+    assert.deepEqual({ ...poseTen(p, i, end), since: 0 }, { deal: 1, flip: 1, lift: 0, print: 1, since: 0 });
+  });
+  assert.ok(end < 9, `${end}`);
+});
+
+test('3Dの10回: 手前に大きく出るカードは、同時に1枚だけ', () => {
+  const p = planTen([2, 3, 2, 2, 3, 0, 2, 2, 2, 3]);
+  for (let t = 0; t < allSettledAt(p); t += 1 / 60) assert.ok(p.big.filter((b, i) => b && poseTen(p, i, t).lift > 0.3).length <= 1);
+});
+
+test('3Dの10回: すべてめくると、残りは1秒以内に表になる。めくり終えた物と、手前に出ている物はそのまま', () => {
+  const p = planTen(ROLL);
+  const now = p.at[3] + 0.3;
+  const q = openTen(p, now);
+  assert.deepEqual(q.at.slice(0, 4), p.at.slice(0, 4));
+  assert.ok(q.big[3]);
+  for (let i = 4; i < 10; i++) assert.ok(settled(q, i, now + 1) && !q.big[i]);
+});
+
+test('3Dの10回: 並ぶ前に「すべてめくる」を押しても、並んでからめくる', () => {
+  const p = planTen(ROLL);
+  assert.ok(openTen(p, 0.5).at.every((a) => a >= p.dealt));
+});
+
+test('3Dの10回: 自分でめくったカードはすぐめくれ、もうめくったカードは戻らない', () => {
+  const p = planTen(ROLL);
+  const now = p.dealt + 0.05;
+  const q = tapTen(p, 6, now);
+  assert.equal(q.at[6], now);
+  assert.equal(tapTen(q, 6, now + 0.1), q);
+  assert.equal(tapTen(p, 6, 0.2), p);
+});
+
+test('3Dの10回: 音は時間の順に並び、並び終わるまでに鳴る', () => {
+  const p = planTen(ROLL);
+  const at = tenCues(p).map((c) => c.at);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  assert.ok(at.every((a) => a <= p.dealt));
+});

@@ -84,7 +84,8 @@ export function toHex(v: Json): string | null {
 /** ISO 文字列・YYYY/MM/DD・エポック秒/ミリ秒・{year,month,day} を YYYY-MM-DD に */
 export function toYMD(v: Json): string | null {
   const fmt = (y: number, m: number, d: number) =>
-    y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31
+    // その月に無い日（2/31 など）は受け付けない
+    y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate()
       ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
       : null;
   if (typeof v === 'string') {

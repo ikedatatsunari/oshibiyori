@@ -1,10 +1,14 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+// 外のサイトの画像は React Native の Image（iOS 標準の読み込み）で出す。expo-image は AVIF を古い libavif で開くため（lib/image-format.ts）
+import { Animated, Image, Pressable, Text, View } from 'react-native';
 
 import { playSong, stopSong, useSongPlaying } from '@/lib/song-player';
+import { T } from '@/lib/theme';
 import type { Oshi } from '@/lib/types';
+
+/** 金のふちの白い札（ホームの板と同じ色） */
+const chip = { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFBF5', borderRadius: 999, borderWidth: 1.4, borderColor: '#D9B062' } as const;
 
 /** ホームが見えている間だけテーマソングを流す */
 export function useHomeSong(oshi: Oshi | undefined, auto: boolean) {
@@ -51,22 +55,22 @@ function Bars({ on, color }: { on: boolean; color: string }) {
   );
 }
 
-export function SongChip({ oshi, color, card }: { oshi: Oshi; color: string; card: string }) {
+export function SongChip({ oshi }: { oshi: Oshi }) {
   const on = useSongPlaying(oshi.song);
   const open = () => router.push({ pathname: '/oshi/song', params: { id: oshi.id } });
   if (!oshi.song) {
     return (
-      <Pressable accessibilityRole="button" onPress={open} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
+      <Pressable accessibilityRole="button" onPress={open} style={[chip, { gap: 6, paddingHorizontal: 13, paddingVertical: 7 }]}>
         <Text style={{ fontSize: 14 }}>🎵</Text>
-        <Text style={{ color, fontWeight: '700', fontSize: 12 }}>推しのテーマソングを設定</Text>
+        <Text style={{ color: T.text, fontWeight: '700', fontSize: 12 }}>推しのテーマソングを設定</Text>
       </Pressable>
     );
   }
   return (
-    <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: card, borderRadius: 999, paddingLeft: 6, paddingRight: 6, paddingVertical: 6, maxWidth: '92%' }}>
+    <View style={[chip, { gap: 8, padding: 5, maxWidth: '92%' }]}>
       {oshi.song.artwork ? <Image source={{ uri: oshi.song.artwork }} style={{ width: 28, height: 28, borderRadius: 14 }} /> : <Text style={{ fontSize: 18, marginLeft: 4 }}>🎵</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="テーマソングを変える" onPress={open} style={{ flexShrink: 1 }}>
-        <Text numberOfLines={1} style={{ color, fontWeight: '700', fontSize: 12 }}>
+        <Text numberOfLines={1} style={{ color: T.text, fontWeight: '700', fontSize: 12 }}>
           {oshi.song.title}
           {oshi.song.artist ? ` · ${oshi.song.artist}` : ''}
         </Text>

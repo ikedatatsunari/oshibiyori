@@ -7,7 +7,8 @@ import { T } from '@/lib/theme';
 import type { GoodsItem, Layer, Oshi } from '@/lib/types';
 
 import { DecoCanvas } from './deco-canvas';
-import { CutoutSticker, FramedPhoto, ItemIcon } from './decor';
+import { CutoutSticker, FramedPhoto } from './decor';
+import { DecoTile } from './gacha/deco-art';
 import { Chip } from './ui';
 
 type Tab = 'goods' | 'oshi' | 'sticker' | 'prop' | 'frame';
@@ -24,6 +25,7 @@ export function DecoEditor({
   canvasRef,
   extra,
   goods = [],
+  onDeleteGoods,
 }: {
   layers: Layer[];
   onChange: (l: Layer[]) => void;
@@ -37,6 +39,8 @@ export function DecoEditor({
   /** トレイの下に出す追加の設定 */
   extra?: ReactNode;
   goods?: GoodsItem[];
+  /** 選んだグッズ自体を消す（ボードから外すだけとは別） */
+  onDeleteGoods?: (g: GoodsItem) => void;
 }) {
   const { width, height: winH } = useWindowDimensions();
   // キャンバスは画面の上半分ほどに収める（下の道具はスクロール）
@@ -46,6 +50,8 @@ export function DecoEditor({
   const [selected, setSelected] = useState<string | undefined>();
   const [tab, setTab] = useState<Tab>(tabs[0]);
   const sel = layers.find((l) => l.key === selected);
+  const selGoods = sel?.kind === 'goods' ? goods.find((g) => g.id === sel.ref) : undefined;
+  const placed = new Set(layers.filter((l) => l.kind === 'goods').map((l) => l.ref));
   const has = new Set(owned);
 
   const add = (l: Omit<Layer, 'key' | 'x' | 'y' | 's' | 'r'>) => {
@@ -56,12 +62,6 @@ export function DecoEditor({
     setSelected(key);
   };
   const patchSel = (p: Partial<Layer>) => sel && onChange(layers.map((l) => (l.key === sel.key ? { ...l, ...p } : l)));
-  const order = (dir: 1 | -1) => {
-    if (!sel) return;
-    const rest = layers.filter((l) => l.key !== sel.key);
-    onChange(dir === 1 ? [...rest, sel] : [sel, ...rest]);
-  };
-
   const itemTab = (type: ItemType) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
       {ITEMS.filter((i) => i.type === type).map((i) => {
@@ -71,15 +71,15 @@ export function DecoEditor({
             key={i.id}
             accessibilityRole="button"
             accessibilityState={{ disabled: !ok }}
-            accessibilityLabel={ok ? `${i.name}を置く` : `未入手 ${i.name}`}
+            accessibilityLabel={ok ? `${i.name}を置く` : `${i.name}、未入手。ガチャのきせかえで当たります`}
             disabled={!ok}
             onPress={() => (type === 'frame' ? sel?.kind === 'oshi' && patchSel({ frame: i.id }) : add({ kind: 'item', ref: i.id }))}
             style={{ alignItems: 'center', width: 70, opacity: ok ? 1 : 0.35 }}>
             <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: T.card, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: type === 'frame' && sel?.frame === i.id ? T.accent : RARITY[i.rarity].colors[1] + '66' }}>
-              {ok ? <ItemIcon item={i} size={50} /> : <Text style={{ fontSize: 22 }}>🔒</Text>}
+              {ok ? <DecoTile item={i} size={58} /> : <Text style={{ fontSize: 22 }}>🔒</Text>}
             </View>
             <Text style={{ fontSize: 10, color: T.text }} numberOfLines={1}>
-              {ok ? i.name : i.total ? `${i.total}日目` : `連続${i.streak}日`}
+              {ok ? i.name : 'ガチャ'}
             </Text>
           </Pressable>
         );
@@ -93,13 +93,12 @@ export function DecoEditor({
         <DecoCanvas width={w} height={h} layers={layers} oshis={oshis} editable selected={selected} onSelect={setSelected} onChange={onChange} background={background?.(w, h)} />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 36, paddingHorizontal: 16 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', minHeight: 36, paddingHorizontal: 16 }}>
         {sel ? (
           <>
-            <Tool label="前へ" onPress={() => order(1)} />
-            <Tool label="後ろへ" onPress={() => order(-1)} />
             <Tool label="まっすぐ" onPress={() => patchSel({ r: 0 })} />
-            <Tool label="削除" danger onPress={() => { onChange(layers.filter((l) => l.key !== sel.key)); setSelected(undefined); }} />
+            <Tool label="ボードから外す" onPress={() => { onChange(layers.filter((l) => l.key !== sel.key)); setSelected(undefined); }} />
+            {selGoods && onDeleteGoods ? <Tool label="グッズを削除" danger onPress={() => onDeleteGoods(selGoods)} /> : null}
           </>
         ) : (
           <Text style={{ color: T.sub, fontSize: 12, textAlign: 'center' }}>指でなぞって移動・長押ししてからなぞると回転（上下で大きさ）・2本指で拡大と回転</Text>
@@ -140,13 +139,14 @@ export function DecoEditor({
         goods.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
             {goods.map((g) => (
-              <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く`} onPress={() => add({ kind: 'goods', ref: g.id })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+              <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}を置く${placed.has(g.id) ? '' : '、いまはボードにありません'}`} onPress={() => add({ kind: 'goods', ref: g.id })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
                 <View style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
                   <CutoutSticker uri={g.imageUri} size={58} outline={g.cutout ? 2 : 0} />
                 </View>
                 <Text style={{ fontSize: 11, color: T.text }} numberOfLines={1}>
                   {g.name}
                 </Text>
+                {placed.has(g.id) ? null : <Text style={{ fontSize: 10, color: T.accent, fontWeight: '800' }}>＋ 戻す</Text>}
               </Pressable>
             ))}
           </ScrollView>

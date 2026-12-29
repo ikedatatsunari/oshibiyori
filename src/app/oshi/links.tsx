@@ -41,7 +41,7 @@ export default function LinksScreen() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Text style={s.sub}>{oshi.name}のSNSをまとめて登録すると、ホームからワンタップで開けます。YouTubeと公式サイトは新着を自動で集めて表示します。</Text>
       {FIELDS.map((f) => (
         <Field key={f.key} label={f.label} value={v[f.key]} onChangeText={(t) => setV((p) => ({ ...p, [f.key]: t }))} placeholder={f.ph} autoCapitalize="none" autoCorrect={false} keyboardType="url" />

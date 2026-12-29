@@ -3,6 +3,14 @@ import { test } from 'node:test';
 
 import { channelIdFromHtml, channelIdFromUrl, discoverFeed, isFeedXml, normalizeLink, parseFeed, sortFeed } from '../src/lib/feeds.ts';
 
+import { itunesSearchUrl, listenLinks, parseItunes } from '../src/lib/songs.ts';
+
+import { defaultRoom, pruneRoom, SLOTS } from '../src/lib/room3d.ts';
+
+import { autoFill, slotPoints, usage } from '../src/lib/itabag.ts';
+
+import { balances, settle } from '../src/lib/lives.ts';
+
 const CID = 'UC1234567890abcdefghijkl'.slice(0, 24);
 
 test('YouTube Atom feed', () => {
@@ -45,8 +53,6 @@ test('normalize links', () => {
   assert.equal(normalizeLink('x', ' '), undefined);
 });
 
-import { itunesSearchUrl, listenLinks, parseItunes } from '../src/lib/songs.ts';
-
 test('itunes parse', () => {
   const hits = parseItunes({ results: [{ trackId: 1, kind: 'song', trackName: '曲', artistName: '推し', artworkUrl100: 'https://a/100x100bb.jpg', previewUrl: 'https://p.m4a', trackViewUrl: 'https://music.apple.com/x' }, { trackId: 2, kind: 'music-video', trackName: 'MV', previewUrl: 'x' }] });
   assert.equal(hits.length, 1);
@@ -54,8 +60,6 @@ test('itunes parse', () => {
   assert.ok(itunesSearchUrl('推し 曲').includes('country=JP'));
   assert.equal(listenLinks({ title: 'A', artist: 'B' })[1].url, 'https://open.spotify.com/search/A%20B');
 });
-
-import { defaultRoom, pruneRoom, SLOTS } from '../src/lib/room3d.ts';
 
 test('room3d default + prune', () => {
   const o = { id: 'a', name: 'A', colors: ['#f00'], createdAt: '', cutoutUri: 'file:///c.png' };
@@ -67,4 +71,32 @@ test('room3d default + prune', () => {
   const p = pruneRoom(r, [o], []);
   assert.equal(p.slots['shelf-0-0'], undefined);
   assert.equal(new Set(SLOTS.map((s) => s.id)).size, SLOTS.length);
+});
+
+test('itabag', () => {
+  assert.equal(slotPoints('square', 4).length, 16);
+  const heart = slotPoints('heart', 5);
+  assert.ok(heart.length > 10 && heart.length < 49, String(heart.length));
+  const round = slotPoints('round', 5);
+  assert.ok(round.length > 15, String(round.length));
+  const g = (id: string, count: number) => ({ id, name: id, count, imageUri: '', cutout: true, oshiIds: [], createdAt: '' });
+  const s = autoFill([g('a', 2), g('b', 5)], 9);
+  assert.deepEqual(s.slice(0, 7), ['b', 'b', 'b', 'b', 'b', 'a', 'a']);
+  assert.equal(s[8], null);
+  assert.equal(usage(s).get('b'), 5);
+});
+
+test('warikan', () => {
+  const m = ['わたし', 'A', 'B'];
+  const ex = [
+    { key: '1', label: 'ホテル', amount: 30000, payer: 'わたし', among: [] },
+    { key: '2', label: '新幹線', amount: 9000, payer: 'A', among: ['A', 'B'] },
+  ];
+  const b = balances(ex, m);
+  assert.equal(Math.round(b.get('わたし')!), 20000);
+  const s = settle(ex, m);
+  const sum = (n: string) => s.filter((x) => x.to === n).reduce((a, x) => a + x.amount, 0);
+  assert.equal(sum('わたし'), 20000);
+  assert.equal(s.reduce((a, x) => a + x.amount, 0), 20000);
+  assert.ok(s.length <= 2);
 });

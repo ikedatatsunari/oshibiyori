@@ -69,3 +69,11 @@ test('value helpers', () => {
   assert.equal(toYMD({ _seconds: 1700000000 }) !== null, true);
   assert.equal(toYMD('not a date'), null);
 });
+
+test('toYMD rejects days that do not exist in that month', () => {
+  assert.equal(toYMD('2000-02-31'), null);
+  assert.equal(toYMD('2023-02-29'), null);
+  assert.equal(toYMD('2024-02-29'), '2024-02-29');
+  assert.equal(toYMD('2024-04-31'), null);
+  assert.equal(toYMD({ year: 2024, month: 6, day: 31 }), null);
+});

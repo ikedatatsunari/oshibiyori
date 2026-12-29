@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+// 外のサイトの画像は React Native の Image（iOS 標準の読み込み）で出す。expo-image は AVIF を古い libavif で開くため（lib/image-format.ts）
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { loadOshiFeed } from '@/lib/feed-fetch';
 import type { FeedItem } from '@/lib/feeds';
@@ -34,7 +34,7 @@ export function SnsButtons({ oshi, color = T.text }: { oshi: Oshi; color?: strin
         </Pressable>
       ))}
       <Pressable accessibilityRole="button" accessibilityLabel="SNSを登録" onPress={() => router.push({ pathname: '/oshi/links', params: { id: oshi.id } })} style={{ alignItems: 'center', gap: 3 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: T.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: '#D9B062', backgroundColor: '#FFFBF5', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: T.accent, fontSize: 20, fontWeight: '800' }}>{has.length ? '✎' : '＋'}</Text>
         </View>
         <Text style={{ fontSize: 10, color }}>{has.length ? '編集' : 'SNS登録'}</Text>
@@ -81,7 +81,7 @@ export function OshiFeed({ oshi, limit = 10, color = T.text, card = T.card }: { 
       {items.slice(0, limit).map((i) => (
         <Pressable key={i.id} accessibilityRole="link" onPress={() => openLink(i.url)} style={{ width: 200, backgroundColor: card, borderRadius: 16, overflow: 'hidden' }}>
           {i.thumb ? (
-            <Image source={{ uri: i.thumb }} style={{ width: 200, height: 112 }} contentFit="cover" />
+            <Image source={{ uri: i.thumb }} style={{ width: 200, height: 112 }} resizeMode="cover" />
           ) : (
             <View style={{ width: 200, height: 60, backgroundColor: '#6C5CE7', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>🏠 公式のお知らせ</Text>

@@ -17,7 +17,8 @@ export default function EditStory() {
   const { data, update } = useStore();
   const existing = data.stories?.find((c) => c.id === id);
   const [cid] = useState(existing?.id ?? newId());
-  const [who, setWho] = useState(existing?.oshiId ?? oshiId ?? data.homeOshiId ?? data.oshis[0]?.id);
+  const known = (x?: string) => (x && data.oshis.some((o) => o.id === x) ? x : undefined);
+  const [who, setWho] = useState(existing?.oshiId ?? known(oshiId) ?? known(data.homeOshiId) ?? data.oshis[0]?.id);
   const [title, setTitle] = useState(existing?.title ?? '');
   const [body, setBody] = useState(existing?.body ?? '');
   const [date, setDate] = useState<Date>(existing ? toLocalDate(parseYMD(existing.date)) : new Date());
