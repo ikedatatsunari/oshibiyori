@@ -8,11 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { equipArea } from '@/lib/equip';
 import { GACHA_RARITIES, typeLabel, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
-import { bestRarity, type PullResult } from '@/lib/gacha/engine';
+import { bestRarity, newGachaState, ownedFor, type PullResult } from '@/lib/gacha/engine';
 
 import { useReduceMotion } from '../decor-art';
 
 import { dockHeight, EquipDock, EquippedMark, useArmed, useEquip, type EquipSession } from './equip-dock';
+import { GoodsPhotoEditor, PhotoButton } from './goods-photo-editor';
 import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
 import { RarityCrest, SoftRays } from './card-frame';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, ShardIcon, type GachaOshi } from './items';
@@ -757,8 +758,12 @@ export function Zoom({ session, results, index, oshi, onIndex, onClose }: { sess
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // カードの左右に前へ・次へ、下に名前と装備の欄。欄の高さはいちばん高い祭壇に合わせ、めくっても大きさが変わらないようにする
-  const cw = Math.min(width - 124, 340, (height - insets.top - insets.bottom - 62 - dockHeight('altar') - 88) / CARD_RATIO);
+  const cw = Math.min(width - 124, 340, (height - insets.top - insets.bottom - 62 - dockHeight('altar') - 88 - 46) / CARD_RATIO);
   const r = results[index];
+  const [photo, setPhoto] = useState(false);
+  // 写真を選べるのは、いまいる推しで持っている推しグッズだけ
+  const mine = session.data.oshis.find((o) => o.id === oshi?.id);
+  const canPick = !!mine && r.item.type !== 'deco' && (ownedFor(session.data.gacha ?? newGachaState(), mine.id)[r.item.id] ?? 0) > 0;
   const armed = useArmed(index, 350);
   const nav = (d: number) => {
     sfx('flip', 0.4);
@@ -774,6 +779,7 @@ export function Zoom({ session, results, index, oshi, onIndex, onClose }: { sess
         {results.length > 1 ? <RoundBtn label="›" a11y="次へ" onPress={() => nav(1)} /> : null}
       </View>
       <ItemCaption result={r} />
+      {canPick ? <PhotoButton onPress={() => setPhoto(true)} /> : null}
       <View style={{ minHeight: dockHeight('altar') }}>
         <EquipDock key={index} item={r.item} oshi={oshi} session={session} armed={armed} width={Math.min(width - 24, 420)} />
       </View>
@@ -785,6 +791,7 @@ export function Zoom({ session, results, index, oshi, onIndex, onClose }: { sess
       <Pressable accessibilityRole="button" accessibilityLabel="とじる" onPress={onClose} style={{ position: 'absolute', right: 16, top: insets.top + 10, width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800' }}>×</Text>
       </Pressable>
+      {photo && mine ? <GoodsPhotoEditor item={r.item} oshi={mine} onClose={() => setPhoto(false)} /> : null}
     </View>
   );
 }

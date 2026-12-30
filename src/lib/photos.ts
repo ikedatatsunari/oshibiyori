@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
 
 import { APP_GROUP } from './config';
+import { fitLong, GOODS_PHOTO_PX, GOODS_PHOTO_SMALL, type GoodsPhoto } from './goods-photo';
 import { safePickedImage } from './safe-image';
 
 /**
@@ -129,6 +130,54 @@ export async function storeGoodsImage(id: string, uri: string, isPng: boolean, w
   const file = new File(photosDir(), `goods-${id}-${Date.now()}.${isPng ? 'png' : 'jpg'}`);
   await new File(tmp).copy(file);
   return file.uri;
+}
+
+/** 写真を何枚か続けて選ぶ（limit 枚まで）。キャンセルなら空 */
+export async function pickPhotos(limit: number): Promise<string[]> {
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: limit > 1, selectionLimit: limit, quality: 0.9 });
+  return res.canceled ? [] : (res.assets ?? []).slice(0, limit).map((a) => a.uri);
+}
+
+const GOODS_PHOTO_FILE = /^(r-)*gp-/;
+
+/** 推しグッズ用の写真を、大きい物と小さい物の2つの JPEG で保存する。読めない写真は null */
+export async function storeGoodsPhoto(pickedUri: string): Promise<GoodsPhoto | null> {
+  const made: string[] = [];
+  try {
+    const uri = await safePickedImage(pickedUri);
+    if (!uri) return null;
+    const full = await ImageManipulator.manipulate(uri).renderAsync();
+    const { width: w, height: h } = full;
+    full.release();
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const save = async (px: number, compress: number, tail: string) => {
+      const ref = await ImageManipulator.manipulate(uri).resize(fitLong(w, h, px)).renderAsync();
+      const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress });
+      ref.release();
+      const file = new File(photosDir(), `gp-${id}${tail}.jpg`);
+      await new File(out.uri).copy(file);
+      made.push(file.uri);
+      deleteFileQuietly(out.uri);
+      return file.uri;
+    };
+    const photo = { id, uri: await save(GOODS_PHOTO_PX, 0.8, ''), small: await save(GOODS_PHOTO_SMALL, 0.8, '-s'), w, h };
+    // 選んだときに端末が作った写しは、続けて取り込むと大きくなるので消す
+    [uri, pickedUri].filter((u) => u.includes('/Caches/')).forEach(deleteFileQuietly);
+    return photo;
+  } catch {
+    made.forEach(deleteFileQuietly);
+    return null;
+  }
+}
+
+/** 記録に載っていない推しグッズ用の写真を消す（取り込みの途中でアプリが終わったときや、復元の前の写真の残り） */
+export function sweepGoodsPhotos(photos: GoodsPhoto[]) {
+  try {
+    const keep = new Set(photos.flatMap((p) => [p.uri, p.small]).map((u) => u.split('/').pop()));
+    for (const f of photosDir().list()) if (f instanceof File && GOODS_PHOTO_FILE.test(f.name) && !keep.has(f.name)) deleteFileQuietly(f.uri);
+  } catch {
+    // 片付けられなくても、使うのに支障はない
+  }
 }
 
 /** 「画像を作る」で作った画像をホームの写真として保存（最大1200px） */

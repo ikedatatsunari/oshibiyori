@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { useReduceMotion } from '@/components/decor-art';
 import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
+import { cropRect, type Crop } from '@/lib/goods-photo';
 import { createRereads } from '@/lib/image-tries';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
 import { trail } from '@/lib/trail';
@@ -58,6 +59,26 @@ export function retainOshiTextures(key: string, srcs: (Src | undefined)[]) {
     const keep = new Set(oshiLru.flatMap((e) => e.srcs));
     old.srcs.filter((x) => !keep.has(x)).forEach(releaseTexture);
   }
+}
+
+/** 画像の場所のまとまりを、中身で比べられる1つの文字にする */
+export const holdKey = (srcs: (string | undefined)[]) => [...new Set(srcs.filter((s): s is string => !!s))].sort().join('\n');
+/** グッズに選んだ写真のうち、いま3Dに出ている物（場面ごと） */
+const heldPhotos = new Map<object, string[]>();
+/**
+ * グッズに選んだ写真を、この場面が出ている間だけ持つ。グッズごとに違う写真を使えるので、推しの写真のようには残さない。
+ * 片付けは少し待ってから行い、その間にほかの場面（タブを替えた痛バなど）が使い始めた物は残す
+ */
+export function holdPhotoTextures(srcs: string[]): () => void {
+  const key = {};
+  heldPhotos.set(key, srcs);
+  return () => {
+    heldPhotos.delete(key);
+    setTimeout(() => {
+      const inUse = new Set([...heldPhotos.values()].flat());
+      srcs.filter((s) => !inUse.has(s)).forEach(releaseTexture);
+    }, 3000);
+  };
 }
 
 // 品質管理の確認用（ブラウザ版だけ）: いま持っているテクスチャの数
@@ -172,6 +193,15 @@ export function repeatTex(tex: THREE.Texture, n: number) {
 export function aspectOf(tex: THREE.Texture) {
   const img = tex.image as { width?: number; height?: number } | undefined;
   return img?.width && img?.height ? img.width / img.height : 1;
+}
+
+/** 平面の形（0..1 の UV）に、写真のうち選んだ範囲だけを貼る（2Dの OshiPhoto と同じ見え方） */
+export function cropUV(geo: THREE.BufferGeometry, texAspect: number, planeAspect: number, crop: Crop) {
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  const r = cropRect(texAspect, planeAspect, crop);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, r.left + uv.getX(i) * r.w, 1 - r.top - r.h + uv.getY(i) * r.h);
+  uv.needsUpdate = true;
+  return geo;
 }
 
 /** 平面の形（0..1 の UV）に、画像を「はみ出して埋める（cover）」ように UV を詰める */

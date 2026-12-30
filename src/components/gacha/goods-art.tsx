@@ -12,13 +12,15 @@ import { readableTextColor } from '@/lib/colors';
 import { annivCardLabel } from '@/lib/gacha/anniv-label';
 import type { GachaItem } from '@/lib/gacha/catalog';
 import { bdayNameLayout, graphemes, textUnits } from '@/lib/gacha/text-fit';
+import { ownPhoto, type OwnPhoto } from '@/lib/goods-photo';
 import { fitGoods, GOODS_VIEW, goodsArtId, goodsShape, inkOn, type Slot } from '@/lib/goods3d';
 import { useStore } from '@/lib/store';
 
 import { AURORA, GOLD, NamePlate, oshiMetal, RarityCrest, SILVER, SoftGlow, type Tier } from './card-frame';
-import { cutoutSource, oshiMain, OshiPhoto, OutlinedText, ShopTag, tone, type GachaOshi } from './items';
+import { cutoutSource, oshiMain, OshiPhoto, OutlinedText, ShopTag, tone, type GachaOshi, type GoodsOshi } from './items';
 
-type Props = { item: GachaItem; oshi?: GachaOshi };
+/** own: 選んでいる途中の写真で見せる（null は推しの写真）。渡さなければ、このグッズに選んである写真 */
+type Props = { item: GachaItem; oshi?: GachaOshi; own?: OwnPhoto | null };
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const DEFAULT_NAME = '水ノ都 龍青';
 
@@ -29,7 +31,7 @@ function Still({ src, style, color, fit = 'fill' }: { src: ImageProps['source'];
 }
 
 /** w×h の枠の中に、グッズ1つをいっぱいに置く。stand: 下をそろえる */
-export function GoodsArt({ item, oshi, w, h, stand, shadow }: Props & { w: number; h: number; stand?: boolean; shadow?: boolean }) {
+export function GoodsArt({ item, oshi, own, w, h, stand, shadow }: Props & { w: number; h: number; stand?: boolean; shadow?: boolean }) {
   const { box } = GOODS_ASSETS[goodsArtId(item)];
   const { unit, left, top } = fitGoods(box, w, h, stand);
   const bw = (box[2] - box[0]) * unit;
@@ -38,7 +40,7 @@ export function GoodsArt({ item, oshi, w, h, stand, shadow }: Props & { w: numbe
     <View style={{ width: w, height: h }}>
       {shadow ? <SoftGlow color="#000000" style={{ left: w / 2 - bw * 0.62, width: bw * 1.24, top: h / 2 - bh * 0.56, height: bh * 1.24, opacity: 0.42 }} /> : null}
       <View style={{ position: 'absolute', left, top }}>
-        <GoodsLayers item={item} oshi={oshi} unit={unit} />
+        <GoodsLayers item={item} oshi={oshi} own={own} unit={unit} />
       </View>
     </View>
   );
@@ -59,7 +61,10 @@ export function Badge({ item, oshi, d }: Props & { d: number }) {
   );
 }
 
-function GoodsLayers({ item, oshi, unit: u }: Props & { unit: number }) {
+function GoodsLayers({ item, oshi: base, own: picked, unit: u }: Props & { unit: number }) {
+  const { data } = useStore();
+  const own = picked === undefined ? ownPhoto(data.gacha, base?.id, item.id) : picked;
+  const oshi: GoodsOshi | undefined = own && base ? { ...base, own } : base;
   const id = goodsArtId(item);
   const s = goodsShape(id);
   const a = GOODS_ASSETS[id];
@@ -80,7 +85,7 @@ function GoodsLayers({ item, oshi, unit: u }: Props & { unit: number }) {
     l.loop ? <Loop3D asset={{ still: l.still, loop: l.loop, frames: 24, cols: 6, secs: s.secs }} size={W} height={H} style={{ position: 'absolute', left: 0, top: 0, ...style }} /> : <Still src={l.still} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, ...style }} />;
   const photo = (slot: Slot, children?: ReactNode) => (
     <View style={[at(slot), { overflow: 'hidden', backgroundColor: '#222222' }]}>
-      <OshiPhoto oshi={oshi} top size={('r' in slot ? slot.r * 2 : slot.w) * u} />
+      <OshiPhoto oshi={oshi} top size={('r' in slot ? slot.r * 2 : slot.w) * u} ratio={'r' in slot ? 1 : slot.w / slot.h} />
       {children}
     </View>
   );

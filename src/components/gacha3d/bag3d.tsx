@@ -6,17 +6,18 @@ import * as THREE from 'three';
 
 import { useReduceMotion } from '@/components/decor-art';
 import { tone } from '@/components/gacha/items';
+import type { Crop } from '@/lib/goods-photo';
 import type { Pt } from '@/lib/itabag';
 import type { Itabag } from '@/lib/types';
 import type { ViewScene } from '@/lib/view-mode';
 
 import { useFrame } from './gl';
 import { Badge3D, TextPlane } from './items3d';
-import { BoardColor, Env, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
+import { BoardColor, Env, holdKey, holdPhotoTextures, metalMaterial, radialTex, repeatTex, retainOshiTextures, roundedRectShape, shapeGeometry, SoftShadow, Sparkles, Stage, useDisposable, useTex, type MetalKind, type StageHandle } from './kit';
 import type { Src } from './gl';
 import { ViewStage, type ViewSession } from './viewer';
 
-export type Badge3DSpec = { src: Src; rim: MetalKind } | null;
+export type Badge3DSpec = { src: Src; rim: MetalKind; /** 自分で選んだ写真のとき、その見せ方 */ crop?: Crop } | null;
 
 const BW = 3.0;
 const BH = 2.9;
@@ -401,10 +402,12 @@ export function BagScene({
 }) {
   const WW = winWidth(shape);
   const d = badgeD * WW;
-  const badgeSrcKey = [...new Set(badges.map((b) => (b && typeof b.src === 'string' ? b.src : '')).filter(Boolean))].join('\n');
+  const badgeSrcKey = [...new Set(badges.map((b) => (b && !b.crop && typeof b.src === 'string' ? b.src : '')).filter(Boolean))].join('\n');
   useEffect(() => {
     if (oshiKey) retainOshiTextures(oshiKey, badgeSrcKey ? badgeSrcKey.split('\n') : []);
   }, [oshiKey, badgeSrcKey]);
+  const own = holdKey(badges.map((b) => (b?.crop && typeof b.src === 'string' ? b.src : undefined)));
+  useEffect(() => holdPhotoTextures(own ? own.split('\n') : []), [own]);
   return (
     <BoardColor value={glow}>
       <Env intensity={dark ? 0.9 : 0.7} />
@@ -435,7 +438,7 @@ export function BagScene({
                   {b ? (
                     <group position={[x, y, 0.012 + 0.065 * d]}>
                       <Suspense fallback={null}>
-                        <Badge3D src={b.src} rim={b.rim} d={d * 0.97} color={glow} />
+                        <Badge3D src={b.src} crop={b.crop} rim={b.rim} d={d * 0.97} color={glow} />
                       </Suspense>
                     </group>
                   ) : viewing ? null : (

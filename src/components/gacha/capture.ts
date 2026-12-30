@@ -2,11 +2,13 @@
 import { Asset } from 'expo-asset';
 import { Image as ExpoImage } from 'expo-image';
 
+import type { OwnPhoto } from '@/lib/goods-photo';
+
 import { cutoutSource, photoSource, type GachaOshi } from './items';
 
-/** 写す前に、推しの写真・切り抜きを読み込んでおく */
-export async function preload(oshi?: GachaOshi) {
-  const srcs = [photoSource(oshi), cutoutSource(oshi)];
+/** 写す前に、推しの写真・切り抜きと、グッズに選んだ写真を読み込んでおく */
+export async function preload(oshi?: GachaOshi, own: (OwnPhoto | undefined)[] = []) {
+  const srcs = [photoSource(oshi), cutoutSource(oshi), ...own.map((o) => o && { uri: o.photo.uri })];
   await Promise.all(
     srcs.map(async (src) => {
       if (!src) return;
