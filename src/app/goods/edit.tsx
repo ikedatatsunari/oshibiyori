@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 
 import { CutoutSticker } from '@/components/decor';
 import { Button, Card, Chip, Field, Label, s } from '@/components/ui';
-import { goodsFullNote, goodsLeft, goodsLimit, goodsLimitLabel, saveGoods } from '@/lib/goods';
+import { goodsFullNote, goodsFullTitle, goodsLeft, goodsLimit, goodsLimitLabel, saveGoods } from '@/lib/goods';
 import { confirmDeleteGoods } from '@/lib/goods-delete';
 import { deleteFileQuietly, pickPhoto, storeGoodsImage, takePhoto } from '@/lib/photos';
 import { PLUS_GOODS, PLUS_ON_SALE } from '@/lib/plus';
@@ -108,7 +108,7 @@ function GoodsEditForm() {
       if (!saved) {
         // 入力している間に Plus が終わったなど。入力はこの画面に残す
         deleteFileQuietly(imageUri);
-        Alert.alert('グッズを追加できませんでした', `グッズの登録は${goodsLimitLabel(data)}です。${goodsFullNote(data.goods?.length ?? 0, goodsLimit(data))}`);
+        Alert.alert('グッズを追加できませんでした', `${goodsFullTitle(data)}。${goodsFullNote(data.goods?.length ?? 0, goodsLimit(data))}`);
         return;
       }
       router.back();

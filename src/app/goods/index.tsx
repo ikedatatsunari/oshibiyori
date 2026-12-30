@@ -10,7 +10,7 @@ import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
 import { Live3D } from '@/components/item3d';
 import { Button, Chip, s } from '@/components/ui';
-import { boardLayers, goodsFullNote, goodsLeft, goodsLimit, goodsLimitLabel, saveBoard } from '@/lib/goods';
+import { boardLayers, goodsFullNote, goodsFullTitle, goodsLeft, goodsLimit, goodsLimitLabel, saveBoard } from '@/lib/goods';
 import { confirmDeleteGoods } from '@/lib/goods-delete';
 import { ownedItemIds } from '@/lib/items';
 import { useStore } from '@/lib/store';
@@ -118,7 +118,7 @@ export default function GoodsScreen() {
             </View>
             {goods.length ? (
               <Text style={[s.sub, { fontSize: 12 }]}>
-                {left > 0 ? `あと${left}個登録できます（${goodsLimitLabel(data)}）` : `グッズの登録は${goodsLimitLabel(data)}です。${goodsFullNote(goods.length, goodsLimit(data))}`}
+                {left > 0 ? `あと${left}個登録できます（${goodsLimitLabel(data)}）` : `${goodsFullTitle(data)}。${goodsFullNote(goods.length, goodsLimit(data))}`}
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>

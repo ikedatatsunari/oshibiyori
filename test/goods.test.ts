@@ -165,3 +165,30 @@ test('復元: バックアップの15個は全部戻る。Plus かどうかは�
   assert.equal(ids(big).length, 60);
   assert.equal(goodsLeft(big), 0);
 });
+
+test('上限の文: 無料は「無料で10個まで」、Plus は「50個まで」と自然な文になる', async () => {
+  const { goodsFullTitle, goodsLimitLabel, goodsFullNote } = await import('../src/lib/goods.ts');
+  assert.equal(goodsFullTitle({ plus: false }), 'グッズの登録は無料で10個までです');
+  assert.equal(goodsFullTitle({ plus: true }), 'グッズの登録は50個までです');
+  assert.equal(goodsLimitLabel({ plus: false }), '無料版は10個まで');
+  assert.equal(goodsLimitLabel({ plus: true }), 'Plus は50個まで');
+  assert.equal(goodsFullNote(50, 10), 'いま50個なので、41個削除するとまた追加できます。');
+  assert.equal(goodsFullNote(50, 50), '登録済みのグッズを削除すると、また追加できます。');
+});
+
+test('ボード: 15個までは今までどおり3列。50個でも自動で並べた位置が重ならず、ボードの中に収まる', async () => {
+  const { boardGrid } = await import('../src/lib/goods.ts');
+  const g15 = boardGrid(15);
+  assert.deepEqual(g15(0), { x: 0.2, y: 0.16, s: 0.95 });
+  assert.deepEqual(g15(4), { x: 0.5, y: 0.16 + 0.2, s: 0.95 });
+  for (const total of [16, 24, 25, 50]) {
+    const g = boardGrid(total);
+    const pts = Array.from({ length: total }, (_, n) => g(n));
+    const key = new Set(pts.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`));
+    assert.equal(key.size, total, `${total}個で同じ位置がある`);
+    for (const p of pts) {
+      assert.ok(p.x > 0 && p.x < 1 && p.y >= 0.16 && p.y < 0.97, `${total}個: ${JSON.stringify(p)}`);
+      assert.ok(p.s > 0.3 && p.s <= 0.95);
+    }
+  }
+});
