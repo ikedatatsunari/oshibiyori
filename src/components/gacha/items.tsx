@@ -47,6 +47,12 @@ export function photoSource(oshi?: GachaOshi): ImageSource | number | undefined 
   return undefined;
 }
 
+/** 推しの写真（expo-image を使わない部品にも渡せる形） */
+export function photoUri(oshi?: GachaOshi): string | number | undefined {
+  const src = photoSource(oshi);
+  return typeof src === 'object' ? src.uri : src;
+}
+
 /** 推しの写真を枠いっぱいに。写真のない推しは、推しの色と名前の頭文字のカード */
 export function OshiPhoto({ oshi, top, size, ratio = 1 }: { oshi?: GoodsOshi; /** 枠の幅÷高さ（自分で選んだ写真の位置を合わせるため） */ ratio?: number; /** たて長の写真は上をそろえる（顔が切れないように） */ top?: boolean; /** 枠の幅がわかっているとき */ size?: number }) {
   const src = photoSource(oshi);

@@ -186,12 +186,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!loaded.current) return;
     const d = dataRef.current;
     rescheduleNotifications(d).catch(() => {});
-    try {
-      syncWidget(d);
-    } catch {
-      // ウィジェット未対応環境（Expo Go 等）
-    }
-  }, [data.oshis, data.anniversaries, data.countFromZero, data.notify, data.todos, data.lives, data.widgetOshiId, data.widgetStyle, loginDay, resumed]);
+    // ウィジェット未対応環境（Expo Go 等）では何もしない
+    syncWidget(d).catch(() => {});
+  }, [data.oshis, data.anniversaries, data.countFromZero, data.notify, data.todos, data.lives, data.widgetOshiId, data.widgetStyle, data.widgetItem, loginDay, resumed]);
 
   const saveOshi = useCallback((o: Oshi) => {
     commit((d) => {

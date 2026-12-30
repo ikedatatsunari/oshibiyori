@@ -145,7 +145,7 @@ test('grantLogin: free diamonds once a day, shown until seen', () => {
 
 test('every item is either a starter or a prize, with unique ids', () => {
   assert.equal(DECO_ITEMS.length + ITEMS.filter((i) => i.basic).length, ITEMS.length);
-  assert.equal(ITEMS.length, 111);
+  assert.equal(ITEMS.length, 121);
   const ids = CATALOG_ITEMS.map((i) => i.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const r of [0, 1, 2, 3]) assert.ok(DECO_ITEMS.some((i) => i.rarity === r));
@@ -162,7 +162,7 @@ test('odds: rarity rates are unchanged and the first series still has only its 2
     assert.ok(Math.abs(sum - 100) < 1e-9);
   }
   assert.equal(seriesPool(seriesById('vol1')!).length, 20);
-  assert.equal(deco.length, 62);
+  assert.equal(deco.length, 72);
 });
 
 test('a won item is shared by all oshi, usable at once, and duplicates become shards', () => {

@@ -9,6 +9,7 @@ import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 import { FRAME3D_FIT, isFrame3D, isSprite3D, type Frame3DId } from '@/lib/item3d';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
 import { isStage } from '@/lib/stages';
+import { isWidgetSkin } from '@/lib/widget-skin';
 import type { Decor, Oshi } from '@/lib/types';
 
 import { DecoTile } from './gacha/deco-art';
@@ -16,6 +17,7 @@ import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile, BackgroundArt, EffectArt } from 
 import { StageThumb } from './home-stage';
 import { Loop3D } from './item3d';
 import { FRAMES, SPRITES } from './item3d-assets';
+import { WidgetCard } from './widget-card';
 
 type G = [string, string, ...string[]];
 const g = (c: string[]): G => (c.length >= 2 ? (c as G) : [c[0] ?? '#FFFFFF', c[0] ?? '#FFFFFF']);
@@ -217,7 +219,7 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
     }
     if (item.type === 'font') return <Text allowFontScaling={false} style={{ fontSize: size * 0.62, fontWeight: '900', color: SILHOUETTE }}>あ</Text>;
     if (isStage(item.id)) return <StageThumb id={item.id} w={size} tint={SILHOUETTE} />;
-    if (item.type === 'background' || item.type === 'room' || item.type === 'template') {
+    if (item.type === 'background' || item.type === 'room' || item.type === 'template' || item.type === 'widget') {
       return (
         <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, backgroundColor: SILHOUETTE, alignItems: 'center', justifyContent: 'center' }}>
           <ItemImg name={item.orn?.[0]} size={size * 0.5} tint="#3A3155" />
@@ -237,6 +239,7 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
   }
   if (isStage(item.id)) return <StageThumb id={item.id} w={size} />;
   if (isSprite3D(item.id)) return <ItemImg name={item.id} size={size} />;
+  if (isWidgetSkin(item.id)) return <WidgetCard id={item.id} oshi={{ name: '', colors: ['#FFB3D0', '#FFE3EF'] }} width={size * 0.94} />;
   if (item.type === 'template' || item.type === 'font') return <DecoTile item={item} size={size} />;
   if (item.type === 'background' || item.type === 'room') {
     return (

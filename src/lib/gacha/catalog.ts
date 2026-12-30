@@ -106,7 +106,7 @@ export const BASE_SERIES = 'vol1';
 export const GACHA_SERIES: GachaSeries[] = [
   { id: 'vol1', kind: 'regular', title: '推し活グッズ 第1弾', tab: '第1弾', sub: 'トレカ・缶バッジ・チェキなど 全20種', featured: 'frame-aurora' },
   // 2026-12-26: ログインボーナスでもらえたアイテムをガチャに移した（オーナーの決定）。推しのグッズの出やすさを変えないよう、第1弾とは別の弾にする
-  { id: 'deco', kind: 'regular', title: 'きせかえコレクション', tab: 'きせかえ', sub: `ホームのステージ・フレーム・背景・スタンプなど 全${ITEMS.filter((i) => !i.basic && !i.series).length}種`, featured: 'prop-crystal' },
+  { id: 'deco', kind: 'regular', title: 'きせかえコレクション', tab: 'きせかえ', sub: `ステージ・ウィジェット・フレーム・背景など 全${ITEMS.filter((i) => !i.basic && !i.series).length}種`, featured: 'prop-crystal' },
   // 2026-12-26: 「画像を作る」の新しいアイテム（オーナーの依頼）。きせかえに足すと1種あたりの確率が下がるので、欲しい物を狙えるよう別の弾にする
   { id: 'studio', kind: 'regular', title: '画像づくりコレクション', tab: '画像づくり', sub: 'テンプレート・フォント・背景・エフェクト 全40種', featured: 'tpl-museum' },
   {

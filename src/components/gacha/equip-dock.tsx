@@ -11,7 +11,9 @@ import { themeColors } from '@/components/home-parts';
 import { StageThumb } from '@/components/home-stage';
 import { fontStyle, TemplateThumb } from '@/components/templates';
 import { OshiAvatar } from '@/components/ui';
+import { WidgetCard } from '@/components/widget-card';
 import { CHARA } from '@/lib/chara';
+import { gradientColors } from '@/lib/colors';
 import { areaLabel, canUndo, equip, equipArea, equippedNote, equipState, freshSpots, homeOshiOf, homeThemeOf, roomOf, spotLabel, unequip, type EquipArea, type EquipLog, type EquipState } from '@/lib/equip';
 import { useAppFont } from '@/lib/fonts';
 import { gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
@@ -23,9 +25,11 @@ import { useStore } from '@/lib/store';
 import { TEMPLATES } from '@/lib/studio';
 import { T } from '@/lib/theme';
 import type { AppData, Oshi } from '@/lib/types';
+import { isWidgetSkin } from '@/lib/widget-skin';
+import { widgetPalette } from '@/lib/widget-sync';
 
 import { sfx } from './holo';
-import { CARD_RATIO, GachaItemView, type GachaOshi } from './items';
+import { CARD_RATIO, GachaItemView, photoUri, type GachaOshi } from './items';
 
 export type EquipSession = {
   data: AppData;
@@ -204,6 +208,17 @@ function Preview({ area, item, data, on }: { area: EquipArea; item: GachaItem; d
   const oshi = homeOshiOf(data) ?? SAMPLE;
   if (area === 'bg' || area === 'stage' || area === 'font' || area === 'effect') return <MiniHome data={data} oshi={oshi} />;
   if (area === 'frame') return <FramedPhoto oshi={oshi} size={PIC} frameId={oshi.decor?.frame} />;
+  if (area === 'widget') {
+    const shown = data.oshis.find((o) => o.id === data.widgetOshiId) ?? oshi;
+    if (isWidgetSkin(data.widgetItem)) return <WidgetCard id={data.widgetItem} oshi={shown} photo={photoUri(shown)} width={PIC} words={{ count: 'あと3日', title: '記念日' }} />;
+    const pal = widgetPalette(data.widgetStyle, shown.colors);
+    return (
+      <LinearGradient colors={gradientColors(pal.colors)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[box, { padding: 7, justifyContent: 'space-between' }]}>
+        <OshiAvatar oshi={shown} size={PIC * 0.34} />
+        <Text allowFontScaling={false} style={{ color: pal.textColor, fontSize: 12, fontWeight: '900' }}>あと3日</Text>
+      </LinearGradient>
+    );
+  }
   if (area === 'template') {
     const def = TEMPLATES.find((t) => t.item && t.item === data.studioTemplate) ?? TEMPLATES[0];
     return (

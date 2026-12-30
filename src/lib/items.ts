@@ -5,7 +5,7 @@
 
 import { isSprite3D } from './item3d.ts';
 
-export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop' | 'template' | 'font' | 'stage';
+export type ItemType = 'frame' | 'background' | 'effect' | 'sticker' | 'room' | 'prop' | 'template' | 'font' | 'stage' | 'widget';
 
 /** ガチャと同じレア度 */
 export type Rarity = 'R' | 'SR' | 'SSR' | 'UR';
@@ -41,6 +41,7 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   template: 'テンプレート',
   font: 'フォント',
   stage: 'ホームのステージ',
+  widget: 'ウィジェット',
 };
 
 /** 種類ごとの使う場所（アイテム画面・ガチャ・交換所に出す）。使える画面を増やしたら、ここも直す */
@@ -54,6 +55,7 @@ export const ITEM_USES: Record<ItemType, string> = {
   template: '画像を作る',
   font: '画像を作る・ホームの文字',
   stage: 'ホームの推しの後ろ',
+  widget: 'iPhoneのホーム画面',
 };
 
 export const RARITY: Record<Rarity, { label: string; colors: string[]; glow: string }> = {
@@ -143,6 +145,17 @@ export const ITEMS: Item[] = [
   { id: 'stage-neon', type: 'stage', name: 'ネオンの夜街', rarity: 'SSR' },
   { id: 'stage-crane', type: 'stage', name: 'ぬいぐるみクレーン', rarity: 'SSR' },
   { id: 'stage-balloon', type: 'stage', name: '虹と気球', rarity: 'SSR' },
+  // ───── ウィジェットの着せ替え（2026-12-29 オーナーの依頼で追加。きせかえコレクションの弾。絵は assets/widget、置き場所は lib/widget-skin.ts） ─────
+  { id: 'wg-cafe', type: 'widget', name: '推しカフェのテーブル', rarity: 'R', orn: ['birthday_cake'] },
+  { id: 'wg-letter', type: 'widget', name: 'ときめきレター', rarity: 'R', orn: ['love_letter'] },
+  { id: 'wg-cloud', type: 'widget', name: 'ふわふわ気球', rarity: 'R', orn: ['balloon'] },
+  { id: 'wg-tv', type: 'widget', name: 'レトロテレビのお部屋', rarity: 'SR', orn: ['television'] },
+  { id: 'wg-aqua', type: 'widget', name: '海の底の丸窓', rarity: 'SR', orn: ['bubbles'] },
+  { id: 'wg-crane', type: 'widget', name: 'クレーンゲーム', rarity: 'SR', orn: ['teddy_bear'] },
+  { id: 'wg-globe', type: 'widget', name: '雪のスノードーム', rarity: 'SSR', orn: ['snowflake'] },
+  { id: 'wg-live', type: 'widget', name: 'ライブの大型ビジョン', rarity: 'SSR', orn: ['microphone'] },
+  { id: 'wg-jewel', type: 'widget', name: '王宮の宝石箱', rarity: 'UR', orn: ['gem_stone'] },
+  { id: 'wg-wheel', type: 'widget', name: '夢の観覧車', rarity: 'UR', orn: ['fireworks'] },
   // ───── 画像づくりコレクション（2026-12-26 オーナーの依頼で追加。テンプレート・フォント・背景・エフェクトを10種ずつ） ─────
   // テンプレート（配置は components/studio/premium.tsx）
   { id: 'tpl-scrap', type: 'template', series: 'studio', name: 'スクラップブック', rarity: 'R', orn: ['cherry_blossom'] },
