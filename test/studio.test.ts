@@ -37,7 +37,7 @@ test('what was free stays free', () => {
 
 test('the new series does not change the odds of the first two', () => {
   assert.deepEqual(seriesPool(seriesById('vol1')!), GACHA_ITEMS);
-  assert.equal(seriesPool(seriesById('deco')!).length, 52);
+  assert.equal(seriesPool(seriesById('deco')!).length, 62);
   const rates = oddsTable(studio);
   assert.deepEqual(rates.map((x) => Math.round(x.rate * 1e6) / 1e6), [55, 30, 12, 3]);
   assert.ok(Math.abs(rates.flatMap((x) => x.items).reduce((a, x) => a + x.rate, 0) - 100) < 1e-9);

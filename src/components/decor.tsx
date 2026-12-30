@@ -8,10 +8,12 @@ import { CHARA_IMAGES, type CharaImageName } from '@/lib/chara';
 import { ITEM_IMAGES, type ItemImageName } from '@/lib/item-images';
 import { FRAME3D_FIT, isFrame3D, isSprite3D, type Frame3DId } from '@/lib/item3d';
 import { itemById, itemImage, RARITY, type Item } from '@/lib/items';
+import { isStage } from '@/lib/stages';
 import type { Decor, Oshi } from '@/lib/types';
 
 import { DecoTile } from './gacha/deco-art';
 import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile, BackgroundArt, EffectArt } from './decor-art';
+import { StageThumb } from './home-stage';
 import { Loop3D } from './item3d';
 import { FRAMES, SPRITES } from './item3d-assets';
 
@@ -214,6 +216,7 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
       );
     }
     if (item.type === 'font') return <Text allowFontScaling={false} style={{ fontSize: size * 0.62, fontWeight: '900', color: SILHOUETTE }}>あ</Text>;
+    if (isStage(item.id)) return <StageThumb id={item.id} w={size} tint={SILHOUETTE} />;
     if (item.type === 'background' || item.type === 'room' || item.type === 'template') {
       return (
         <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size * 0.2, backgroundColor: SILHOUETTE, alignItems: 'center', justifyContent: 'center' }}>
@@ -232,6 +235,7 @@ export function ItemIcon({ item, size, silhouette }: { item: Item; size: number;
   if (item.type === 'effect' && hasArt(item.id, ART_EFFECTS)) {
     return <ArtTile id={item.id} kind="effect" size={size * 0.9} />;
   }
+  if (isStage(item.id)) return <StageThumb id={item.id} w={size} />;
   if (isSprite3D(item.id)) return <ItemImg name={item.id} size={size} />;
   if (item.type === 'template' || item.type === 'font') return <DecoTile item={item} size={size} />;
   if (item.type === 'background' || item.type === 'room') {

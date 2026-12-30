@@ -8,6 +8,7 @@ import { Animated, Pressable, Text, View } from 'react-native';
 import { FramedPhoto, ItemImg } from '@/components/decor';
 import { BackgroundArt, EffectArt, useReduceMotion } from '@/components/decor-art';
 import { themeColors } from '@/components/home-parts';
+import { StageThumb } from '@/components/home-stage';
 import { fontStyle, TemplateThumb } from '@/components/templates';
 import { OshiAvatar } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
@@ -17,6 +18,7 @@ import { gachaItemById, type GachaItem } from '@/lib/gacha/catalog';
 import { altarFor, newGachaState } from '@/lib/gacha/engine';
 import { itemArt, itemById } from '@/lib/items';
 import { FLOORS } from '@/lib/room3d';
+import { isStage } from '@/lib/stages';
 import { useStore } from '@/lib/store';
 import { TEMPLATES } from '@/lib/studio';
 import { T } from '@/lib/theme';
@@ -200,7 +202,7 @@ const box = { width: PIC, height: PIC, borderRadius: 12, overflow: 'hidden' } as
 /** いまの見た目（装備すると、この絵がそのまま変わる） */
 function Preview({ area, item, data, on }: { area: EquipArea; item: GachaItem; data: AppData; on: boolean }) {
   const oshi = homeOshiOf(data) ?? SAMPLE;
-  if (area === 'bg' || area === 'font' || area === 'effect') return <MiniHome data={data} oshi={oshi} />;
+  if (area === 'bg' || area === 'stage' || area === 'font' || area === 'effect') return <MiniHome data={data} oshi={oshi} />;
   if (area === 'frame') return <FramedPhoto oshi={oshi} size={PIC} frameId={oshi.decor?.frame} />;
   if (area === 'template') {
     const def = TEMPLATES.find((t) => t.item && t.item === data.studioTemplate) ?? TEMPLATES[0];
@@ -244,6 +246,7 @@ function MiniHome({ data, oshi }: { data: AppData; oshi: Oshi }) {
           <EffectArt id={theme.fxItem} animated={false} colors={oshi.colors} />
         </View>
       ) : null}
+      {isStage(theme.stageItem) ? <StageThumb key={theme.stageItem} id={theme.stageItem} w={PIC} style={{ position: 'absolute', left: 0, top: PIC * 0.03 }} /> : null}
       <OshiAvatar oshi={oshi} size={PIC * 0.48} />
       <Text allowFontScaling={false} numberOfLines={1} style={[{ color: c.text, fontSize: 12, lineHeight: 17, fontWeight: '900' }, font]}>
         あと3日

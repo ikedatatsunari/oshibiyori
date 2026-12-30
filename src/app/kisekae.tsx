@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -5,11 +6,14 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ART_BACKGROUNDS, ART_EFFECTS, ArtTile } from '@/components/decor-art';
 import { ItemImg } from '@/components/decor';
 import { HOME_EFFECTS, MAX_HOME_STICKERS, themeColors } from '@/components/home-parts';
+import { HOME_ART } from '@/components/home-look';
+import { STAGE_RATIO, StageThumb } from '@/components/home-stage';
 import { Card, Chip, Label, OshiAvatar, s } from '@/components/ui';
 import { CHARA } from '@/lib/chara';
 import type { HomeTheme } from '@/lib/types';
 import { countdownLabel, upcoming } from '@/lib/dates';
 import { itemArt, ITEMS, ownedItemIds } from '@/lib/items';
+import { isStage, type StageId } from '@/lib/stages';
 import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { FONTS, unlocked } from '@/lib/studio';
@@ -46,6 +50,8 @@ function KisekaeBody() {
   const bgItems = ITEMS.filter((i) => i.type === 'background' && usable(i.id) && ART_BACKGROUNDS.includes(i.id));
   const stickers = ITEMS.filter((i) => i.type === 'sticker' && usable(i.id));
   const fxItems = ITEMS.filter((i) => i.type === 'effect' && ownedIds.has(i.id) && ART_EFFECTS.includes(i.id));
+  // はじめからの白い出窓と、持っているステージ
+  const stages: { id?: StageId; name: string }[] = [{ name: '白い出窓' }, ...ITEMS.flatMap((i) => (isStage(i.id) && ownedIds.has(i.id) ? [{ id: i.id, name: i.name }] : []))];
   const picked = ht.stickers ?? [];
   const toggleSticker = (id: string) => {
     const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-MAX_HOME_STICKERS);
@@ -82,6 +88,21 @@ function KisekaeBody() {
           );
         })}
       </ScrollView>
+      <Label>推しの後ろのステージ</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {stages.map((i) => {
+          const sel = (isStage(ht.stageItem) ? ht.stageItem : undefined) === i.id;
+          return (
+            <Pressable key={i.name} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={`ステージ ${i.name}`} onPress={() => setHt({ stageItem: i.id })} style={{ width: 104, alignItems: 'center', gap: 4 }}>
+              <View style={{ borderRadius: 16, borderWidth: 3, borderColor: sel ? T.accent : T.line, backgroundColor: T.card, padding: 4 }}>
+                {i.id ? <StageThumb id={i.id} w={90} /> : <Image source={HOME_ART.window} contentFit="fill" style={{ width: 90, height: 90 * STAGE_RATIO }} />}
+              </View>
+              <Text style={{ fontSize: 11, color: sel ? T.accent : T.text, fontWeight: '700', textAlign: 'center' }}>{i.name}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {stages.length > 1 ? null : <Text style={{ color: T.sub, fontSize: 12 }}>ガチャの「きせかえ」でステージ（SSR・UR）を当てると、ここで選べます</Text>}
       <Label>推しのまわりのスタンプ（{MAX_HOME_STICKERS}つまで）</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {stickers.map((i) => {
@@ -97,7 +118,7 @@ function KisekaeBody() {
         })}
       </ScrollView>
       {samples.length ? <Text style={{ color: T.sub, fontSize: 12 }}>（見本）は、はじめのホームの飾りです。外してこの画面を閉じると、次はガチャで当てたときに使えます</Text> : null}
-      <Text style={{ color: T.sub, fontSize: 12 }}>背景・スタンプ・エフェクト・フォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
+      <Text style={{ color: T.sub, fontSize: 12 }}>背景・ステージ・スタンプ・エフェクト・フォントは、ガチャの「きせかえ」「画像づくり」で増やせます</Text>
       <Label>背景エフェクト</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {HOME_EFFECTS.map((e) => (

@@ -265,7 +265,7 @@ static V path(const S *s, V o, V d, R *r, float *alpha, V *an, V *aa, int depth,
       // 上塗り（クリア）
       if (m->coat > 0) {
         float cal = fmaxf(1e-3f, m->coatRough * m->coatRough); V hh = ggxH(n, wo, cal, r); float c = fmaxf(1e-3f, dot(hh, wo)), F = fres(c, 1.5f) * m->coat;
-        if (rnd(r) < F) { d = sub(mul(hh, 2 * c), wo); if (dot(d, gn) <= 0) return L; if (m->film > 0) T = had(T, mul(film(c, m->film), 1.5f)); o = add(p, mul(gn, up)); spec = 1; bp = -1; goto next; }
+        if (rnd(r) < F) { d = sub(mul(hh, 2 * c), wo); if (dot(d, gn) <= 0) d = norm(sub(d, mul(gn, 2 * dot(d, gn)))); if (m->film > 0) T = had(T, mul(film(c, m->film), 1.5f)); o = add(p, mul(gn, up)); spec = 1; bp = -1; goto next; }
       }
       if (ty == METAL) {
         float al = fmaxf(1e-3f, m->rough * m->rough); V f0 = col; if (m->film > 0) f0 = had(f0, mix(v3(1, 1, 1), mul(film(cn, m->film), 1.5f), .8f));
@@ -279,7 +279,7 @@ static V path(const S *s, V o, V d, R *r, float *alpha, V *an, V *aa, int depth,
           }
           spec = 0;
         } else spec = 1;
-        V hh = ggxH(n, wo, al, r); float c = fmaxf(1e-4f, dot(hh, wo)); d = sub(mul(hh, 2 * c), wo); float nl = dot(n, d); if (nl <= 0 || dot(d, gn) <= 0) return L;
+        V hh = ggxH(n, wo, al, r); float c = fmaxf(1e-4f, dot(hh, wo)); d = sub(mul(hh, 2 * c), wo); if (dot(d, gn) <= 0) d = norm(sub(d, mul(gn, 2 * dot(d, gn)))); float nl = dot(n, d); if (nl <= 0) return L;
         T = had(T, mul(add(f0, mul(sub(v3(1, 1, 1), f0), powf(1 - c, 5))), G1(nl, al))); bp = D(dot(n, hh), al) * G1(cn, al) / (4 * cn); o = add(p, mul(gn, up));
       } else {
         float thr = ty == PETAL ? m->spec : 0; V sn = n, sg = gn; if (thr > 0 && rnd(r) < thr) { sn = mul(n, -1); sg = mul(gn, -1); }

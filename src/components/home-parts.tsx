@@ -7,13 +7,15 @@ import { CHARA } from '@/lib/chara';
 import { gradientColors, lighten, readableTextColor } from '@/lib/colors';
 import { countdownLabel, dayCountSince, formatJP, type UpcomingItem } from '@/lib/dates';
 import { itemArt, itemById } from '@/lib/items';
+import { isStage } from '@/lib/stages';
 import { T } from '@/lib/theme';
 import type { HomeTheme, Oshi } from '@/lib/types';
 
 import { CutoutSticker, FramedPhoto, ItemImg } from './decor';
 import { useReduceMotion } from './decor-art';
 import { SoftGlow } from './gacha/card-frame';
-import { GlossBand, HOME_ART, HomePanel, HomeWindow, STAND_Y } from './home-look';
+import { GlossBand, HOME_ART, HomePanel, HomeWindow, RIM, STAND_Y } from './home-look';
+import { StageArt } from './home-stage';
 
 type G = [string, string, ...string[]];
 
@@ -59,44 +61,68 @@ const STICKER_SPOTS = [
 ] as const;
 
 /** 窓から推しが飛び出すヒーロー */
-export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers }: { oshi: Oshi; onPressCutout: () => void; onPressEdit: () => void; font?: TextStyle | null; stickers?: string[] }) {
+export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers, stageItem }: { oshi: Oshi; onPressCutout: () => void; onPressEdit: () => void; font?: TextStyle | null; stickers?: string[]; /** 着せ替えのステージ。なければ、はじめからの白い出窓 */ stageItem?: string }) {
   const { width } = useWindowDimensions();
   const w = width - 32;
   const winH = w * 0.78;
   const c = gradientColors(oshi.colors);
+  const stage = isStage(stageItem) ? stageItem : undefined;
   const hero = oshi.heroUri; // 「画像を作る」で作ってホームに設定した画像
   const cut = hero ? undefined : oshi.cutoutUri;
   const pop = cut ? w * 0.34 : 0; // 窓の上に飛び出す高さ
   const feet = (w / 2) * STAND_Y;
-  return (
-    <View style={{ width: w, height: winH + pop, alignSelf: 'center' }}>
-      <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
-        <HomeWindow w={w} h={winH} colors={oshi.colors} hero={hero} heroLabel={`${oshi.name}のホーム画像`}>
-          {stickers?.length || hero ? null : (
-            <>
-              <ItemImg name="sparkles" size={44} style={{ position: 'absolute', top: '22%', left: '14%', opacity: 0.9 }} />
-              <ItemImg name="glowing_star" size={30} style={{ position: 'absolute', top: '38%', right: '12%', opacity: 0.9 }} />
-            </>
-          )}
-          {hero || cut ? null : (
-            <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-              <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} />
-            </View>
-          )}
-          {/* 台に落ちる、推しの影 */}
-          {cut ? <SoftGlow color="#1A1030" style={{ left: w * 0.27, width: w * 0.46, bottom: feet - w * 0.035, height: w * 0.085, opacity: 0.75 }} /> : null}
-        </HomeWindow>
+  // 台に落ちる、推しの影
+  const shadow = cut ? <SoftGlow color="#1A1030" style={{ left: w * 0.27, width: w * 0.46, bottom: feet - w * 0.035, height: w * 0.085, opacity: 0.75 }} /> : null;
+  const framed =
+    hero || cut ? null : (
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: winH, alignItems: 'center', justifyContent: 'center' }}>
+        <FramedPhoto oshi={oshi} size={winH * 0.62} frameId={oshi.decor?.frame} />
       </View>
-      {/* きせかえで選んだスタンプ（推しの後ろ） */}
+    );
+  // きせかえで選んだスタンプ（推しの後ろ）と、飛び出す推し
+  const standing = (
+    <>
       {stickers?.slice(0, MAX_HOME_STICKERS).map((id, i) => (
         <ItemImg key={id} name={itemArt(id)} size={w * STICKER_SPOTS[i].s} style={{ position: 'absolute', left: w * STICKER_SPOTS[i].x, bottom: winH * STICKER_SPOTS[i].y, transform: [{ rotate: `${STICKER_SPOTS[i].r}deg` }] }} />
       ))}
-      {/* 飛び出す推し */}
-      {hero ? null : cut ? (
+      {cut ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: feet, height: winH + pop - feet, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <CutoutSticker uri={cut} size={winH + pop - feet} outline={5} />
+          {/* ステージの飾りが見えるよう、少しだけ小さく立たせる */}
+          <CutoutSticker uri={cut} size={(winH + pop - feet) * (stage ? 0.88 : 1)} outline={5} />
+        </View>
+      ) : null}
+    </>
+  );
+  return (
+    <View style={{ width: w, height: winH + pop, alignSelf: 'center' }}>
+      {stage ? (
+        <View style={{ position: 'absolute', left: -w * 0.05, bottom: -w * 0.03 }}>
+          <StageArt key={stage} id={stage} w={w * 1.1}>
+            <View style={{ position: 'absolute', left: w * 0.05, bottom: w * 0.03, width: w, height: winH + pop }}>
+              {shadow}
+              {hero ? <HeroPanel uri={hero} label={`${oshi.name}のホーム画像`} maxW={w * 0.66} maxH={winH * 0.86} bottom={feet} /> : framed}
+              {standing}
+            </View>
+          </StageArt>
         </View>
       ) : (
+        <>
+          <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
+            <HomeWindow w={w} h={winH} colors={oshi.colors} hero={hero} heroLabel={`${oshi.name}のホーム画像`}>
+              {stickers?.length || hero ? null : (
+                <>
+                  <ItemImg name="sparkles" size={44} style={{ position: 'absolute', top: '22%', left: '14%', opacity: 0.9 }} />
+                  <ItemImg name="glowing_star" size={30} style={{ position: 'absolute', top: '38%', right: '12%', opacity: 0.9 }} />
+                </>
+              )}
+              {framed}
+              {shadow}
+            </HomeWindow>
+          </View>
+          {standing}
+        </>
+      )}
+      {hero || cut ? null : (
         <Pressable accessibilityRole="button" onPress={onPressCutout} style={{ position: 'absolute', left: 12, bottom: 14, backgroundColor: '#FFFBF5', borderRadius: 999, borderWidth: 1.4, borderColor: '#D9B062', paddingHorizontal: 12, paddingVertical: 7 }}>
           <Text style={[{ color: '#D92B78', fontWeight: '800', fontSize: 12 }, font]}>✂︎ 切り抜いて飛び出させる</Text>
         </Pressable>
@@ -107,6 +133,21 @@ export function OshiHero({ oshi, onPressCutout, onPressEdit, font, stickers }: {
           <Text style={[{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }, font]}>✎ 編集</Text>
         </GlossBand>
       </Pressable>
+    </View>
+  );
+}
+
+/** 「画像を作る」で作った画像を、ステージの上に金の額で立てる（切り取らず、全部見せる） */
+function HeroPanel({ uri, label, maxW, maxH, bottom }: { uri: string; label: string; maxW: number; maxH: number; bottom: number }) {
+  const [ratio, setRatio] = useState(3 / 4);
+  const h = Math.min(maxH, maxW / ratio);
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center' }}>
+      <View style={{ shadowColor: '#0A0828', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, borderRadius: 14, backgroundColor: RIM[1] }}>
+        <LinearGradient colors={RIM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 14, padding: 4 }}>
+          <Image source={{ uri }} contentFit="cover" accessibilityLabel={label} onLoad={(e) => e.source.height > 0 && setRatio(e.source.width / e.source.height)} style={{ width: h * ratio, height: h, borderRadius: 10 }} />
+        </LinearGradient>
+      </View>
     </View>
   );
 }
