@@ -127,13 +127,16 @@ test('ボードから全部外しても、並び直さない。外したグッ�
   assert.deepEqual(d.goodsOff, ['g1']);
 });
 
-test('Plus はどのプランでも上限なし。始まると追加でき、終わると登録済みは残って追加だけ止まる', () => {
-  for (const sku of ['oshi10', 'oshi20', 'oshi30']) {
+test('Plus はどのプランでも50個まで。始まると追加でき、51個目は足さない。終わると登録済みは残って追加だけ止まる', () => {
+  for (const sku of ['oshi5', 'oshi10', 'oshi20']) {
     const oshis = oshisFromSkus([`jp.oshikinenbi.app.plus.${sku}`]);
     let d = { ...withGoods(10), plus: !!oshis, plusOshis: oshis };
-    assert.equal(goodsLeft(d), Infinity);
-    for (let i = 0; i < 40; i++) d = saveGoods(d, item(`p${i}`));
+    assert.equal(goodsLeft(d), 40);
+    for (let i = 0; i < 45; i++) d = saveGoods(d, item(`p${i}`));
     assert.equal(ids(d).length, 50);
+    assert.equal(goodsLeft(d), 0);
+    assert.equal(saveGoods(d, item('over')), d);
+    assert.equal(saveGoods(d, item('p0', { name: '50個でも直せる' })).goods!.find((g) => g.id === 'p0')!.name, '50個でも直せる');
 
     const ended = { ...d, plus: false, plusOshis: undefined };
     assert.equal(goodsLeft(ended), 0);
@@ -151,10 +154,41 @@ test('ダイヤの購入や推し活パスでは、グッズの上限は変わ�
 test('復元: バックアップの15個は全部戻る。Plus かどうかはこの端末の状態で決まる', () => {
   // settings.tsx の復元と同じ重ね方
   const restore = (device: AppData, backup: AppData): AppData => ({ ...backup, plus: device.plus, plusOshis: device.plusOshis, ...restoreProgress(device, backup, '2026-12-26', 'ryusei') });
-  const backup = withGoods(15, { plus: true, plusOshis: 30 });
+  const backup = withGoods(15, { plus: true, plusOshis: 20 });
   const free = restore(withGoods(2), backup);
   assert.equal(ids(free).length, 15);
   assert.equal(goodsLeft(free), 0);
   const plus = restore(withGoods(2, { plus: true, plusOshis: 10 }), backup);
-  assert.equal(goodsLeft(plus), Infinity);
+  assert.equal(goodsLeft(plus), 35);
+  // 60個入ったバックアップ（以前の上限なしの版など）も全部戻り、Plus でも追加だけ止まる
+  const big = restore(withGoods(2, { plus: true, plusOshis: 5 }), withGoods(60));
+  assert.equal(ids(big).length, 60);
+  assert.equal(goodsLeft(big), 0);
+});
+
+test('上限の文: 無料は「無料で10個まで」、Plus は「50個まで」と自然な文になる', async () => {
+  const { goodsFullTitle, goodsLimitLabel, goodsFullNote } = await import('../src/lib/goods.ts');
+  assert.equal(goodsFullTitle({ plus: false }), 'グッズの登録は無料で10個までです');
+  assert.equal(goodsFullTitle({ plus: true }), 'グッズの登録は50個までです');
+  assert.equal(goodsLimitLabel({ plus: false }), '無料版は10個まで');
+  assert.equal(goodsLimitLabel({ plus: true }), 'Plus は50個まで');
+  assert.equal(goodsFullNote(50, 10), 'いま50個なので、41個削除するとまた追加できます。');
+  assert.equal(goodsFullNote(50, 50), '登録済みのグッズを削除すると、また追加できます。');
+});
+
+test('ボード: 15個までは今までどおり3列。50個でも自動で並べた位置が重ならず、ボードの中に収まる', async () => {
+  const { boardGrid } = await import('../src/lib/goods.ts');
+  const g15 = boardGrid(15);
+  assert.deepEqual(g15(0), { x: 0.2, y: 0.16, s: 0.95 });
+  assert.deepEqual(g15(4), { x: 0.5, y: 0.16 + 0.2, s: 0.95 });
+  for (const total of [16, 24, 25, 50]) {
+    const g = boardGrid(total);
+    const pts = Array.from({ length: total }, (_, n) => g(n));
+    const key = new Set(pts.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`));
+    assert.equal(key.size, total, `${total}個で同じ位置がある`);
+    for (const p of pts) {
+      assert.ok(p.x > 0 && p.x < 1 && p.y >= 0.16 && p.y < 0.97, `${total}個: ${JSON.stringify(p)}`);
+      assert.ok(p.s > 0.3 && p.s <= 0.95);
+    }
+  }
 });

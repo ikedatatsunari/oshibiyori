@@ -10,10 +10,9 @@ import { DecoEditor } from '@/components/deco-editor';
 import { CutoutSticker } from '@/components/decor';
 import { Live3D } from '@/components/item3d';
 import { Button, Chip, s } from '@/components/ui';
-import { boardLayers, goodsFullNote, goodsLeft, saveBoard } from '@/lib/goods';
+import { boardLayers, goodsFullNote, goodsFullTitle, goodsLeft, goodsLimit, goodsLimitLabel, saveBoard } from '@/lib/goods';
 import { confirmDeleteGoods } from '@/lib/goods-delete';
 import { ownedItemIds } from '@/lib/items';
-import { FREE_GOODS } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { Layer } from '@/lib/types';
@@ -117,9 +116,9 @@ export default function GoodsScreen() {
               <Text style={{ fontSize: 34, fontWeight: '900', color: T.accent }}>{total}</Text>
               <Text style={{ color: T.sub, marginBottom: 6 }}>点・{goods.length}種類</Text>
             </View>
-            {goods.length && left !== Infinity ? (
+            {goods.length ? (
               <Text style={[s.sub, { fontSize: 12 }]}>
-                {left > 0 ? `あと${left}個登録できます（無料版は${FREE_GOODS}個まで）` : `グッズの登録は無料で${FREE_GOODS}個までです。${goodsFullNote(goods.length)}`}
+                {left > 0 ? `あと${left}個登録できます（${goodsLimitLabel(data)}）` : `${goodsFullTitle(data)}。${goodsFullNote(goods.length, goodsLimit(data))}`}
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>

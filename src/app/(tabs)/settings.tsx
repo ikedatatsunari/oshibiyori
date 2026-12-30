@@ -19,7 +19,7 @@ import { CHARA } from '@/lib/chara';
 import { SITE_URL } from '@/lib/config';
 import { formatYMD } from '@/lib/dates';
 import { ensurePermission, NOTIFY_DAY_CHOICES, notifySettings, rescheduleNotifications } from '@/lib/notifications';
-import { PLUS_ON_SALE } from '@/lib/plus';
+import { PLUS_ON_SALE, PLUS_GOODS, PLUS_TIER_LABEL } from '@/lib/plus';
 import { restoreProgress } from '@/lib/restore';
 import { useStore } from '@/lib/store';
 import { restartGuide, restoredGuide } from '@/lib/tutorial';
@@ -115,7 +115,7 @@ export default function Settings() {
           <Text style={{ fontSize: 30 }}>👑</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{data.plus ? `推し日和 Plus 利用中（推し${data.plusOshis ?? ''}人まで）` : PLUS_ON_SALE ? '推し日和 Plus' : '推し日和 Plus（制作中）'}</Text>
-            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? 'プランの変更・購読の管理はこちら' : PLUS_ON_SALE ? '推しを10人・20人・30人まで、グッズは上限なしで登録できるプラン' : '推しをもっと登録できるプラン　次のバージョンで登場'}</Text>
+            <Text style={{ color: '#fff', fontSize: 12 }}>{data.plus ? 'プランの変更・購読の管理はこちら' : PLUS_ON_SALE ? `推しを${PLUS_TIER_LABEL}まで、グッズを${PLUS_GOODS}個まで登録できるプラン` : '推しをもっと登録できるプラン　次のバージョンで登場'}</Text>
           </View>
           <Text style={{ color: '#fff', fontSize: 20 }}>›</Text>
         </LinearGradient>

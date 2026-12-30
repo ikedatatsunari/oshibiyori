@@ -10,7 +10,7 @@ import { SITE_URL } from '@/lib/config';
 import { usePlusShop } from '@/lib/iap';
 import { CHARA } from '@/lib/chara';
 import { countedOshis } from '@/lib/oshi-limit';
-import { FREE_GOODS, FREE_OSHIS, PLUS_FEATURES, PLUS_MAX_OSHIS, PLUS_ON_SALE, PLUS_TIERS } from '@/lib/plus';
+import { FREE_GOODS, FREE_OSHIS, PLUS_FEATURES, PLUS_GOODS, PLUS_MAX_OSHIS, PLUS_ON_SALE, PLUS_TIERS } from '@/lib/plus';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 
@@ -58,7 +58,9 @@ function PlusShop() {
   const current = data.plus ? data.plusOshis : undefined;
   // はじめは「いまの推しの数が入るいちばん小さいプラン」を選んでおく（加入中ならその1つ上）
   const suggested = PLUS_TIERS.find((t) => t.oshis > (current ?? 0) && t.oshis > mine) ?? PLUS_TIERS[PLUS_TIERS.length - 1];
-  const [pick, setPick] = useState<string>(suggested.sku);
+  // 選んだプラン。まだ選んでいなければ、そのときの登録数と加入プランから決める（保存データや購読の確認が後から届いても合うように）
+  const [picked, setPick] = useState<string | null>(null);
+  const pick = picked ?? suggested.sku;
   // App Store から商品が取れないまま待たせ続けない
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -89,7 +91,7 @@ function PlusShop() {
       </View>
 
       <Text style={[s.sub, { textAlign: 'center' }]}>
-        {current ? `いまのプラン: 推し${current}人まで（登録 ${mine}人）\nグッズは上限なし（登録 ${goods}個）` : `いまは無料版: 推し${FREE_OSHIS}人まで（登録 ${mine}人）\nグッズ${FREE_GOODS}個まで（登録 ${goods}個）`}
+        {current ? `いまのプラン: 推し${current}人まで（登録 ${mine}人）\nグッズ${PLUS_GOODS}個まで（登録 ${goods}個）` : `いまは無料版: 推し${FREE_OSHIS}人まで（登録 ${mine}人）\nグッズ${FREE_GOODS}個まで（登録 ${goods}個）`}
       </Text>
 
       {!shop.available ? (

@@ -1,23 +1,37 @@
-// グッズの登録・削除と、登録数の上限（無料は10個まで、Plus はどのプランでも上限なし）。
+// グッズの登録・削除と、登録数の上限（無料は10個まで、Plus はどのプランでも50個まで）。
 // 画面やストアを読み込まないので、テストからそのまま使える。
-import { FREE_GOODS } from './plus.ts';
+import { FREE_GOODS, PLUS_GOODS } from './plus.ts';
 import type { AppData, GoodsItem, Layer } from './types.ts';
 
 type GoodsData = Pick<AppData, 'goods' | 'plus'>;
 
-/**
- * あと何個登録できるか。Plus は Infinity。
- * 数えるのは自分で登録したグッズ（推し全員の合計）。同じグッズの「個数」やガチャの景品は数えない。
- * 上限を入れる前の登録・復元・Plus の終了で10個を超えていても、登録済みのグッズは消さず、残りを0とするだけ。
- */
-export function goodsLeft(d: GoodsData): number {
-  if (d.plus) return Infinity;
-  return Math.max(0, FREE_GOODS - (d.goods?.length ?? 0));
+/** 登録できるグッズの数（無料は10個、Plus はどのプランでも50個） */
+export function goodsLimit(d: Pick<AppData, 'plus'>): number {
+  return d.plus ? PLUS_GOODS : FREE_GOODS;
 }
 
-/** 無料の上限に達した人への、また追加できるようになる条件の文。超えて登録済みなら、何個削除すればよいかも伝える */
-export function goodsFullNote(count: number): string {
-  const over = count - FREE_GOODS;
+/** 上限に達したときの見出し（「グッズの登録は無料で10個までです」「グッズの登録は50個までです」） */
+export function goodsFullTitle(d: Pick<AppData, 'plus'>): string {
+  return d.plus ? `グッズの登録は${PLUS_GOODS}個までです` : `グッズの登録は無料で${FREE_GOODS}個までです`;
+}
+
+/** 上限の言い方（「無料版は10個まで」「Plus は50個まで」） */
+export function goodsLimitLabel(d: Pick<AppData, 'plus'>): string {
+  return d.plus ? `Plus は${PLUS_GOODS}個まで` : `無料版は${FREE_GOODS}個まで`;
+}
+
+/**
+ * あと何個登録できるか。
+ * 数えるのは自分で登録したグッズ（推し全員の合計）。同じグッズの「個数」やガチャの景品は数えない。
+ * 上限を入れる前の登録・復元・Plus の終了で上限を超えていても、登録済みのグッズは消さず、残りを0とするだけ。
+ */
+export function goodsLeft(d: GoodsData): number {
+  return Math.max(0, goodsLimit(d) - (d.goods?.length ?? 0));
+}
+
+/** 上限に達した人への、また追加できるようになる条件の文。超えて登録済みなら、何個削除すればよいかも伝える */
+export function goodsFullNote(count: number, limit: number = FREE_GOODS): string {
+  const over = count - limit;
   return over > 0 ? `いま${count}個なので、${over + 1}個削除するとまた追加できます。` : '登録済みのグッズを削除すると、また追加できます。';
 }
 
@@ -33,6 +47,20 @@ export function saveGoods<D extends GoodsData>(d: D, item: GoodsItem): D {
 }
 
 /**
+ * ボードに自動で並べるときの位置と大きさ。15個までは3列×5段（今までどおり）。
+ * それより多いと（Plus で50個まで登録できる）重ならないよう列と段を増やし、小さくする。
+ */
+export function boardGrid(total: number): (n: number) => { x: number; y: number; s: number } {
+  if (total <= 15) return (n) => ({ x: 0.2 + (n % 3) * 0.3, y: 0.16 + (Math.floor(n / 3) % 5) * 0.2, s: 0.95 });
+  const cols = total <= 24 ? 4 : 5;
+  const rows = Math.ceil(total / cols);
+  const w = 0.9 / cols;
+  const h = 0.8 / rows;
+  const s = 0.95 * Math.min(3 / cols, h / 0.2);
+  return (n) => ({ x: 0.05 + w * ((n % cols) + 0.5), y: 0.16 + h * (Math.floor(n / cols) % rows), s });
+}
+
+/**
  * ボードに出す飾り。まだ置いていないグッズは格子状に並べて足し、ボードから外したグッズと消したグッズは出さない。
  * key はグッズごとに決まった値にする（描き直すたびに変わると、選択や指の動きが途切れる）
  */
@@ -40,12 +68,12 @@ export function boardLayers(d: Pick<AppData, 'goods' | 'goodsBoard' | 'goodsOff'
   const goods = d.goods ?? [];
   const cur = (d.goodsBoard ?? []).filter((l) => l.kind !== 'goods' || goods.some((g) => g.id === l.ref));
   const skip = new Set([...cur.filter((l) => l.kind === 'goods').map((l) => l.ref), ...(d.goodsOff ?? [])]);
-  const added = goods
-    .filter((g) => !skip.has(g.id))
-    .map((g, i): Layer => {
-      const n = cur.length + i;
-      return { key: `goods-${g.id}`, kind: 'goods', ref: g.id, x: 0.2 + (n % 3) * 0.3, y: 0.16 + (Math.floor(n / 3) % 5) * 0.2, s: 0.95, r: ((n * 37) % 15) - 7 };
-    });
+  const fresh = goods.filter((g) => !skip.has(g.id));
+  const grid = boardGrid(cur.length + fresh.length);
+  const added = fresh.map((g, i): Layer => {
+    const n = cur.length + i;
+    return { key: `goods-${g.id}`, kind: 'goods', ref: g.id, ...grid(n), r: ((n * 37) % 15) - 7 };
+  });
   return [...cur, ...added];
 }
 
