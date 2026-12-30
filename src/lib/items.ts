@@ -53,7 +53,7 @@ export const ITEM_USES: Record<ItemType, string> = {
   prop: '画像を作る・マイホーム',
   template: '画像を作る',
   font: '画像を作る・ホームの文字',
-  widget: 'ホーム画面のウィジェット',
+  widget: 'iPhoneのホーム画面',
 };
 
 export const RARITY: Record<Rarity, { label: string; colors: string[]; glow: string }> = {

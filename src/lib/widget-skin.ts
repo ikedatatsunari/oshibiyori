@@ -103,13 +103,15 @@ export function skinArt(id: WidgetSkinId, fam: WidgetFam, size: { w: number; h: 
   const ph = at(p);
   const f = (fam === 's' ? clamp(t.h / 44, 0.95, 1.15) : clamp(t.h / 78, 0.97, 1.12)) * k;
   const [name, count, title, next] = fam === 's' ? [11, 19, 10, 0] : [13, 30, 11.5, 10];
+  // 「あと12日」がそのまま入る大きさ（文字4.4個ぶんの幅）。3けたの日数は、出すときに自動で少し縮む
+  const wide = (t.w / 4.4) * k;
   return {
     uri,
     w: c.w * k,
     h: c.h * k,
     photo: { x: ph.x, y: ph.y, w: ph.w + b * 2, h: ph.h + b * 2, r: p.r === undefined ? (ph.w + b * 2) / 2 : p.r * k + b, rot: p.rot ?? 0 },
     text: at(t),
-    font: { name: name * f, count: count * f, title: title * f, next: next * f },
+    font: { name: name * f, count: Math.min(count * f, wide), title: title * f, next: next * f },
     gap: fam === 's' ? -2 * k : 0,
     ink: INKS[id],
   };

@@ -88,7 +88,7 @@ export function equippedNote(d: AppData, s: EquipState): string {
   const spot = spotLabel(s.at);
   if (spot) return `${spot}に飾っています`;
   if (s.area === 'template') return '「画像を作る」がこれで始まります';
-  if (s.area === 'widget') return 'ホーム画面のウィジェットに使っています';
+  if (s.area === 'widget') return 'ウィジェットに使っています';
   const name = homeOshiOf(d)?.name ?? '推し';
   if (s.area === 'frame') return `${name}に使っています`;
   if (s.area === 'effect') return `ホームと、${name}の画面に使っています`;
