@@ -307,19 +307,23 @@ def _altar():
 
 
 @once
-def _itabag():
-    ms = [slab(1.30, 1.0, .40, .20, .08, 2, 90).move(0, -.16, 0), slab(1.08, .74, .06, .10, .025, 1, 80).move(0, -.18, .205), slab(1.00, .66, .06, .08, .02, 3, 70).move(0, -.18, .216)]
-    ms.append(tube(curve([(-.30, .32, .05), (-.32, .60, .05), (-.16, .80, .05), (.16, .80, .05), (.32, .60, .05), (.30, .32, .05)], 60), .046, 2, 14))
-    for x in (-.30, .30):
-        ms.append(ring(.055, .018, 1, 30, k=8).move(x, .33, .10))
-    for i in range(6):
-        x, y = -.32 + (i % 3) * .32, -.02 - (i // 3) * .32
-        ms.append(lathe([(0, .055), (.09, .045), (.138, .012), (.138, 0), (0, 0)][::-1], (5, 6, 7, 7, 5, 6)[i] + 3, 40, 40).rot('x', 90).move(x, y, .245))
-        ms.append((HEART(.055, .03, 3, 20) if i % 2 else _star3().scale(.062).mat(3)).move(x, y, .305))
-    for s_ in (-1, 1):  # リボン
-        ms.append(sphere(1, 5, 40).scale(.17, .115, .07).rot('z', s_ * 22).move(s_ * .17, .02, 0).move(.44, .34, .26))
-        ms.append(extrude([(0, 0), (.07, 0), (.10, -.24), (.03, -.20), (-.03, -.25)], .035, .012, 5, 20).rot('z', s_ * 18).move(.44 + s_ * .03, .33, .24))
-    ms.append(sphere(.065, 5, 20).move(.44, .36, .30))
+def _palette():
+    """絵の具のパレットと筆（きせかえ）"""
+    t = np.linspace(0, TAU, 160, endpoint=False)
+    r = 1 - .30 * np.exp(-((t - math.radians(292)) / .30) ** 2)  # 右下のくぼみ
+    q = np.stack([np.cos(t) * .80 * r, np.sin(t) * .64 * r], 1)
+    ms = [extrude(q, .17, .06, 3, 100, puff=.03), tube(np.c_[q * .995, np.full(len(q), .055)], .026, 1, 10, loop=True)]
+    ms.append(lathe([(0, .012), (.105, .012), (.105, 0), (0, 0)][::-1], 0, 40).rot('x', 90).move(-.10, -.34, .105))  # 指を入れる穴
+    ms.append(ring(.112, .020, 1, 50, k=10).move(-.10, -.34, .112))
+    for x, y, k, m in ((-.53, -.12, .150, 5), (-.44, .23, .160, 9), (-.06, .37, .160, 2), (.33, .27, .150, 10)):
+        ms.append(sphere(1, m, 36).scale(k, k * .92, .085).move(x, y, .115))
+        ms.append(sphere(1, m, 24).scale(k * .55, k * .5, .07).move(x + .02, y + .03, .165))
+    d = np.array([.80, .78]) / math.hypot(.80, .78)
+    at = lambda u, z: (-.02 + d[0] * u, -.16 + d[1] * u, z)
+    ms.append(tube(np.array([at(.36, .34), at(.60, .38), at(1.10, .43)]), np.array([.062, .070, .034]), 8, 20))
+    ms.append(tube(np.array([at(.20, .32), at(.38, .342)]), .072, 1, 20))
+    u = np.linspace(0, 1, 24)
+    ms.append(tube(np.array([at(-.10 + .31 * k, .262 + .06 * k) for k in u]), .008 + .082 * np.sin(np.clip(u * 1.02, 0, 1) * np.pi * .62) ** .9, 5, 20))
     return join(ms)
 
 
@@ -329,7 +333,7 @@ BUTTONS = {
     'goods': (_bag, '#C46A08', '#FFB648', 1.12, (8, -24, 3), (0, .06)),
     'live': (_mic, '#4A22B8', '#7A55F0', 1.06, (4, -12, 0), (-.04, .08)),
     'altar': (_altar, '#0F55C0', '#5AA9FF', 1.02, (20, -24, 0), (0, .08)),
-    'itabag': (_itabag, '#0B7A64', '#5FE0C2', 1.08, (6, -20, 3), (0, .02)),
+    'kisekae': (_palette, '#0B7A64', '#5FE0C2', 1.12, (-16, -16, 2), (0, .03)),
 }
 
 

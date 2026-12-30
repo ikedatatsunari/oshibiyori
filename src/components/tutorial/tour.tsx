@@ -1,4 +1,5 @@
 // 案内の機能紹介：本物のホームを暗くして、紹介する所だけを明るい窓にする
+import { Image } from 'expo-image';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +12,9 @@ import { bringSpot, HOME_TOP, homeToTop, type Spot, type SpotRect } from '@/lib/
 import type { GuideStep } from '@/lib/tutorial';
 
 import { ItemImg } from '../decor';
+import { HOME_ICON_ART, type HomeIconKind } from '../home-icons';
 import { HomePanel } from '../home-look';
-import { Actions, Bubble, fill, FONT_MAX, Glow, GlowButton, PlainButton } from './parts';
+import { Actions, Bubble, fill, FONT_MAX, Glow, GlowButton, PlainButton, Veil } from './parts';
 
 type TourId = 'home' | 'count' | 'make' | 'tabs' | 'widget';
 const SPOTS: Record<TourId, Spot | 'tabbar' | null> = { home: 'hero', count: 'card', make: 'actions', tabs: 'tabbar', widget: null };
@@ -23,9 +25,8 @@ export function isTour(s: GuideStep): s is TourId {
 
 /** 下のタブの高さ（ホームバーの分を除く） */
 const TABBAR = 56;
-const SHADE = '#050913D0';
-/** 窓のまわりの幕の太さ。どこに窓があっても画面をおおう */
-const VEIL = 3000;
+/** 窓のふちに付ける札。いま話している所の名前 */
+const LABELS: Record<TourId, string> = { home: '推しの場所', count: '記念日まで', make: '推し活ボタン', tabs: '画面の切り替え', widget: '' };
 
 export function TourStep({ step, still, top, onBack, onNext, last }: { step: TourId; still: boolean; top: number; onBack?: () => void; onNext: () => void; last: boolean }) {
   const { data } = useStore();
@@ -47,7 +48,9 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
         homeToTop();
         return spot === 'tabbar' ? { x: 0, y: height - insets.bottom - TABBAR, w: width, h: insets.bottom + TABBAR } : null;
       }
-      return bringSpot(spot, top + (spot === 'hero' ? 38 : 14), insets.top + HOME_TOP, !still);
+      // ボタンは下のほうに置き、上に1つずつの説明を並べる
+      const place = (h: number) => (spot === 'actions' ? height - insets.bottom - TABBAR - 16 - h : top + (spot === 'hero' ? 38 : 22));
+      return bringSpot(spot, place, insets.top + HOME_TOP, !still);
     })()
       .catch(() => null)
       .then((rect) => live && setFound({ step, rect }));
@@ -66,7 +69,10 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
   const low = above ? height - 4 : height - panelH - 10;
   // 窓の上の飾りは、推しの窓の枠より少し上に出る
   const y = raw ? Math.max(top + 4, raw.y - (step === 'home' ? 34 : pad)) : 0;
-  const hole = raw && { x: Math.max(4, raw.x - pad), y, w: Math.min(width - 8, raw.w + pad * 2), h: Math.max(40, Math.min(raw.y + raw.h + pad, low) - y) };
+  // 幕の継ぎ目に線が出ないように、窓は切りのよい場所に置く
+  const left = raw ? Math.round(Math.max(4, raw.x - pad)) : 0;
+  const up = Math.round(y);
+  const hole = raw && { x: left, y: up, w: Math.round(Math.min(width - left * 2, raw.w + pad * 2)), h: Math.round(Math.max(52, Math.min(raw.y + raw.h + pad, low) - y)) };
   const r = step === 'tabs' ? 20 : 24;
 
   const askNotify = async () => {
@@ -92,7 +98,21 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
     },
     make: {
       line: '推し活は、\nここから全部できる。',
-      small: '画像づくり・グッズ・ライブ・祭壇・痛バ',
+      extra: (
+        <HomePanel radius={20} style={{ paddingVertical: 6, paddingHorizontal: 12 }}>
+          {MAKE.map(([kind, title, text]) => (
+            <View key={kind} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
+              <Image source={HOME_ICON_ART[kind]} contentFit="contain" style={{ width: 34, height: 34 }} />
+              <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={FONT_MAX} style={{ width: 84, color: T.text, fontWeight: '900', fontSize: 14 }}>
+                {title}
+              </Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FONT_MAX} style={{ flex: 1, color: T.sub, fontSize: 12 }}>
+                {text}
+              </Text>
+            </View>
+          ))}
+        </HomePanel>
+      ),
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     tabs: {
@@ -125,20 +145,18 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
 
   return (
     <View style={fill}>
-      {/* 幕。太いふちの、まん中だけを窓にする */}
+      <Veil hole={hole} radius={r} />
       {hole ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: hole.x - VEIL, top: hole.y - VEIL, width: hole.w + VEIL * 2, height: hole.h + VEIL * 2, borderWidth: VEIL, borderRadius: VEIL + r, borderColor: SHADE }} />
-      ) : (
-        <View style={[fill, { backgroundColor: SHADE }]} />
-      )}
-      {hole ? (
-        <Glow halo={false} radius={r} style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: hole.h }} />
+        <>
+          <Glow halo={false} radius={r} style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: hole.h }} />
+          <SpotLabel text={LABELS[step]} x={hole.x + 14} y={hole.y - (above ? 22 : 10)} />
+        </>
       ) : null}
       <View
         onLayout={(e) => setPanelH(e.nativeEvent.layout.height)}
         style={[
           { position: 'absolute', left: 0, right: 0, paddingHorizontal: 18, gap: 16 },
-          step === 'widget' ? { top: top + 10, bottom: insets.bottom + 14, justifyContent: 'center' } : above ? { bottom: raw ? height - y + 26 : insets.bottom + 14 } : { bottom: 0, paddingBottom: insets.bottom + 14, paddingTop: 8 },
+          step === 'widget' ? { top: top + 10, bottom: insets.bottom + 14, justifyContent: 'center' } : above ? { bottom: raw ? height - y + 36 : insets.bottom + 14 } : { bottom: 0, paddingBottom: insets.bottom + 14, paddingTop: 8 },
         ]}>
         <Bubble still={still} line={body.line} small={body.small} />
         {body.extra}
@@ -148,6 +166,25 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
     </View>
   );
 }
+
+/** 窓の左上に付ける、金の札 */
+function SpotLabel({ text, x, y }: { text: string; x: number; y: number }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: x, top: y, borderRadius: 999, backgroundColor: '#FFE08A', borderWidth: 1.5, borderColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 3 }}>
+      <Text allowFontScaling={false} style={{ color: '#4A2E00', fontWeight: '900', fontSize: 13 }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+const MAKE: [kind: HomeIconKind, title: string, text: string][] = [
+  ['create', '画像を作る', '推しの写真を飾って画像に'],
+  ['goods', 'グッズ', '持っているグッズを写真で残す'],
+  ['live', 'ライブ', '公演の日程を登録する'],
+  ['altar', '祭壇・痛バ', 'ガチャで当てたグッズを飾る'],
+  ['kisekae', 'きせかえ', 'ホームとウィジェットを変える'],
+];
 
 function Rows({ rows }: { rows: [icon: string, title: string, text: string][] }) {
   return (

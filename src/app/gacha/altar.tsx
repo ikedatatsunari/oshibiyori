@@ -2,7 +2,7 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as MediaLibrary from 'expo-media-library';
-import { router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useIsFocused } from 'expo-router';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image as RNImage, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,9 +65,7 @@ export default function AltarScreen() {
   const bg = view.bg;
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  // ホームの「痛バ」から来たときは、痛バの側から開く（?tab=bag）
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<'altar' | 'bag'>(params.tab === 'bag' ? 'bag' : 'altar');
+  const [tab, setTab] = useState<'altar' | 'bag'>('altar');
   // 飾りつけ中（下に景品の棚を出す）と、いま選んでいる枠
   const [editing, setEditing] = useState(false);
   const [slot, setSlot] = useState(0);
