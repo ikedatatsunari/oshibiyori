@@ -705,7 +705,7 @@ export function FrameDriver({ active, touchAtRef, reduce, idleFps }: { active: b
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       const fps = Date.now() - touchAtRef.current < 2000 ? 60 : calm;
-      if (due(performance.now(), fps)) get().invalidate();
+      if (fps < 10 || due(performance.now(), fps)) get().invalidate();
       if (fps < 10) timer = setTimeout(tick, 1000 / fps);
       else raf = requestAnimationFrame(tick);
     };

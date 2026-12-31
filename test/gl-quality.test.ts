@@ -29,10 +29,10 @@ test('3Dの描き方: 画面を離れていた空きは遅さに数えない', (
   assert.equal(feed([...Array(WINDOW - 1).fill(60), 5000, ...Array(WINDOW - 1).fill(60)]), false);
 });
 
-/** 画面の書きかえ（hz 回/秒、少し早い・遅いがある）のうち、描いた時の番号 */
-const drawn = (hz: number, fps: number, frames = 240) => {
+/** 画面の書きかえ（hz 回/秒、時刻は最大で10ミリ秒ほどゆれる）のうち、描いた時の番号（間隔が分かってから） */
+const drawn = (hz: number, fps: number, frames = 400) => {
   const due = framePacer();
-  return Array.from({ length: frames }, (_, i) => i).filter((i) => due((i * 1000) / hz + Math.sin(i * 7.3) * 2, fps));
+  return Array.from({ length: frames }, (_, i) => i).filter((i) => due((i * 1000) / hz + (i % 3) * 3 + Math.sin(i * 7.3) * 2, fps)).filter((i) => i > 100);
 };
 const gaps = (at: number[]) => [...new Set(at.slice(1).map((x, i) => x - at[i]))];
 

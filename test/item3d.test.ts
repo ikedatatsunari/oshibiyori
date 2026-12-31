@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { BACK3D_IDS, blendTable, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, movingArts, phaseTable, smooth, SPRITE3D_IDS } from '../src/lib/item3d.ts';
+import { BACK3D_IDS, blendTable, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, movingArts, phaseTable, sheetScale, smooth, SPRITE3D_IDS } from '../src/lib/item3d.ts';
 import { itemArt, itemById, itemImage, ITEMS } from '../src/lib/items.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -96,6 +96,16 @@ for (const [name, glow] of [['ふつうの絵', false], ['光の絵', true]] as 
 
 test('動く3D: 動く絵のコマ数は、2枚重ねでつなげる偶数', () => {
   for (const m of read('src/components/item3d-assets.ts').matchAll(/frames: (\d+)/g)) assert.equal(Number(m[1]) % 2, 0);
+});
+
+test('動く3D: コマを並べた絵を縮めて読むのは、足りる大きさで、1コマの境目が点の境目にそろうときだけ', () => {
+  const shape = { frames: 24, cols: 6, secs: 3 };
+  assert.equal(sheetScale(1200, 800, shape, 600), 0.5);
+  assert.equal(sheetScale(1200, 800, shape, 601), 0.75);
+  assert.equal(sheetScale(1200, 800, shape, 901), 1);
+  // 1720 の4分の3は、4段に割り切れない
+  assert.equal(sheetScale(1920, 1720, shape, 1000), 1);
+  assert.equal(sheetScale(1920, 1720, shape, 900), 0.5);
 });
 
 test('動く3D: 行って戻る動きは、点を通り、折り返しで急に向きを変えない', () => {

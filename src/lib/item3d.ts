@@ -35,8 +35,17 @@ export const FRAME3D_FIT = { art: 1.214, window: 0.872, corner: 0.085 };
 
 export type LoopShape = { frames: number; cols: number; secs: number };
 
+/**
+ * コマを並べた絵（w×h）を、横幅 want の点で出すときに読む大きさ（もとの何倍か）。小さく出すだけなら、半分か4分の3で足りる。
+ * 1コマの境目が点の境目からずれると、となりのコマがにじむので、そろうときだけ縮める
+ */
+export function sheetScale(w: number, h: number, { frames, cols }: LoopShape, want: number) {
+  const rows = Math.ceil(frames / cols);
+  return [0.5, 0.75].find((k) => want <= w * k && ((w * k) / cols) % 1 === 0 && ((h * k) / rows) % 1 === 0) ?? 1;
+}
+
 /** となりのコマへ移る時間のうち、絵の濃さを変える割合（scripts/item3d/blend.py で、変わり方がいちばん均等だった値） */
-const BLEND = 0.6;
+const BLEND = 0.7;
 
 /**
  * コマのあいだをなめらかにつなぐ、2枚重ねの表。コマは1秒に3〜16枚しかないので、段々に替えると止まって見える。

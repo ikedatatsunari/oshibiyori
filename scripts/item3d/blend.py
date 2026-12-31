@@ -1,9 +1,8 @@
 # コマ絵を60回/秒で見せたときの「1コマごとの変わり方」。段々の再生（いま）と、となりのコマを重ねる再生を比べる
-import sys,re
+import os,sys,re
 import numpy as np
 from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
-import os
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/item3d/')
 S=[('fx-heart',24,6,3.4),('fx-snow-0',24,6,5),('fx-leak-orb',24,6,6),('fx-live-light',24,6,8),('fx-butterfly',24,6,1.5),('fx-stardust',24,6,3),('fx-firework-0',30,6,3),('fx-confetti-pink-sheet',24,6,2.6),('frame-gold-round',30,5,3.6),('frame-rainbow-round',30,5,3.6),('st-gem',36,6,3.6),('st-ryusei',36,6,5),('st-planet',36,6,5),('room-sakura',36,6,4.8),('prop-guitar',36,6,5),('bg-starry-moon',24,6,6),('fx-firework-1',30,6,2.6),('fx-confetti-gold-strip',24,6,3),('frame-crystal-round',30,5,3.6),('st-unicorn',36,6,4.8)]
 def cells(name,n,c):
@@ -23,11 +22,11 @@ def one(a):
     name,n,c,secs=a; F=cells(name,n,c); N=int(round(secs*60)); out=[name,n/secs]
     m=np.maximum.reduce([f[...,3] for f in F])>.05
     seam=np.abs(F[-1]-F[0])[m].mean(); step=np.mean([np.abs(F[i+1]-F[i])[m].mean() for i in range(n-1)]); out.append(seam/step)
-    for r in (None,.5,.6,.7,1):
+    for r in (None,.6,.7,.8,.9,1):
         P=[show(F,i/N,r)*1 for i in range(N)]; P=[over(p,np.full_like(p,.5)) for p in P]
-        d=np.array([np.abs(P[(i+1)%N]-P[i])[m].mean()*255 for i in range(N)]); A=np.array([p[m].mean() for p in P]); out+= [d.max(), A.std()*255 if r else 0]
+        d=np.array([np.abs(P[(i+1)%N]-P[i])[m].mean()*255 for i in range(N)]); A=np.array([p[m].mean() for p in P]); out+= [d.max(), d.std()/d.mean()]
     return out
 if __name__=='__main__':
     with ProcessPoolExecutor() as ex:
-        print('name fps seam | now .5 .6 .7 lin (1回の表示での変化の最大) ')
+        print('name fps seam | (最大, ばらつき) 段々 / 重ねる割合 .6 .7 .8 .9 / 光の絵の入れ替え (1回の表示での変化の最大) ')
         for o in ex.map(one,S): print(o[0].ljust(24),*[f'{x:6.2f}' for x in o[1:]])

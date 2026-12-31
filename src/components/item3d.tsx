@@ -9,7 +9,7 @@ import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNod
 import { Animated, AppState, Easing, PixelRatio, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { startQuality } from '@/lib/gl-quality';
-import { blendTable, type StillLoads } from '@/lib/item3d';
+import { blendTable, sheetScale, type StillLoads } from '@/lib/item3d';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useVisible } from '@/lib/use-visible';
 
@@ -132,11 +132,13 @@ const sheets = new Map<string, SheetImage>();
 /**
  * コマを並べた絵を読む（読めるまで・読めないときは null）。width は、画面の点で数えた必要な横幅。
  * 部品に任せると、置いた数だけ縮めた写しを作り、始まりに引っかかるので、1枚を読んで使い回す。
- * 小さく出すだけのときは、はじめから半分の大きさで読む
+ * 小さく出すだけのときは、はじめから縮めて読む（sheetScale）
  */
-function useSheet(src: number, width: number): ImageRef | number | null {
-  const full = Asset.fromModule(src).width ?? 0;
-  const max = width <= full / 2 ? Math.ceil(full / 2) : undefined;
+function useSheet(asset: Loop3DAsset, width: number): ImageRef | number | null {
+  const src = asset.loop;
+  const { width: w, height: h } = Asset.fromModule(src);
+  const k = w && h ? sheetScale(w, h, asset, width) : 1;
+  const max = w && k < 1 ? w * k : undefined;
   const [got, setGot] = useState<ImageRef | null>(null);
   useEffect(() => {
     if (!NATIVE) return;
@@ -196,7 +198,7 @@ function Sheet({ asset, size: want, height: tall, phase, onShown }: { asset: Loo
   // となりのコマがはみ出さないよう、画面の点にそろえる
   const size = PixelRatio.roundToNearestPixel(want);
   const height = PixelRatio.roundToNearestPixel(tall);
-  const image = useSheet(asset.loop, PixelRatio.getPixelSizeForLayoutSize(size * asset.cols));
+  const image = useSheet(asset, PixelRatio.getPixelSizeForLayoutSize(size * asset.cols));
   // ブラウザでは、部品が読み終えたときを待つ
   const [drawn, setDrawn] = useState(0);
   const ready = NATIVE ? !!image : drawn > 1;
