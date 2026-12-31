@@ -1,6 +1,6 @@
 // 1回の開封の3D演出の画面。いちばん下に3D、その上に結果（平面のカード・名前・装備の欄）を重ねる。
 // 結果は最初から見えないまま置いておき、3Dのカードがその場所に着いたら入れ替える
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,10 +11,11 @@ import { makeStillLoads } from '@/lib/item3d';
 import { showOf } from '@/lib/gacha/open-show';
 
 import { EquipDock, useArmed, useEquip } from './equip-dock';
-import { HoloCard, sfx } from './holo';
+import { HoloCard } from './holo';
 import { CARD_RATIO, GachaItemView, oshiMain, type GachaOshi } from './items';
 import { holoFor, ItemCaption, OkButton, okSpace, oneCardWidth, SkipButton, tapEquip, Twinkles } from './open-sequence';
-import { hushAll, touch, useOpenStage, type StageEvents } from './open-stage';
+import { touch, useBlink, useOpenStage, type StageEvents } from './open-stage';
+import { sfx } from './sound';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -22,9 +23,10 @@ export default function OpenShowView({
   result,
   oshi,
   onClose,
+  wait,
   ...events
-}: { result: PullResult; oshi?: GachaOshi; onClose: () => void } & StageEvents) {
-  const { onSeen, onFail } = events;
+}: { result: PullResult; oshi?: GachaOshi; onClose: () => void; /** 始まるまでの幕 */ wait: ReactNode } & StageEvents) {
+  const { onSeen, onStart, onFail } = events;
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const session = useEquip(oshi?.id ?? 'ryusei');
@@ -44,29 +46,38 @@ export default function OpenShowView({
 
   // 写すカードの立体のアイテムの絵を読み終えたかを数える
   const [stills] = useState(makeStillLoads);
-  const { face, shot, go, onFrame, onCue } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, events, stills);
+  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, `one-${item.rarity}`, events, stills);
+  const { dark, blink } = useBlink();
   const [skipped, setSkipped] = useState(false);
   const [done, setDone] = useState(false);
   const [covered, setCovered] = useState(false);
   const [cardIn] = useState(() => new Animated.Value(0));
   const [restIn] = useState(() => new Animated.Value(0));
 
+  const ended = useRef(false);
   const finish = useCallback(() => {
+    if (ended.current) return;
+    ended.current = true;
     setDone(true);
     onSeen();
     Animated.parallel([
-      Animated.timing(cardIn, { toValue: 1, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(restIn, { toValue: 1, duration: 420, delay: 60, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(cardIn, { toValue: 1, duration: 300, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(restIn, { toValue: 1, duration: 460, delay: 40, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start(() => setCovered(true));
   }, [cardIn, restIn, onSeen]);
 
   const skip = () => {
     if (done) return;
-    hushAll();
-    sfx('open-shine', 0.6);
-    if (item.rarity >= 2) touch('success');
-    setSkipped(true);
-    finish();
+    blink(() => {
+      onStart();
+      music.fade();
+      if (!ended.current) {
+        sfx('open-shine', 0.6);
+        if (item.rarity >= 2) touch('success');
+      }
+      setSkipped(true);
+      finish();
+    });
   };
   // 続けて押したスキップで、うっかり装備しないように少し待つ
   const armed = useArmed(done ? 'one' : null, 900);
@@ -83,8 +94,9 @@ export default function OpenShowView({
         </View>
       </View>
       <View style={[fill, { backgroundColor: '#03040E' }]} pointerEvents="none">
-        <Open3D size={size} show={show} color={oshiMain(oshi)} face={face} rect={rect} go={go} skipped={skipped} covered={covered} onFrame={onFrame} onCue={onCue} onDone={finish} onFail={onFail} />
+        <Open3D size={size} show={show} color={oshiMain(oshi)} face={face} rect={rect} go={go} skipped={skipped} covered={covered} song={music} onFrame={onFrame} onLoaded={onLoaded} onHit={onHit} onDone={finish} onFail={onFail} />
       </View>
+      {wait}
 
       <View pointerEvents={done ? 'box-none' : 'none'} accessibilityElementsHidden={!done} importantForAccessibility={done ? 'auto' : 'no-hide-descendants'} collapsable={false} onLayout={measure} style={[fill, { top: insets.top, bottom: okSpace(insets), alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
         <View ref={slot} collapsable={false} onLayout={measure} style={{ width: cw, height: ch }}>
@@ -101,6 +113,7 @@ export default function OpenShowView({
         </Animated.View>
       </View>
 
+      <Animated.View pointerEvents="none" style={[fill, { backgroundColor: '#03040E', opacity: dark }]} />
       {done ? <OkButton onPress={onClose} /> : <SkipButton onPress={skip} />}
     </View>
   );

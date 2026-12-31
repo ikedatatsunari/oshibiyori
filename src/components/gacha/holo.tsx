@@ -1,5 +1,4 @@
 // なぞると傾いて光るカード（ホロ・光の帯・ラメ）。新しいネイティブ部品なしで、グラデーションの重ね合わせで作る
-import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,58 +9,7 @@ import { useReduceMotion } from '@/components/decor-art';
 import { Glint } from '@/components/gacha/card-frame';
 import type { GachaRarity } from '@/lib/gacha/catalog';
 
-const SFX = {
-  charge: require('../../../assets/gacha/charge.wav'),
-  burst: require('../../../assets/gacha/burst.wav'),
-  reveal: require('../../../assets/gacha/reveal.wav'),
-  ur: require('../../../assets/gacha/ur.wav'),
-  flip: require('../../../assets/gacha/flip.wav'),
-  // 3Dの開封演出
-  'open-rise': require('../../../assets/gacha/open-rise.wav'),
-  'open-step': require('../../../assets/gacha/open-step.wav'),
-  'open-hush': require('../../../assets/gacha/open-hush.wav'),
-  'open-boom': require('../../../assets/gacha/open-boom.wav'),
-  'open-tape': require('../../../assets/gacha/open-tape.wav'),
-  'open-shine': require('../../../assets/gacha/open-shine.wav'),
-  'open-turn': require('../../../assets/gacha/open-turn.wav'),
-  'open-ur': require('../../../assets/gacha/open-ur.wav'),
-};
-export type SfxName = keyof typeof SFX;
-const players: Partial<Record<SfxName, AudioPlayer>> = {};
-
-/** 効果音（消音スイッチ中は鳴らない） */
-export function sfx(name: SfxName, volume = 0.8) {
-  try {
-    const p = (players[name] ??= createAudioPlayer(SFX[name]));
-    p.volume = volume;
-    p.seekTo(0).catch(() => {});
-    p.play();
-  } catch {
-    // 音が出せなくても演出は続ける
-  }
-}
-
-/** 鳴らす前に用意しておく（鳴らす瞬間に読み込むと、音が遅れて絵も一瞬止まる） */
-export function warmSfx(names: SfxName[]) {
-  for (const n of names) {
-    try {
-      players[n] ??= createAudioPlayer(SFX[n]);
-    } catch {
-      // 音が出せなくても演出は続ける
-    }
-  }
-}
-
-/** 鳴っている音を止める（演出を飛ばしたとき） */
-export function hushSfx(names: SfxName[]) {
-  for (const n of names) {
-    try {
-      players[n]?.pause();
-    } catch {
-      // 止められなくても、数秒で終わる
-    }
-  }
-}
+export { sfx } from './sound';
 
 const HOLO = [0, 0.13, 0.22, 0.33];
 /** 触っていないときのホロの強さ（触っているときに対して） */

@@ -1,8 +1,8 @@
 // 開封演出の入口。3Dで見せるか、平面で見せるかを決める。
 // 引いた物は、ここへ来る前にもう保存されている（gacha/index.tsx の doPull）。演出の途中でアプリが閉じても失われない。
 import { modelId } from 'expo-device';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Modal, View } from 'react-native';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Image, Modal, useWindowDimensions, View } from 'react-native';
 
 import { Load3DBoundary } from '@/components/gacha3d/use3d';
 import type { PullResult } from '@/lib/gacha/engine';
@@ -10,12 +10,22 @@ import { createGlGuard, useGlStart } from '@/lib/gl-guard';
 import { startQuality } from '@/lib/gl-quality';
 import { trail } from '@/lib/trail';
 
-import type { GachaOshi } from './items';
+import { GLOW_IMG } from './card-frame';
+import { oshiMain, type GachaOshi } from './items';
 import { FlatOpen } from './open-sequence';
 
 // three.js は、3Dで見せるときだけ読み込む
-const Show3D = lazy(() => import('./open-show-view'));
-const Ten3D = lazy(() => import('./open-ten-view'));
+const loadOne = () => import('./open-show-view');
+const loadTen = () => import('./open-ten-view');
+const Show3D = lazy(loadOne);
+const Ten3D = lazy(loadTen);
+
+/** ガチャの画面を開いて少ししたら、3Dの演出の部品を読んでおく（引いてから読むと、そのぶん始まりが遅れる） */
+export function warmOpening() {
+  if (startQuality(modelId) !== 'high') return () => {};
+  const t = setTimeout(() => void Promise.all([loadOne(), loadTen()]).catch(() => {}), 1200);
+  return () => clearTimeout(t);
+}
 
 type Props = { results: PullResult[]; oshi?: GachaOshi; onClose: () => void };
 
@@ -23,7 +33,21 @@ type Props = { results: PullResult[]; oshi?: GachaOshi; onClose: () => void };
 const guard = createGlGuard('gacha-open', 2500);
 
 /** 開封ごとに key を変えて作り直す */
-export function OpenSequence(p: Props) {
+export function OpenSequence({ results, oshi, onClose }: Props) {
+  // 閉じるときは、いったん暗くしてから画面をしまう（3Dが急に消えないように）
+  const [out] = useState(() => new Animated.Value(0));
+  const closing = useRef(false);
+  const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(out, { toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(onClose);
+  }, [out, onClose]);
+  const p = { results, oshi, onClose: close };
+  const [glow] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(glow, { toValue: 1, duration: 3000, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [glow]);
+  const wait = <Waiting glow={glow} color={oshiMain(oshi)} />;
   // 「視差効果を減らす」は少し遅れて届く。届く前に3Dを始めないよう、決まるまで待つ
   const [calm, setCalm] = useState<boolean | null>(null);
   useEffect(() => {
@@ -38,13 +62,32 @@ export function OpenSequence(p: Props) {
   // iPhone XR・XS より前の機種は、はじめから平面で見せる
   const wants3D = startQuality(modelId) === 'high';
   return (
-    <Modal visible animationType="fade" onRequestClose={p.onClose} statusBarTranslucent>
-      {!wants3D || calm ? <FlatOpen {...p} /> : calm === null ? <View style={{ flex: 1, backgroundColor: '#020815' }} /> : <Try3D {...p} />}
+    <Modal visible animationType="fade" onRequestClose={close} statusBarTranslucent>
+      {!wants3D || calm ? <FlatOpen {...p} /> : calm === null ? <View style={{ flex: 1 }}>{wait}</View> : <Try3D {...p} glow={glow} />}
+      <Animated.View pointerEvents="none" style={[fill, { backgroundColor: '#020815', opacity: out }]} />
     </Modal>
   );
 }
 
-function Try3D(p: Props) {
+const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+/** 3Dの用意ができるまでの幕。真っ暗で待たせず、推し色の光がふくらんでいく。lift で上がる */
+function Waiting({ glow, lift, color }: { glow: Animated.Value; lift?: Animated.Value; color: string }) {
+  const { width } = useWindowDimensions();
+  const s = width * 1.1;
+  return (
+    <Animated.View pointerEvents="none" style={[fill, { backgroundColor: '#03040E', alignItems: 'center', justifyContent: 'center', opacity: lift ? lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1 }]}>
+      <Animated.View style={{ width: s, height: s, opacity: glow.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0.5, 0.6] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }] }}>
+        <Image source={GLOW_IMG} style={{ width: s, height: s, tintColor: color }} />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+function Try3D({ glow, ...p }: Props & { glow: Animated.Value }) {
+  const [lift] = useState(() => new Animated.Value(0));
+  const onStart = useCallback(() => Animated.timing(lift, { toValue: 1, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(), [lift]);
+  const wait = <Waiting glow={glow} lift={lift} color={oshiMain(p.oshi)} />;
   const { state, ready, fail } = useGlStart(guard);
   // 3Dがやめになったとき、もう演出を見終わっていれば（飛ばしていれば）結果から見せる
   const [seen, setSeen] = useState(false);
@@ -60,15 +103,17 @@ function Try3D(p: Props) {
     <View style={{ flex: 1, backgroundColor: '#03040E' }}>
       {state === 'on' ? (
         <Load3DBoundary onFail={fail}>
-          <Suspense fallback={null}>
+          <Suspense fallback={wait}>
             {p.results.length > 1 ? (
-              <Ten3D {...p} onReady={ready} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
+              <Ten3D {...p} wait={wait} onReady={ready} onStart={onStart} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
             ) : (
-              <Show3D result={p.results[0]} oshi={p.oshi} onClose={p.onClose} onReady={ready} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
+              <Show3D result={p.results[0]} oshi={p.oshi} onClose={p.onClose} wait={wait} onReady={ready} onStart={onStart} onFail={fail} onGiveUp={giveUp} onSeen={onSeen} />
             )}
           </Suspense>
         </Load3DBoundary>
-      ) : null}
+      ) : (
+        wait
+      )}
     </View>
   );
 }
