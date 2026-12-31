@@ -28,8 +28,8 @@ export type OshiWidgetProps = {
   textColor: string;
   photoUri: string;
   events: OshiWidgetEvent[];
-  /** 着せ替えの絵。なければ colors のグラデーション */
-  skin: { s: SkinArt; m: SkinArt } | null;
+  /** 着せ替えの絵。なければ colors のグラデーション。iPhone の保存場所（UserDefaults）は null を受け取るとアプリごと落ちるので、ないときは項目ごと省く */
+  skin?: { s: SkinArt; m: SkinArt };
 };
 
 // ウィジェットは独立した環境で動くため、この関数の外の変数・関数は使えない
@@ -212,5 +212,4 @@ export default createWidget<OshiWidgetProps>('OshiWidget', OshiWidget, {
   textColor: '#FFFFFF',
   photoUri: '',
   events: [],
-  skin: null,
 });

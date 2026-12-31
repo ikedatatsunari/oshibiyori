@@ -47,7 +47,7 @@ export function widgetPropsFor(data: AppData, on: Date, skin: WidgetSkinArt | nu
   const oshiId = data.widgetOshiId ?? items[0]?.anniversary.oshiId ?? data.oshis[0]?.id;
   const oshi = data.oshis.find((o) => o.id === oshiId);
   if (!oshi) {
-    return { empty: true, name: '', colors: ['#FF6FA5', '#C3A6F7'], textColor: '#FFFFFF', photoUri: '', events: [], skin: null };
+    return { empty: true, name: '', colors: ['#FF6FA5', '#C3A6F7'], textColor: '#FFFFFF', photoUri: '', events: [] };
   }
   const events = items
     .filter((x) => x.anniversary.oshiId === oshi.id)
@@ -61,7 +61,8 @@ export function widgetPropsFor(data: AppData, on: Date, skin: WidgetSkinArt | nu
     textColor: pal.textColor,
     photoUri: oshi.widgetPhotoUri ?? '',
     events,
-    skin,
+    // null を渡すと iPhone で落ちるので、ないときは入れない
+    ...(skin ? { skin } : {}),
   };
 }
 
