@@ -36,6 +36,39 @@ function frameUV(g: THREE.BufferGeometry, { frames, cols }: LoopShape, k: number
   uv.needsUpdate = true;
 }
 
+/**
+ * コマを並べた絵を、となりのコマと混ぜながら流す材質の足し分。コマは1秒に7〜10枚なので、段々に替えると止まって見える。
+ * 板には1コマ目の場所を貼っておき、見せる2コマまでのずれと、混ぜる割合だけを渡す
+ */
+function sheetFlow({ frames, cols, secs }: LoopShape) {
+  const u = { sheetA: { value: new THREE.Vector2() }, sheetB: { value: new THREE.Vector2() }, sheetK: { value: 0 } };
+  const rows = Math.ceil(frames / cols);
+  const to = (v: THREE.Vector2, k: number) => v.set((k % cols) / cols, -Math.floor(k / cols) / rows);
+  return {
+    at(t: number) {
+      const f = (t / secs) * frames;
+      const k = Math.floor(f);
+      to(u.sheetA.value, k % frames);
+      to(u.sheetB.value, (k + 1) % frames);
+      u.sheetK.value = f - k;
+    },
+    props: {
+      customProgramCacheKey: () => 'sheet-flow',
+      onBeforeCompile(sh: { uniforms: Record<string, unknown>; fragmentShader: string }) {
+        Object.assign(sh.uniforms, u);
+        // 透けたふちに色がにじまないよう、濃さを掛けてから混ぜる
+        sh.fragmentShader = `uniform vec2 sheetA;\nuniform vec2 sheetB;\nuniform float sheetK;\n${sh.fragmentShader}`.replace(
+          '#include <map_fragment>',
+          `vec4 sheet0 = texture2D(map, vMapUv + sheetA);
+          vec4 sheet1 = texture2D(map, vMapUv + sheetB);
+          float sheetAlpha = mix(sheet0.a, sheet1.a, sheetK);
+          diffuseColor *= vec4(mix(sheet0.rgb * sheet0.a, sheet1.rgb * sheet1.a, sheetK) / max(sheetAlpha, 0.0001), sheetAlpha);`,
+        );
+      },
+    },
+  };
+}
+
 /** カメラの方を向くアクスタ風の立て看板 */
 export function Standee({ src, sheet, slot, base = true, border, accent, night, mirrored = false, still = false }: { src: Src; /** コマを並べた、動く3Dの絵 */ sheet?: LoopShape; still?: boolean; slot: Slot; base?: boolean; border?: boolean; accent: string; night: boolean; mirrored?: boolean }) {
   const tex = usePicture(src);
@@ -53,17 +86,17 @@ export function Standee({ src, sheet, slot, base = true, border, accent, night, 
   });
   const lift = base ? 0.04 : 0;
   const card = useDisposable(useMemo(() => (border ? new THREE.ExtrudeGeometry(roundedRectShape(w + 0.07, h + 0.07, 0.05), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 4 }) : null), [border, w, h]));
-  const fade = useDisposable(useMemo(() => (mirrored ? footFade(w, ph) : null), [mirrored, w, ph]));
-  const art = useDisposable(useMemo(() => (sheet && !mirrored ? new THREE.PlaneGeometry(w, ph) : null), [sheet, mirrored, w, ph]));
-  const shown = useRef(-1);
-  // コマ送り: 板に貼る絵の場所を、1コマ分ずつずらす
-  const pose = (k: number) => {
-    const g = art ?? fade;
-    if (!sheet || !g || shown.current === k) return;
-    shown.current = k;
-    frameUV(g, sheet, k);
+  // 動く絵は、板に1コマ目の場所を貼っておく
+  const first = (g: THREE.BufferGeometry) => {
+    if (sheet) frameUV(g, sheet, 0);
+    return g;
   };
-  useFrame(({ clock }) => pose(sheet && !still ? Math.floor((clock.elapsedTime / sheet.secs) * sheet.frames) % sheet.frames : 0));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- first は sheet だけで決まる
+  const fade = useDisposable(useMemo(() => (mirrored ? first(footFade(w, ph)) : null), [mirrored, sheet, w, ph]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- first は sheet だけで決まる
+  const art = useDisposable(useMemo(() => (sheet && !mirrored ? first(new THREE.PlaneGeometry(w, ph)) : null), [sheet, mirrored, w, ph]));
+  const flow = useMemo(() => (sheet ? sheetFlow(sheet) : null), [sheet]);
+  useFrame(({ clock }) => flow?.at(still ? 0 : clock.elapsedTime));
   const r = Math.max(0.12, w * 0.4);
   const floor = slot.kind === 'floor';
   const low = useGlQuality() === 'low';
@@ -85,13 +118,13 @@ export function Standee({ src, sheet, slot, base = true, border, accent, night, 
         {mirrored ? (
           // 床の映り込み：足もとほど濃く、上へいくほど消える。つやのある床より先に描く
           <mesh geometry={fade ?? undefined} position={[0, lift + ph / 2 - sink, 0]} renderOrder={-20}>
-            <meshBasicMaterial map={tex} vertexColors transparent alphaTest={0.02} side={THREE.DoubleSide} toneMapped={false} />
+            <meshBasicMaterial key={sheet ? 'flow' : 'plain'} {...flow?.props} map={tex} vertexColors transparent alphaTest={0.02} side={THREE.DoubleSide} toneMapped={false} />
           </mesh>
         ) : (
         <mesh position={[0, lift + ph / 2 - sink, 0]} renderOrder={ART_ORDER}>
           {art ? <primitive object={art} attach="geometry" /> : <planeGeometry args={[w, ph]} />}
           {/* 部屋の明かりで沈まないよう、絵の色をそのまま出す（夜の部屋でも飾った物が主役に見える） */}
-          <meshBasicMaterial map={tex} transparent alphaTest={0.08} side={THREE.DoubleSide} toneMapped={false} />
+          <meshBasicMaterial key={sheet ? 'flow' : 'plain'} {...flow?.props} map={tex} transparent alphaTest={0.08} side={THREE.DoubleSide} toneMapped={false} />
         </mesh>
         )}
       </group>

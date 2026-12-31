@@ -6,11 +6,11 @@ import { useMemo, type ReactNode } from 'react';
 import { Animated } from 'react-native';
 
 import { gradientColors, lighten } from '@/lib/colors';
-import { phaseTable, type Fx3DId } from '@/lib/item3d';
+import { phaseTable, smooth, type Fx3DId } from '@/lib/item3d';
 
 import { FadeLoop } from './backs3d';
 import { SoftGlow } from './gacha/card-frame';
-import { Loop3D, useCycle, useLive3D } from './item3d';
+import { Loop3D, useCycle, useLive3D, type Cycle } from './item3d';
 import { BUTTERFLY, CONFETTI3D, FIREWORKS, HEART, LEAK, LEAK_ORB, LIVE, SNOW, STARDUST, SWIRL } from './item3d-assets';
 
 type G = [string, string, ...string[]];
@@ -25,16 +25,18 @@ function rnd(i: number, k = 1) {
 }
 
 /** 進みぐあい phase から始めて、1周で laps 回くり返す動き */
-export const run = (v: Animated.Value, phase: number, keys: Keys, laps = 1) => {
+export const run = (v: Cycle, phase: number, keys: Keys, laps = 1) => {
   const t = phaseTable(phase, keys, laps);
   return v.interpolate({ inputRange: t.at, outputRange: t.out });
 };
-export const turn = (v: Animated.Value, phase: number, keys: Keys, laps = 1) => {
+export const turn = (v: Cycle, phase: number, keys: Keys, laps = 1) => {
   const t = phaseTable(phase, keys, laps);
   return v.interpolate({ inputRange: t.at, outputRange: t.out.map((x) => `${x}deg`) });
 };
 /** ゆらゆら（-a〜a） */
-export const wave = (a: number): Keys => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i / 8, a * Math.sin((i / 8) * Math.PI * 2)]);
+export const wave = (a: number): Keys => Array.from({ length: 25 }, (_, i) => [i / 24, a * Math.sin((i / 24) * Math.PI * 2)]);
+/** a と b のあいだを行き来する（端ではゆっくり） */
+export const swing = (a: number, b: number): Keys => smooth([[0, a], [0.5, b], [1, a]], 12);
 
 const FX: Record<Fx3DId, (p: Props) => ReactNode> = {
   'fx-hearts': Hearts,
@@ -168,7 +170,7 @@ function Butterflies({ w, h, layer }: Props) {
   return BUTTERFLIES.map(([x, y, k, r], i) => {
     const s = m * k;
     return (
-      <Animated.View key={i} style={{ position: 'absolute', left: x * w - s / 2, top: y * h - s / 2, transform: [{ translateX: run(v, i * 0.31, wave(m * 0.02)) }, { translateY: run(v, i * 0.47, wave(m * 0.026)) }, { rotate: turn(v, i * 0.23, [[0, r - 5], [0.5, r + 5], [1, r - 5]]) }] }}>
+      <Animated.View key={i} style={{ position: 'absolute', left: x * w - s / 2, top: y * h - s / 2, transform: [{ translateX: run(v, i * 0.31, wave(m * 0.02)) }, { translateY: run(v, i * 0.47, wave(m * 0.026)) }, { rotate: turn(v, i * 0.23, swing(r - 5, r + 5)) }] }}>
         <SoftGlow color="#FFD97A" style={{ left: -s * 0.4, top: -s * 0.4, width: s * 1.8, height: s * 1.8, opacity: 0.5 }} />
         <Loop3D asset={BUTTERFLY} size={s} phase={(i * 0.29) % 1} min={24} />
       </Animated.View>
@@ -246,7 +248,7 @@ function Leak({ w, h, layer }: Props) {
       {ORBS.map(([x, y, k], i) => {
         const s = m * k;
         return (
-          <Animated.View key={i} style={{ position: 'absolute', left: x * w - s / 2, top: y * h - s / 2, opacity: run(v, i * 0.37, [[0, 0.75], [0.5, 0.35], [1, 0.75]]), transform: [{ translateX: run(v, i * 0.31, wave(m * 0.03)) }, { translateY: run(v, i * 0.47, wave(m * 0.04)) }] }}>
+          <Animated.View key={i} style={{ position: 'absolute', left: x * w - s / 2, top: y * h - s / 2, opacity: run(v, i * 0.37, swing(0.75, 0.35)), transform: [{ translateX: run(v, i * 0.31, wave(m * 0.03)) }, { translateY: run(v, i * 0.47, wave(m * 0.04)) }] }}>
             <Loop3D asset={LEAK_ORB} size={s} phase={(i * 0.27) % 1} min={24} />
           </Animated.View>
         );
@@ -272,7 +274,7 @@ function LiveLights({ w, h, colors, layer }: Props) {
     return (
       <Animated.View key={r} style={{ position: 'absolute', left: 0, right: 0, top: h - ch * (r ? 0.74 : 0.92), height: ch, transform: [{ translateX: run(v, r * 0.5, wave(w * 0.018), 2) }, { rotate: turn(v, r * 0.5 + 0.12, wave(1.1), 2) }] }}>
         <Image source={k.body} contentFit="fill" style={box} />
-        <Animated.View style={[fill, { opacity: run(v, r * 0.3, [[0, 1], [0.5, 0.72], [1, 1]], 4) }]}>
+        <Animated.View style={[fill, { opacity: run(v, r * 0.3, swing(1, 0.72), 4) }]}>
           <Image source={k.glow} contentFit="fill" tintColor={r ? c[0] : c[c.length - 1]} style={box} />
         </Animated.View>
         <Image source={k.core} contentFit="fill" tintColor={lighten(r ? c[0] : c[c.length - 1], 0.78)} style={box} />
@@ -296,7 +298,7 @@ function LiveLights({ w, h, colors, layer }: Props) {
                   height: bl,
                   opacity: j ? 0.5 : 0.8,
                   transformOrigin: 'top center',
-                  transform: [{ rotate: turn(v, i * 0.27 + j * 0.4, [[0, (x - 0.5) * 62 - 13], [0.5, (x - 0.5) * 62 + 13], [1, (x - 0.5) * 62 - 13]]) }],
+                  transform: [{ rotate: turn(v, i * 0.27 + j * 0.4, swing((x - 0.5) * 62 - 13, (x - 0.5) * 62 + 13)) }],
                 }}>
                 <Image source={LIVE.beam} contentFit="fill" tintColor={tints[(i + j) % 3]} style={fill} />
               </Animated.View>

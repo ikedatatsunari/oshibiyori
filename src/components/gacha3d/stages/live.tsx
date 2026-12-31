@@ -41,16 +41,13 @@ function Decks({ color, still }: StageProps) {
   const bars = useMemo(() => DECKS.flatMap((d, row) => Array.from({ length: 34 }, (_, i) => ({ row, i, at: edge(d.w, d.side + 0.034, d.front + 0.034, 0.03 + (0.94 * i) / 33), y: d.y }))), []);
   const ref = useRef<THREE.InstancedMesh>(null);
   const tmp = useMemo(() => ({ o: new THREE.Object3D(), a: mix(color, '#FFFFFF', 0.02), b: mix(color, '#FF3FD0', 0.75), w: new THREE.Color('#FFFFFF'), c: new THREE.Color() }), [color]);
-  const last = useRef(-1);
-  useEffect(() => {
-    last.current = -1;
-  }, [tmp]);
+  const drawn = useRef<typeof tmp | null>(null);
   useFrame(({ clock }) => {
     const mesh = ref.current;
-    const beat = still ? 0 : Math.floor(clock.elapsedTime * 15);
-    if (!mesh || beat === last.current) return;
-    last.current = beat;
-    const t = beat / 15;
+    // 止めているときは、色が替わったときだけ
+    if (!mesh || (still && drawn.current === tmp)) return;
+    drawn.current = tmp;
+    const t = still ? 0 : clock.elapsedTime;
     bars.forEach((b, n) => {
       const mid = Math.abs(b.i - 16.5) / 16.5;
       // まん中から外へ流れる光と、音の高さ

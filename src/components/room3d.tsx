@@ -16,6 +16,7 @@ import { tone } from "@/components/gacha/items";
 import { neonOf, RoomTheme3D } from "@/components/room-theme3d";
 import { CHARA_IMAGES, type CharaImageName } from "@/lib/chara";
 import { ITEM_IMAGES, type ItemImageName } from "@/lib/item-images";
+import { easeBy } from "@/lib/gl-quality";
 import type { LoopShape } from "@/lib/item3d";
 import { itemById } from "@/lib/items";
 import { pickSlot, type SlotOnScreen } from "@/lib/room-decor";
@@ -24,7 +25,7 @@ import type { GoodsItem, Oshi, Room3D, SlotItem } from "@/lib/types";
 import type { ViewScene, ViewStop } from "@/lib/view-mode";
 
 import { Canvas, GL_PROPS, protectGL, snapshotGL, useFrame, type Src } from "./gacha3d/gl";
-import { BoardColor, clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, Sparkles, useGlQuality } from "./gacha3d/kit";
+import { BoardColor, clamp, Env, FixedGL, FrameDriver, FrameLog, GLBoundary, Grab, QualityWatch, releaseTexture, shrink, SLIDE, Sparkles, useGlQuality } from "./gacha3d/kit";
 import { useVisible } from "@/lib/use-visible";
 import { ROOM_SHEETS } from "./item3d-assets";
 import { ViewStage, type ViewSession } from "./gacha3d/viewer";
@@ -155,16 +156,19 @@ type Cam = { theta: number; r: number };
 function Rig({ cam, cameraRef, idle, touchAtRef }: { cam: { current: Cam }; cameraRef: { current: THREE.Camera | null }; idle: boolean; touchAtRef: { current: number } }) {
   const target = useMemo(() => new THREE.Vector3(-0.2, 1.1, -0.6), []);
   const want = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera, clock }) => {
+  const sway = useRef(0);
+  useFrame(({ camera, clock }, delta) => {
     const { r } = cam.current;
-    const rest = idle ? clamp((Date.now() - touchAtRef.current - 2500) / 2000, 0, 1) : 0;
-    const theta = cam.current.theta + Math.sin(clock.elapsedTime * 0.32) * 0.07 * rest;
+    // 触ったら、ゆれをすっと消す（急に向きを変えない）
+    const dt = Math.min(delta, 0.1);
+    sway.current = clamp(sway.current + (idle && Date.now() - touchAtRef.current > 2500 ? dt / 2 : -dt / 0.4), 0, 1);
+    const theta = cam.current.theta + Math.sin(clock.elapsedTime * 0.32) * 0.07 * THREE.MathUtils.smoothstep(sway.current, 0, 1);
     want.set(
       Math.sin(theta) * r - 0.2,
       2.6 + r * 0.12,
       Math.cos(theta) * r - 0.6,
     );
-    camera.position.lerp(want, 0.18);
+    camera.position.lerp(want, easeBy(0.18, delta));
     camera.lookAt(target);
     cameraRef.current = camera;
   });
@@ -364,6 +368,11 @@ export function Room3DView({
         ...cam.current,
         theta: clamp(start.current.theta - e.translationX / 260, 0.12, 1.45),
       };
+    },
+    onDeactivate: (e) => {
+      if (still) return;
+      // 離したときの勢いの分だけ、すべらせて止める
+      cam.current = { ...cam.current, theta: clamp(cam.current.theta - (e.velocityX * SLIDE) / 260, 0.12, 1.45) };
     },
   });
   const pinch = usePinchGesture({

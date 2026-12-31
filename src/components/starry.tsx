@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Animated } from 'react-native';
 
 import { GLOW_IMG } from './gacha/card-frame';
-import { Loop3D, useCycle, useLive3D } from './item3d';
+import { Loop3D, useCycle, useKeep3D, useLive3D, type Cycle } from './item3d';
 import { STARRY } from './item3d-assets';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -16,6 +16,7 @@ const STARS = [[0.77, 0.31, 0.17], [0.13, 0.52, 0.12], [0.86, 0.58, 0.09]] as co
 
 export function StarryArt({ w, h }: { w: number; h: number }) {
   const live = useLive3D();
+  const keep = useKeep3D();
   const m = Math.min(w, h);
   const wide = w / h > 1.3;
   const far = useCycle(150, live);
@@ -24,7 +25,7 @@ export function StarryArt({ w, h }: { w: number; h: number }) {
   const blink = useCycle(5.2, live);
   const shoot = useCycle(11, live);
   // 雲の帯は横につながる絵（3:1）。画面より広くして、2枚並べて流す
-  const strip = (kind: 'far' | 'near', v: Animated.Value, k: number, bottom: number) => {
+  const strip = (kind: 'far' | 'near', v: Cycle, k: number, bottom: number) => {
     const sw = Math.max(w, m * 1.6) * k;
     const sh = sw / 3;
     const at = kind === 'far' ? 0.42 : 0.1;
@@ -57,7 +58,7 @@ export function StarryArt({ w, h }: { w: number; h: number }) {
           <Image source={GLOW_IMG} tintColor="#FFFFFF" style={{ position: 'absolute', left: m * s * 0.36, top: m * s * 0.36, width: m * s * 0.28, height: m * s * 0.28 }} contentFit="fill" />
         </Animated.View>
       ))}
-      {live ? (
+      {keep ? (
         // 流れ星: 11秒に1回、すっと流れて消える
         <Animated.View
           style={{

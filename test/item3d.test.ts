@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { BACK3D_IDS, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, movingArts, phaseTable, SPRITE3D_IDS, stepTable } from '../src/lib/item3d.ts';
+import { BACK3D_IDS, blendTable, fadeTable, FRAME3D_IDS, FX3D_IDS, isFrame3D, isSprite3D, movingArts, phaseTable, smooth, SPRITE3D_IDS } from '../src/lib/item3d.ts';
 import { itemArt, itemById, itemImage, ITEMS } from '../src/lib/items.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -57,18 +57,53 @@ test('動く3D: 絵の名前は、3Dの物だけアイテムの id になり、�
   assert.equal(itemArt('ない物'), undefined);
 });
 
-test('動く3D: コマ送りの表は、全部のコマを1回ずつ通り、最初は止まった絵と同じコマ', () => {
-  const t = stepTable({ frames: 24, cols: 6, secs: 3 }, 100);
-  assert.deepEqual([t.x[0], t.y[0], t.at[0], t.at.at(-1)], [0, 0, 0, 1]);
-  assert.equal(new Set(t.x.map((x, i) => `${x},${t.y[i]}`)).size, 24);
-  // 位置は段々に変わる（1コマの間は動かない）。時刻は必ず前へ進む
-  for (let i = 0; i < 48; i += 2) assert.deepEqual([t.x[i], t.y[i]], [t.x[i + 1], t.y[i + 1]]);
-  for (let i = 1; i < 48; i++) assert.ok(t.at[i] > t.at[i - 1]);
-  assert.deepEqual([Math.min(...t.x), Math.min(...t.y)], [-500, -300]);
-  // ずらして始めても、同じコマを1周する
-  const u = stepTable({ frames: 24, cols: 6, secs: 3 }, 100, 0.5);
-  assert.deepEqual([u.x[0], u.y[0]], [0, -200]);
-  assert.equal(new Set(u.x.map((x, i) => `${x},${u.y[i]}`)).size, 24);
+const lerp = (at: number[], v: number[], t: number) => {
+  const i = Math.max(1, at.findIndex((x) => x >= t));
+  return v[i - 1] + ((v[i] - v[i - 1]) * (t - at[i - 1])) / (at[i] - at[i - 1]);
+};
+/** 時刻 t に見えている [コマの場所, 濃さ] */
+const seen = (l: ReturnType<typeof blendTable>, t: number) => l.map((q) => ({ at: `${Math.round(lerp(q.at, q.x, t))},${Math.round(lerp(q.at, q.y, t))}`, o: lerp(q.on, q.opacity, t) }));
+
+for (const [name, glow] of [['ふつうの絵', false], ['光の絵', true]] as const)
+  test(`動く3D: コマのつなぎ（${name}）は、全部のコマを順に通り、止まらず、途中で透けない`, () => {
+    const [n, cols] = [24, 6];
+    for (const phase of [0, 0.5, 0.3]) {
+      const from = Math.round(phase * n);
+      const l = blendTable({ frames: n, cols, secs: 3, glow }, 100, phase);
+      for (const q of l) {
+        for (const at of [q.at, q.on]) {
+          assert.deepEqual([at[0], at.at(-1)], [0, 1]);
+          for (let i = 1; i < at.length; i++) assert.ok(at[i] > at[i - 1]);
+        }
+      }
+      for (let i = 0; i <= n; i++) {
+        // コマの時刻ちょうどでは、そのコマだけが見える。終わりは始まりと同じ
+        const k = (i + from) % n;
+        const on = seen(l, i / n).filter((x) => x.o > 0.01);
+        assert.deepEqual(on.map((x) => x.at), [`${-(k % cols) * 100 || 0},${-Math.floor(k / cols) * 100 || 0}`]);
+      }
+      let last = seen(l, 0);
+      for (let i = 1; i <= 4320; i++) {
+        const now = seen(l, i / 4320);
+        // 絵の場所は、ほとんど見えていない瞬間にだけ替わる
+        now.forEach((x, j) => x.at !== last[j].at && assert.ok(x.o < 0.02, `${i} ${x.o}`));
+        if (glow) assert.ok(Math.abs(now[0].o + now[1].o - 1) < 0.01);
+        else assert.ok(Math.max(now[0].o, now[1].o) > 0.99);
+        last = now;
+      }
+    }
+  });
+
+test('動く3D: 動く絵のコマ数は、2枚重ねでつなげる偶数', () => {
+  for (const m of read('src/components/item3d-assets.ts').matchAll(/frames: (\d+)/g)) assert.equal(Number(m[1]) % 2, 0);
+});
+
+test('動く3D: 行って戻る動きは、点を通り、折り返しで急に向きを変えない', () => {
+  const k = smooth([[0, 0], [0.5, 10], [1, 0]], 12);
+  assert.deepEqual([k[0], k[12], k.at(-1)], [[0, 0], [0.5, 10], [1, 0]]);
+  const speed = k.slice(1).map(([t, v], i) => (v - k[i][1]) / (t - k[i][0]));
+  const top = Math.max(...speed);
+  for (let i = 1; i < speed.length; i++) assert.ok(Math.abs(speed[i] - speed[i - 1]) < top * 0.3);
 });
 
 test('動く3D: たくさん飾ったら、手前から5種類だけを動かす', () => {
@@ -92,7 +127,8 @@ test('動く3D: 使う絵はすべてあり、出所の記録に載っている'
 test('動く3D: 動かすのは Live3D の中だけ。見えないとき・視差効果を減らすとき・古い機種では止める', () => {
   const src = read('src/components/item3d.tsx');
   assert.match(src, /createContext\(false\)/);
-  assert.match(src, /on && visible && !reduce && startQuality\(modelId\) === 'high'/);
+  assert.match(src, /const can = on && !reduce && startQuality\(modelId\) === 'high'/);
+  assert.match(src, /<Live value=\{can && visible\}>/);
 });
 
 test('開封のカードを写す前に、立体のアイテムの止まった絵を読み終えるのを待つ', async () => {

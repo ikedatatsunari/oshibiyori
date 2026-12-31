@@ -5,17 +5,20 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Animated, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { smooth } from '@/lib/item3d';
 import type { StageId } from '@/lib/stages';
 
 import { run, turn, wave } from './fx3d';
 import { SoftGlow } from './gacha/card-frame';
-import { useCycle, useLive3D, useStillLoad } from './item3d';
+import { useCycle, useKeep3D, useLive3D, useStillLoad, type Cycle } from './item3d';
 import { STAGE_ART, type StageLayer } from './stage-art';
 
 /** 絵の縦横（幅を1として） */
 export const STAGE_RATIO = 900 / 1100;
 /** 1周の秒数。どの動きも、この間に整数回くり返す */
 const SECS = 24;
+/** 灯りのまたたき */
+const TWINKLE = smooth([[0, 0.85], [0.35, 0.15], [0.7, 1], [1, 0.85]]);
 
 type Move =
   /** 上下にゆれる（絵の幅に対する高さ）。tilt は、いっしょに傾く度数 */
@@ -93,8 +96,8 @@ export function StageThumb({ id, w, style, tint }: { id: StageId; w: number; sty
  * <Live3D> の中でだけ動く（画面が見えないとき・「視差効果を減らす」がオンのとき・古い機種では止まる）
  */
 export function StageArt({ id, w, children }: { id: StageId; w: number; children?: ReactNode }) {
-  const live = useLive3D();
-  const v = useCycle(SECS, live);
+  const v = useCycle(SECS, useLive3D());
+  const keep = useKeep3D();
   const { layers, leaf } = STAGE_ART[id];
   const { layers: moves, sparks, fall } = MOVES[id];
   const h = w * STAGE_RATIO;
@@ -104,7 +107,7 @@ export function StageArt({ id, w, children }: { id: StageId; w: number; children
       {layers.filter((l) => l.name !== 'front').map(draw)}
       {sparks
         ? sparks.at.map(([x, y, s], i) => (
-            <Animated.View key={i} pointerEvents="none" style={{ position: 'absolute', left: (x - s / 2) * w, top: y * h - (s / 2) * w, width: s * w, height: s * w, opacity: run(v, ((i * 5) % 8) / 8, [[0, 0.85], [0.35, 0.15], [0.7, 1], [1, 0.85]], 6) }}>
+            <Animated.View key={i} pointerEvents="none" style={{ position: 'absolute', left: (x - s / 2) * w, top: y * h - (s / 2) * w, width: s * w, height: s * w, opacity: run(v, ((i * 5) % 8) / 8, TWINKLE, 6) }}>
               <SoftGlow color={sparks.color} style={{ left: 0, top: 0, width: s * w, height: s * w }} />
               <SoftGlow color="#FFFFFF" style={{ left: s * w * 0.3, top: s * w * 0.3, width: s * w * 0.4, height: s * w * 0.4 }} />
             </Animated.View>
@@ -112,7 +115,7 @@ export function StageArt({ id, w, children }: { id: StageId; w: number; children
         : null}
       {children}
       {layers.filter((l) => l.name === 'front').map(draw)}
-      {live && fall && leaf
+      {keep && fall && leaf
         ? Array.from({ length: fall.n }, (_, i) => {
             // 推しの顔にかからないよう、左右に分けて落とす
             const side = i % 2 ? 1 : -1;
@@ -130,7 +133,7 @@ export function StageArt({ id, w, children }: { id: StageId; w: number; children
   );
 }
 
-function Layer({ l, w, h, v, move }: { l: StageLayer; w: number; h: number; v: Animated.Value; move?: Move }) {
+function Layer({ l, w, h, v, move }: { l: StageLayer; w: number; h: number; v: Cycle; move?: Move }) {
   const [x, y, bw, bh] = l.box;
   const at = { position: 'absolute', left: x * w, top: y * h, width: bw * w, height: bh * h } as const;
   const loaded = useStillLoad();
@@ -143,7 +146,7 @@ function Layer({ l, w, h, v, move }: { l: StageLayer; w: number; h: number; v: A
   );
 }
 
-function moving(m: Move, l: StageLayer, w: number, h: number, v: Animated.Value) {
+function moving(m: Move, l: StageLayer, w: number, h: number, v: Cycle) {
   /** まわす中心を、絵のまん中から at へずらす */
   const about = (at: [number, number] | undefined, rotate: ReturnType<typeof turn>) => {
     const [x, y, bw, bh] = l.box;

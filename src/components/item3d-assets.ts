@@ -1,7 +1,7 @@
 import type { Back3DId, Frame3DId, LoopShape, Sprite3DId } from '@/lib/item3d';
 
 /** 止まった絵・動く絵 */
-export type Loop3DAsset = LoopShape & { still: number; loop: number };
+export type Loop3DAsset = LoopShape & { still: number; loop: number; /** 光だけの、もともと透けている絵 */ glow?: boolean };
 
 export const SPRITES: Record<Sprite3DId, Loop3DAsset> = {
   'st-gem': { still: require('../../assets/item3d/st-gem.webp'), loop: require('../../assets/item3d/st-gem-loop.webp'), frames: 36, cols: 6, secs: 3.6 },
@@ -74,15 +74,15 @@ export const BACKS: Record<Exclude<Back3DId, 'bg-starry'>, { images: readonly nu
 export const HEART: Loop3DAsset = { still: require('../../assets/item3d/fx-heart.webp'), loop: require('../../assets/item3d/fx-heart-loop.webp'), frames: 24, cols: 6, secs: 3.4 };
 export const BUTTERFLY: Loop3DAsset = { still: require('../../assets/item3d/fx-butterfly.webp'), loop: require('../../assets/item3d/fx-butterfly-loop.webp'), frames: 24, cols: 6, secs: 1.5 };
 export const STARDUST: Loop3DAsset = { still: require('../../assets/item3d/fx-stardust.webp'), loop: require('../../assets/item3d/fx-stardust-loop.webp'), frames: 24, cols: 6, secs: 3 };
-export const LEAK_ORB: Loop3DAsset = { still: require('../../assets/item3d/fx-leak-orb.webp'), loop: require('../../assets/item3d/fx-leak-orb-loop.webp'), frames: 24, cols: 6, secs: 6 };
+export const LEAK_ORB: Loop3DAsset = { still: require('../../assets/item3d/fx-leak-orb.webp'), loop: require('../../assets/item3d/fx-leak-orb-loop.webp'), frames: 24, cols: 6, secs: 6, glow: true };
 export const SNOW: readonly Loop3DAsset[] = [
   { still: require('../../assets/item3d/fx-snow-0.webp'), loop: require('../../assets/item3d/fx-snow-0-loop.webp'), frames: 24, cols: 6, secs: 5 },
   { still: require('../../assets/item3d/fx-snow-1.webp'), loop: require('../../assets/item3d/fx-snow-1-loop.webp'), frames: 24, cols: 6, secs: 5 },
 ];
 export const FIREWORKS: readonly Loop3DAsset[] = [
-  { still: require('../../assets/item3d/fx-firework-0.webp'), loop: require('../../assets/item3d/fx-firework-0-loop.webp'), frames: 30, cols: 6, secs: 3 },
-  { still: require('../../assets/item3d/fx-firework-1.webp'), loop: require('../../assets/item3d/fx-firework-1-loop.webp'), frames: 30, cols: 6, secs: 2.6 },
-  { still: require('../../assets/item3d/fx-firework-2.webp'), loop: require('../../assets/item3d/fx-firework-2-loop.webp'), frames: 30, cols: 6, secs: 2.8 },
+  { still: require('../../assets/item3d/fx-firework-0.webp'), loop: require('../../assets/item3d/fx-firework-0-loop.webp'), frames: 30, cols: 6, secs: 3, glow: true },
+  { still: require('../../assets/item3d/fx-firework-1.webp'), loop: require('../../assets/item3d/fx-firework-1-loop.webp'), frames: 30, cols: 6, secs: 2.6, glow: true },
+  { still: require('../../assets/item3d/fx-firework-2.webp'), loop: require('../../assets/item3d/fx-firework-2-loop.webp'), frames: 30, cols: 6, secs: 2.8, glow: true },
 ];
 export const CONFETTI3D: readonly Loop3DAsset[] = [
   { still: require('../../assets/item3d/fx-confetti-gold-sheet.webp'), loop: require('../../assets/item3d/fx-confetti-gold-sheet-loop.webp'), frames: 24, cols: 6, secs: 2.2 },

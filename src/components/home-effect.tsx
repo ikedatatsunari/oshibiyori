@@ -4,10 +4,10 @@
 import { Image } from 'expo-image';
 import { Animated, useWindowDimensions, View } from 'react-native';
 
-import { isFx3D } from '@/lib/item3d';
+import { isFx3D, smooth } from '@/lib/item3d';
 
 import { ART_EFFECTS, EffectArt } from './decor-art';
-import { Fx3D, run, turn, wave } from './fx3d';
+import { Fx3D, run, swing, turn, wave } from './fx3d';
 import { useCycle, useLive3D } from './item3d';
 import { bokehTints, BOKEH, BUBBLES, FEATHERS, FX, PETALS, type P } from './studio/art';
 
@@ -66,7 +66,7 @@ function Drift({ src, list, way, secs, ratio = 1, k = 1, w, h, tints }: DriftSpe
         : way === 'fall'
           ? run(v, at, [[0, -pad / 2 - y * h], [1, h + pad / 2 - y * h]])
           : run(v, 1 - at, [[0, h + pad / 2 - y * h], [1, -pad / 2 - y * h]]);
-    const flip = way === 'fall' ? run(v, i * 0.23, [[0, f], [0.25, 0.25], [0.5, f], [0.75, 1], [1, f]], 2) : f;
+    const flip = way === 'fall' ? run(v, i * 0.23, smooth([[0, f], [0.25, 0.25], [0.5, f], [0.75, 1], [1, f]]), 2) : f;
     return (
       <Animated.View
         key={i}
@@ -76,8 +76,8 @@ function Drift({ src, list, way, secs, ratio = 1, k = 1, w, h, tints }: DriftSpe
           top: y * h - sh / 2,
           width: sw,
           height: sh,
-          opacity: way === 'float' ? run(v, i * 0.37, [[0, o], [0.5, o * 0.5], [1, o]]) : o,
-          transform: [{ translateY: move }, { translateX: sway }, { rotate: turn(v, i * 0.19, [[0, r - 14], [0.5, r + 14], [1, r - 14]]) }, { scaleX: flip }],
+          opacity: way === 'float' ? run(v, i * 0.37, swing(o, o * 0.5)) : o,
+          transform: [{ translateY: move }, { translateX: sway }, { rotate: turn(v, i * 0.19, swing(r - 14, r + 14)) }, { scaleX: flip }],
         }}>
         <Image source={src} contentFit="fill" tintColor={tints?.[i % tints.length]} style={fill} />
       </Animated.View>
@@ -89,7 +89,7 @@ function Drift({ src, list, way, secs, ratio = 1, k = 1, w, h, tints }: DriftSpe
 function Light({ src, w }: { src: number; w: number }) {
   const v = useCycle(11, useLive3D());
   return (
-    <Animated.View style={[fill, { opacity: run(v, 0, [[0, 1], [0.4, 0.55], [0.7, 0.8], [1, 1]]), transform: [{ scale: 1.1 }, { translateX: run(v, 0, wave(w * 0.03)) }, { rotate: turn(v, 0.25, wave(1.4)) }] }]}>
+    <Animated.View style={[fill, { opacity: run(v, 0, smooth([[0, 1], [0.4, 0.55], [0.7, 0.8], [1, 1]])), transform: [{ scale: 1.1 }, { translateX: run(v, 0, wave(w * 0.03)) }, { rotate: turn(v, 0.25, wave(1.4)) }] }]}>
       <Image source={src} contentFit="fill" style={fill} />
     </Animated.View>
   );

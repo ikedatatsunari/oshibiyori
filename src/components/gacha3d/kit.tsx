@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { useReduceMotion } from '@/components/decor-art';
-import { slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
+import { easeBy, framePacer, IDLE_FPS, slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
 import { cropRect, type Crop } from '@/lib/goods-photo';
 import { createRereads } from '@/lib/image-tries';
 import { NO_PHOTO_PREFIX } from '@/lib/oshi-photo';
@@ -530,20 +530,17 @@ function SparkleField({ still = false, count = 40, area = [4, 3, 2], color = '#F
       })),
     [count, area],
   );
-  const m = useMemo(() => new THREE.Matrix4(), []);
-  const q = useMemo(() => new THREE.Quaternion(), []);
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), s: new THREE.Vector3() }), []);
   useFrame(({ clock, camera }) => {
     const mesh = ref.current;
     if (!mesh) return;
     // 「視差効果を減らす」のときは動かさない（止まったきらめき）
     const t = still ? 4 : clock.elapsedTime;
-    q.copy(camera.quaternion);
     seeds.forEach((p, i) => {
       const y = (p.y + t * p.sp) % 1;
       const fade = Math.sin(y * Math.PI) * (0.6 + 0.4 * Math.sin(t * 3 + i));
       const s = size * p.s * Math.max(0.05, fade);
-      m.compose(new THREE.Vector3(center[0] + p.x, center[1] + (y - 0.5) * area[1], center[2] + p.z), q, new THREE.Vector3(s, s, s));
-      mesh.setMatrixAt(i, m);
+      mesh.setMatrixAt(i, tmp.m.compose(tmp.p.set(center[0] + p.x, center[1] + (y - 0.5) * area[1], center[2] + p.z), camera.quaternion, tmp.s.setScalar(s)));
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
@@ -642,23 +639,25 @@ export type OrbitLimits = { yaw: [number, number]; pitch: [number, number]; r: [
 
 export type StageHandle = { snapshot: () => Promise<string | null> };
 
+/** 指を離したあと、勢いですべる時間（秒） */
+export const SLIDE = 0.16;
+
 function Rig({ cam, target, idle, last }: { cam: { current: Orbit }; target: [number, number, number]; idle: boolean; last: { current: number } }) {
   const t = useMemo(() => new THREE.Vector3(...target), [target]);
   const want = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera, clock }) => {
+  const sway = useRef(0);
+  useFrame(({ camera, clock }, delta) => {
     let { yaw, pitch } = cam.current;
     const { r } = cam.current;
-    // しばらく触っていないときは、ゆっくり左右にゆれて立体感を見せる
-    if (idle) {
-      const still = clock.elapsedTime - last.current;
-      if (still > 2.5) {
-        const k = Math.min(1, (still - 2.5) / 2);
-        yaw += Math.sin(clock.elapsedTime * 0.35) * 0.16 * k;
-        pitch += Math.sin(clock.elapsedTime * 0.27) * 0.03 * k;
-      }
-    }
+    // しばらく触っていないときは、ゆっくり左右にゆれて立体感を見せる。触ったら、ゆれをすっと消す（急に向きを変えない）
+    const dt = Math.min(delta, 0.1);
+    const on = idle && clock.elapsedTime - last.current > 2.5;
+    sway.current = clamp(sway.current + (on ? dt / 2 : -dt / 0.4), 0, 1);
+    const k = THREE.MathUtils.smoothstep(sway.current, 0, 1);
+    yaw += Math.sin(clock.elapsedTime * 0.35) * 0.16 * k;
+    pitch += Math.sin(clock.elapsedTime * 0.27) * 0.03 * k;
     want.set(t.x + Math.sin(yaw) * Math.cos(pitch) * r, t.y + Math.sin(pitch) * r, t.z + Math.cos(yaw) * Math.cos(pitch) * r);
-    camera.position.lerp(want, 0.15);
+    camera.position.lerp(want, easeBy(0.15, delta));
     camera.lookAt(t);
   });
   return null;
@@ -677,32 +676,45 @@ function Clock({ lastRef, touchedRef }: { lastRef: { current: number }; touchedR
  * 描く回数の調整。
  * - 画面を見ていない（ほかの画面に移った・アプリが裏）ときは描かない
  * - 触っている間と、離してから2秒は毎フレーム（60回/秒）
- * - 触っていないときは idleFps（ふつうは 24回/秒。ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
+ * - 触っていないときは idleFps（なければ機種に合わせて 30・20回/秒。ゆれ・きらめき用）。「視差効果を減らす」のときは 4回/秒
+ * iPhone の setTimeout は画面の書きかえの時にしか進まず、60回/秒のつもりでも30回、30回のつもりでも20回になるので、書きかえのたびに数えて決める
  */
-export function FrameDriver({ active, touchAtRef, reduce, idleFps = 24 }: { active: boolean; touchAtRef: { current: number }; reduce: boolean; idleFps?: number }) {
+export function FrameDriver({ active, touchAtRef, reduce, idleFps }: { active: boolean; touchAtRef: { current: number }; reduce: boolean; idleFps?: number }) {
   const get = useThree((st) => st.get);
+  const usual = IDLE_FPS[useGlQuality()];
+  const calm = reduce ? 4 : (idleFps ?? usual);
   useEffect(() => {
-    const st = get();
+    if (!active) return;
+    // 描き方を切り替えると、3Dの時計が0にもどる。見えない間は止めておき、もどったら続きから動かす
+    const { clock, setFrameloop } = get();
+    const run = (mode: 'demand' | 'never') => {
+      const t = clock.elapsedTime;
+      setFrameloop(mode);
+      clock.elapsedTime = t;
+    };
+    run('demand');
+    return () => run('never');
+  }, [active, get]);
+  useEffect(() => {
     if (!active) {
-      st.setFrameloop('never');
+      if (get().frameloop !== 'never') get().setFrameloop('never');
       return;
     }
-    st.setFrameloop('demand');
+    const due = framePacer();
+    let raf = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let live = true;
     const tick = () => {
-      if (!live) return;
-      get().invalidate();
-      const since = Date.now() - touchAtRef.current;
-      const fps = since < 2000 ? 60 : reduce ? 4 : idleFps;
-      timer = setTimeout(tick, 1000 / fps);
+      const fps = Date.now() - touchAtRef.current < 2000 ? 60 : calm;
+      if (due(performance.now(), fps)) get().invalidate();
+      if (fps < 10) timer = setTimeout(tick, 1000 / fps);
+      else raf = requestAnimationFrame(tick);
     };
     tick();
     return () => {
-      live = false;
+      cancelAnimationFrame(raf);
       if (timer) clearTimeout(timer);
     };
-  }, [active, reduce, idleFps, get, touchAtRef]);
+  }, [active, calm, get, touchAtRef]);
   return null;
 }
 
@@ -881,6 +893,15 @@ export function Stage({
         ...cam.current,
         yaw: clamp(from.current.yaw - e.translationX / 220, limits.yaw[0], limits.yaw[1]),
         pitch: clamp(from.current.pitch + e.translationY / 420, limits.pitch[0], limits.pitch[1]),
+      };
+    },
+    onDeactivate: (e) => {
+      if (reduce) return;
+      // 離したときの勢いの分だけ、すべらせて止める
+      cam.current = {
+        ...cam.current,
+        yaw: clamp(cam.current.yaw - (e.velocityX * SLIDE) / 220, limits.yaw[0], limits.yaw[1]),
+        pitch: clamp(cam.current.pitch + (e.velocityY * SLIDE * 0.7) / 420, limits.pitch[0], limits.pitch[1]),
       };
     },
     onFinalize: () => {
