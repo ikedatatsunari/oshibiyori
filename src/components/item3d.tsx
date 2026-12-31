@@ -8,6 +8,7 @@ import { Image, type ImageRef } from 'expo-image';
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, AppState, Easing, PixelRatio, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { holdUntilGl } from '@/lib/gl-open';
 import { startQuality } from '@/lib/gl-quality';
 import { blendTable, sheetScale, type StillLoads } from '@/lib/item3d';
 import { useReduceMotion } from '@/lib/reduce-motion';
@@ -37,14 +38,15 @@ function useHeld(visible: boolean) {
   if (visible && !held) setHeld(true);
   useEffect(() => {
     if (visible) return;
-    const t = setTimeout(() => {
+    // 通知を開いただけなら、時間が来ても持ったまま。3Dの画面へ移るときは、すぐ手放す
+    const stop = holdUntilGl(HOLD_MS, () => {
       if (AppState.currentState !== 'inactive') setHeld(false);
-    }, HOLD_MS);
+    });
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'background') setHeld(false);
     });
     return () => {
-      clearTimeout(t);
+      stop();
       sub.remove();
     };
   }, [visible]);

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { useReduceMotion } from '@/components/decor-art';
+import { glOpened } from '@/lib/gl-open';
 import { easeBy, framePacer, IDLE_FPS, slowWatch, startQuality, type GlQuality } from '@/lib/gl-quality';
 import { cropRect, type Crop } from '@/lib/goods-photo';
 import { createRereads } from '@/lib/image-tries';
@@ -618,6 +619,9 @@ export class GLBoundary extends Component<{ onFail?: (message: string) => void; 
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidMount() {
+    glOpened();
+  }
   componentDidCatch(error: unknown) {
     this.props.onFail?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
   }
@@ -683,23 +687,26 @@ export function FrameDriver({ active, touchAtRef, reduce, idleFps }: { active: b
   const get = useThree((st) => st.get);
   const usual = IDLE_FPS[useGlQuality()];
   const calm = reduce ? 4 : (idleFps ?? usual);
+  // 止めた時の3Dの時計。もどったら続きから動かす
+  const paused = useRef(0);
   useEffect(() => {
-    if (!active) return;
-    // 描き方を切り替えると、3Dの時計が0にもどる。見えない間は止めておき、もどったら続きから動かす
-    const { clock, setFrameloop } = get();
-    const run = (mode: 'demand' | 'never') => {
-      const t = clock.elapsedTime;
-      setFrameloop(mode);
-      clock.elapsedTime = t;
-    };
-    run('demand');
-    return () => run('never');
-  }, [active, get]);
-  useEffect(() => {
+    const { clock, internal, setFrameloop } = get();
     if (!active) {
-      if (get().frameloop !== 'never') get().setFrameloop('never');
+      if (get().frameloop !== 'never') setFrameloop('never');
       return;
     }
+    // 描き方を切り替えると時計が0にもどるので、止めた時の時刻を入れ直す
+    setFrameloop('demand');
+    clock.elapsedTime = paused.current;
+    return () => {
+      paused.current = clock.elapsedTime;
+      // 頼んであった1コマは描かない。止めたあとに描くと、時計が違う時刻になって、動きが飛ぶ
+      internal.frames = 0;
+      setFrameloop('never');
+    };
+  }, [active, get]);
+  useEffect(() => {
+    if (!active) return;
     const due = framePacer();
     let raf = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;

@@ -200,8 +200,10 @@ function Crowd({ color, still, low }: StageProps) {
     return merge([tint(tube, '#FFFFFF'), tint(grip, '#07060A')]);
   }, []));
   const head = useDisposable(useMemo(() => merge([new THREE.SphereGeometry(0.085, 14, 10), new THREE.SphereGeometry(0.16, 14, 8).scale(1, 0.75, 0.7).translate(0, -0.19, 0)]), []));
-  const refs = { stick: useRef<THREE.InstancedMesh>(null), glow: useRef<THREE.InstancedMesh>(null), head: useRef<THREE.InstancedMesh>(null) };
-  const { stick: rs, glow: rg, head: rh } = refs;
+  // useRef を1つの物にまとめると、途中で軽い描き方に替わったとき React が例外を出し、3Dが平面にもどっていた
+  const rs = useRef<THREE.InstancedMesh>(null);
+  const rg = useRef<THREE.InstancedMesh>(null);
+  const rh = useRef<THREE.InstancedMesh>(null);
   const tmp = useMemo(() => ({ o: new THREE.Object3D(), tip: new THREE.Vector3() }), []);
   useEffect(() => {
     const paint = [mix(color, '#FFFFFF', 0.25), mix(color, '#FFFFFF', 0.5), mix(color, '#FF7AD0', 0.45)];
@@ -217,7 +219,7 @@ function Crowd({ color, still, low }: StageProps) {
     });
     for (const m of [rs.current, rg.current]) if (m?.instanceColor) m.instanceColor.needsUpdate = true;
     if (rh.current) rh.current.instanceMatrix.needsUpdate = true;
-  }, [seats, color, tmp, rs, rg, rh]);
+  }, [seats, color, tmp]);
   useFrame(({ clock, camera }) => {
     const t = still ? 0.4 : clock.elapsedTime;
     seats.forEach((p, i) => {
