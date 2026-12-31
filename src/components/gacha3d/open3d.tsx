@@ -215,7 +215,7 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, 
     const st = last.current;
     const s0 = start.current;
     // 絵が届いてから何コマか描けば、絵もシェーダーも渡し終わっている。渡し終わりを待ってから幕を上げる
-    if (s0.back && s0.art && ++s0.frames === 3) {
+    if (s0.warm && s0.back && s0.art && ++s0.frames === 3) {
       gl.getContext().getError();
       onLoaded();
     }
