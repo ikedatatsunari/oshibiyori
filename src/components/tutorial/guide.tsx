@@ -294,7 +294,7 @@ function Flash({ n }: { n: number }) {
 }
 
 function PanelCard({ panel, gift, atGift, onContinue, onRestart, onLeave, onGift, onSkipHome }: { panel: Exclude<Panel, null>; gift: boolean; atGift: boolean; onContinue: () => void; onRestart: () => void; onLeave: () => void; onGift: () => void; onSkipHome: () => void }) {
-  const line = panel === 'skip' ? '急ぐのか。……いい。' : panel === 'resume' ? '戻ったか。\nつづきから始める。' : '待ってる。\nいつでも続けられる。';
+  const line = panel === 'skip' ? 'お急ぎですね。\n大丈夫ですよ。' : panel === 'resume' ? 'おかえりなさい。\nつづきから始めましょう。' : 'お待ちしています。\nいつでも続けられます。';
   const title = panel === 'skip' ? '案内をとばしますか？' : panel === 'resume' ? '案内のつづき' : '一時停止中';
   useEffect(() => AccessibilityInfo.announceForAccessibility(title), [title]);
   return (

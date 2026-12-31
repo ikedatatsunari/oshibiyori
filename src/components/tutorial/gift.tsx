@@ -48,7 +48,7 @@ export function GiftStep({ still, oshi, onBack, onPull, onNext, onRegister }: { 
   const mine = !!oshi && oshi.id !== CHARA.id;
   const table = oddsTable(GACHA_ITEMS, STARTER_FLOOR);
   const cw = Math.min(width * 0.44, 210, (h - 26) / CARD_RATIO);
-  const line = won ? 'もう渡した。\n大事に飾れ。' : mine ? '最後まで聞いたな。\nこれは、俺からだ。' : '今引くと、俺のグッズになる。\n先に、お前の推しを教えろ。';
+  const line = won ? 'もうお渡ししました。\n大切に飾ってください。' : mine ? '最後まで、お疲れさまでした。\nこれは、僕からの贈り物です。' : '今だと、僕のグッズが出ます。\n先に、推しを教えてください。';
   return (
     <View style={{ flex: 1 }}>
       <GachaBack />
@@ -148,7 +148,7 @@ export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; os
     <View style={{ flex: 1 }}>
       <GachaBack />
       <ScrollView bounces={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18, paddingTop: 6, paddingBottom: 14, gap: 14 }}>
-        <Bubble still={still} line={won?.rarity === 3 ? '……URか。\nお前、持ってるな。' : 'いいのを引いた。\n並べる場所は、まだ空いてる。'} />
+        <Bubble still={still} line={won?.rarity === 3 ? '……URですね。\nすばらしい引きです。' : 'いいグッズが出ましたね。\n飾る場所は、まだあります。'} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           {won ? <GachaItemView item={won} oshi={oshi} w={cw} still /> : null}
           <View style={{ flex: 1, gap: 7 }}>
