@@ -27,21 +27,36 @@ export function warmOpening() {
   return () => clearTimeout(t);
 }
 
-type Props = { results: PullResult[]; oshi?: GachaOshi; onClose: () => void };
+type Props = { results: PullResult[]; oshi?: GachaOshi; /** 溶けて消え終わった。ここで OpenSequence を外す */ onClose: () => void };
+/** 開封の画面は透ける。onCover で下の画面を隠し（描く手間をはぶく）、onLeave で次に見せる物にもどすと、そこへ溶ける */
+type Cover = { onCover?: () => void; onLeave?: () => void };
+const MELT_MS = 360;
 
 /** 演出は短いので、最初のコマから2.5秒見せて離れれば、うまく動いたとみなす */
 const guard = createGlGuard('gacha-open', 2500);
 
 /** 開封ごとに key を変えて作り直す */
-export function OpenSequence({ results, oshi, onClose }: Props) {
-  // 閉じるときは、いったん暗くしてから画面をしまう（3Dが急に消えないように）
-  const [out] = useState(() => new Animated.Value(0));
+export function OpenSequence({ results, oshi, onClose, onCover, onLeave }: Props & Cover) {
+  const [body] = useState(() => new Animated.Value(1));
   const closing = useRef(false);
-  const close = useCallback(() => {
+  const [melting, setMelting] = useState(false);
+  const close = () => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(out, { toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(onClose);
-  }, [out, onClose]);
+    onLeave?.();
+    setMelting(true);
+  };
+  // 下に次の場面が置かれてから、溶かし始める
+  const closed = useRef(onClose);
+  useEffect(() => {
+    closed.current = onClose;
+  });
+  useEffect(() => {
+    if (!melting) return;
+    Animated.timing(body, { toValue: 0, duration: MELT_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+    const t = setTimeout(() => closed.current(), MELT_MS + 30);
+    return () => clearTimeout(t);
+  }, [melting, body]);
   const p = { results, oshi, onClose: close };
   const [glow] = useState(() => ({ v: new Animated.Value(0), from: Date.now() }));
   const wait = <Waiting glow={glow} color={oshiMain(oshi)} />;
@@ -59,9 +74,18 @@ export function OpenSequence({ results, oshi, onClose }: Props) {
   // iPhone XR・XS より前の機種は、はじめから平面で見せる
   const wants3D = startQuality(modelId) === 'high';
   return (
-    <Modal visible animationType="fade" onRequestClose={close} statusBarTranslucent>
-      {!wants3D || calm ? <FlatOpen {...p} /> : calm === null ? <View style={{ flex: 1 }}>{wait}</View> : <Try3D {...p} glow={glow} />}
-      <Animated.View pointerEvents="none" style={[fill, { backgroundColor: '#020815', opacity: out }]} />
+    <Modal
+      visible
+      transparent
+      animationType={melting ? 'none' : 'fade'}
+      onShow={() => {
+        if (!closing.current) onCover?.();
+      }}
+      onRequestClose={close}
+      statusBarTranslucent>
+      <Animated.View accessibilityViewIsModal pointerEvents={melting ? 'none' : 'auto'} style={{ flex: 1, backgroundColor: '#03040E', opacity: body }}>
+        {!wants3D || calm ? <FlatOpen {...p} /> : calm === null ? <View style={{ flex: 1 }}>{wait}</View> : <Try3D {...p} glow={glow} />}
+      </Animated.View>
     </Modal>
   );
 }

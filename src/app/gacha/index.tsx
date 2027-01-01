@@ -140,6 +140,8 @@ export default function GachaScreen() {
 
   // 開封演出のあいだは次を引けない（二度押しで2回分の演出が出て、1回分しか残らないのを防ぐ）
   const pulling = useRef(false);
+  // 開封の画面が上に重なりきったか。見えない間は、下の画面を描かない
+  const [covered, setCovered] = useState(false);
 
   const doPull = (count: 1 | 10, confirmed = false) => {
     if (pulling.current) return;
@@ -180,7 +182,7 @@ export default function GachaScreen() {
   const featured = gachaItemById(banner.series.featured) ?? pool[pool.length - 1];
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#020815' }}>
+    <View style={{ flex: 1, backgroundColor: '#020815', opacity: covered ? 0 : 1 }}>
       <FocusStatusBar light />
       <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
       <LinearGradient colors={['#02081599', '#02081522', '#020815EE']} locations={[0, 0.4, 1]} style={fill} />
@@ -338,10 +340,14 @@ export default function GachaScreen() {
           key={run}
           results={results}
           oshi={bannerOshi}
-          onClose={() => {
-            pulling.current = false;
+          onCover={() => setCovered(true)}
+          onLeave={() => {
             const dupes = results.filter((r) => r.shards);
             setLastShards(dupes.length ? { dupes: dupes.length, shards: dupes.reduce((a, r) => a + (r.shards ?? 0), 0) } : null);
+            setCovered(false);
+          }}
+          onClose={() => {
+            pulling.current = false;
             setResults(null);
           }}
         />
