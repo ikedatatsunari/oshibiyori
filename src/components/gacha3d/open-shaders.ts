@@ -107,9 +107,9 @@ void main() {
   c += g * (rays * 0.22 + rings * 0.75) * lit * (0.6 + 1.6 * run);
   /* 上に浮かぶカードの光の映りこみ */
   c += g * exp(-r * r * 7.0) * (0.25 + 0.75 * uCharge) * 0.55;
-  c += vec3(1.0) * exp(-r * r * 60.0) * 0.35 * uCharge;
+  c += vec3(1.0) * exp(-r * r * 60.0) * 0.2 * uCharge;
   float hit = exp(-sq((r - uSince * 1.6) * 5.0)) * step(0.0, uSince) * exp(-max(uSince, 0.0) * 2.0);
-  c += mix(g, vec3(1.0), 0.4) * hit;
+  c += mix(g, vec3(1.0), 0.2) * hit * 0.7;
   gl_FragColor = vec4(c * mix(0.12, 1.0, uHouse), 1.0);
 }`,
 };
@@ -193,8 +193,8 @@ void main() {
   float fall = pow(max(0.0, 1.0 - r / mix(0.3, 1.0, open)), 1.8);
   float body = exp(-r * r * 9.0) * 0.55;
   float burst = exp(-max(uSince, 0.0) * 2.6);
-  vec3 c = mix(glowAt(a * 2.0 + r * 0.4 - uT * 0.03), vec3(1.0), 0.15 + 0.5 * burst * (1.0 - r));
-  gl_FragColor = vec4(c * (n * fall * 0.8 + body * (0.3 + 0.2 * burst)) * open * uPower * (0.42 + 0.35 * burst) * (1.0 - 0.45 * uRest), 1.0);
+  vec3 c = mix(glowAt(a * 2.0 + r * 0.4 - uT * 0.03), vec3(1.0), 0.12 + 0.14 * burst * (1.0 - r));
+  gl_FragColor = vec4(c * (n * fall * 0.8 + body * (0.3 + 0.2 * burst)) * open * uPower * (0.42 + 0.14 * burst) * (1.0 - 0.45 * uRain * burst) * (1.0 - 0.45 * uRest), 1.0);
 }`,
 };
 
@@ -266,8 +266,8 @@ void main() {
   float bevel = exp(-e * 9.0);
   float leak = smoothstep(0.7, 1.0, uCharge) * step(uSince, 0.0);
   vec3 tint = aurora(nv * 0.9 + vS * 0.35 + r.y * 0.3);
-  vec3 c = tint * (0.07 + fres * 0.7 + deep * 0.16 + bevel * 0.16) + vec3(1.0) * strip * 0.55 + mix(tint, vec3(1.0), 0.45) * edge * (0.30 + 1.3 * leak);
-  gl_FragColor = vec4(c * vA, 1.0);
+  vec3 c = tint * (0.07 + fres * 0.7 + deep * 0.16 + bevel * 0.16) + vec3(1.0) * strip * 0.55 + mix(tint, vec3(1.0), 0.45) * edge * (0.30 + 0.75 * leak);
+  gl_FragColor = vec4(c * vA * mix(1.0, 0.62, step(0.0, uSince)), 1.0);
 }`,
 };
 
@@ -355,7 +355,7 @@ void main() {
   float d = r - R;
   float ring = exp(-sq(d * 34.0)) + 0.10 * exp(-abs(d) * 5.0) * step(d, 0.0) + 0.4 * exp(-sq((r - R * 0.72) * 46.0));
   float a = atan(vP.y, vP.x) / 6.2831;
-  gl_FragColor = vec4(mix(glowAt(a * 2.0), vec3(1.0), 0.35) * ring * exp(-t * 3.6) * step(0.0, uSince), 1.0);
+  gl_FragColor = vec4(mix(glowAt(a * 2.0), vec3(1.0), 0.18) * ring * mix(0.62, 0.42, uRain) * exp(-t * 3.6) * step(0.0, uSince), 1.0);
 }`,
 };
 
@@ -413,15 +413,15 @@ void main() {
   foil = mix(foil, g * 0.30, 0.55 * smoothstep(0.33, 0.27, mr));
   foil += mix(g, vec3(1.0), 0.65) * min(mark, 1.0) * (0.55 + 0.35 * sin(uT * 3.0 + slant * 6.0));
   vec3 light = foil + mix(g, vec3(1.0), 0.6) * (ray * 0.42 * smoothstep(0.12, 0.45, rr) + 0.42 * exp(-sq(rr - 0.42) * 60.0) * 0.5);
-  /* 絵が出る直前に、奥から光が満ちる */
-  light = mix(light, vec3(1.0), smoothstep(0.0, 0.18, uPrint) * exp(-rr * rr * 5.0) * 0.9);
+  /* 絵が出る直前に、奥からその色の光が満ちる。白くつぶさず、箔の模様と紋章を残す */
+  light = mix(light, mix(g, vec3(1.0), 0.45), smoothstep(0.0, 0.18, uPrint) * exp(-rr * rr * 7.0) * 0.62);
   vec2 bx = abs(p) - vec2(0.455, 0.467); float bd = abs(max(bx.x, bx.y * 1.4)), bd2 = abs(max(bx.x + 0.02, bx.y * 1.4 + 0.02));
   light = mix(light, vec3(1.0), smoothstep(0.008, 0.003, bd) * 0.9 + smoothstep(0.004, 0.001, bd2) * 0.5);
   float k = uPrint * uHas;
   float edge = k * 1.5 - length(p * vec2(1.0, 0.8)) * 0.9;
   float front = smoothstep(0.0, 0.35, edge);
   vec3 c = mix(light, artAt(vUv), front);
-  c += mix(g, vec3(1.0), 0.6) * exp(-sq((edge - 0.15) * 7.0)) * (1.0 - k) * step(0.001, k) * 0.8;
+  c += mix(g, vec3(1.0), 0.6) * exp(-sq((edge - 0.15) * 7.0)) * (1.0 - k) * step(0.001, k) * 0.38;
   float s = p.x + p.y * 0.35 - uGlare;
   c += vec3(1.0) * (exp(-sq(s * 9.0)) * 0.42 + exp(-sq((s - 0.17) * 26.0)) * 0.25);
   gl_FragColor = vec4(c, 1.0);
@@ -463,8 +463,8 @@ export const VEIL = {
 varying vec2 vP; uniform float uFlash, uAspect;
 void main() {
   float vig = smoothstep(0.75, 1.65, length(vP * vec2(0.8, 0.9))) * 0.55;
-  vec3 c = mix(glowAt(0.15 + vP.y * 0.2), vec3(1.0), 0.5);
-  /* 真ん中ほど明るい光。画面全体を真っ白にはしない */
+  vec3 c = mix(glowAt(0.15 + vP.y * 0.2), vec3(1.0), 0.12) * mix(0.86, 0.66, uRain);
+  /* 真ん中ほど明るい、いまの色の光。下にある白い光も、このぶん色に寄る */
   float f = uFlash * mix(0.85, 0.35, smoothstep(0.0, 1.3, length(vP * vec2(uAspect, 1.0))));
   float read = uRest * (0.18 + 0.62 * smoothstep(0.15, -0.35, vP.y));
   gl_FragColor = vec4(c * f, max(f, max(vig, read) * (1.0 - f)));
@@ -480,7 +480,7 @@ void main() {
   float t = max(uSince, 0.0), on = step(0.0, uSince) * exp(-t * 3.0) + 0.0;
   float pre = smoothstep(0.82, 1.0, uCharge) * step(uSince, 0.0) * 0.35;
   float a = exp(-abs(vP.y) * 90.0) * exp(-abs(vP.x) * 2.6) + exp(-dot(vP, vP) * 160.0) * 0.6 + exp(-abs(vP.y) * 22.0) * exp(-abs(vP.x) * 6.0) * 0.4;
-  gl_FragColor = vec4(mix(glowAt(0.3 + vP.x * 0.4), vec3(1.0), 0.5) * a * (on + pre), 1.0);
+  gl_FragColor = vec4(mix(glowAt(0.3 + vP.x * 0.4), vec3(1.0), 0.3) * a * (0.6 * on + 0.7 * pre), 1.0);
 }`,
 };
 

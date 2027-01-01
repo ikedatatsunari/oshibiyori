@@ -1,6 +1,6 @@
-// 3Dの開封演出の画面で共通に使う、始めるきっかけ・カードの絵の写し取り・音と振動
+// 3Dの開封演出の画面で共通に使う、始めるきっかけ・カードの絵の写し取り・音
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Easing, Platform, type View } from 'react-native';
+import { Animated, Easing, PixelRatio, Platform, type View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { openTooSlow } from '@/components/gacha3d/open3d';
@@ -10,14 +10,14 @@ import { deleteFileQuietly } from '@/lib/photos';
 
 import { nextFrame, preload } from './capture';
 import type { GachaOshi } from './items';
-import { openSong, sfx, touch, warmSfx, type SfxName, type SongName } from './sound';
+import { openSong, sfx, warmSfx, type SfxName, type SongName } from './sound';
 
-const SOUND: Record<NonNullable<Hit['sound']>, SfxName> = { turn: 'open-turn', shine: 'open-shine', sweep: 'open-sweep', tease: 'open-tease', brisk: 'open-tease-brisk', rise: 'open-rise' };
+const SOUND: Record<Hit['sound'], SfxName> = { turn: 'open-turn', shine: 'open-shine', sweep: 'open-sweep', tease: 'open-tease', brisk: 'open-tease-brisk', rise: 'open-rise' };
 
 /** 3Dの最初のコマが、この時間で出なければ平面にする（待たせない） */
 const START_LIMIT = Platform.OS === 'web' ? 20_000 : 2200;
-/** 絵の用意（写す・3Dに渡す）が終わるのを、最初のコマからこれだけ待つ。間に合わなくても始める */
-const ART_LIMIT = Platform.OS === 'web' ? 20_000 : 900;
+/** 絵の用意（写す・3Dに渡す）が終わるのを、最初のコマからこれだけ待つ。間に合わなくても始める（続けて引くと、写すのに0.8秒ほどかかることがある） */
+const ART_LIMIT = Platform.OS === 'web' ? 20_000 : 1800;
 /** 立体のアイテムの止まった絵を読み終えるのを、写す前にこれだけ待つ。間に合わなければそのまま写す */
 const STILL_WAIT = 400;
 
@@ -33,7 +33,7 @@ export type StageEvents = {
   onSeen: () => void;
 };
 
-/** art: 写す絵の大きさ（px）、song: 流す曲 */
+/** art: 写す絵の大きさ（実際の点の数）、song: 流す曲 */
 export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; height: number }, song: SongName | null, { onReady, onStart, onGiveUp }: StageEvents, stills?: StillLoads) {
   const [face, setFace] = useState<string>();
   const [drawn, setDrawn] = useState(false);
@@ -67,7 +67,9 @@ export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; 
       await stills?.wait(STILL_WAIT);
       await nextFrame();
       if (!live || !shot.current) return;
-      const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.95, result: 'tmpfile', ...art });
+      // 写す部品は、渡した大きさに画面の細かさ（3倍など）を掛けて写す
+      const px = PixelRatio.get();
+      const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.95, result: 'tmpfile', width: art.width / px, height: art.height / px });
       file = uri;
       if (live) setFace(uri);
       else deleteFileQuietly(uri);
@@ -85,8 +87,7 @@ export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; 
   }, [onReady]);
   const onLoaded = useCallback(() => setLoaded(true), []);
   const onHit = useCallback((h: Omit<Hit, 'at'>) => {
-    if (h.sound) sfx(SOUND[h.sound], h.volume);
-    if (h.touch) touch(h.touch);
+    sfx(SOUND[h.sound], h.volume);
   }, []);
   const go = drawn && loaded;
   useEffect(() => {

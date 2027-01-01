@@ -1,5 +1,4 @@
 // 開封演出：光が集まる → 光の柱・衝撃波・放射光・光の粒 → カードが裏から表に返る。10回は裏向きに並べて1枚ずつめくる
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
@@ -8,8 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { equipArea } from '@/lib/equip';
 import { GACHA_RARITIES, typeLabel, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
-import { beatsOf, cuesOf, edgesOf, showOf } from '@/lib/gacha/open-show';
-import { bigFlow, flipLength, planTen, tapTen, tenCues } from '@/lib/gacha/open-ten';
+import { beatsOf, edgesOf, showOf } from '@/lib/gacha/open-show';
+import { bigFlow, flipLength, planTen, tapTen } from '@/lib/gacha/open-ten';
 import { bestRarity, newGachaState, ownedFor, type PullResult } from '@/lib/gacha/engine';
 
 import { useReduceMotion } from '../decor-art';
@@ -18,7 +17,7 @@ import { dockHeight, EquipDock, EquippedMark, useArmed, useEquip, type EquipSess
 import { GoodsPhotoEditor, PhotoButton } from './goods-photo-editor';
 import { FlatCard, FlipFaces, flipAnim, HoloCard, UrRim } from './holo';
 import { RarityCrest, SoftRays } from './card-frame';
-import { openSong, sfx, songOf, touch, warmSfx } from './sound';
+import { openSong, sfx, songOf, warmSfx } from './sound';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, ShardIcon, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -109,7 +108,7 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
   const explode = () => {
     setPhase('burst');
     if (best >= 2 && !reduceRef.current) doShake(best === 3);
-    flash.setValue(reduceRef.current ? 0.25 : best >= 2 ? 0.75 : 0.55);
+    flash.setValue(reduceRef.current ? 0.15 : best >= 2 ? 0.42 : 0.34);
     Animated.parallel([
       Animated.timing(flash, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.timing(backOut, { toValue: 1, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
@@ -147,7 +146,6 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
   const play = (from: number) => {
     const at = (t: number, f: () => void) => after(Math.max(0, (t - from) * 1000), f);
     const ease = (v: Animated.Value, toValue: number, duration: number, easing = Easing.inOut(Easing.quad)) => Animated.timing(v, { toValue, duration, easing, useNativeDriver: true });
-    for (const c of many ? tenCues(plan) : cuesOf(show)) if (c.touch) at(c.at, () => touch(c.touch!));
     // 最初は青。SR以上は銀、SSR以上は金、URは暗転の中で金から白に化ける
     show.steps.forEach((t, i) => at(t, () => setHint(GACHA_RARITIES[i + 1].glow)));
     if (show.hush !== null) {
@@ -467,8 +465,8 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
         {/* 10回の結果 */}
         {phase === 'list' ? <ResultGrid session={session} results={results} oshi={oshi} top={insets.top + 56} bottom={insets.bottom + 90} onOpen={setZoom} /> : null}
 
-        {/* 閃光 */}
-        <Animated.View pointerEvents="none" style={[fill, { backgroundColor: best === 3 ? '#FFFFFF' : glow, opacity: flash }]} />
+        {/* 閃光。真っ白にせず、レア度の色で光らせる */}
+        <Animated.View pointerEvents="none" style={[fill, { backgroundColor: best === 3 ? '#C9A8FF' : glow, opacity: flash }]} />
 
         {/* 上：スキップ / 下：とじる */}
         {phase === 'charge' || phase === 'burst' ? (
@@ -655,12 +653,10 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
     setFront(i);
     sfx(plan.current.brisk[i] ? 'open-tease-brisk' : 'open-tease', 0.75);
     Animated.timing(teases[i], { toValue: 1, duration: f.hold * 1000, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
-    f.beats.forEach((t, k) => at(t, () => touch(k === f.beats.length - 1 ? 'medium' : 'light')));
     if (f.rain !== null)
       at(f.rain, () => {
         setRained((x) => x.with(i, true));
         sfx('open-rise', 0.7);
-        touch('heavy');
       });
     at(f.turn, () => flipOne(i));
   };
@@ -700,14 +696,11 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
       Animated.timing(rings[i], { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     }
     if (fast) return;
-    // めくる音の山は真横を向く所に、きらめきと手ごたえは表が見えた所に合わせる
+    // めくる音の山は真横を向く所に、きらめきは表が見えた所に合わせる
     sounds.current.push(setTimeout(() => sfx('open-turn', 0.55), EDGE_MS - TURN_TOP_MS));
     if (r >= 2)
       sounds.current.push(
-        setTimeout(() => {
-          sfx('reveal', 0.6);
-          Haptics.impactAsync(r === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-        }, EDGE_MS),
+        setTimeout(() => sfx('reveal', 0.6), EDGE_MS),
       );
   };
 

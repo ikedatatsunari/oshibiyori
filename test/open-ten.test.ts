@@ -76,8 +76,7 @@ test('3Dの10回: めくる音は1枚に1回。「すべてめくる」では流
   const q = openTen(p, p.dealt);
   const all = ROLL.flatMap((_, i) => hitsOf(q, i));
   assert.equal(sweepOf(q)?.sound, 'sweep');
-  assert.deepEqual(all.filter((h) => h.sound).map((h) => h.sound), ['shine']);
-  assert.equal(all.filter((h) => h.touch).length, ROLL.filter((r) => r >= 2).length);
+  assert.deepEqual(all.map((h) => h.sound), ['shine']);
 });
 
 test('3Dの10回: 手前に出たSSRとURは、虹に変わるかめくれるかの瞬間まで見分けがつかない', () => {

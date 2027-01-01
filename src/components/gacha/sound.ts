@@ -1,9 +1,7 @@
 // ガチャの音。消音スイッチ中は鳴らない。音が出せなくても、演出は最後まで続ける
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
-import * as Haptics from 'expo-haptics';
 
 import type { GachaRarity } from '@/lib/gacha/catalog';
-import type { Cue } from '@/lib/gacha/open-show';
 
 const SFX = {
   reveal: require('../../../assets/gacha/reveal.wav'),
@@ -138,13 +136,4 @@ export function openSong(name: SongName | null): Song {
       p = null;
     },
   };
-}
-
-/** 手ごたえ（振動） */
-export function touch(kind: NonNullable<Cue['touch']>) {
-  const h =
-    kind === 'success'
-      ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      : Haptics.impactAsync({ light: Haptics.ImpactFeedbackStyle.Light, medium: Haptics.ImpactFeedbackStyle.Medium, heavy: Haptics.ImpactFeedbackStyle.Heavy }[kind]);
-  h.catch(() => {});
 }

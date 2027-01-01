@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FocusStatusBar } from '@/components/focus-status-bar';
@@ -140,8 +140,8 @@ export default function GachaScreen() {
 
   // 開封演出のあいだは次を引けない（二度押しで2回分の演出が出て、1回分しか残らないのを防ぐ）
   const pulling = useRef(false);
-  // 開封の画面が上に重なりきったか。見えない間は、下の画面を描かない
-  const [covered, setCovered] = useState(false);
+  // 背景より手前の中身。開封の画面が上にある間は隠し、閉じてから出す
+  const [content] = useState(() => new Animated.Value(1));
 
   const doPull = (count: 1 | 10, confirmed = false) => {
     if (pulling.current) return;
@@ -182,11 +182,11 @@ export default function GachaScreen() {
   const featured = gachaItemById(banner.series.featured) ?? pool[pool.length - 1];
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#020815', opacity: covered ? 0 : 1 }}>
+    <View style={{ flex: 1, backgroundColor: '#020815' }}>
       <FocusStatusBar light />
-      <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
-      <LinearGradient colors={['#02081599', '#02081522', '#020815EE']} locations={[0, 0.4, 1]} style={fill} />
+      <PageBack />
 
+      <Animated.View style={{ flex: 1, opacity: content }}>
       {/* 上：もどる・推し・チケット */}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={() => router.back()} hitSlop={10} style={pill}>
@@ -334,21 +334,24 @@ export default function GachaScreen() {
           <PullBtn title="10回開封" sub={`${pay10 === 'ticket' ? `🎫 ${TEN_COST}` : `💎 ${DIA_TEN.toLocaleString('ja-JP')}`}・SSR以上1枚確定`} colors={['#FFF6C9', '#F2C75C', '#C98E1F']} ink="#4A2E00" onPress={() => doPull(10)} />
         </View>
       </LinearGradient>
+      </Animated.View>
 
       {results ? (
         <OpenSequence
           key={run}
           results={results}
           oshi={bannerOshi}
-          onCover={() => setCovered(true)}
+          backdrop={<PageBack />}
+          onCover={() => content.setValue(0)}
           onLeave={() => {
+            content.setValue(0);
             const dupes = results.filter((r) => r.shards);
             setLastShards(dupes.length ? { dupes: dupes.length, shards: dupes.reduce((a, r) => a + (r.shards ?? 0), 0) } : null);
-            setCovered(false);
           }}
           onClose={() => {
             pulling.current = false;
             setResults(null);
+            Animated.timing(content, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
           }}
         />
       ) : null}
@@ -387,6 +390,16 @@ function PullBtn({ title, sub, colors, ink, badge, onPress }: { title: string; s
         </View>
       ) : null}
     </Pressable>
+  );
+}
+
+/** 画面の背景。開封の画面を閉じるときも、これと同じ物へ溶ける */
+function PageBack() {
+  return (
+    <View pointerEvents="none" style={[fill, { backgroundColor: '#020815' }]}>
+      <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
+      <LinearGradient colors={['#02081599', '#02081522', '#020815EE']} locations={[0, 0.4, 1]} style={fill} />
+    </View>
   );
 }
 

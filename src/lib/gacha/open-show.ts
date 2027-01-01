@@ -162,7 +162,7 @@ export function momentAt(s: Show, t: number): Moment {
     house: mix(ramp(t, 0, 0.45) * (1 - 0.62 * breath), 0.05, dark),
     since,
     // 色が上がる時は小さく、はじける時は大きく、1回だけ光ってゆっくり消える（点滅しない）
-    flash: since < 0 ? (passed ? 0.16 * ramp(t, from, from + 0.05) * Math.exp(-(t - from) * 5) : 0) : (big ? 0.6 : 0.4) * Math.exp(-since * 5.5),
+    flash: since < 0 ? (passed ? 0.1 * ramp(t, from, from + 0.05) * Math.exp(-(t - from) * 5) : 0) : (big ? 0.38 : 0.3) * Math.exp(-since * 5.5),
     card: {
       spin: Math.PI + Math.sin(t * 1.7) * 0.16 * sway + turn * Math.PI * (1 + 2 * s.turns),
       tilt: Math.sin(t * 1.3) * 0.06 * (since < 0 ? 1 : 1 - ramp(since, 0, 0.4)) + 0.2 * Math.sin(k * Math.PI) * (big ? 1 : 0.4) * (since < 0 ? 0 : 1),
@@ -196,29 +196,29 @@ export const beatsOf = (s: Show): number[] => [...s.gates.flatMap((g) => g.beats
 
 export type Sound = 'step' | 'hush' | 'inhale' | 'beat' | 'boom' | 'tape' | 'ur' | 'turn' | 'shine' | 'deal';
 /** at は「目で見た山」の時刻。音はいちばん強い所がここに来るように、scripts/gen-gacha-open-sound.py が1本の曲に並べる */
-export type Cue = { at: number; sound?: Sound; volume?: number; touch?: 'light' | 'medium' | 'heavy' | 'success' };
+export type Cue = { at: number; sound: Sound; volume: number };
 
-/** 音と振動の時刻。音はこの表から先に1本の曲にしてあり、絵の時計がその曲に合わせて進む */
+/** 音の時刻。この表から先に1本の曲にしてあり、絵の時計がその曲に合わせて進む */
 export function cuesOf(s: Show): Cue[] {
-  const out: Cue[] = [{ at: 0, touch: 'light' }];
-  s.steps.forEach((at, i) => out.push({ at, sound: 'step', volume: 0.45 + i * 0.15, touch: i ? 'medium' : 'light' }));
+  const out: Cue[] = [];
+  s.steps.forEach((at, i) => out.push({ at, sound: 'step', volume: 0.45 + i * 0.15 }));
   s.gates.forEach((g, i) => {
     g.beats.forEach((at, k) => {
       const still = k === g.beats.length - 1;
-      out.push({ at, sound: 'beat', volume: still ? 0.85 : 0.5 + 0.06 * (i + k), touch: still ? 'medium' : 'light' });
+      out.push({ at, sound: 'beat', volume: still ? 0.85 : 0.5 + 0.06 * (i + k) });
     });
     // 息を吸う音が、区切りの瞬間へ向かって小さくふくらむ
     out.push({ at: g.at, sound: 'inhale', volume: 0.22 + 0.06 * i });
   });
   if (s.hush !== null) {
     out.push({ at: s.hush, sound: 'hush', volume: 0.5 });
-    beatsOf(s).slice(-2).forEach((at, i) => out.push({ at, sound: 'beat', volume: 0.9, touch: i ? 'medium' : 'light' }));
+    beatsOf(s).slice(-2).forEach((at) => out.push({ at, sound: 'beat', volume: 0.9 }));
   }
-  out.push({ at: s.burst, sound: 'boom', volume: 0.55 + s.rarity * 0.12, touch: s.rarity >= 2 ? 'heavy' : 'medium' });
+  out.push({ at: s.burst, sound: 'boom', volume: 0.55 + s.rarity * 0.12 });
   if (s.rarity >= 2) out.push({ at: s.burst + 0.05, sound: 'tape', volume: 0.7 });
   if (s.rarity === 3) out.push({ at: s.burst + 0.1, sound: 'ur', volume: 0.75 });
   edgesOf(s).forEach((at, i, all) => out.push({ at, sound: 'turn', volume: i === all.length - 1 ? 0.55 : 0.35 }));
-  out.push({ at: s.face - 0.1, sound: 'shine', volume: 0.45 + s.rarity * 0.12, touch: s.rarity >= 2 ? 'success' : 'light' });
+  out.push({ at: s.face - 0.1, sound: 'shine', volume: 0.45 + s.rarity * 0.12 });
   return out.sort((a, b) => a.at - b.at);
 }
 

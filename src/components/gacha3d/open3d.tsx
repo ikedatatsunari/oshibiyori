@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { GACHA_RARITIES, type GachaRarity } from '@/lib/gacha/catalog';
 import type { Song } from '@/components/gacha/sound';
 import { openClock } from '@/lib/gacha/open-clock';
-import { cuesOf, momentAt, type Moment, type Show } from '@/lib/gacha/open-show';
-import { hitsOf, planTen, poseTen, settled, sweepOf, tenCues, type Hit, type TenPlan } from '@/lib/gacha/open-ten';
+import { momentAt, type Moment, type Show } from '@/lib/gacha/open-show';
+import { hitsOf, poseTen, settled, sweepOf, type Hit, type TenPlan } from '@/lib/gacha/open-ten';
 import { slowWatch } from '@/lib/gl-quality';
 import { useVisible } from '@/lib/use-visible';
 import { renderScale, type Size } from '@/lib/view-mode';
@@ -80,7 +80,7 @@ export type Open3DProps = {
   onFrame: () => void;
   /** 絵と、いろいろな光の準備が全部できた */
   onLoaded: () => void;
-  /** 振動と、めくる音 */
+  /** めくる音 */
   onHit: (h: Omit<Hit, 'at'>) => void;
   /** 表が見え、平面のカードに替えてよい */
   onDone: () => void;
@@ -187,12 +187,11 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, 
   const shared = useShared(color);
   const r = show.rarity;
   const t = useRef(0);
-  const last = useRef({ tier: 0, burst: false, done: false, cue: 0, n: 0 });
+  const last = useRef({ tier: 0, burst: false, done: false, n: 0 });
   // 始まるまで: 絵が届いたか、届いてから描いたコマ数、曲が鳴り出すのを待った秒数
-  const start = useRef({ back: false, art: false, frames: 0, warm: true, played: false, rolling: false, waited: 0 });
+  const start = useRef({ back: false, art: false, sent: false, frames: 0, warm: true, played: false, rolling: false, waited: 0 });
   const [clock] = useState(openClock);
   const gates = useRef<THREE.Object3D[]>([]);
-  const [cues] = useState(() => (ten ? tenCues(planTen(ten.plan.current.rarities)) : cuesOf(show)).filter((c) => c.touch));
   const deck = useRef<DeckHandle>(null);
   // 飛ばしたときに進む時刻
   const end = ten ? ten.plan.current.dealt : show.done;
@@ -218,6 +217,11 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, 
     if (s0.warm && s0.back && s0.art && ++s0.frames === 3) {
       gl.getContext().getError();
       onLoaded();
+    }
+    // 幕が上がったあとに届いた絵は、届いたその場で渡す（めくる瞬間に初めて渡すと、そこで止まって見える）
+    if (s0.art && !s0.sent) {
+      s0.sent = true;
+      if (!s0.warm && u.uMap.value) gl.initTexture(u.uMap.value);
     }
     if (go && s0.warm) {
       s0.warm = false;
@@ -249,12 +253,6 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, 
     QA.drawn = now;
 
     if (go && !skipped) {
-      // 番号を進めるのと読むのを1つの式に書くと、React Compiler が順番を入れ替えてしまう
-      while (s0.rolling && st.cue < cues.length && cues[st.cue].at <= now) {
-        const cue = cues[st.cue];
-        st.cue += 1;
-        onHit({ touch: cue.touch });
-      }
       if (Platform.OS !== 'web' && now > 0.4 && now < end && watch.current(delta * 1000)) tooSlow = true;
     }
     if (now >= end && !st.done) {
@@ -517,7 +515,7 @@ const ORDER = { dim: 8, card: 10, focus: 40, big: 42, veil: 90 };
 function Deck({ ref, shared, ten, size, covered, onHit }: { ref: Ref<DeckHandle>; shared: Shared; ten: Ten; size: Size; covered: boolean; onHit: Open3DProps['onHit'] }) {
   const cards = useRef<(CardHandle | null)[]>([]);
   const settledAt = useRef<boolean[]>([]);
-  // いまの時間割の音と振動。時間割が替わったら作り直す
+  // いまの時間割の音。時間割が替わったら作り直す
   const hits = useRef<{ plan: TenPlan | null; cards: Hit[][]; rung: number[]; sweep: Hit | null }>({ plan: null, cards: [], rung: [], sweep: null });
   const near = useRef(false);
   const dark = useMemo(() => ({ back: { value: 0 }, focus: { value: 0 } }), []);

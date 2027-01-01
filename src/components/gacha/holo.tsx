@@ -1,5 +1,4 @@
 // なぞると傾いて光るカード（ホロ・光の帯・ラメ）。新しいネイティブ部品なしで、グラデーションの重ね合わせで作る
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, View } from 'react-native';
@@ -186,8 +185,6 @@ export function HoloCard({
     onBegin: (e) => {
       down.current = { x: e.x, y: e.y, at: Date.now() };
       loop.current?.stop();
-      // SSR以上は触れた瞬間に軽く手ごたえ
-      if (rarity >= 2) Haptics.selectionAsync().catch(() => {});
       Animated.timing(touch, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     },
     onUpdate: (e) => {

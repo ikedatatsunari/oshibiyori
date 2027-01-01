@@ -15,9 +15,12 @@ import { HoloCard } from './holo';
 import { CARD_RATIO, GachaItemView, oshiMain, type GachaOshi } from './items';
 import { holoFor, ItemCaption, OkButton, okSpace, oneCardWidth, SkipButton, tapEquip, Twinkles } from './open-sequence';
 import { useBlink, useOpenStage, type StageEvents } from './open-stage';
-import { sfx, songOf, touch } from './sound';
+import { sfx, songOf } from './sound';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+/** 写す絵の幅。カードの、画面の上での幅（約870）より少し大きく */
+const ART_PX = 1080;
 
 export default function OpenShowView({
   result,
@@ -46,7 +49,7 @@ export default function OpenShowView({
 
   // 写すカードの立体のアイテムの絵を読み終えたかを数える
   const [stills] = useState(makeStillLoads);
-  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, songOf(item.rarity, false), events, stills);
+  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: ART_PX, height: Math.round(ART_PX * CARD_RATIO) }, songOf(item.rarity, false), events, stills);
   const { dark, blink } = useBlink();
   const [skipped, setSkipped] = useState(false);
   const [done, setDone] = useState(false);
@@ -73,7 +76,6 @@ export default function OpenShowView({
       music.fade();
       if (!ended.current) {
         sfx('open-shine', 0.6);
-        if (item.rarity >= 2) touch('success');
       }
       setSkipped(true);
       finish();

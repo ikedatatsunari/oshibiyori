@@ -1,7 +1,7 @@
 // 開封演出の入口。3Dで見せるか、平面で見せるかを決める。
 // 引いた物は、ここへ来る前にもう保存されている（gacha/index.tsx の doPull）。演出の途中でアプリが閉じても失われない。
 import { modelId } from 'expo-device';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Modal, useWindowDimensions, View } from 'react-native';
 
 import { Load3DBoundary } from '@/components/gacha3d/use3d';
@@ -27,17 +27,21 @@ export function warmOpening() {
   return () => clearTimeout(t);
 }
 
-type Props = { results: PullResult[]; oshi?: GachaOshi; /** 溶けて消え終わった。ここで OpenSequence を外す */ onClose: () => void };
-/** 開封の画面は透ける。onCover で下の画面を隠し（描く手間をはぶく）、onLeave で次に見せる物にもどすと、そこへ溶ける */
-type Cover = { onCover?: () => void; onLeave?: () => void };
-const MELT_MS = 360;
+type Props = { results: PullResult[]; oshi?: GachaOshi; /** 下の画面の背景まで溶け終わった。ここで OpenSequence を外し、下の画面の中身を出す */ onClose: () => void };
+/**
+ * 閉じ方: 開封の画面の上に「下の画面とまったく同じ背景」（backdrop）が浮かんできて、覆いきってから画面を外す。外す前と後で見える物が同じなので、切り替わりが見えない。
+ * 開封の画面と下の画面の中身は、同時に見せない（重なると二重にちらついて見える）。
+ * onCover: 開封の画面が覆いきった。下の中身を隠す。onLeave: 閉じ始めた。隠したまま、次に見せる中身に替えておく
+ */
+type Cover = { backdrop: ReactNode; onCover?: () => void; onLeave?: () => void };
+const MELT_MS = 240;
 
 /** 演出は短いので、最初のコマから2.5秒見せて離れれば、うまく動いたとみなす */
 const guard = createGlGuard('gacha-open', 2500);
 
 /** 開封ごとに key を変えて作り直す */
-export function OpenSequence({ results, oshi, onClose, onCover, onLeave }: Props & Cover) {
-  const [body] = useState(() => new Animated.Value(1));
+export function OpenSequence({ results, oshi, backdrop, onClose, onCover, onLeave }: Props & Cover) {
+  const [back] = useState(() => new Animated.Value(0));
   const closing = useRef(false);
   const [melting, setMelting] = useState(false);
   const close = () => {
@@ -46,17 +50,26 @@ export function OpenSequence({ results, oshi, onClose, onCover, onLeave }: Props
     onLeave?.();
     setMelting(true);
   };
-  // 下に次の場面が置かれてから、溶かし始める
   const closed = useRef(onClose);
   useEffect(() => {
     closed.current = onClose;
   });
   useEffect(() => {
     if (!melting) return;
-    Animated.timing(body, { toValue: 0, duration: MELT_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
-    const t = setTimeout(() => closed.current(), MELT_MS + 30);
-    return () => clearTimeout(t);
-  }, [melting, body]);
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      closed.current();
+    };
+    // 時計ではなく、最後のコマが出た知らせで外す（混んで遅れても、途中で外さない）。知らせが来ないときだけ時間で閉じる
+    Animated.timing(back, { toValue: 1, duration: MELT_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(({ finished }) => finished && end());
+    const t = setTimeout(end, MELT_MS + 600);
+    return () => {
+      over = true;
+      clearTimeout(t);
+    };
+  }, [melting, back]);
   const p = { results, oshi, onClose: close };
   const [glow] = useState(() => ({ v: new Animated.Value(0), from: Date.now() }));
   const wait = <Waiting glow={glow} color={oshiMain(oshi)} />;
@@ -83,9 +96,13 @@ export function OpenSequence({ results, oshi, onClose, onCover, onLeave }: Props
       }}
       onRequestClose={close}
       statusBarTranslucent>
-      <Animated.View accessibilityViewIsModal pointerEvents={melting ? 'none' : 'auto'} style={{ flex: 1, backgroundColor: '#03040E', opacity: body }}>
+      <View accessibilityViewIsModal pointerEvents={melting ? 'none' : 'auto'} style={{ flex: 1, backgroundColor: '#03040E' }}>
         {!wants3D || calm ? <FlatOpen {...p} /> : calm === null ? <View style={{ flex: 1 }}>{wait}</View> : <Try3D {...p} glow={glow} />}
-      </Animated.View>
+        {/* はじめから置いて、絵を読み終えておく */}
+        <Animated.View pointerEvents="none" style={[fill, { opacity: back }]}>
+          {backdrop}
+        </Animated.View>
+      </View>
     </Modal>
   );
 }

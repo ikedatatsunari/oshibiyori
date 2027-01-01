@@ -66,9 +66,6 @@ function GuideBody() {
   // 途中でアプリを閉じた人が開き直したときは、つづきから始めるかを聞く
   const [panel, setPanel] = useState<Panel>(() => (!data.tutorialDone && data.tutorial && step !== steps[0] ? 'resume' : null));
   const [show, setShow] = useState<PullResult[] | null>(null);
-  // 開封の画面が溶け始めた。下では、もう次の段を見せる
-  const [melt, setMelt] = useState(false);
-  const away = !!show && !melt;
   const [lit, setLit] = useState(0);
   const pulling = useRef(false);
   const still = reduce || panel !== null;
@@ -83,9 +80,9 @@ function GuideBody() {
   const [ready, setReady] = useState<GuideStep | null>(null);
   const [lamp, setLamp] = useState<Lit | null>(null);
   const [covered, setCovered] = useState(false);
-  const here = view === step && !away && (!isTour(view) || ready === view);
+  const here = view === step && !show && (!isTour(view) || ready === view);
   useEffect(() => {
-    if (away || view === step) return;
+    if (show || view === step) return;
     const a = Animated.timing(body, { toValue: 0, duration: OUT_MS, easing: Easing.in(Easing.quad), useNativeDriver: true });
     a.start();
     const t = setTimeout(() => {
@@ -94,7 +91,7 @@ function GuideBody() {
       setReady(null);
     }, OUT_MS + 10);
     return () => clearTimeout(t);
-  }, [away, view, step, body]);
+  }, [show, view, step, body]);
   useEffect(() => {
     if (!here) return;
     // 紹介では、窓が説明の後ろを通りすぎてから出す
@@ -104,10 +101,10 @@ function GuideBody() {
   }, [here, view, reduce, body]);
   useEffect(() => {
     // 場所を測れない・動きが止まったときも、説明が見えないままにしない
-    if (away || view !== step) return;
+    if (show || view !== step) return;
     const t = setTimeout(() => body.setValue(1), 1400);
     return () => clearTimeout(t);
-  }, [away, view, step, body]);
+  }, [show, view, step, body]);
 
   // 案内ぜんたい。設定やホームから開き直したときはふわっと出し、終わるときはホームに溶けて消える
   const [root] = useState(() => new Animated.Value(data.tutorialDone ? 0 : 1));
@@ -251,7 +248,10 @@ function GuideBody() {
                 <RegisterStep step={view} panel={body} still={still} onDraft={saveDraft} onSave={saveOshi} onGo={go} />
               </View>
             )}
-            <Header step={step} steps={steps} top={insets.top} still={reduce} onPause={() => setPanel('pause')} skip={step === 'offer' ? undefined : () => setPanel('skip')} onClose={() => finish()} />
+            {/* 開封の画面を閉じたあとは、説明といっしょに出す */}
+            <Fade on={!show} appear={false}>
+              <Header step={step} steps={steps} top={insets.top} still={reduce} onPause={() => setPanel('pause')} skip={step === 'offer' ? undefined : () => setPanel('skip')} onClose={() => finish()} />
+            </Fade>
           </View>
         )}
         <Fade on={!!panel} ms={220}>
@@ -278,17 +278,16 @@ function GuideBody() {
         <OpenSequence
           results={show}
           oshi={oshi}
+          backdrop={<GachaBack />}
           onCover={() => setCovered(true)}
           onLeave={() => {
             body.setValue(0);
             setView('offer');
             setCovered(false);
-            setMelt(true);
           }}
           onClose={() => {
             pulling.current = false;
             setShow(null);
-            setMelt(false);
           }}
         />
       ) : null}

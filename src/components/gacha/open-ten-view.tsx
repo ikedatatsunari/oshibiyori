@@ -18,7 +18,8 @@ import { useBlink, useOpenStage, type StageEvents } from './open-stage';
 import { songOf } from './sound';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
-const ART_PX = 1080;
+/** 10枚をまとめた絵の幅。手前に大きく出たカードの、画面の上での幅（約720）に合わせる */
+const ART_PX = 2160;
 
 export default function OpenTenView({ results, oshi, onClose, wait, ...events }: { results: PullResult[]; oshi?: GachaOshi; onClose: () => void; /** 始まるまでの幕 */ wait: ReactNode } & StageEvents) {
   const { onSeen, onStart, onFail } = events;
