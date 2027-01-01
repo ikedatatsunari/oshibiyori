@@ -1,8 +1,8 @@
 // 案内の部品: 光るボタン、龍青の吹き出し、選ぶ板
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { CHARA, CHARA_IMAGES } from '@/lib/chara';
 import { T } from '@/lib/theme';
@@ -97,31 +97,76 @@ export function Glow({ on = true, halo = true, radius, hint, style, children }: 
 /** 幕の暗さ。まわりの様子はうっすら分かり、紹介する所だけが目に入る */
 const SHADE = '#050913CC';
 
+export type Hole = { x: number; y: number; w: number; h: number };
+/** 窓が次の所へ動く時間 */
+export const MOVE_MS = 420;
+
 /**
- * 画面をおおう暗い幕に、角の丸い窓を1つあける。
+ * 画面をおおう暗い幕に、角の丸い窓を1つあける。窓は、場所が変わると消えずに滑って動く。hole がなければ、下へ抜けて閉じる。
  * 上下左右の4枚と、四すみの小さな絵で作る。太いふち（borderWidth）1つでまん中をあけると、iPhone ではふちの太さの2倍の大きさの
- * 絵を描こうとして、幕が出ない（2026-12-30）
+ * 絵を描こうとして、幕が出ない（2026-12-30）。大きさを変えず transform だけで動かす（画面の描画を止めないように）
  */
-export function Veil({ hole, radius: r }: { hole: { x: number; y: number; w: number; h: number } | null; radius: number }) {
-  if (!hole) return <View pointerEvents="none" style={[fill, { backgroundColor: SHADE }]} />;
-  const { x, y, w, h } = hole;
-  const side = { position: 'absolute', backgroundColor: SHADE } as const;
+export function Veil({ hole, radius: r, still }: { hole: Hole | null; radius: number; still: boolean }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const { x, y, w, h } = hole ?? { x: 0, y: H + 30, w: W, h: 80 };
+  const [v] = useState(() => {
+    const at = { x: new Animated.Value(x), y: new Animated.Value(y), w: new Animated.Value(w), h: new Animated.Value(h) };
+    return { ...at, right: Animated.add(at.x, at.w), bottom: Animated.add(at.y, at.h) };
+  });
+  const first = useRef(true);
+  useEffect(() => {
+    const to = { x, y, w, h };
+    const keys = ['x', 'y', 'w', 'h'] as const;
+    if (first.current || still) {
+      first.current = false;
+      keys.forEach((k) => v[k].setValue(to[k]));
+      return;
+    }
+    const a = Animated.parallel(keys.map((k) => Animated.timing(v[k], { toValue: to[k], duration: MOVE_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })));
+    a.start();
+    return () => a.stop();
+  }, [x, y, w, h, still, v]);
+  const band = { position: 'absolute', left: 0, top: 0, width: W, backgroundColor: SHADE } as const;
+  const side = [{ translateY: v.y }, { scaleY: Animated.multiply(v.h, 0.01) }];
   return (
-    <View pointerEvents="none" style={fill}>
-      <View style={[side, { left: 0, right: 0, top: 0, height: y }]} />
-      <View style={[side, { left: 0, right: 0, top: y + h, bottom: 0 }]} />
-      <View style={[side, { left: 0, width: x, top: y, height: h }]} />
-      <View style={[side, { left: x + w, right: 0, top: y, height: h }]} />
+    <View pointerEvents="none" style={[fill, { overflow: 'hidden' }]}>
+      <Animated.View style={[band, { height: H, transform: [{ translateY: Animated.subtract(v.y, H) }] }]} />
+      <Animated.View style={[band, { height: H, transform: [{ translateY: v.bottom }] }]} />
+      <Animated.View style={[band, { height: 100, transformOrigin: 'top', transform: [{ translateX: Animated.subtract(v.x, W) }, ...side] }]} />
+      <Animated.View style={[band, { height: 100, transformOrigin: 'top', transform: [{ translateX: v.right }, ...side] }]} />
       {[0, 1, 2, 3].map((i) => {
         const right = i % 2 === 1;
         const bottom = i > 1;
         return (
-          <View key={i} style={{ position: 'absolute', left: right ? x + w - r : x, top: bottom ? y + h - r : y, width: r, height: r, overflow: 'hidden' }}>
+          <Animated.View key={i} style={{ position: 'absolute', left: right ? -r : 0, top: bottom ? -r : 0, width: r, height: r, overflow: 'hidden', transform: [{ translateX: right ? v.right : v.x }, { translateY: bottom ? v.bottom : v.y }] }}>
             <View style={{ position: 'absolute', left: right ? -2 * r : -r, top: bottom ? -2 * r : -r, width: 4 * r, height: 4 * r, borderRadius: 2 * r, borderWidth: r, borderColor: SHADE }} />
-          </View>
+          </Animated.View>
         );
       })}
     </View>
+  );
+}
+
+/** on の間だけ出す層。出るときも消えるときも、ふわっと切り替わる（消え終わってから外す） */
+export function Fade({ on, ms = 260, appear = true, style, children }: { on: boolean; ms?: number; /** はじめから on のとき、ふわっと出すか */ appear?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const [shown, setShown] = useState(on);
+  const [v] = useState(() => new Animated.Value(on && !appear ? 1 : 0));
+  if (on && !shown) setShown(true);
+  useEffect(() => {
+    const a = Animated.timing(v, { toValue: on ? 1 : 0, duration: ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    a.start();
+    // 動きが途中で止まっても、消えたまま・残ったままにしない
+    const t = setTimeout(() => (on ? v.setValue(1) : setShown(false)), ms + 60);
+    return () => {
+      a.stop();
+      clearTimeout(t);
+    };
+  }, [on, ms, v]);
+  if (!shown) return null;
+  return (
+    <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={[style ?? fill, { opacity: v }]}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -173,10 +218,14 @@ export function PlainButton({ title, onPress, onPanel, disabled, style }: { titl
   );
 }
 
-/** 龍青の吹き出し。段やセリフが変わると、ふわっと入れ替わる */
-export function Bubble({ line, small, still }: { line: string; small?: string; still: boolean }) {
+/** 龍青の吹き出し。同じ段の中でセリフが変わると、ふわっと入れ替わる。mark が同じ間は動かさない（名前を1文字打つたびに揺れないように） */
+export function Bubble({ line, small, still, mark = line }: { line: string; small?: string; still: boolean; mark?: string }) {
   const [v] = useState(() => new Animated.Value(1));
-  useEffect(() => {
+  const said = useRef(mark);
+  // 新しいセリフが一瞬そのまま見えてから消える、がないように、描く前に隠す
+  useLayoutEffect(() => {
+    if (said.current === mark) return;
+    said.current = mark;
     if (still) return v.setValue(1);
     v.setValue(0);
     const a = Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true });
@@ -186,8 +235,9 @@ export function Bubble({ line, small, still }: { line: string; small?: string; s
     return () => {
       a.stop();
       clearTimeout(safety);
+      v.setValue(1);
     };
-  }, [line, still, v]);
+  }, [mark, still, v]);
   return (
     <HomePanel radius={20} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingLeft: 10, paddingRight: 14 }}>
       <View style={{ width: 58, height: 58 }}>
@@ -198,7 +248,7 @@ export function Bubble({ line, small, still }: { line: string; small?: string; s
         <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: '#0F6FC4', fontWeight: '900', fontSize: 12 }}>
           {CHARA.shortName}
         </Text>
-        <Animated.View style={{ opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+        <Animated.View style={{ opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
           <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: T.text, fontWeight: '700', fontSize: 16, lineHeight: 23 }}>
             {line}
           </Text>

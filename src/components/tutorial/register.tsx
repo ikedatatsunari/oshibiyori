@@ -1,8 +1,8 @@
 // 案内の登録：写真 → 名前 → 記念日。選んだ写真と名前は、ホームと同じ「白い出窓」にその場で映る
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CHARA, CHARA_IMAGES } from '@/lib/chara';
@@ -10,7 +10,7 @@ import { dayCountSince, formatYMD, parseYMD, toLocalDate } from '@/lib/dates';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
-import { draftDaysLeft, type GuideDraft, type GuideKind, type GuideStep, withSan } from '@/lib/tutorial';
+import { draftDaysLeft, type GuideDraft, type GuideKind, type GuideStep } from '@/lib/tutorial';
 import { KIND_LABELS } from '@/lib/types';
 
 import { FramedPhoto } from '../decor';
@@ -29,6 +29,8 @@ const POP = 0.34;
 
 type Props = {
   step: GuideStep;
+  /** 下の説明とボタンの濃さ（0→1）。段の切り替えで案内の土台が動かす */
+  panel: Animated.Value;
   still: boolean;
   onDraft: (d: GuideDraft) => void;
   /** 登録して、次の章へ */
@@ -36,7 +38,7 @@ type Props = {
   onGo: (s: GuideStep) => void;
 };
 
-export function RegisterStep({ step, still, onDraft, onSave, onGo }: Props) {
+export function RegisterStep({ step, panel, still, onDraft, onSave, onGo }: Props) {
   const { data } = useStore();
   const [fresh] = useState<GuideDraft>(() => ({ oshiId: newId(), dayId: newId(), name: '', kind: 'birthday' }));
   const draft = data.tutorial?.draft ?? fresh;
@@ -51,10 +53,16 @@ export function RegisterStep({ step, still, onDraft, onSave, onGo }: Props) {
   }, [name, draft, onDraft]);
 
   const choosing = step === 'photo';
+  // 窓は、写真から名前へは置いたまま。龍青から窓へ、窓から小さな写真へは、溶けるように替える
+  const short = useWindowDimensions().height < 740;
+  const scene = (s: GuideStep) => (s === 'photo' || s === 'name' ? 'window' : s === 'day' ? (short ? 'small' : 'window') : s);
   return (
     <Layout
-      stage={(w, h) =>
-        step === 'greet' ? (
+      panel={panel}
+      scene={scene(step)}
+      still={still}
+      stage={(s, w, h) =>
+        s === 'greet' ? (
           h > 120 ? <GreetStage w={w} h={h} /> : null
         ) : h > 170 ? (
           <OshiWindow draft={{ ...draft, name: choosing ? '' : name }} w={w} h={h} onPick={choosing ? photo.pick : undefined} busy={photo.busy} glow={choosing && !draft.photoUri && !photo.busy} />
@@ -64,7 +72,7 @@ export function RegisterStep({ step, still, onDraft, onSave, onGo }: Props) {
       }>
       {step === 'greet' ? (
         <>
-          <Bubble still={still} line={`${CHARA.name}です。\nあなたの推しの大切な日は、\n僕が覚えておきます。`} small="入れるのは写真・名前・記念日だけです" />
+          <Bubble still={still} line={`俺は${CHARA.name}。\n推しの大事な日、\n忘れないように覚えとくよ。`} small="入れるのは写真・名前・記念日だけです" />
           <GlowButton title="はじめる" hint="ここをタップ" onPress={() => onGo('photo')} />
         </>
       ) : choosing ? (
@@ -79,19 +87,61 @@ export function RegisterStep({ step, still, onDraft, onSave, onGo }: Props) {
 }
 
 /** 上に絵、下に吹き出しと操作。キーボードが出ると下がせり上がり、絵は残った高さに合わせて小さくなる */
-function Layout({ stage, children }: { stage: (w: number, h: number) => ReactNode; children: ReactNode }) {
+function Layout({ stage, scene, panel, still, children }: { stage: (scene: string, w: number, h: number) => ReactNode; /** 絵の種類。変わると、前の絵に重ねて溶けるように替える */ scene: string; panel: Animated.Value; still: boolean; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  // 絵が替わるときは、前の絵を前の大きさのまま残し、次の絵が上に出てから消す（間に何もない画面をはさまない）
+  const [now, setNow] = useState(scene);
+  const [ghost, setGhost] = useState<{ scene: string; w: number; h: number } | null>(null);
+  const [mix] = useState(() => new Animated.Value(1));
+  if (scene !== now) {
+    setNow(scene);
+    setGhost(size && { scene: now, ...size });
+  }
+  useLayoutEffect(() => {
+    if (!ghost) return;
+    mix.setValue(0);
+    Animated.timing(mix, { toValue: 1, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+    // 動きが途中で止まっても、絵が半分のまま残らないように、時間でも終わらせる
+    const t = setTimeout(() => {
+      mix.setValue(1);
+      setGhost(null);
+    }, 480);
+    return () => clearTimeout(t);
+  }, [ghost, mix]);
+  // 下の高さが変わると絵の場所と大きさも変わる。跳ばずに、前の場所から滑らせる
+  const h = size?.h ?? 0;
+  const from = useRef(0);
+  const [move] = useState(() => ({ y: new Animated.Value(0), s: new Animated.Value(1) }));
+  useLayoutEffect(() => {
+    const old = from.current;
+    from.current = h;
+    if (!old || !h || old === h || still) return;
+    move.y.setValue((old - h) / 2);
+    move.s.setValue(Math.min(1.35, Math.max(0.7, old / h)));
+    const a = Animated.parallel([move.y, move.s].map((v, i) => Animated.timing(v, { toValue: i, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true })));
+    a.start();
+    return () => {
+      a.stop();
+      move.y.setValue(0);
+      move.s.setValue(1);
+    };
+  }, [h, still, move]);
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <View style={{ flex: 1, minHeight: 0, overflow: 'hidden' }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{size ? stage(size.w, size.h) : null}</View>
+      <View style={{ flex: 1, minHeight: 0, overflow: ghost ? 'visible' : 'hidden' }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {ghost ? (
+          <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width: ghost.w, height: ghost.h, alignItems: 'center', justifyContent: 'center', opacity: mix.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 1, 0] }) }}>{stage(ghost.scene, ghost.w, ghost.h)}</Animated.View>
+        ) : null}
+        {size ? (
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size.w, height: size.h, alignItems: 'center', justifyContent: 'center', opacity: mix.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: move.y }, { scale: move.s }] }}>{stage(scene, size.w, size.h)}</Animated.View>
+        ) : null}
       </View>
-      <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 14 }}>
+      <Animated.View style={{ flexShrink: 1, paddingBottom: insets.bottom + 14, opacity: panel, transform: [{ translateY: panel.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 34, paddingBottom: 14, gap: 16 }}>
           {children}
         </ScrollView>
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
@@ -186,7 +236,7 @@ function usePhoto(draft: GuideDraft, onDraft: (d: GuideDraft) => void): Photo {
 
 function PhotoStep({ draft, still, photo: { pick, busy, note }, onGo }: { draft: GuideDraft; still: boolean; photo: Photo; onGo: Props['onGo'] }) {
   const has = !!draft.photoUri;
-  const line = note === 'failed' ? '写真を読み込めませんでした。\n別の一枚を選んでください。' : has ? 'すてきな一枚ですね。\n大切にしてください。' : note === 'none' ? '急がなくて大丈夫です。\n写真はあとからでも入ります。' : 'まず、写真から始めましょう。\nお気に入りを選んでください。';
+  const line = note === 'failed' ? 'あれ、この写真は開けないな。\n別のにしてみて。' : has ? 'お、いい顔してる。\nこの写真、飾っておくね。' : note === 'none' ? '写真はあとでもいいよ。\n気が向いたら入れて。' : 'まず、写真から。\nいちばん好きなやつ、見せて。';
   return (
     <>
       <Bubble still={still} line={line} small={has ? undefined : '写真は端末の中だけに保存されます'} />
@@ -209,7 +259,7 @@ function NameStep({ name, setName, still, onGo, onDone }: { name: string; setNam
   };
   return (
     <>
-      <Bubble still={still} line={trimmed ? `${withSan(trimmed)}ですね。\n覚えました。` : 'お名前を教えてください。\n間違えずにお呼びします。'} />
+      <Bubble still={still} mark={trimmed ? 'in' : 'ask'} line={trimmed ? `${trimmed}、か。\nうん、覚えた。` : 'なんて呼んでる？\n名前、教えて。'} />
       <Glow on={!trimmed} radius={16} hint={focused ? undefined : 'ここに入力'}>
         <TextInput
           value={name}
@@ -234,9 +284,9 @@ function NameStep({ name, setName, still, onGo, onDone }: { name: string; setNam
   );
 }
 
-const LINES: Record<GuideKind, string> = { birthday: '誕生日はいつですか？', 'oshi-start': '推し始めた日はいつですか？', debut: 'デビューした日はいつですか？' };
+const ASK: Record<GuideKind, (name: string) => string> = { birthday: (n) => `${n}の誕生日、\nいつ？`, 'oshi-start': (n) => `${n}を推し始めたの、\nいつ？`, debut: (n) => `${n}のデビューは、\nいつ？` };
 
-function DayStep({ draft, still, onDraft, onGo, onSave }: { draft: GuideDraft } & Omit<Props, 'step'>) {
+function DayStep({ draft, still, onDraft, onGo, onSave }: { draft: GuideDraft } & Omit<Props, 'step' | 'to' | 'panel'>) {
   const [now] = useState(() => new Date());
   const today = formatYMD(now);
   const value = draft.date ? toLocalDate(parseYMD(draft.date)) : now;
@@ -250,9 +300,10 @@ function DayStep({ draft, still, onDraft, onGo, onSave }: { draft: GuideDraft } 
   const left = draftDaysLeft(draft, now);
   const [m, d] = (draft.date ?? '').split('-').slice(1).map(Number);
   const count = draft.date ? (draft.kind === 'oshi-start' ? `推して ${dayCountSince(draft.date, now).toLocaleString('ja-JP')}日目` : left === 0 ? `${KIND_LABELS[draft.kind]}は 今日！` : `${KIND_LABELS[draft.kind]}まで あと${left}日`) : undefined;
+  const said = draft.kind === 'oshi-start' && draft.date === today ? '今日からか。\nいい日に始めたね。' : left === 0 && draft.kind !== 'oshi-start' ? '今日じゃん。\nおめでとう。' : `${m}月${d}日。\nもう忘れないよ。`;
   return (
     <>
-      <Bubble still={still} line={draft.date ? `${m}月${d}日ですね。\nもう忘れません。` : `${withSan(draft.name)}の\n${LINES[draft.kind]}`} small={count} />
+      <Bubble still={still} mark={draft.date ? said : draft.kind} line={draft.date ? said : ASK[draft.kind](draft.name)} small={count} />
       <HomePanel radius={20} style={{ padding: 10, gap: 6, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
           {KINDS.map((k) => (
