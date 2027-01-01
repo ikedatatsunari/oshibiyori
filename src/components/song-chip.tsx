@@ -8,7 +8,7 @@ import { T } from '@/lib/theme';
 import type { Oshi } from '@/lib/types';
 
 /** 金のふちの白い札（ホームの板と同じ色） */
-const chip = { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFBF5', borderRadius: 999, borderWidth: 1.4, borderColor: '#D9B062' } as const;
+export const songChip = { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFBF5', borderRadius: 999, borderWidth: 1.4, borderColor: '#D9B062' } as const;
 
 /** ホームが見えている間だけテーマソングを流す */
 export function useHomeSong(oshi: Oshi | undefined, auto: boolean) {
@@ -24,7 +24,7 @@ export function useHomeSong(oshi: Oshi | undefined, auto: boolean) {
 }
 
 /** 再生中に揺れる小さなイコライザー */
-function Bars({ on, color }: { on: boolean; color: string }) {
+export function Bars({ on, color }: { on: boolean; color: string }) {
   const [vals] = useState(() => [0, 1, 2].map(() => new Animated.Value(0.3)));
   const loops = useRef<Animated.CompositeAnimation | null>(null);
   useEffect(() => {
@@ -60,14 +60,14 @@ export function SongChip({ oshi }: { oshi: Oshi }) {
   const open = () => router.push({ pathname: '/oshi/song', params: { id: oshi.id } });
   if (!oshi.song) {
     return (
-      <Pressable accessibilityRole="button" onPress={open} style={[chip, { gap: 6, paddingHorizontal: 13, paddingVertical: 7 }]}>
+      <Pressable accessibilityRole="button" onPress={open} style={[songChip, { gap: 6, paddingHorizontal: 13, paddingVertical: 7 }]}>
         <Text style={{ fontSize: 14 }}>🎵</Text>
         <Text style={{ color: T.text, fontWeight: '700', fontSize: 12 }}>推しのテーマソングを設定</Text>
       </Pressable>
     );
   }
   return (
-    <View style={[chip, { gap: 8, padding: 5, maxWidth: '92%' }]}>
+    <View style={[songChip, { gap: 8, padding: 5, maxWidth: '92%' }]}>
       {oshi.song.artwork ? <Image source={{ uri: oshi.song.artwork }} style={{ width: 28, height: 28, borderRadius: 14 }} /> : <Text style={{ fontSize: 18, marginLeft: 4 }}>🎵</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="テーマソングを変える" onPress={open} style={{ flexShrink: 1 }}>
         <Text numberOfLines={1} style={{ color: T.text, fontWeight: '700', fontSize: 12 }}>

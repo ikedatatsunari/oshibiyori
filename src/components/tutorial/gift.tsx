@@ -28,30 +28,30 @@ const RAYS = Array.from({ length: 14 }, (_, i) => (i * 360) / 14);
 /** 見本に並べる景品（どれも確定ガチャから出る） */
 const FAN = ['badge-gold', 'frame-stars', 'uchiwa-love'];
 
-function GachaBack() {
+/** ガチャの章の背景。案内の土台が、ふわっと切り替えて出す */
+export function GachaBack() {
   return (
-    <View pointerEvents="none" style={[fill, { top: -140 }]}>
+    <View pointerEvents="none" style={fill}>
       <Image source={GACHA_IMAGES.bg} style={fill} contentFit="cover" />
       <LinearGradient colors={['#020815AA', '#02081533', '#020815F2']} locations={[0, 0.4, 1]} style={fill} />
     </View>
   );
 }
 
-export function GiftStep({ still, oshi, onBack, onPull, onNext, onRegister }: { still: boolean; oshi?: Oshi; onBack?: () => void; onPull: () => void; onNext: () => void; onRegister?: () => void }) {
+export function GiftStep({ still, oshi, opening, onBack, onPull, onNext, onRegister }: { still: boolean; oshi?: Oshi; /** 開封の画面が開くところ。引いたあとの姿に変えず、そのまま重ねてもらう */ opening: boolean; onBack?: () => void; onPull: () => void; onNext: () => void; onRegister?: () => void }) {
   const { data } = useStore();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   useGachaFonts();
   const [odds, setOdds] = useState(false);
   const [h, setH] = useState(0);
-  const won = gachaItemById(data.tutorial?.gift?.item);
+  const won = opening ? undefined : gachaItemById(data.tutorial?.gift?.item);
   const mine = !!oshi && oshi.id !== CHARA.id;
   const table = oddsTable(GACHA_ITEMS, STARTER_FLOOR);
   const cw = Math.min(width * 0.44, 210, (h - 26) / CARD_RATIO);
-  const line = won ? 'もうお渡ししました。\n大切に飾ってください。' : mine ? '最後まで、お疲れさまでした。\nこれは、僕からの贈り物です。' : '今だと、僕のグッズが出ます。\n先に、推しを教えてください。';
+  const line = won ? 'それはもう渡したやつ。\n飾ってやって。' : mine ? 'ここまで聞いてくれたし、\nこれは俺から。1回引いて。' : '今引くと、俺のグッズだよ。\n先に推しを登録しとく？';
   return (
     <View style={{ flex: 1 }}>
-      <GachaBack />
       <View style={{ flex: 1, minHeight: 0 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
         {cw > 50 ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -146,9 +146,8 @@ export function OfferStep({ still, oshi, onHome, onGacha }: { still: boolean; os
   const open = () => armed && setShop(true);
   return (
     <View style={{ flex: 1 }}>
-      <GachaBack />
       <ScrollView bounces={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18, paddingTop: 6, paddingBottom: 14, gap: 14 }}>
-        <Bubble still={still} line={won?.rarity === 3 ? '……URですね。\nすばらしい引きです。' : 'いいグッズが出ましたね。\n飾る場所は、まだあります。'} />
+        <Bubble still={still} line={won?.rarity === 3 ? 'えっ、UR。\n……すごいな、それ。' : 'お、いいの出たね。\nどこに飾ろうか。'} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           {won ? <GachaItemView item={won} oshi={oshi} w={cw} still /> : null}
           <View style={{ flex: 1, gap: 7 }}>

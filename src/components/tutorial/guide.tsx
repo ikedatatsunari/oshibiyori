@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { newGachaState, pullStarter, type PullResult } from '@/lib/gacha/engine'
 import { deleteFileQuietly } from '@/lib/photos';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useStore } from '@/lib/store';
+import { playSong, stopSong } from '@/lib/song-player';
 import { homeToTop } from '@/lib/tour-spot';
 import { trail } from '@/lib/trail';
 import { CHAPTERS, endGuide, giftOshiId, guideNext, guideOpen, guideStep, guideSteps, pauseGuide, register, setGuide, type GuideDraft, type GuideStep } from '@/lib/tutorial';
@@ -25,10 +26,10 @@ import { BackgroundArt } from '../decor-art';
 import { OpenSequence } from '../gacha/open-gate';
 import { sfx } from '../gacha/holo';
 import { HomePanel } from '../home-look';
-import { GiftStep, OfferStep } from './gift';
-import { BeatScope, Bubble, fill, FONT_MAX, GlowButton, PlainButton } from './parts';
+import { GachaBack, GiftStep, OfferStep } from './gift';
+import { BeatScope, Bubble, Fade, fill, FONT_MAX, GlowButton, PlainButton, Veil } from './parts';
 import { RegisterStep } from './register';
-import { isTour, TourStep } from './tour';
+import { isTour, TourStep, type Lit } from './tour';
 
 export function Guide() {
   const { ready, data } = useStore();
@@ -49,6 +50,13 @@ export function Guide() {
 /** 重ねて出す板。pause=一時停止、resume=開き直したとき、skip=とばす前の確認 */
 type Panel = 'pause' | 'resume' | 'skip' | null;
 
+/** 前の段の説明が消える時間。消えてから次の段に替える */
+const OUT_MS = 130;
+/** 章の背景が溶けて替わる時間 */
+const CHAPTER_MS = 420;
+/** 案内を閉じて、ホームが見えるまで */
+const CLOSE_MS = 340;
+
 function GuideBody() {
   const { data, update, saveNow } = useStore();
   const insets = useSafeAreaInsets();
@@ -61,6 +69,71 @@ function GuideBody() {
   const [lit, setLit] = useState(0);
   const pulling = useRef(false);
   const still = reduce || panel !== null;
+  // 閉じるとき、板の中身が先に消えないように、最後に出した板を覚えておく
+  const [card, setCard] = useState<Exclude<Panel, null>>(panel ?? 'pause');
+  if (panel && panel !== card) setCard(panel);
+
+  // step は「いるべき段」、view は「いま見えている段」。説明が消えてから view を替え、次の説明が出る用意ができたら見せる。
+  // 背景と幕の窓は別の層で、消えずに次へ動く
+  const [view, setView] = useState(step);
+  const [body] = useState(() => new Animated.Value(0));
+  const [ready, setReady] = useState<GuideStep | null>(null);
+  const [lamp, setLamp] = useState<Lit | null>(null);
+  const [covered, setCovered] = useState(false);
+  const here = view === step && !show && (!isTour(view) || ready === view);
+  useEffect(() => {
+    if (show || view === step) return;
+    const a = Animated.timing(body, { toValue: 0, duration: OUT_MS, easing: Easing.in(Easing.quad), useNativeDriver: true });
+    a.start();
+    const t = setTimeout(() => {
+      body.setValue(0);
+      setView(step);
+      setReady(null);
+    }, OUT_MS + 10);
+    return () => clearTimeout(t);
+  }, [show, view, step, body]);
+  useEffect(() => {
+    if (!here) return;
+    // 紹介では、窓が説明の後ろを通りすぎてから出す
+    const a = Animated.timing(body, { toValue: 1, delay: isTour(view) && !reduce ? 200 : 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [here, view, reduce, body]);
+  useEffect(() => {
+    // 場所を測れない・動きが止まったときも、説明が見えないままにしない
+    if (show || view !== step) return;
+    const t = setTimeout(() => body.setValue(1), 1400);
+    return () => clearTimeout(t);
+  }, [show, view, step, body]);
+  useEffect(() => {
+    // 開封の画面が上に重なりきってから、下の中身を外す
+    if (!show) return;
+    const t = setTimeout(() => setCovered(true), 600);
+    return () => clearTimeout(t);
+  }, [show]);
+
+  // 案内ぜんたい。設定やホームから開き直したときはふわっと出し、終わるときはホームに溶けて消える
+  const [root] = useState(() => new Animated.Value(data.tutorialDone ? 0 : 1));
+  const [closing, setClosing] = useState(false);
+  const leaving = useRef(false);
+  useEffect(() => {
+    const a = Animated.timing(root, { toValue: 1, duration: CLOSE_MS, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [root]);
+  const close = (after: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setClosing(true);
+    homeToTop();
+    Animated.timing(root, { toValue: 0, duration: CLOSE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+    setTimeout(after, CLOSE_MS + 20);
+  };
+  // 推しの曲は紹介の間も流したままにし、ガチャの音と重ならないように、ガチャの章では止める
+  const inGift = step === 'gift' || step === 'offer';
+  useEffect(() => {
+    if (inGift) stopSong();
+  }, [inGift]);
 
   useEffect(() => trail(`案内 ${step}`), [step]);
 
@@ -69,15 +142,20 @@ function GuideBody() {
   const prev = guideNext(data, CHARA, -1);
   const next = guideNext(data, CHARA, 1);
 
-  const finish = () => {
-    let files: string[] = [];
-    update((d) => {
-      const r = endGuide(d);
-      files = r.files;
-      return r.data;
+  /** 終わる。toGacha は、ガチャの画面へ進むとき（ホームの曲は流さない） */
+  const finish = (toGacha = false) => {
+    const home = data.oshis.find((o) => o.id === data.homeOshiId);
+    close(() => {
+      let files: string[] = [];
+      update((d) => {
+        const r = endGuide(d);
+        files = r.files;
+        return r.data;
+      });
+      files.forEach(deleteFileQuietly);
+      // はじめての人の曲は、ホームが自分で流し始める。見直した人は、ガチャの章で止めた曲を戻す
+      if (!toGacha && data.tutorialDone && data.songAutoplay !== false && home?.song) playSong(home.song);
     });
-    files.forEach(deleteFileQuietly);
-    homeToTop();
   };
   const forward = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -85,14 +163,12 @@ function GuideBody() {
     else finish();
   };
   const leave = () => {
-    update((d) => pauseGuide(d, CHARA));
-    homeToTop();
+    close(() => update((d) => pauseGuide(d, CHARA)));
   };
   /** とばす。確定ガチャがまだなら、つづきはガチャからにする */
   const skipHome = () => {
     if (!steps.includes('gift') || data.gacha?.starterPull) return finish();
-    update((d) => pauseGuide(setGuide(d, { step: 'gift' }, CHARA), CHARA));
-    homeToTop();
+    close(() => update((d) => pauseGuide(setGuide(d, { step: 'gift' }, CHARA), CHARA)));
   };
 
   const saveOshi = (draft: GuideDraft) => {
@@ -108,7 +184,7 @@ function GuideBody() {
       .catch(() => {});
     sfx('reveal', 0.7);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setLit((n) => n + 1);
+    if (!reduce) setLit((n) => n + 1);
   };
 
   const pullGift = () => {
@@ -134,42 +210,56 @@ function GuideBody() {
 
   const oshi = data.oshis.find((o) => o.id === giftOshiId(data, CHARA));
   const tour = isTour(step);
+  const gift = view === 'gift' || view === 'offer';
+  const rise = { flex: 1, opacity: body, transform: [{ translateY: body.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] };
   return (
-    <View accessibilityViewIsModal style={fill}>
+    <Animated.View accessibilityViewIsModal={!closing} pointerEvents={closing ? 'none' : 'auto'} style={[fill, { opacity: root }]}>
       <StatusBar style="light" />
-      {tour ? null : <Backdrop />}
+      {/* 背景の層。下から、ホームにかける幕、夜の街、ガチャの背景。幕は一度出したら残す（章が替わる途中で、ホームが明るく透けないように） */}
+      <Fade on={!!lamp} ms={CHAPTER_MS}>
+        {lamp ? <Veil hole={lamp.hole} radius={lamp.radius} still={reduce} /> : null}
+      </Fade>
+      <Fade on={!tour && !inGift} ms={CHAPTER_MS} appear={false}>
+        <Backdrop />
+      </Fade>
+      <Fade on={inGift} ms={CHAPTER_MS} appear={false}>
+        <GachaBack />
+      </Fade>
       <BeatScope still={still}>
-        {show ? null : (
-          <View style={{ flex: 1 }} accessibilityElementsHidden={panel !== null} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
-            {tour ? (
-              <TourStep step={step} still={still} top={insets.top + HEAD} onBack={prev ? () => go(prev) : undefined} onNext={forward} last={!next} />
+        {show && covered ? null : (
+          <View style={{ flex: 1 }} pointerEvents={here ? 'auto' : 'none'} accessibilityElementsHidden={panel !== null} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
+            {isTour(view) ? (
+              <Animated.View style={rise}>
+                <TourStep step={view} still={still} reduce={reduce} top={insets.top + HEAD} onBack={prev ? () => go(prev) : undefined} onNext={forward} last={!next} onLit={setLamp} onReady={setReady} />
+              </Animated.View>
+            ) : gift ? (
+              <Animated.View style={[rise, { paddingTop: insets.top + HEAD }]}>
+                {view === 'gift' ? (
+                  <GiftStep still={still} oshi={oshi} opening={!!show} onBack={prev ? () => go(prev) : undefined} onPull={pullGift} onNext={forward} onRegister={steps.includes('photo') ? () => go('photo') : undefined} />
+                ) : (
+                  <OfferStep
+                    still={still}
+                    oshi={oshi}
+                    onHome={() => finish()}
+                    onGacha={() => {
+                      // 先にガチャの画面を下に開き、案内が溶けるとそこにいるようにする
+                      if (!leaving.current) router.push('/gacha');
+                      finish(true);
+                    }}
+                  />
+                )}
+              </Animated.View>
             ) : (
-              <Enter key={step === 'gift' || step === 'offer' ? step : 'register'} still={reduce}>
-                <View style={{ flex: 1, paddingTop: insets.top + HEAD }}>
-                  {step === 'gift' ? (
-                    <GiftStep still={still} oshi={oshi} onBack={prev ? () => go(prev) : undefined} onPull={pullGift} onNext={forward} onRegister={steps.includes('photo') ? () => go('photo') : undefined} />
-                  ) : step === 'offer' ? (
-                    <OfferStep
-                      still={still}
-                      oshi={oshi}
-                      onHome={finish}
-                      onGacha={() => {
-                        finish();
-                        router.push('/gacha');
-                      }}
-                    />
-                  ) : (
-                    <RegisterStep step={step} still={still} onDraft={saveDraft} onSave={saveOshi} onGo={go} />
-                  )}
-                </View>
-              </Enter>
+              <View style={{ flex: 1, paddingTop: insets.top + HEAD }}>
+                <RegisterStep step={view} to={step} panel={body} still={still} onDraft={saveDraft} onSave={saveOshi} onGo={go} />
+              </View>
             )}
-            <Header step={step} steps={steps} top={insets.top} onPause={() => setPanel('pause')} skip={step === 'offer' ? undefined : () => setPanel('skip')} onClose={finish} />
+            <Header step={step} steps={steps} top={insets.top} still={reduce} onPause={() => setPanel('pause')} skip={step === 'offer' ? undefined : () => setPanel('skip')} onClose={() => finish()} />
           </View>
         )}
-        {panel ? (
+        <Fade on={!!panel} ms={220}>
           <PanelCard
-            panel={panel}
+            panel={card}
             gift={steps.includes('gift') && !data.gacha?.starterPull}
             atGift={step === 'gift'}
             onContinue={() => setPanel(null)}
@@ -184,27 +274,30 @@ function GuideBody() {
             }}
             onSkipHome={skipHome}
           />
-        ) : null}
+        </Fade>
       </BeatScope>
-      <Flash n={reduce ? 0 : lit} />
+      <Flash n={lit} />
       {show ? (
         <OpenSequence
           results={show}
           oshi={oshi}
           onClose={() => {
             pulling.current = false;
+            body.setValue(0);
+            setView('offer');
+            setCovered(false);
             setShow(null);
           }}
         />
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
 /** 上の1行の高さ */
 const HEAD = 52;
 
-function Header({ step, steps, top, onPause, skip, onClose }: { step: GuideStep; steps: GuideStep[]; top: number; onPause: () => void; skip?: () => void; onClose: () => void }) {
+function Header({ step, steps, top, still, onPause, skip, onClose }: { step: GuideStep; steps: GuideStep[]; top: number; still: boolean; onPause: () => void; skip?: () => void; onClose: () => void }) {
   const at = steps.indexOf(step);
   return (
     <View style={{ position: 'absolute', left: 14, right: 14, top: top + 4, height: 42, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -225,9 +318,7 @@ function Header({ step, steps, top, onPause, skip, onClose }: { step: GuideStep;
               <Text allowFontScaling={false} numberOfLines={1} style={{ color: now ? '#FFE9A3' : '#FFFFFFB0', fontWeight: '900', fontSize: 10, textShadowColor: '#000000AA', textShadowRadius: 3 }}>
                 {c.label}
               </Text>
-              <View style={{ height: 5, borderRadius: 3, backgroundColor: '#FFFFFF3D', overflow: 'hidden' }}>
-                <LinearGradient colors={['#FFF6C9', '#F2C75C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3, width: `${(done / mine.length) * 100}%` }} />
-              </View>
+              <Meter to={done / mine.length} still={still} />
             </View>
           );
         })}
@@ -262,19 +353,22 @@ function Backdrop() {
   );
 }
 
-/** 段が変わったときに、ふわっと出す */
-function Enter({ still, children }: { still: boolean; children: ReactNode }) {
-  const [v] = useState(() => new Animated.Value(still ? 1 : 0));
+/** 章の進み具合。段が進むと伸びる */
+function Meter({ to, still }: { to: number; still: boolean }) {
+  const [v] = useState(() => new Animated.Value(to));
   useEffect(() => {
-    const a = Animated.timing(v, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    if (still) return v.setValue(to);
+    const a = Animated.timing(v, { toValue: to, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     a.start();
-    const safety = setTimeout(() => v.setValue(1), 700);
-    return () => {
-      a.stop();
-      clearTimeout(safety);
-    };
-  }, [v]);
-  return <Animated.View style={{ flex: 1, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>{children}</Animated.View>;
+    return () => a.stop();
+  }, [to, still, v]);
+  return (
+    <View style={{ height: 5, borderRadius: 3, backgroundColor: '#FFFFFF3D', overflow: 'hidden' }}>
+      <Animated.View style={{ height: 5, transformOrigin: 'left', transform: [{ scaleX: v }] }}>
+        <LinearGradient colors={['#FFF6C9', '#F2C75C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+      </Animated.View>
+    </View>
+  );
 }
 
 /** 登録が終わって自分のホームに変わる瞬間の光。n が増えるたびに1回 */
@@ -282,8 +376,10 @@ function Flash({ n }: { n: number }) {
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!n) return;
-    v.setValue(1);
-    const a = Animated.timing(v, { toValue: 0, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    const a = Animated.sequence([
+      Animated.timing(v, { toValue: 0.9, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    ]);
     a.start();
     return () => {
       a.stop();
@@ -294,7 +390,7 @@ function Flash({ n }: { n: number }) {
 }
 
 function PanelCard({ panel, gift, atGift, onContinue, onRestart, onLeave, onGift, onSkipHome }: { panel: Exclude<Panel, null>; gift: boolean; atGift: boolean; onContinue: () => void; onRestart: () => void; onLeave: () => void; onGift: () => void; onSkipHome: () => void }) {
-  const line = panel === 'skip' ? 'お急ぎですね。\n大丈夫ですよ。' : panel === 'resume' ? 'おかえりなさい。\nつづきから始めましょう。' : 'お待ちしています。\nいつでも続けられます。';
+  const line = panel === 'skip' ? '急いでる？\nいいよ、またあとで。' : panel === 'resume' ? 'おかえり。\n続き、ここからだよ。' : 'ゆっくりでいいよ。\n待ってるから。';
   const title = panel === 'skip' ? '案内をとばしますか？' : panel === 'resume' ? '案内のつづき' : '一時停止中';
   useEffect(() => AccessibilityInfo.announceForAccessibility(title), [title]);
   return (

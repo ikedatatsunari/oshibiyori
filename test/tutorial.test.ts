@@ -5,7 +5,7 @@ import { GACHA_ITEMS, gachaItemById } from '../src/lib/gacha/catalog.ts';
 import { diamonds, newGachaState, oddsTable, ownedFor, pull, pullStarter, restoreGacha, STARTER_FLOOR } from '../src/lib/gacha/engine.ts';
 import { shouldShowLoginBonus } from '../src/lib/login-bonus.ts';
 import { removeOshi } from '../src/lib/oshi-ops.ts';
-import { draftDay, draftDaysLeft, endGuide, giftOshiId, guideNext, guideOpen, guideStep, guideSteps, guideWaiting, pauseGuide, register, restartGuide, restoredGuide, setGuide, withSan, type GuideDraft, type GuideStep } from '../src/lib/tutorial.ts';
+import { draftDay, draftDaysLeft, endGuide, giftOshiId, guideNext, guideOpen, guideStep, guideSteps, guideWaiting, pauseGuide, register, restartGuide, restoredGuide, setGuide, type GuideDraft, type GuideStep } from '../src/lib/tutorial.ts';
 import type { AppData, Oshi } from '../src/lib/types.ts';
 
 const CHARA = { id: 'ryusei', name: '水ノ都 龍青' };
@@ -33,7 +33,7 @@ test('はじめての人は 登録 → 紹介 → ガチャ の順に全部通�
     d = setGuide(d, { step: n }, CHARA);
     seen.push(n);
   }
-  assert.deepEqual(seen, ['greet', 'photo', 'name', 'day', 'home', 'count', 'make', 'tabs', 'widget', 'gift', 'offer']);
+  assert.deepEqual(seen, ['greet', 'photo', 'name', 'day', 'home', 'song', 'count', 'make', 'tabs', 'widget', 'gift', 'offer']);
   const back: GuideStep[] = [];
   for (let n = guideNext(d, CHARA, -1); n; n = guideNext(d, CHARA, -1)) {
     d = setGuide(d, { step: n }, CHARA);
@@ -161,7 +161,7 @@ test('確定ガチャ: 復元しても、見直しても、もう1回は引け�
     assert.equal(pullStarter(s, { today: '2027-01-01', oshiId: 'me' }), null);
   }
   const d: AppData = { ...first(), oshis: [mine], gacha: used, tutorialDone: true };
-  assert.deepEqual(guideSteps(restartGuide(d, CHARA), CHARA), ['home', 'count', 'make', 'tabs', 'widget']);
+  assert.deepEqual(guideSteps(restartGuide(d, CHARA), CHARA), ['home', 'song', 'count', 'make', 'tabs', 'widget']);
 });
 
 test('確定ガチャの相手: 案内で登録した推し。前から使っている人はホームの推し', () => {
@@ -182,10 +182,4 @@ test('龍青のうちに引いた景品は、推しを登録すると推しの�
 test('復元したデータの案内は、開かずに「つづき」になる', () => {
   assert.equal(restoredGuide(undefined), undefined);
   assert.deepEqual(restoredGuide({ step: 'make', open: true }), { step: 'make', open: false });
-});
-
-test('龍青は推しを「さん」付けで呼び、敬称の付いた名前には重ねない', () => {
-  assert.equal(withSan('星宮ひかり'), '星宮ひかりさん');
-  assert.equal(withSan(' みなと '), 'みなとさん');
-  for (const n of ['ひかりちゃん', 'みなとくん', 'レイ様', '葵さん']) assert.equal(withSan(n), n);
 });

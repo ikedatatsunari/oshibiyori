@@ -1,23 +1,25 @@
 // 案内の機能紹介：本物のホームを暗くして、紹介する所だけを明るい窓にする
 import { Image } from 'expo-image';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CHARA } from '@/lib/chara';
 import { ensurePermission } from '@/lib/notifications';
+import { playSong } from '@/lib/song-player';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { bringSpot, HOME_TOP, homeToTop, type Spot, type SpotRect } from '@/lib/tour-spot';
-import { type GuideStep, withSan } from '@/lib/tutorial';
+import type { GuideStep } from '@/lib/tutorial';
 
 import { ItemImg } from '../decor';
 import { HOME_ICON_ART, type HomeIconKind } from '../home-icons';
 import { HomePanel } from '../home-look';
-import { Actions, Bubble, fill, FONT_MAX, Glow, GlowButton, PlainButton, Veil } from './parts';
+import { Actions, Bubble, Fade, fill, FONT_MAX, Glow, GlowButton, MOVE_MS, PlainButton, type Hole } from './parts';
+import { SongPicker, SongStage, useGuideSong } from './song';
 
-type TourId = 'home' | 'count' | 'make' | 'tabs' | 'widget';
-const SPOTS: Record<TourId, Spot | 'tabbar' | null> = { home: 'hero', count: 'card', make: 'actions', tabs: 'tabbar', widget: null };
+type TourId = 'home' | 'song' | 'count' | 'make' | 'tabs' | 'widget';
+const SPOTS: Record<TourId, Spot | 'tabbar' | null> = { home: 'hero', song: 'song', count: 'card', make: 'actions', tabs: 'tabbar', widget: null };
 
 export function isTour(s: GuideStep): s is TourId {
   return s in SPOTS;
@@ -26,11 +28,16 @@ export function isTour(s: GuideStep): s is TourId {
 /** 下のタブの高さ（ホームバーの分を除く） */
 const TABBAR = 56;
 /** 窓のふちに付ける札。いま話している所の名前 */
-const LABELS: Record<TourId, string> = { home: '推しの場所', count: '記念日まで', make: '推し活ボタン', tabs: '画面の切り替え', widget: '' };
+const LABELS: Record<TourId, string> = { home: '推しの場所', song: '推しのテーマソング', count: '記念日まで', make: '推し活ボタン', tabs: '画面の切り替え', widget: '' };
 
-export function TourStep({ step, still, top, onBack, onNext, last }: { step: TourId; still: boolean; top: number; onBack?: () => void; onNext: () => void; last: boolean }) {
+/** 照らす窓。幕は案内の土台が描き、窓の場所だけをここから知らせる */
+export type Lit = { hole: Hole | null; radius: number };
+/** 曲の段で、札の下に置く吹き出しとボタンの高さ。文字を大きくしている人には、そのぶん広く */
+const songPanel = (fontScale: number) => 292 + (Math.min(Math.max(fontScale, 1), FONT_MAX) - 1) * 260;
+
+export function TourStep({ step, still, reduce, top, onBack, onNext, last, onLit, onReady }: { step: TourId; still: boolean; /** 視差効果を減らす */ reduce: boolean; top: number; onBack?: () => void; onNext: () => void; last: boolean; onLit: (l: Lit) => void; /** 窓の行き先が決まり、説明を出してよい */ onReady: (s: TourId) => void }) {
   const { data } = useStore();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const oshi = data.oshis.find((o) => o.id === data.homeOshiId) ?? data.oshis[0];
   const mine = !!oshi && oshi.id !== CHARA.id;
@@ -45,19 +52,20 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
     const spot = SPOTS[step];
     (async () => {
       if (spot === null || spot === 'tabbar') {
-        homeToTop();
+        homeToTop(!reduce);
         return spot === 'tabbar' ? { x: 0, y: height - insets.bottom - TABBAR, w: width, h: insets.bottom + TABBAR } : null;
       }
       // ボタンは下のほうに置き、上に1つずつの説明を並べる
-      const place = (h: number) => (spot === 'actions' ? height - insets.bottom - TABBAR - 16 - h : top + (spot === 'hero' ? 38 : 22));
-      return bringSpot(spot, place, insets.top + HOME_TOP, !still);
+      // 曲の札は、下の説明に隠れない高さまで。上の推しの窓もいっしょに照らす
+      const place = (h: number) => (spot === 'actions' ? height - insets.bottom - TABBAR - 16 - h : spot === 'song' ? height - insets.bottom - songPanel(fontScale) - h : top + (spot === 'hero' ? 38 : 22));
+      return bringSpot(spot, place, insets.top + HOME_TOP, !reduce, (rect) => live && setFound({ step, rect }));
     })()
       .catch(() => null)
       .then((rect) => live && setFound({ step, rect }));
     return () => {
       live = false;
     };
-    // still は動かし方だけなので、変わっても測り直さない
+    // reduce は動かし方だけなので、変わっても測り直さない
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, top, width, height, insets.top, insets.bottom, oshi?.id]);
 
@@ -65,15 +73,25 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
   const raw = ready ? found.rect : null;
   const pad = step === 'tabs' ? 0 : 6;
   // 説明の板は、窓が下のほうにあれば上に、そうでなければ下に置く
-  const above = step === 'tabs' || (!!raw && raw.y > height * 0.5);
+  const above = step === 'tabs' || (step !== 'song' && !!raw && raw.y > height * 0.5);
   const low = above ? height - 4 : height - panelH - 10;
   // 窓の上の飾りは、推しの窓の枠より少し上に出る
-  const y = raw ? Math.max(top + 4, raw.y - (step === 'home' ? 34 : pad)) : 0;
+  const y = raw ? (step === 'song' ? top + 4 : Math.max(top + 4, raw.y - (step === 'home' ? 34 : pad))) : 0;
   // 幕の継ぎ目に線が出ないように、窓は切りのよい場所に置く
   const left = raw ? Math.round(Math.max(4, raw.x - pad)) : 0;
   const up = Math.round(y);
   const hole = raw && { x: left, y: up, w: Math.round(Math.min(width - left * 2, raw.w + pad * 2)), h: Math.round(Math.max(52, Math.min(raw.y + raw.h + pad, low) - y)) };
   const r = step === 'tabs' ? 20 : 24;
+  const [hx, hy, hw, hh] = hole ? [hole.x, hole.y, hole.w, hole.h] : [0, 0, 0, 0];
+  const lit = !!hole;
+  useLayoutEffect(() => {
+    if (!ready) return;
+    onLit({ hole: lit ? { x: hx, y: hy, w: hw, h: hh } : null, radius: r });
+    onReady(step);
+  }, [ready, step, lit, hx, hy, hw, hh, r, onLit, onReady]);
+
+  const song = useGuideSong(oshi, step === 'song');
+  const [picking, setPicking] = useState(false);
 
   const askNotify = async () => {
     if (asking) return;
@@ -86,18 +104,24 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
   const name = oshi?.name ?? '推し';
   const body: { line: string; small?: string; extra?: ReactNode; button: ReactNode; other?: ReactNode } = {
     home: {
-      line: mine ? `${withSan(name)}の場所です。\n開くたびに会えます。` : '今は、僕が立っています。\n推しが来たら交代します。',
+      line: mine ? `ほら、${name}の場所。\n開いたら、まずここで会える。` : '今は俺が立ってるけど、\n推しが来たらゆずるよ。',
       small: mine ? '写真は「編集」から変えられます' : 'ホームの「自分の推しに変える」から、いつでも登録できます',
       button: <GlowButton title="つぎへ" hint="ここをタップ" onPress={onNext} />,
     },
+    song: {
+      line: oshi?.song && song.heard ? 'いい曲だね。\n次からこれで始まるよ。' : song.heard ? 'こんなふうに、\nホームを開くと流れるんだ。' : 'で、ここ。俺のお気に入り。\n推しの曲を流せるんだ。',
+      small: song.heard ? (oshi?.song ? '曲は、写真の下の札から変えられます' : mine ? '聞こえないときは、消音スイッチを確認' : '推しを登録したら、好きな曲を選べます') : '推しごとに1曲、決められます',
+      button: !song.heard ? <GlowButton title={oshi?.song ? 'この推しの曲を流す' : '見本を聴いてみる'} hint="ここをタップ" onPress={song.listen} /> : mine && !oshi?.song ? <GlowButton title="推しの曲をさがす" onPress={() => { song.stop(); setPicking(true); }} /> : <GlowButton title="つぎへ" onPress={onNext} />,
+      other: !song.heard || (mine && !oshi?.song) ? <PlainButton title={song.heard ? '曲はあとで' : '聴かずにつぎへ'} onPress={onNext} /> : mine && oshi?.song ? <PlainButton title="ほかの曲にする" onPress={() => { song.stop(); setPicking(true); }} /> : undefined,
+    },
     count: {
-      line: hasDay ? 'あと何日か、ここで数えます。\n前の日と当日に知らせます。' : '記念日を入れると数えます。\n前の日と当日に知らせます。',
+      line: hasDay ? 'あと何日か、ここに出るよ。\n前の日と当日に声かける。' : '記念日を入れたら数えるよ。\n前の日と当日に声かける。',
       small: '100日・1000日のキリ番も数えます',
       button: <GlowButton title="通知を受け取る" disabled={asking} onPress={askNotify} />,
       other: <PlainButton title="通知はあとで" disabled={asking} onPress={onNext} />,
     },
     make: {
-      line: '推し活は、\nここから全部できます。',
+      line: 'やりたいことは、\nだいたいここにある。',
       extra: (
         <HomePanel radius={20} style={{ paddingVertical: 6, paddingHorizontal: 12 }}>
           {MAKE.map(([kind, title, text]) => (
@@ -116,7 +140,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     tabs: {
-      line: '下のタブで切り替えられます。\nマイホームは3Dの部屋です。',
+      line: 'ほかの画面は、下から。\nマイホームは3Dの部屋だよ。',
       extra: (
         <Rows
           rows={[
@@ -129,7 +153,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     widget: {
-      line: 'iPhoneの画面にも出せます。\n毎日、顔を見られます。',
+      line: '待ち受けにも置けるよ。\nアプリを開かなくても会える。',
       extra: (
         <Rows
           rows={[
@@ -145,12 +169,12 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
 
   return (
     <View style={fill}>
-      <Veil hole={hole} radius={r} />
+      {step === 'song' && hole && raw ? <SongStage hole={hole} chip={raw} oshi={oshi} on={song.on} still={reduce} /> : null}
       {hole ? (
-        <>
+        <LateIn key={step} now={reduce}>
           <Glow halo={false} radius={r} style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: hole.h }} />
           <SpotLabel text={LABELS[step]} x={hole.x + 14} y={hole.y - (above ? 22 : 10)} />
-        </>
+        </LateIn>
       ) : null}
       <View
         onLayout={(e) => setPanelH(e.nativeEvent.layout.height)}
@@ -160,11 +184,34 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
         ]}>
         <Bubble still={still} line={body.line} small={body.small} />
         {body.extra}
-        {ready ? <Actions onBack={onBack}>{body.button}</Actions> : <ActivityIndicator color="#FFFFFF" style={{ height: 52 }} />}
+        <Actions onBack={onBack}>{body.button}</Actions>
         {body.other}
       </View>
+      {oshi && mine ? (
+        <Fade on={picking && step === 'song'}>
+          <SongPicker
+            oshi={oshi}
+            top={top}
+            onDone={(s) => {
+              setPicking(false);
+              if (s) playSong(s);
+              else song.stop();
+            }}
+          />
+        </Fade>
+      ) : null}
     </View>
   );
+}
+
+/** 光るふちと札は、窓が着いてから出す */
+function LateIn({ now, children }: { now: boolean; children: ReactNode }) {
+  const [on, setOn] = useState(now);
+  useEffect(() => {
+    const t = setTimeout(() => setOn(true), now ? 0 : MOVE_MS - 60);
+    return () => clearTimeout(t);
+  }, [now]);
+  return <Fade on={on} ms={200}>{children}</Fade>;
 }
 
 /** 窓の左上に付ける、金の札 */

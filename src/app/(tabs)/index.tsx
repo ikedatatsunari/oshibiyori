@@ -32,7 +32,7 @@ import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { dueLabel, openTodos } from '@/lib/todos';
-import { HOME_TOP, markActions, markCard, markHero, markScroll, markTop } from '@/lib/tour-spot';
+import { HOME_TOP, markActions, markCard, markHero, markScroll, markSong, markTop } from '@/lib/tour-spot';
 
 const ACTIONS = [
   { kind: 'create', label: '画像を作る', href: (id: string) => ({ pathname: '/create', params: { oshiId: id } }) },
@@ -136,7 +136,9 @@ export default function Home() {
         </View>
         <GuideCard />
         <SwapOshiButton />
+        <View ref={markSong} collapsable={false}>
         <SongChip oshi={oshi} />
+        </View>
 
         {/* 今日やること */}
         <Pressable
