@@ -251,7 +251,7 @@ function GuideBody() {
               </Animated.View>
             ) : (
               <View style={{ flex: 1, paddingTop: insets.top + HEAD }}>
-                <RegisterStep step={view} to={step} panel={body} still={still} onDraft={saveDraft} onSave={saveOshi} onGo={go} />
+                <RegisterStep step={view} panel={body} still={still} onDraft={saveDraft} onSave={saveOshi} onGo={go} />
               </View>
             )}
             <Header step={step} steps={steps} top={insets.top} still={reduce} onPause={() => setPanel('pause')} skip={step === 'offer' ? undefined : () => setPanel('skip')} onClose={() => finish()} />
@@ -377,8 +377,8 @@ function Flash({ n }: { n: number }) {
   useEffect(() => {
     if (!n) return;
     const a = Animated.sequence([
-      Animated.timing(v, { toValue: 0.9, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0.34, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]);
     a.start();
     return () => {

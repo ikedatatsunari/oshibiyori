@@ -29,8 +29,6 @@ const POP = 0.34;
 
 type Props = {
   step: GuideStep;
-  /** 次に出す段（切り替えている間だけ step とちがう） */
-  to: GuideStep;
   /** 下の説明とボタンの濃さ（0→1）。段の切り替えで案内の土台が動かす */
   panel: Animated.Value;
   still: boolean;
@@ -40,7 +38,7 @@ type Props = {
   onGo: (s: GuideStep) => void;
 };
 
-export function RegisterStep({ step, to, panel, still, onDraft, onSave, onGo }: Props) {
+export function RegisterStep({ step, panel, still, onDraft, onSave, onGo }: Props) {
   const { data } = useStore();
   const [fresh] = useState<GuideDraft>(() => ({ oshiId: newId(), dayId: newId(), name: '', kind: 'birthday' }));
   const draft = data.tutorial?.draft ?? fresh;
@@ -58,24 +56,13 @@ export function RegisterStep({ step, to, panel, still, onDraft, onSave, onGo }: 
   // 窓は、写真から名前へは置いたまま。龍青から窓へ、窓から小さな写真へは、溶けるように替える
   const short = useWindowDimensions().height < 740;
   const scene = (s: GuideStep) => (s === 'photo' || s === 'name' ? 'window' : s === 'day' ? (short ? 'small' : 'window') : s);
-  const same = scene(step) === scene(to);
-  const [stageV] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    const a = Animated.timing(stageV, { toValue: same ? 1 : 0, duration: same ? 300 : 130, useNativeDriver: true });
-    a.start();
-    const t = setTimeout(() => stageV.setValue(same ? 1 : 0), 420);
-    return () => {
-      a.stop();
-      clearTimeout(t);
-    };
-  }, [same, stageV]);
   return (
     <Layout
       panel={panel}
-      stageV={stageV}
+      scene={scene(step)}
       still={still}
-      stage={(w, h) =>
-        step === 'greet' ? (
+      stage={(s, w, h) =>
+        s === 'greet' ? (
           h > 120 ? <GreetStage w={w} h={h} /> : null
         ) : h > 170 ? (
           <OshiWindow draft={{ ...draft, name: choosing ? '' : name }} w={w} h={h} onPick={choosing ? photo.pick : undefined} busy={photo.busy} glow={choosing && !draft.photoUri && !photo.busy} />
@@ -100,9 +87,28 @@ export function RegisterStep({ step, to, panel, still, onDraft, onSave, onGo }: 
 }
 
 /** 上に絵、下に吹き出しと操作。キーボードが出ると下がせり上がり、絵は残った高さに合わせて小さくなる */
-function Layout({ stage, panel, stageV, still, children }: { stage: (w: number, h: number) => ReactNode; panel: Animated.Value; stageV: Animated.Value; still: boolean; children: ReactNode }) {
+function Layout({ stage, scene, panel, still, children }: { stage: (scene: string, w: number, h: number) => ReactNode; /** 絵の種類。変わると、前の絵に重ねて溶けるように替える */ scene: string; panel: Animated.Value; still: boolean; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  // 絵が替わるときは、前の絵を前の大きさのまま残し、次の絵が上に出てから消す（間に何もない画面をはさまない）
+  const [now, setNow] = useState(scene);
+  const [ghost, setGhost] = useState<{ scene: string; w: number; h: number } | null>(null);
+  const [mix] = useState(() => new Animated.Value(1));
+  if (scene !== now) {
+    setNow(scene);
+    setGhost(size && { scene: now, ...size });
+  }
+  useLayoutEffect(() => {
+    if (!ghost) return;
+    mix.setValue(0);
+    Animated.timing(mix, { toValue: 1, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+    // 動きが途中で止まっても、絵が半分のまま残らないように、時間でも終わらせる
+    const t = setTimeout(() => {
+      mix.setValue(1);
+      setGhost(null);
+    }, 480);
+    return () => clearTimeout(t);
+  }, [ghost, mix]);
   // 下の高さが変わると絵の場所と大きさも変わる。跳ばずに、前の場所から滑らせる
   const h = size?.h ?? 0;
   const from = useRef(0);
@@ -123,9 +129,12 @@ function Layout({ stage, panel, stageV, still, children }: { stage: (w: number, 
   }, [h, still, move]);
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <View style={{ flex: 1, minHeight: 0, overflow: 'hidden' }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      <View style={{ flex: 1, minHeight: 0, overflow: ghost ? 'visible' : 'hidden' }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {ghost ? (
+          <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width: ghost.w, height: ghost.h, alignItems: 'center', justifyContent: 'center', opacity: mix.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 1, 0] }) }}>{stage(ghost.scene, ghost.w, ghost.h)}</Animated.View>
+        ) : null}
         {size ? (
-          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size.w, height: size.h, alignItems: 'center', justifyContent: 'center', opacity: stageV, transform: [{ translateY: move.y }, { scale: move.s }] }}>{stage(size.w, size.h)}</Animated.View>
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size.w, height: size.h, alignItems: 'center', justifyContent: 'center', opacity: mix.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: move.y }, { scale: move.s }] }}>{stage(scene, size.w, size.h)}</Animated.View>
         ) : null}
       </View>
       <Animated.View style={{ flexShrink: 1, paddingBottom: insets.bottom + 14, opacity: panel, transform: [{ translateY: panel.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
