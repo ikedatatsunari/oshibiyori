@@ -159,7 +159,7 @@ export function momentAt(s: Show, t: number): Moment {
     flow: ten.flow,
     tier,
     spread: lim((t - from) / STEP_SPREAD),
-    house: mix(ramp(t, 0, 0.45) * (1 - 0.5 * breath), 0.05, dark),
+    house: mix(ramp(t, 0, 0.45) * (1 - 0.62 * breath), 0.05, dark),
     since,
     // 色が上がる時は小さく、はじける時は大きく、1回だけ光ってゆっくり消える（点滅しない）
     flash: since < 0 ? (passed ? 0.16 * ramp(t, from, from + 0.05) * Math.exp(-(t - from) * 5) : 0) : (big ? 0.6 : 0.4) * Math.exp(-since * 5.5),

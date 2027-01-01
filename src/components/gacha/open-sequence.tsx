@@ -35,6 +35,7 @@ function glowOf(r: GachaRarity) {
   return r === 3 ? '#E9D8FF' : GACHA_RARITIES[r].glow;
 }
 
+const seconds = () => Date.now() / 1000;
 /** 曲が鳴り出すのを待つ長さの上限 */
 const SONG_WAIT_MS = 350;
 /** めくり始めてから、カードが真横を向くまで（flipAnim の前半）と、めくる音の鳴らし始めから山まで */
@@ -66,6 +67,7 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
     if (reduce) raysLoop.current?.stop();
   }, [reduce]);
   const many = results.length > 1;
+  const one = results[0];
   // 3Dの演出と同じ時間割・同じ曲で進める
   const [plan] = useState(() => planTen(results.map((x) => x.item.rarity)));
   const [show] = useState(() => (many ? plan.show : showOf(best)));
@@ -226,7 +228,6 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
   };
 
   const glow = phase === 'charge' ? hint : best === 3 ? '#FFFFFF' : GACHA_RARITIES[best].glow;
-  const one = results[0];
   const okH = okSpace(insets);
   const cw = oneCardWidth(width, height, insets, one.item);
   const ch = cw * CARD_RATIO;
@@ -643,7 +644,7 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
   const plan = useRef(first);
   const from = useRef(0);
   /** 時間割の、いまの時刻（秒） */
-  const clock = () => (Date.now() - from.current) / 1000;
+  const clock = () => seconds() - from.current;
   const [teases] = useState(() => results.map(() => new Animated.Value(0)));
   const [front, setFront] = useState<number | null>(null);
   const [rained, setRained] = useState<boolean[]>(() => results.map(() => false));
@@ -711,7 +712,7 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
   };
 
   useEffect(() => {
-    from.current = Date.now() - first.leave[0] * 1000;
+    from.current = seconds() - first.leave[0];
     // 配る（裏向き）
     Animated.stagger(
       45,
