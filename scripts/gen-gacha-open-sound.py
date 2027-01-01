@@ -1,6 +1,9 @@
 # 3Dの開封演出の効果音（assets/gacha/open-*.wav）を合成する。録音・素材集・AIは使わず、計算だけで作る。
-# 使い方: python3 scripts/gen-gacha-open-sound.py （numpy が必要）
+# 使い方: python3 scripts/gen-gacha-open-sound.py （numpy と node が必要）
+# 時刻は src/lib/gacha/open-show.ts・open-ten.ts の表から読む。表を変えたら、作り直す（test/open-sound.test.ts が見張る）
+import json
 import os
+import subprocess
 import wave
 
 import numpy as np
@@ -40,41 +43,54 @@ def put(buf, x, at, g=1.0):
     buf[i : i + n] += x[:n] * g
 
 
-def save(name, x, peak=0.85):
+# 部品: 名前 → (音, 山が頭から何秒後にあるか)
+PART = {}
+
+
+def keep(name, x, peak, top):
     x = x / np.abs(x).max() * peak
     k = int(SR * 0.06)
     x[-k:] *= np.linspace(1, 0, k)
+    PART[name] = (x, top)
+
+
+def write(name, x):
     with wave.open(os.path.join(OUT, f'open-{name}.wav'), 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(SR)
-        w.writeframes((x * 32767).astype('<i2').tobytes())
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
     print(name, round(len(x) / SR, 2), 's')
 
 
-# ためる: 低いうなりと、上がっていく風の音（2.7秒。早くはじけるときは破裂音が上に重なる）
-t = T(2.7)
-k = t / 2.7
-sweep = np.cumsum(70 + 160 * k**2) / SR * 2 * np.pi
-low = np.sin(sweep) * 0.5 + np.sin(sweep * 1.5) * 0.25 + np.sin(sweep * 2.01) * 0.2
-air = sum(band(noise(2.7), lo, lo * 1.6) * np.exp(-(((k - c) / 0.2) ** 2)) for lo, c in ((400, 0.1), (900, 0.35), (1800, 0.6), (3400, 0.85), (5200, 1.05)))
-air /= np.abs(air).max()
-save('rise', (low * (0.25 + 0.75 * k) + air * 0.7 * k) * np.minimum(1, t * 6), 0.7)
+def rise(sec):
+    """ためる: 低いうなりと、上がっていく風の音。ちょうど sec で盛り上がりきって、すっと引く"""
+    t = T(sec)
+    k = t / sec
+    sweep = np.cumsum(70 + 160 * k**2) / SR * 2 * np.pi
+    low = np.sin(sweep) * 0.5 + np.sin(sweep * 1.5) * 0.25 + np.sin(sweep * 2.01) * 0.2
+    air = sum(band(noise(sec), lo, lo * 1.6)[: len(t)] * np.exp(-(((k - c) / 0.2) ** 2)) for lo, c in ((400, 0.1), (900, 0.35), (1800, 0.6), (3400, 0.85), (5200, 1.05)))
+    air /= np.abs(air).max()
+    x = (low * (0.25 + 0.75 * k) + air * 0.7 * k) * np.minimum(1, t * 6)
+    x = x / np.abs(x).max() * 0.7
+    n = int(SR * 0.05)
+    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n))
+    return x
+
 
 # 光の色が上がる: 明るい和音が1つ
 b = np.zeros(int(SR * 0.9))
 for i, f in enumerate((587.3, 880, 1174.7, 1760)):
     put(b, bell(f, 0.8, 0.8), 0.018 * i, 0.8 - 0.12 * i)
-save('step', hall(b, 1.0, 0.4, 0.4), 0.7)
+keep('step', hall(b, 1.0, 0.4, 0.4), 0.7, 0.03)
 
-# 暗転: 吸いこまれて、心臓の音が2つ
-b = np.zeros(int(SR * 1.0))
-s = band(noise(0.3), 500, 3000) * np.linspace(0, 1, int(SR * 0.3)) ** 3
-put(b, s / np.abs(s).max(), 0, 0.35)
-for at, g in ((0.32, 1), (0.5, 0.7)):
-    tt = T(0.35)
-    put(b, np.sin(2 * np.pi * (46 * tt + 9 * (1 - np.exp(-tt * 22)) / 22 * 6)) * np.exp(-tt * 11), at, g)
-save('hush', b, 0.8)
+# 暗転: 吸いこまれる
+b = band(noise(0.3), 500, 3000) * np.linspace(0, 1, int(SR * 0.3)) ** 3
+keep('hush', b, 0.35, 0.2)
+
+# 心臓の音
+tt = T(0.35)
+keep('beat', np.sin(2 * np.pi * (46 * tt + 9 * (1 - np.exp(-tt * 22)) / 22 * 6)) * np.exp(-tt * 11), 0.9, 0.02)
 
 # はじける: 低い衝撃と、広い響き
 tt = T(1.3)
@@ -83,7 +99,7 @@ crack = band(noise(1.3), 900, 9000) * np.exp(-tt * 16)
 crack /= np.abs(crack).max()
 wash = band(noise(1.3), 2500, 11000) * np.exp(-tt * 3.2)
 wash /= np.abs(wash).max()
-save('boom', hall(np.tanh(boom * 1.6) + crack * 0.5 + wash * 0.22, 2.0, 0.5, 1.0), 0.92)
+keep('boom', hall(np.tanh(boom * 1.6) + crack * 0.5 + wash * 0.22, 2.0, 0.5, 1.0), 0.92, 0.005)
 
 # 銀テープ: 空気の抜ける音と、薄い金属がこすれるきらきら
 b = np.zeros(int(SR * 1.7))
@@ -95,18 +111,26 @@ for i in range(120):
     f = 4200 + 6500 * rng.random()
     tt = T(0.05)
     put(b, np.sin(2 * np.pi * f * tt) * np.exp(-tt * 90), at, 0.11 * (1 - at / 1.7))
-save('tape', hall(b, 1.0, 0.3, 0.3), 0.6)
+keep('tape', hall(b, 1.0, 0.3, 0.3), 0.6, 0)
 
 # カードが返る: 布を切るような短い風
-tt = T(0.42)
-w = sum(band(noise(0.42), lo, lo * 2) * np.exp(-(((tt - c) / 0.07) ** 2)) for lo, c in ((500, 0.1), (1100, 0.19), (2400, 0.28)))
-save('turn', w, 0.55)
+def turn(top, wide):
+    tt = T(top + wide * 3)
+    n = len(tt) / SR
+    return sum(band(noise(n), lo, lo * 2)[: len(tt)] * np.exp(-(((tt - top - d * wide) / wide) ** 2)) * g for lo, d, g in ((500, -0.7, 0.8), (1100, 0, 1), (2400, 0.6, 0.8)))
+
+
+keep('turn', turn(0.2, 0.07), 0.55, 0.2)
+
+# 並んだカードが、自分の場所に収まる
+tt = T(0.09)
+keep('deal', band(noise(0.09), 700, 3600) * np.exp(-tt * 70) + np.sin(2 * np.pi * 210 * tt) * np.exp(-tt * 60) * 0.12, 0.5, 0.004)
 
 # 表が見えた: 上へ開くきらめき
 b = np.zeros(int(SR * 1.5))
 for i, f in enumerate((1046.5, 1318.5, 1568, 2093, 2637, 3136)):
     put(b, bell(f, 1.1, 0.6), 0.045 * i, 0.75 - 0.07 * i)
-save('shine', hall(b, 1.4, 0.45, 0.6), 0.7)
+keep('shine', hall(b, 1.4, 0.45, 0.6), 0.7, 0)
 
 # URだけ: 会場に広がる和音（ニ長調で、明るく持ち上がる）
 b = np.zeros(int(SR * 3.4))
@@ -118,4 +142,47 @@ for at, fs, dur in ((0, (146.8, 220, 293.7, 370, 440), 1.3), (0.85, (196, 293.7,
         put(b, v * env, at, 0.16)
 for i, f in enumerate((1174.7, 1480, 1760, 2349, 1760, 2349, 2960, 3520)):
     put(b, bell(f, 0.9, 0.6), 1.75 + 0.07 * i, 0.3)
-save('ur', hall(b, 2.0, 0.45, 0.2), 0.85)
+keep('ur', hall(b, 2.0, 0.45, 0.2), 0.85, 0)
+
+# ───────── 時間割のとおりに並べて、1本の曲にする ─────────
+TABLE = json.loads(
+    subprocess.check_output(
+        [
+            'node', '--input-type=module', '-e',
+            """
+import { cuesOf, showOf, swellEnd } from './src/lib/gacha/open-show.ts';
+import { planTen, tenCues } from './src/lib/gacha/open-ten.ts';
+const ten = (best) => planTen([0, 0, 0, 0, 0, 0, 0, 0, 0, best]);
+const song = (show, cues) => ({ swell: swellEnd(show), cues: cues.filter((c) => c.sound) });
+console.log(JSON.stringify({
+  ...Object.fromEntries([0, 1, 2, 3].map((r) => [`one-${r}`, song(showOf(r), cuesOf(showOf(r)))])),
+  ...Object.fromEntries([2, 3].map((r) => [`ten-${r}`, song(ten(r).show, tenCues(ten(r)))])),
+}));
+""",
+        ],
+        cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'),
+        stderr=subprocess.DEVNULL,
+    )
+)
+for name, song in TABLE.items():
+    at = [(rise(song['swell']), 0, 0.6)]
+    for c in song['cues']:
+        x, top = PART[c['sound']]
+        at.append((x, max(0, c['at'] - top), c['volume']))
+    b = np.zeros(int(SR * max(s + len(x) / SR for x, s, _ in at)) + 1)
+    for x, s, g in at:
+        put(b, x, s, g)
+    # 重なって大きくなりすぎた所だけ、やわらかく抑える
+    write(name, np.where(np.abs(b) > 0.7, np.sign(b) * (0.7 + 0.28 * np.tanh((np.abs(b) - 0.7) / 0.28)), b))
+
+# めくった時に鳴らす物（いつ押されるか決まっていないので、曲には入れない）
+x = turn(0.08, 0.035)
+write('turn', x / np.abs(x).max() * 0.55)
+write('shine', PART['shine'][0])
+
+# 「すべてめくる」: 10枚が35ミリ秒ずつずれて流れるようにめくれる。山は最初の1枚が真横を向く0.16秒後から
+b = np.zeros(int(SR * 0.85))
+for i in range(10):
+    x = turn(0.08, 0.03 + 0.001 * i)
+    put(b, x / np.abs(x).max(), 0.08 + 0.035 * i, 0.55 + 0.05 * i)
+write('sweep', b / np.abs(b).max() * 0.6)

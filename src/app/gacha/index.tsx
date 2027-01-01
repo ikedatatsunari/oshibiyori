@@ -14,7 +14,7 @@ import { useGachaFonts, useGachaPick } from '@/components/gacha/hooks';
 import { CARD_RATIO, GACHA_IMAGES, GachaItemView, RarityTag, ShardIcon, ShopTag } from '@/components/gacha/items';
 import { OddsBlock } from '@/components/gacha/odds';
 import { OshiChips } from '@/components/gacha/oshi-chips';
-import { OpenSequence } from '@/components/gacha/open-gate';
+import { OpenSequence, warmOpening } from '@/components/gacha/open-gate';
 import { holoFor, Zoom } from '@/components/gacha/open-sequence';
 import { ShopSheet } from '@/components/gacha/shop-sheet';
 import { OshiAvatar } from '@/components/ui';
@@ -135,6 +135,8 @@ export default function GachaScreen() {
     });
   };
   const { have, all: total } = collectionProgress(g, pool, pullOshiId);
+
+  useEffect(() => warmOpening(), []);
 
   // 開封演出のあいだは次を引けない（二度押しで2回分の演出が出て、1回分しか残らないのを防ぐ）
   const pulling = useRef(false);

@@ -103,9 +103,9 @@
 | ファイル | 中身 |
 |---|---|
 | assets/gacha3d/open-back.png・open-back-bump.png | カードの裏の箔押しの線と、その盛り上がりの向き（640×896） |
-| assets/gacha/open-rise.wav・open-step.wav・open-hush.wav・open-boom.wav・open-tape.wav・open-turn.wav・open-shine.wav・open-ur.wav | ためる音・光の色が上がる音・暗転と心音・はじける音・銀テープ・カードが返る音・表が見えた音・URの和音（32,000Hz・16bit・モノラル） |
+| assets/gacha/open-one-0〜3.wav・open-ten-2・3.wav、open-turn.wav・open-shine.wav・open-sweep.wav | 開封の始まりから終わりまでの曲（1回はレア度ごとに4つ、10回は2つ）と、めくる音・きらめき・まとめてめくる音（32,000Hz・16bit・モノラル） |
 
-- 出所: 自社制作（2026-12-27）。外部の素材・フォント・録音・AI生成サービスは使わず、計算だけで作った。作り方は scripts/gen-gacha-open-art.py と scripts/gen-gacha-open-sound.py。
+- 出所: 自社制作（2026-12-27、音は2027-01-01に作り直し）。外部の素材・フォント・録音・AI生成サービスは使わず、計算だけで作った。作り方は scripts/gen-gacha-open-art.py と scripts/gen-gacha-open-sound.py。
 - 商用利用: できる（自社の著作物）。
 - 舞台・ペンライト・結晶・銀テープ・紙ふぶき・レア度の立体文字は、コードで描いている（src/components/gacha3d/open-*.ts、open3d.tsx）。文字もフォントを使わず線から作った形。
 

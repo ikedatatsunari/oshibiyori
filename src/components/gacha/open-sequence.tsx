@@ -14,8 +14,9 @@ import { useReduceMotion } from '../decor-art';
 
 import { dockHeight, EquipDock, EquippedMark, useArmed, useEquip, type EquipSession } from './equip-dock';
 import { GoodsPhotoEditor, PhotoButton } from './goods-photo-editor';
-import { FlatCard, FlipFaces, flipAnim, HoloCard, sfx, UrRim } from './holo';
+import { FlatCard, FlipFaces, flipAnim, HoloCard, UrRim } from './holo';
 import { RarityCrest, SoftRays } from './card-frame';
+import { openSong, sfx, warmSfx } from './sound';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, ShardIcon, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -31,6 +32,13 @@ export function holoFor(t: string) {
 function glowOf(r: GachaRarity) {
   return r === 3 ? '#E9D8FF' : GACHA_RARITIES[r].glow;
 }
+
+/** 平面の演出で、光がはじけるまで */
+const BURST_MS = 1400;
+/** めくり始めてから、カードが真横を向くまで（flipAnim の前半）と、めくる音の鳴らし始めから山まで */
+const EDGE_MS = 200;
+const FAST_EDGE_MS = 140;
+const TURN_TOP_MS = 80;
 
 type Phase = 'charge' | 'burst' | 'reveal' | 'list';
 
@@ -111,7 +119,7 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
       return;
     }
     setPhase('reveal');
-    sfx('flip', 0.6);
+    after(EDGE_MS - TURN_TOP_MS, () => sfx('open-turn', 0.8));
     // 大きな文字は消えながら、裏のカードが手前に出てくる（急に切り替わらないように）
     Animated.timing(label, { toValue: 0, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     Animated.timing(enter, { toValue: 1, duration: 240, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
@@ -131,9 +139,12 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
     // 最初は青。SR以上は銀、SSR以上は金、URは金から白に化ける
     if (!instant && best >= 1) after(500, () => setHint(GACHA_RARITIES[Math.min(best, 2)].glow));
     if (!instant && best === 3) after(1050, () => setHint('#FFFFFF'));
-    if (!instant) sfx('charge', 0.6);
+    warmSfx(['burst', 'ur', 'reveal', 'open-turn']);
+    // ためる音の盛り上がりが、はじける瞬間（1.4秒）につながるように、少し遅らせて鳴らす
+    const charging = openSong(instant ? null : 'charge', 0.6);
+    if (!instant) after(BURST_MS - 1200, charging.start);
     if (!instant) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    Animated.timing(charge, { toValue: 1, duration: 1400, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+    Animated.timing(charge, { toValue: 1, duration: BURST_MS, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     // くり返しのアニメは、閉じたら止める（光の筋や背後の光が出ないままのときは、自然には止まらない）。
     // 「視差効果を減らす」のときは光の筋を回さない（止まった筋のまま）
     raysLoop.current = reduceRef.current ? null : Animated.loop(Animated.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
@@ -147,9 +158,10 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
       ),
     ];
     loops.forEach((l) => l.start());
-    if (!instant) after(1400, explode);
+    if (!instant) after(BURST_MS, explode);
     return () => {
       clear();
+      charging.close();
       loops.forEach((l) => l.stop());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -576,6 +588,8 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const opened = useRef<boolean[]>(results.map(() => false));
+  const sounds = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => sounds.current.forEach(clearTimeout), []);
 
   const flipOne = (i: number, fast = false) => {
     if (opened.current[i]) return;
@@ -586,9 +600,17 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
     if (r >= 2) {
       rings[i].setValue(0);
       Animated.timing(rings[i], { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      if (!fast) Haptics.impactAsync(r === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     }
-    if (!fast) sfx(r >= 2 ? 'reveal' : 'flip', r >= 2 ? 0.6 : 0.45);
+    if (fast) return;
+    // めくる音の山は真横を向く所に、きらめきと手ごたえは表が見えた所に合わせる
+    sounds.current.push(setTimeout(() => sfx('open-turn', 0.55), EDGE_MS - TURN_TOP_MS));
+    if (r >= 2)
+      sounds.current.push(
+        setTimeout(() => {
+          sfx('reveal', 0.6);
+          Haptics.impactAsync(r === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        }, EDGE_MS),
+      );
   };
 
   useEffect(() => {
@@ -613,7 +635,7 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
   const openAll = () => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    sfx('flip', 0.5);
+    sounds.current.push(setTimeout(() => sfx('open-turn', 0.8), FAST_EDGE_MS - TURN_TOP_MS));
     results.forEach((_, i) => flipOne(i, true));
     setAllOpen(true);
   };
@@ -765,12 +787,17 @@ export function Zoom({ session, results, index, oshi, onIndex, onClose }: { sess
   const mine = session.data.oshis.find((o) => o.id === oshi?.id);
   const canPick = !!mine && r.item.type !== 'deco' && (ownedFor(session.data.gacha ?? newGachaState(), mine.id)[r.item.id] ?? 0) > 0;
   const armed = useArmed(index, 350);
+  // ぱっと出さず、すっと手前に出す
+  const [show] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(show, { toValue: 1, duration: 190, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [show]);
   const nav = (d: number) => {
     sfx('flip', 0.4);
     onIndex((index + d + results.length) % results.length);
   };
   return (
-    <View style={[fill, { backgroundColor: '#020815F2', paddingTop: insets.top + 56, paddingBottom: insets.bottom + 6, alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
+    <Animated.View style={[fill, { backgroundColor: '#020815F2', paddingTop: insets.top + 56, paddingBottom: insets.bottom + 6, alignItems: 'center', justifyContent: 'center', gap: 14, opacity: show }]}>
       <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
         {results.length > 1 ? <RoundBtn label="‹" a11y="前へ" onPress={() => nav(-1)} /> : null}
         <HoloCard key={index} w={cw} h={cw * CARD_RATIO} rarity={r.item.rarity} holo={holoFor(r.item.type)} onTap={armed ? () => tapEquip(session, r) : undefined}>
@@ -792,7 +819,7 @@ export function Zoom({ session, results, index, oshi, onIndex, onClose }: { sess
         <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800' }}>×</Text>
       </Pressable>
       {photo && mine ? <GoodsPhotoEditor item={r.item} oshi={mine} onClose={() => setPhoto(false)} /> : null}
-    </View>
+    </Animated.View>
   );
 }
 

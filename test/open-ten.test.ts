@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { GachaRarity } from '../src/lib/gacha/catalog.ts';
 import { momentAt } from '../src/lib/gacha/open-show.ts';
-import { allSettledAt, openTen, planTen, poseTen, settled, tapTen, tenCues } from '../src/lib/gacha/open-ten.ts';
+import { allSettledAt, flipMid, hitsOf, openTen, planTen, poseTen, settled, sweepOf, tapTen, tenCues } from '../src/lib/gacha/open-ten.ts';
 
 const ROLL: GachaRarity[] = [0, 1, 0, 2, 0, 0, 3, 1, 0, 0];
 
@@ -58,4 +58,24 @@ test('3Dの10回: 音は時間の順に並び、並び終わるまでに鳴る',
   const at = tenCues(p).map((c) => c.at);
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
   assert.ok(at.every((a) => a <= p.dealt));
+});
+
+test('3Dの10回: めくれる途中で、カードの向きが急に飛ばない', () => {
+  const p = planTen(ROLL);
+  for (const q of [p, openTen(p, p.dealt)])
+    ROLL.forEach((_, i) => {
+      for (let t = q.at[i]; t < q.at[i] + 2; t += 1 / 1000) assert.ok(Math.abs(poseTen(q, i, t + 1 / 1000).flip - poseTen(q, i, t).flip) * 180 < 2, `${i} ${t}`);
+      assert.ok(Math.abs(poseTen(q, i, q.at[i] + flipMid(q, i)).flip - 0.5) < 0.06);
+    });
+});
+
+test('3Dの10回: めくる音は1枚に1回。「すべてめくる」では流れる音が1回だけで、きらめきも1回', () => {
+  const p = planTen(ROLL);
+  ROLL.forEach((_, i) => assert.equal(hitsOf(p, i).filter((h) => h.sound === 'turn').length, 1));
+  assert.equal(sweepOf(p), null);
+  const q = openTen(p, p.dealt);
+  const all = ROLL.flatMap((_, i) => hitsOf(q, i));
+  assert.equal(sweepOf(q)?.sound, 'sweep');
+  assert.deepEqual(all.filter((h) => h.sound).map((h) => h.sound), ['shine']);
+  assert.equal(all.filter((h) => h.touch).length, ROLL.filter((r) => r >= 2).length);
 });

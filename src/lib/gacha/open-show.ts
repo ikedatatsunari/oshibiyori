@@ -86,6 +86,8 @@ export function momentAt(s: Show, t: number): Moment {
   const k = lim(since / (s.face - s.burst));
   // 前半で勢いよく回り、最後の半回転はゆっくり（表が見えてくる所を見せる）
   const turn = since < 0 ? 0 : 1 - (1 - k) ** 2.6;
+  // ためている間のゆれは、はじけた瞬間に切らず、回り始める勢いの中へ溶かす
+  const sway = since < 0 ? 1 - charge * 0.5 : 0.5 * (1 - ramp(since, 0, 0.4));
   const tremble = since >= 0 ? 0 : ramp(t, s.burst * 0.55, s.burst) * (dark ? 0.35 : 1);
   const inT = lim((since - 0.08) / 0.34);
   const outT = ramp(since, (s.face - s.burst) * 0.52, (s.face - s.burst) * 0.52 + 0.3);
@@ -101,8 +103,8 @@ export function momentAt(s: Show, t: number): Moment {
     // 1回だけ光って、ゆっくり消える（点滅しない）
     flash: since < 0 ? 0 : (big ? 0.6 : 0.4) * Math.exp(-since * 5.5),
     card: {
-      spin: Math.PI + Math.sin(t * 1.7) * 0.16 * (since < 0 ? 1 - charge * 0.5 : 0) + turn * Math.PI * (1 + 2 * s.turns),
-      tilt: since < 0 ? Math.sin(t * 1.3) * 0.06 : 0.2 * Math.sin(k * Math.PI) * (big ? 1 : 0.4),
+      spin: Math.PI + Math.sin(t * 1.7) * 0.16 * sway + turn * Math.PI * (1 + 2 * s.turns),
+      tilt: Math.sin(t * 1.3) * 0.06 * (since < 0 ? 1 : 1 - ramp(since, 0, 0.4)) + 0.2 * Math.sin(k * Math.PI) * (big ? 1 : 0.4) * (since < 0 ? 0 : 1),
       near: since < 0 ? 0 : ramp(since, (s.face - s.burst) * 0.12, s.face - s.burst),
       scale: since < 0 ? mix(0.8, 1, outBack(t / 0.6)) : 1,
       shake: tremble,
@@ -119,16 +121,33 @@ export function momentAt(s: Show, t: number): Moment {
   };
 }
 
-export type Cue = { at: number; sound?: 'rise' | 'step' | 'hush' | 'boom' | 'tape' | 'shine' | 'ur' | 'turn'; volume?: number; touch?: 'light' | 'medium' | 'heavy' | 'success' };
+/** 回ってきたカードの表が、最後に見え始める時刻（カードが真横を向く時）。回る数が多いときは、その1周前も返す */
+export function edgesOf(s: Show): number[] {
+  const all = Math.PI * (1 + 2 * s.turns);
+  // momentAt の「1 - (1 - k) ** 2.6」が、残り left になる所を逆に解く
+  const at = (left: number) => s.burst + (s.face - s.burst) * (1 - (left / all) ** (1 / 2.6));
+  return [Math.PI * 2.5, Math.PI / 2].filter((left) => left < all).map(at).filter((t) => t > s.burst + 0.3 || s.turns === 0);
+}
 
-/** 音と振動を鳴らす時刻。光の動きと同じ時間割から作るので、ずれない */
+export type Sound = 'step' | 'hush' | 'beat' | 'boom' | 'tape' | 'ur' | 'turn' | 'shine' | 'deal';
+/** at は「目で見た山」の時刻。音はいちばん強い所がここに来るように、scripts/gen-gacha-open-sound.py が1本の曲に並べる */
+export type Cue = { at: number; sound?: Sound; volume?: number; touch?: 'light' | 'medium' | 'heavy' | 'success' };
+
+/** 音と振動の時刻。音はこの表から先に1本の曲にしてあり、絵の時計がその曲に合わせて進む */
 export function cuesOf(s: Show): Cue[] {
-  const out: Cue[] = [{ at: 0, sound: 'rise', volume: 0.6, touch: 'light' }];
+  const out: Cue[] = [{ at: 0, touch: 'light' }];
   s.steps.forEach((at, i) => out.push({ at, sound: 'step', volume: 0.45 + i * 0.15, touch: i ? 'medium' : 'light' }));
-  if (s.hush !== null) out.push({ at: s.hush, sound: 'hush', volume: 0.8 }, { at: s.hush + 0.12, touch: 'light' }, { at: s.hush + 0.5, touch: 'medium' });
+  if (s.hush !== null) {
+    const beat = (k: number) => s.hush! + (s.burst - s.hush!) * k;
+    out.push({ at: s.hush, sound: 'hush', volume: 0.5 }, { at: beat(0.36), sound: 'beat', volume: 0.8, touch: 'light' }, { at: beat(0.68), sound: 'beat', volume: 0.6, touch: 'medium' });
+  }
   out.push({ at: s.burst, sound: 'boom', volume: 0.55 + s.rarity * 0.12, touch: s.rarity >= 2 ? 'heavy' : 'medium' });
   if (s.rarity >= 2) out.push({ at: s.burst + 0.05, sound: 'tape', volume: 0.7 });
   if (s.rarity === 3) out.push({ at: s.burst + 0.1, sound: 'ur', volume: 0.75 });
-  out.push({ at: s.face - 0.3, sound: 'turn', volume: 0.5 }, { at: s.face - 0.06, sound: 'shine', volume: 0.45 + s.rarity * 0.12, touch: s.rarity >= 2 ? 'success' : 'light' });
+  edgesOf(s).forEach((at, i, all) => out.push({ at, sound: 'turn', volume: i === all.length - 1 ? 0.55 : 0.35 }));
+  out.push({ at: s.face - 0.1, sound: 'shine', volume: 0.45 + s.rarity * 0.12, touch: s.rarity >= 2 ? 'success' : 'light' });
   return out.sort((a, b) => a.at - b.at);
 }
+
+/** ためる音が盛り上がりきる時刻。暗転があれば、静けさの前に引く */
+export const swellEnd = (s: Show) => s.hush ?? s.burst;

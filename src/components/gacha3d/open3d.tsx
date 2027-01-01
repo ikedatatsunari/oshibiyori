@@ -1,13 +1,15 @@
 /* eslint-disable react/no-unknown-property -- three.js の要素は独自の属性を持つ */
 // 3Dの開封演出「推しのライブの開演」。時間割は lib/gacha/open-show.ts、光の描き方は open-shaders.ts。
 // カードは終わりに、結果の画面の平面のカードとぴったり同じ場所・大きさで止まり、そのまま入れ替わる。
-import { Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref, type RefObject } from 'react';
+import { Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref, type RefObject } from 'react';
 import { PixelRatio, Platform } from 'react-native';
 import * as THREE from 'three';
 
 import { GACHA_RARITIES, type GachaRarity } from '@/lib/gacha/catalog';
-import { cuesOf, momentAt, type Cue, type Moment, type Show } from '@/lib/gacha/open-show';
-import { cueOfFlip, planTen, poseTen, settled, tenCues, type TenPlan } from '@/lib/gacha/open-ten';
+import type { Song } from '@/components/gacha/sound';
+import { openClock } from '@/lib/gacha/open-clock';
+import { cuesOf, momentAt, type Moment, type Show } from '@/lib/gacha/open-show';
+import { hitsOf, planTen, poseTen, settled, sweepOf, tenCues, type Hit, type TenPlan } from '@/lib/gacha/open-ten';
 import { slowWatch } from '@/lib/gl-quality';
 import { useVisible } from '@/lib/use-visible';
 import { renderScale, type Size } from '@/lib/view-mode';
@@ -36,6 +38,8 @@ const QA: { t?: number; drawn?: number; art?: boolean } = Platform.OS === 'web' 
 
 type Uniforms = Record<string, THREE.IUniform>;
 type Src = { v: string; f: string };
+/** 描くかどうか。描かない間は、重ね塗りも計算もしない */
+type When = (m: Moment) => boolean;
 type Look = { /** screen: 画面のいちばん手前（色は透け具合を掛けて渡す） */ blend?: 'add' | 'over' | 'solid' | 'screen'; both?: boolean; onTop?: boolean; uniforms?: Uniforms };
 
 /** 前の回に遅かった端末は、次から平面の演出にする（アプリを開いている間） */
@@ -71,8 +75,13 @@ export type Open3DProps = {
   skipped: boolean;
   /** 平面のカードが上に重なったので、3Dのカードは隠す */
   covered: boolean;
+  /** 流す曲。絵の時刻は、この曲の聞こえている所に合わせる */
+  song: Song;
   onFrame: () => void;
-  onCue: (c: Cue) => void;
+  /** 絵と、いろいろな光の準備が全部できた */
+  onLoaded: () => void;
+  /** 振動と、めくる音 */
+  onHit: (h: Omit<Hit, 'at'>) => void;
   /** 表が見え、平面のカードに替えてよい */
   onDone: () => void;
   onFail: (message: string) => void;
@@ -101,7 +110,7 @@ export default function Open3D(p: Open3DProps) {
   );
 }
 
-/** 演出の間は毎コマ描く。結果を見ている間は1秒24コマに落として、熱と電池を抑える。画面を離れている間は描かない */
+/** 演出の間は毎コマ描く。結果を見ている間は1秒30コマに落として、熱と電池を抑える。画面を離れている間は描かない */
 function Driver({ visible, calm }: { visible: boolean; calm: boolean }) {
   const get = useThree((st) => st.get);
   const [rest, setRest] = useState(false);
@@ -113,8 +122,16 @@ function Driver({ visible, calm }: { visible: boolean; calm: boolean }) {
   useEffect(() => {
     get().setFrameloop(!visible ? 'never' : rest ? 'demand' : 'always');
     if (!visible || !rest) return;
-    const t = setInterval(() => get().invalidate(), 1000 / 24);
-    return () => clearInterval(t);
+    // 画面の書き換えにそろえて間引く（時間で区切ると、間隔が長短まちまちになってかくついて見える）
+    let last = 0;
+    let id = requestAnimationFrame(function step(now) {
+      if (now - last > 27) {
+        last = now;
+        get().invalidate();
+      }
+      id = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(id);
   }, [visible, rest, get]);
   return null;
 }
@@ -127,6 +144,7 @@ function useShared(color: string) {
       uCol: { value: oshi.clone() }, uPrev: { value: oshi.clone() }, uOshi: { value: oshi },
       uHit: { value: HOME.clone() }, uFlash: { value: 0 }, uAspect: { value: 0.5 }, uPower: { value: 1 }, uForm: { value: 0 },
       uPrint: { value: 0 }, uHas: { value: 0 }, uCell: { value: new THREE.Vector4(0, 0, 1, 1) }, uGlare: { value: -2 }, uAlpha: { value: 1 }, uRest: { value: 0 }, uLift: { value: 0 },
+      uMap: { value: null as THREE.Texture | null }, uFoil: { value: null as THREE.Texture | null }, uBump: { value: null as THREE.Texture | null },
     } satisfies Uniforms;
   }, [color]);
 }
@@ -155,22 +173,26 @@ function useLook(shared: Shared, src: Src, { blend = 'add', both = false, onTop 
   );
 }
 
-function Bits({ shared, src, geo, look, order = 0 }: { shared: Shared; src: Src; geo: () => THREE.BufferGeometry; look?: Look; order?: number }) {
+function Bits({ shared, src, geo, look, order = 0, when }: { shared: Shared; src: Src; geo: () => THREE.BufferGeometry; look?: Look; order?: number; when?: When }) {
   const mat = useLook(shared, src, look);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 形は部品ごとに1回だけ作る
   const g = useDisposable(useMemo(() => geo(), []));
-  return <mesh geometry={g} material={mat} frustumCulled={false} renderOrder={order} />;
+  return <mesh geometry={g} material={mat} frustumCulled={false} renderOrder={order} userData={{ when }} />;
 }
 
 /** 毎コマの計算に使い回す入れ物 */
 const tmp = { at: new THREE.Vector3(), end: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), look: new THREE.Vector3() };
 
-function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue, onDone }: Open3DProps) {
+function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, onLoaded, onHit, onDone }: Open3DProps) {
   const shared = useShared(color);
   const r = show.rarity;
   const t = useRef(0);
-  const last = useRef({ tier: 0, done: false, cue: 0, idle: 0 });
-  const [cues] = useState(() => (ten ? tenCues(planTen(ten.plan.current.rarities)) : cuesOf(show)));
+  const last = useRef({ tier: 0, burst: false, done: false, cue: 0, n: 0 });
+  // 始まるまで: 絵が届いたか、届いてから描いたコマ数、曲が鳴り出すのを待った秒数
+  const start = useRef({ back: false, art: false, frames: 0, warm: true, played: false, rolling: false, waited: 0 });
+  const [clock] = useState(openClock);
+  const gates = useRef<THREE.Object3D[]>([]);
+  const [cues] = useState(() => (ten ? tenCues(planTen(ten.plan.current.rarities)) : cuesOf(show)).filter((c) => c.touch));
   const deck = useRef<DeckHandle>(null);
   // 飛ばしたときに進む時刻
   const end = ten ? ten.plan.current.dealt : show.done;
@@ -183,22 +205,55 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue,
   // 毎コマ書き替える値は、描画の外から触る
   const live = useRef(shared);
 
-  useFrame(({ camera }, delta) => {
+  const put = useCallback((what: 'back' | 'art', maps: Partial<Record<'uMap' | 'uFoil' | 'uBump', THREE.Texture | null>>) => {
+    for (const [k, v] of Object.entries(maps)) live.current[k as keyof typeof maps].value = v;
+    start.current[what] = true;
+  }, []);
+
+  useFrame(({ camera, gl, scene }, delta) => {
     const u = live.current;
-    const dt = Math.min(delta, 0.1);
     const st = last.current;
-    if (skipped && t.current < end) t.current = end;
-    else if (go) t.current += dt;
+    const s0 = start.current;
+    // 絵が届いてから何コマか描けば、絵もシェーダーも渡し終わっている。渡し終わりを待ってから幕を上げる
+    if (s0.warm && s0.back && s0.art && ++s0.frames === 3) {
+      gl.getContext().getError();
+      onLoaded();
+    }
+    if (go && s0.warm) {
+      s0.warm = false;
+      scene.traverse((o) => o.userData.when && gates.current.push(o));
+    }
+    if (skipped && t.current < end) {
+      clock.jump(end);
+      t.current = end;
+      s0.rolling = true;
+    } else if (go) {
+      if (!s0.played) {
+        s0.played = true;
+        song.start();
+      }
+      // 音の位置を聞くのは、始まりのほかは何コマかに1回でよい
+      const heard = !s0.rolling || st.n++ % 6 === 0 ? song.heard() : null;
+      if (s0.rolling) t.current = clock.tick(delta, heard);
+      else {
+        // 音が出始めるのを待って、いっしょに動き出す。鳴らないときは音なしで始める
+        s0.waited += delta;
+        if (heard !== null || s0.waited > 0.35) {
+          s0.rolling = true;
+          clock.jump(heard ?? 0);
+        }
+      }
+    }
     const now = QA.t ?? t.current;
     const m = momentAt(show, now);
     QA.drawn = now;
 
     if (go && !skipped) {
       // 番号を進めるのと読むのを1つの式に書くと、React Compiler が順番を入れ替えてしまう
-      while (st.cue < cues.length && cues[st.cue].at <= now) {
+      while (s0.rolling && st.cue < cues.length && cues[st.cue].at <= now) {
         const cue = cues[st.cue];
         st.cue += 1;
-        onCue(cue);
+        onHit({ touch: cue.touch });
       }
       if (Platform.OS !== 'web' && now > 0.4 && now < end && watch.current(delta * 1000)) tooSlow = true;
     }
@@ -207,12 +262,18 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue,
       onDone();
     }
 
-    // 光の色が替わったら、前の色から新しい色へ波を流す
-    if (m.tier !== st.tier) {
-      u.uPrev.value.copy(cols[m.tier ? Math.max(0, m.tier - 1) : 0]);
-      u.uCol.value.copy(cols[m.tier]);
+    // 光の色が替わったら、いまの色から新しい色へ波を流す。はじけた時も、前の色へは戻さない
+    if (m.tier !== st.tier || m.since >= 0 !== st.burst) {
+      u.uPrev.value.copy(u.uCol.value);
       st.tier = m.tier;
+      st.burst = m.since >= 0;
     }
+    // 一瞬で塗り替えず、短い間に移る
+    u.uCol.value.copy(u.uPrev.value).lerp(cols[m.tier], Math.min(1, m.spread * 2.6));
+    // 絵が間に合わずに始まったときは、届いてからすっと出す
+    if (s0.art && u.uMap.value) u.uHas.value = s0.rolling && u.uHas.value < 1 ? Math.min(1, u.uHas.value + delta * 4) : 1;
+    // 始まる前の何コマかは、あとで出る物も全部描いておく（初めて描く時の準備を、演出の途中でさせない）
+    for (const o of gates.current) o.visible = (o.userData.when as When)(m);
     u.uT.value = now;
     u.uSince.value = m.since;
     u.uCharge.value = m.charge;
@@ -223,8 +284,8 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue,
     u.uFlash.value = m.flash;
     u.uAspect.value = size.w / size.h;
     u.uPrint.value = m.print;
-    // 表が見えたら、つやが1回だけ走る
-    u.uGlare.value = -1.2 + Math.max(0, now - show.face + 0.25) * 2.6;
+    // 表が見えたら、つやが1回だけ走る（平面のカードに替わる前に走り終える）
+    u.uGlare.value = -1.2 + Math.max(0, now - show.face + 0.3) * 3;
     u.uRest.value = ten ? 0 : Math.max(0, Math.min(1, (now - show.done) / 0.5));
     u.uPower.value = [0.35, 0.6, 0.9, 1.1][r];
     u.uForm.value = show.hush === null ? 0 : Math.max(0, Math.min(1, (now - show.hush - 0.05) / 0.5));
@@ -266,7 +327,7 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue,
     u.uHit.value.copy(HOME);
     if (ten) {
       ten.onTime(now);
-      deck.current?.pose(camera, now, m);
+      deck.current?.pose(camera, now, m, s0.warm);
     }
     if (aura.current) {
       aura.current.position.copy(tmp.at).addScaledVector(tmp.fwd, 0.9);
@@ -275,40 +336,48 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue,
     if (shell.current) {
       shell.current.position.copy(HOME);
       shell.current.rotation.set(0, now * 0.5, 0);
-      shell.current.visible = u.uForm.value > 0 && m.since < 2.4;
+      shell.current.visible = s0.warm || (u.uForm.value > 0 && m.since < 2.4);
     }
     if (word.current) {
       const inn = Math.min(1, m.title);
       const out = Math.max(0, m.title - 1.12);
-      word.current.visible = m.title > 0.01 && m.title < 1.98 && !skipped;
+      word.current.visible = s0.warm || (m.title > 0.01 && m.title < 1.98 && !skipped);
       const d = 5.2 - out * 4.4;
       const s = ((size.w / size.h) * tan * 2 * 5.2 * [0, 0.62, 0.78, 0.7][r]) / (0.88 * GACHA_RARITIES[r].label.length);
       word.current.position.copy(camera.position).addScaledVector(tmp.fwd, d).addScaledVector(tmp.up, -0.62);
       word.current.quaternion.copy(camera.quaternion);
       word.current.rotateY((1 - inn) * -1.3 + Math.sin(m.since * 1.4) * 0.12);
       word.current.rotateX(-0.12);
-      word.current.scale.setScalar(s * Math.max(0.01, m.title > 1 ? 1 : 0.4 + 0.6 * inn));
+      word.current.scale.setScalar(s0.warm ? 0.001 : s * (m.title > 1 ? 1 : 0.4 + 0.6 * inn));
       u.uAlpha.value = 1 - Math.min(1, out * 1.5);
     }
   });
 
   return (
-    <Suspense fallback={null}>
+    <>
+      <Suspense fallback={null}>
+        <BackMaps onMaps={put} />
+      </Suspense>
+      {face ? (
+        <Suspense fallback={null}>
+          <ArtMap src={face} onMaps={put} />
+        </Suspense>
+      ) : null}
       <Bits shared={shared} src={S.DOME} geo={() => new THREE.SphereGeometry(40, 32, 24)} look={{ blend: 'solid', both: true }} order={-20} />
       <Bits shared={shared} src={S.BEAMS} geo={beamsGeo} look={{ both: true }} order={-10} />
       <Bits shared={shared} src={S.LIGHTS} geo={() => lightsGeo(COUNT.lights)} order={-8} />
       <Stage3 shared={shared} />
       <Bits shared={shared} src={S.DUST} geo={() => dustGeo(COUNT.dust)} order={3} />
-      <Bits shared={shared} src={S.GATHER} geo={() => gatherGeo(COUNT.gather)} order={4} />
+      <Bits shared={shared} src={S.GATHER} geo={() => gatherGeo(COUNT.gather)} order={4} when={(m) => m.since < 0} />
       <group ref={aura}>
-        <Sheet shared={shared} src={S.HALO} s={9} />
-        <Sheet shared={shared} src={S.SHOCK} s={9} z={0.3} />
+        <Sheet shared={shared} src={S.HALO} s={9} when={(m) => m.since > 0} />
+        <Sheet shared={shared} src={S.SHOCK} s={9} z={0.3} when={(m) => m.since > 0 && m.since < 1.9} />
       </group>
       {ten ? (
-        <Deck ref={deck} shared={shared} ten={ten} size={size} face={face} covered={covered} onCue={onCue} />
+        <Deck ref={deck} shared={shared} ten={ten} size={size} covered={covered} onHit={onHit} />
       ) : (
         <group ref={card}>
-          <CardBody shared={shared} rarity={r} face={face} />
+          <CardBody shared={shared} rarity={r} />
         </group>
       )}
       {r === 3 ? (
@@ -316,22 +385,22 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, onCue,
           <Bits shared={shared} src={S.SHELL} geo={shellGeo} look={{ both: true }} order={6} />
         </group>
       ) : null}
-      {COUNT.tapes[r] ? <Bits shared={shared} src={S.TAPES} geo={() => tapesGeo(COUNT.tapes[r])} look={{ blend: 'over', both: true }} order={5} /> : null}
-      <Bits shared={shared} src={S.CONFETTI} geo={() => confettiGeo(COUNT.confetti[r])} look={{ blend: 'over', both: true }} order={5} />
+      {COUNT.tapes[r] ? <Bits shared={shared} src={S.TAPES} geo={() => tapesGeo(COUNT.tapes[r])} look={{ blend: 'over', both: true }} order={5} when={(m) => m.since > 0} /> : null}
+      <Bits shared={shared} src={S.CONFETTI} geo={() => confettiGeo(COUNT.confetti[r])} look={{ blend: 'over', both: true }} order={5} when={(m) => m.since > 0} />
       {r >= 1 ? (
         <group ref={word} visible={false}>
           <Word shared={shared} rarity={r} />
         </group>
       ) : null}
       <Veil shared={shared} />
-    </Suspense>
+    </>
   );
 }
 
-function Sheet({ shared, src, s, z = 0, h = s }: { shared: Shared; src: Src; s: number; z?: number; h?: number }) {
+function Sheet({ shared, src, s, z = 0, h = s, when }: { shared: Shared; src: Src; s: number; z?: number; h?: number; when?: When }) {
   const mat = useLook(shared, src);
   return (
-    <mesh material={mat} position={[0, 0, z]} renderOrder={-2}>
+    <mesh material={mat} position={[0, 0, z]} renderOrder={-2} userData={{ when }}>
       <planeGeometry args={[s, h]} />
     </mesh>
   );
@@ -371,7 +440,7 @@ function Stage3({ shared }: { shared: Shared }) {
   );
 }
 
-function CardBody({ shared, rarity, face }: { shared: Shared; rarity: GachaRarity; face?: string }) {
+function CardBody({ shared, rarity }: { shared: Shared; rarity: GachaRarity }) {
   const body = useDisposable(useMemo(() => cardBodyGeo(), []));
   const plane = useDisposable(useMemo(() => cardFaceGeo(), []));
   const rim = useLook(shared, S.METAL, { blend: 'solid', uniforms: { uMetal: { value: rarity ? raw(METAL_HEX[rarity]) : shared.uOshi.value }, uIris: { value: rarity === 3 ? 1 : 0 }, uAlpha: { value: 1 }, uGlare: { value: -9 } } });
@@ -379,43 +448,37 @@ function CardBody({ shared, rarity, face }: { shared: Shared; rarity: GachaRarit
     <>
       <mesh geometry={body} material={rim} />
       <group rotation={[0, Math.PI, 0]}>
-        <Suspense fallback={null}>
-          <Back shared={shared} geo={plane} />
-        </Suspense>
+        <Face shared={shared} src={S.BACK} geo={plane} />
       </group>
-      <Suspense fallback={<Front shared={shared} geo={plane} />}>
-        <Printed shared={shared} geo={plane} src={face} />
-      </Suspense>
+      <Face shared={shared} src={S.FACE} geo={plane} />
     </>
   );
 }
 
-type Side = { shared: Shared; geo: THREE.BufferGeometry; uniforms?: Uniforms; /** 重なりの順を決めて描く（10回） */ over?: boolean };
+type Maps = (what: 'back' | 'art', maps: Partial<Record<'uMap' | 'uFoil' | 'uBump', THREE.Texture | null>>) => void;
 
-function Back({ shared, geo, uniforms, over }: Side) {
+/** カードの裏の絵。届いたら、全部のカードが指している値を書き替える（部品や材質は作り直さない） */
+function BackMaps({ onMaps }: { onMaps: Maps }) {
   const foil = useTex(require('../../../assets/gacha3d/open-back.png'));
   const bump = useTex(require('../../../assets/gacha3d/open-back-bump.png'));
-  const mat = useLook(shared, S.BACK, { blend: over ? 'over' : 'solid', uniforms: { ...uniforms, uFoil: { value: foil }, uBump: { value: bump } } });
-  return <mesh geometry={geo} material={mat} position={[0, 0, FACE_Z]} />;
+  useEffect(() => onMaps('back', { uFoil: foil, uBump: bump }), [foil, bump, onMaps]);
+  return null;
 }
 
-function Printed({ src, ...side }: Side & { src?: string }) {
+/** 写したカードの表の絵。読めないときは、光の板のまま（平面のカードが上に出てくる） */
+function ArtMap({ src, onMaps }: { src: string; onMaps: Maps }) {
   const tex = useImage(src);
-  useEffect(
-    () => () => {
-      if (src) releaseTexture(src);
-    },
-    [src],
-  );
-  return <Front key={tex ? 'art' : 'light'} {...side} tex={tex} />;
+  useEffect(() => {
+    onMaps('art', { uMap: tex });
+    if (tex) QA.art = true;
+  }, [tex, onMaps]);
+  useEffect(() => () => releaseTexture(src), [src]);
+  return null;
 }
 
-/** 表。絵がまだ・読めないときは、光の板のまま（平面のカードが上に出てくる） */
-function Front({ shared, geo, uniforms, over, tex }: Side & { tex?: THREE.Texture | null }) {
-  useEffect(() => {
-    if (tex) QA.art = true;
-  }, [tex]);
-  const mat = useLook(shared, S.FACE, { blend: over ? 'over' : 'solid', uniforms: { ...uniforms, uMap: { value: tex ?? null }, uHas: { value: tex ? 1 : 0 } } });
+/** カードの面（表か裏） */
+function Face({ shared, src, geo, uniforms, over }: { shared: Shared; src: Src; geo: THREE.BufferGeometry; uniforms?: Uniforms; /** 重なりの順を決めて描く（10回） */ over?: boolean }) {
+  const mat = useLook(shared, src, { blend: over ? 'over' : 'solid', uniforms });
   return <mesh geometry={geo} material={mat} position={[0, 0, FACE_Z]} />;
 }
 
@@ -439,7 +502,9 @@ function Word({ shared, rarity }: { shared: Shared; rarity: GachaRarity }) {
 
 /* ───────── 10回 ───────── */
 
-type DeckHandle = { pose: (camera: THREE.Camera, now: number, m: Moment) => void };
+type DeckHandle = { pose: (camera: THREE.Camera, now: number, m: Moment, warm: boolean) => void };
+/** 鳴らしてから聞こえるまでの、おおよその遅れ（秒）。めくる音はこのぶん早く鳴らす */
+const SOUND_LAG = 0.03;
 /** 並んだカードまでの距離と、手前に出たカードまでの距離 */
 const GRID_D = 4.6;
 const BIG_D = 3.4;
@@ -448,19 +513,34 @@ export const ATLAS = { cols: 3, rows: 4 };
 /** 重なりの順: 幕 → 並んだカード → 手前の幕 → 手前に出たカード */
 const ORDER = { dim: 8, card: 10, focus: 40, big: 42, veil: 90 };
 
-function Deck({ ref, shared, ten, size, face, covered, onCue }: { ref: Ref<DeckHandle>; shared: Shared; ten: Ten; size: Size; face?: string; covered: boolean; onCue: (c: Cue) => void }) {
+function Deck({ ref, shared, ten, size, covered, onHit }: { ref: Ref<DeckHandle>; shared: Shared; ten: Ten; size: Size; covered: boolean; onHit: Open3DProps['onHit'] }) {
   const cards = useRef<(CardHandle | null)[]>([]);
-  const told = useRef<{ flip: boolean; rung: boolean; settled: boolean }[]>([]);
+  const settledAt = useRef<boolean[]>([]);
+  // いまの時間割の音と振動。時間割が替わったら作り直す
+  const hits = useRef<{ plan: TenPlan | null; cards: Hit[][]; rung: number[]; sweep: Hit | null }>({ plan: null, cards: [], rung: [], sweep: null });
   const near = useRef(false);
   const dark = useMemo(() => ({ back: { value: 0 }, focus: { value: 0 } }), []);
   const darkRef = useRef(dark);
+  const [when] = useState(() => ({ back: ((m) => m.since > 0) satisfies When, focus: () => dark.focus.value > 0.004 }));
   const body = useDisposable(useMemo(() => cardBodyGeo(), []));
   const plane = useDisposable(useMemo(() => cardFaceGeo(), []));
   const [rarities] = useState(() => ten.plan.current.rarities);
 
   useImperativeHandle(ref, () => ({
-    pose(camera, now, m) {
+    pose(camera, now, m, warm) {
       const plan = ten.plan.current;
+      const h = hits.current;
+      if (h.plan !== plan) {
+        const sweep = sweepOf(plan);
+        // もう流し始めた音は、あとから1枚めくっても鳴らし直さない
+        if (!h.plan?.swept.some(Boolean)) h.sweep = sweep;
+        h.cards = rarities.map((_, i) => hitsOf(plan, i));
+        h.plan = plan;
+      }
+      if (h.sweep && now + SOUND_LAG >= h.sweep.at) {
+        onHit(h.sweep);
+        h.sweep = null;
+      }
       const slots = ten.slots.current;
       const { right, up, fwd } = tmp;
       let focus = 0;
@@ -472,18 +552,12 @@ function Deck({ ref, shared, ten, size, face, covered, onCue }: { ref: Ref<DeckH
         const c = cards.current[i];
         if (!c) return;
         const p = poseTen(plan, i, now);
-        const seen = (told.current[i] ??= { flip: false, rung: false, settled: false });
-        if (now >= plan.at[i] && !seen.flip) {
-          seen.flip = true;
-          // 手前に出るカードは、表が見える所で鳴らす
-          if (!plan.big[i]) onCue({ at: now, ...cueOfFlip(r, false) });
+        for (let k = h.rung[i] ?? 0; k < h.cards[i].length && now + SOUND_LAG >= h.cards[i][k].at; k++) {
+          h.rung[i] = k + 1;
+          onHit(h.cards[i][k]);
         }
-        if (plan.big[i] && p.since >= 0 && !seen.rung) {
-          seen.rung = true;
-          onCue({ at: now, ...cueOfFlip(r, true) });
-        }
-        if (!seen.settled && settled(plan, i, now)) {
-          seen.settled = true;
+        if (!settledAt.current[i] && settled(plan, i, now)) {
+          settledAt.current[i] = true;
           ten.onSettled(i);
         }
         const n = rarities.length;
@@ -515,6 +589,10 @@ function Deck({ ref, shared, ten, size, face, covered, onCue }: { ref: Ref<DeckH
         if (up2) focus = Math.max(focus, lift);
         c.order(up2 ? ORDER.big : ORDER.card);
         c.group.visible = !covered;
+        // こちらを向いていない面と、まだ光っていない後ろの光は描かない
+        c.front.visible = warm || p.flip > 0.3;
+        c.back.visible = warm || p.flip < 0.7;
+        c.light.visible = warm || p.deal > 0;
         const u = c.uniforms;
         u.uPrint.value = p.print;
         u.uGlare.value = -1.2 + Math.max(0, p.since - 0.3) * 2.8;
@@ -534,42 +612,43 @@ function Deck({ ref, shared, ten, size, face, covered, onCue }: { ref: Ref<DeckH
 
   return (
     <>
-      <Curtain shared={shared} dark={dark.back} order={ORDER.dim} />
-      <Curtain shared={shared} dark={dark.focus} order={ORDER.focus} />
+      <Curtain shared={shared} dark={dark.back} order={ORDER.dim} when={when.back} />
+      <Curtain shared={shared} dark={dark.focus} order={ORDER.focus} when={when.focus} />
       {rarities.map((r, i) => (
-        <Suspense key={i} fallback={null}>
-          <TenCard
-            ref={(h) => {
-              cards.current[i] = h;
-            }}
-            shared={shared}
-            index={i}
-            rarity={r}
-            face={face}
-            body={body}
-            plane={plane}
-          />
-        </Suspense>
+        <TenCard
+          key={i}
+          ref={(h) => {
+            cards.current[i] = h;
+          }}
+          shared={shared}
+          index={i}
+          rarity={r}
+          body={body}
+          plane={plane}
+        />
       ))}
     </>
   );
 }
 
-function Curtain({ shared, dark, order }: { shared: Shared; dark: THREE.IUniform; order: number }) {
+function Curtain({ shared, dark, order, when }: { shared: Shared; dark: THREE.IUniform; order: number; when: When }) {
   const mat = useLook(shared, S.DIM, { blend: 'over', onTop: true, uniforms: { uDark: dark } });
   // 先に描いた銀テープより、後から描くカードを必ず手前に出す
   return (
-    <mesh material={mat} renderOrder={order} frustumCulled={false} onAfterRender={(gl) => gl.clearDepth()}>
+    <mesh material={mat} renderOrder={order} frustumCulled={false} userData={{ when }} onAfterRender={(gl) => gl.clearDepth()}>
       <planeGeometry args={[1, 1]} />
     </mesh>
   );
 }
 
-type CardHandle = { group: THREE.Group; light: THREE.Mesh; order: (n: number) => void; uniforms: Uniforms };
+type CardHandle = { group: THREE.Group; light: THREE.Mesh; front: THREE.Object3D; back: THREE.Object3D; order: (n: number) => void; uniforms: Uniforms };
 
-function TenCard({ ref, shared, index, rarity, face, body, plane }: { ref: Ref<CardHandle>; shared: Shared; index: number; rarity: GachaRarity; face?: string; body: THREE.BufferGeometry; plane: THREE.BufferGeometry }) {
+function TenCard({ ref, shared, index, rarity, body, plane }: { ref: Ref<CardHandle>; shared: Shared; index: number; rarity: GachaRarity; body: THREE.BufferGeometry; plane: THREE.BufferGeometry }) {
   const group = useRef<THREE.Group>(null);
   const light = useRef<THREE.Mesh>(null);
+  const front = useRef<THREE.Group>(null);
+  const back = useRef<THREE.Group>(null);
+  const order = useRef(0);
   // 1枚ごとの値（光の色・めくれ具合・絵の中の場所）。会場と同じ名前の値を、自分の物に差し替える
   const [own] = useState(() => ({
     uCol: { value: rarity ? raw(TIER_HEX[rarity]) : shared.uOshi.value.clone() },
@@ -585,8 +664,12 @@ function TenCard({ ref, shared, index, rarity, face, body, plane }: { ref: Ref<C
   useImperativeHandle(ref, () => ({
     group: group.current!,
     light: light.current!,
+    front: front.current!,
+    back: back.current!,
     uniforms: live.current,
     order(n) {
+      if (order.current === n) return;
+      order.current = n;
       if (light.current) light.current.renderOrder = n;
       group.current?.traverse((o) => (o.renderOrder = n + 1));
     },
@@ -602,12 +685,12 @@ function TenCard({ ref, shared, index, rarity, face, body, plane }: { ref: Ref<C
       </mesh>
       <group ref={group}>
         <mesh geometry={body} material={rim} />
-        <group rotation={[0, Math.PI, 0]}>
-          <Back shared={shared} geo={plane} uniforms={{ uCol: hint.uCol, uRain: hint.uRain }} over />
+        <group ref={back} rotation={[0, Math.PI, 0]}>
+          <Face shared={shared} src={S.BACK} geo={plane} uniforms={{ uCol: hint.uCol, uRain: hint.uRain }} over />
         </group>
-        <Suspense fallback={<Front shared={shared} geo={plane} uniforms={own} over />}>
-          <Printed shared={shared} geo={plane} src={face} uniforms={own} over />
-        </Suspense>
+        <group ref={front}>
+          <Face shared={shared} src={S.FACE} geo={plane} uniforms={own} over />
+        </group>
       </group>
     </>
   );
@@ -619,7 +702,7 @@ function Veil({ shared }: { shared: Shared }) {
   const flare = useLook(shared, S.FLARE, { onTop: true });
   return (
     <>
-      <mesh material={flare} position={[HOME.x, HOME.y, 0.8]} renderOrder={7} frustumCulled={false}>
+      <mesh material={flare} position={[HOME.x, HOME.y, 0.8]} renderOrder={7} frustumCulled={false} userData={{ when: ((m) => (m.since < 0 ? m.charge > 0.8 : m.since < 2.2)) satisfies When }}>
         <planeGeometry args={[9, 9]} />
       </mesh>
       <mesh material={veil} renderOrder={ORDER.veil} frustumCulled={false}>
