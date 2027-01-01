@@ -7,6 +7,9 @@ import { cuesOf, edgesOf, momentAt, showOf } from '../src/lib/gacha/open-show.ts
 const ALL: GachaRarity[] = [0, 1, 2, 3];
 const frames = (r: GachaRarity) => Array.from({ length: Math.ceil((showOf(r).done + 1) * 60) }, (_, i) => ({ t: i / 60, m: momentAt(showOf(r), i / 60) }));
 
+/** レア度の名前や、はじけた後の時刻に関わらない、目に見える様子 */
+const momentOf = (s: ReturnType<typeof showOf>, t: number) => ({ ...momentAt(s, t), since: 0 });
+
 test('3Dの開封: はじける前も後も、引いたレア度より上の色を見せない', () => {
   for (const r of ALL) for (const { t, m } of frames(r)) assert.ok(m.tier <= r, `${r} ${t}`);
 });
@@ -49,11 +52,35 @@ test('3Dの開封: 強い点滅をしない（どの1秒でも、大きな明滅
   }
 });
 
-test('3Dの開封: RとSRは今までの演出より長くしない。高いレア度ほど長く、URでも5秒まで', () => {
-  // 今までの演出で表が見えるまで: R 約2.3秒、SR 約2.8秒
-  assert.ok(showOf(0).face <= 2.3 && showOf(1).face <= 2.8);
+test('3Dの開封: どのレア度も、はじけるか色が上がるかの瞬間までは、まったく同じに見えて同じに聞こえる', () => {
+  for (const r of [0, 1, 2] as const) {
+    const [low, high] = [showOf(r), showOf((r + 1) as GachaRarity)];
+    const until = low.burst;
+    for (let t = 0; t < until - 1e-9; t += 1 / 60) assert.deepEqual(momentOf(low, t), momentOf(high, t), `${r} ${t}`);
+    const before = (s: typeof low) => cuesOf(s).filter((c) => c.at < until - 1e-9);
+    assert.deepEqual(before(low), before(high));
+  }
+});
+
+test('3Dの開封: 息をのむ間は、会場が暗くなり、ふるえが止まり、静かになってから次へ進む', () => {
+  for (const r of ALL) {
+    const s = showOf(r);
+    s.gates.forEach((g, i) => {
+      assert.ok(g.at - g.hold > 0.39 && g.at - g.hold <= 0.6);
+      assert.ok(i === 0 || g.at - g.hold > s.gates[i - 1].at - s.gates[i - 1].hold);
+      const [full, still] = [momentAt(s, g.hold - 0.01), momentAt(s, g.at - 0.02)];
+      assert.ok(full.charge > 0.95 && still.house < full.house * 0.6 && still.card.shake < full.card.shake * 0.05);
+      // 鼓動は区切りの中でだんだん速くなる
+      const gaps = g.beats.slice(1, -1).map((b, k) => b - g.beats[k]);
+      assert.ok(gaps.every((x, k) => k === 0 || x < gaps[k - 1]));
+    });
+  }
+});
+
+test('3Dの開封: 高いレア度ほど長い。Rは表が見えるまで3秒まで、URでも9秒まで', () => {
+  assert.ok(showOf(0).face <= 3);
   for (const r of [1, 2, 3] as const) assert.ok(showOf(r).done > showOf((r - 1) as GachaRarity).done);
-  assert.ok(showOf(3).done <= 5);
+  assert.ok(showOf(3).done <= 9);
 });
 
 test('3Dの開封: 音と振動は、演出が終わるまでに全部鳴る', () => {
@@ -71,6 +98,7 @@ test('3Dの開封: カードの向きと傾きが、途中で急に飛ばない'
     for (let t = 0; t < s.done; t += 1 / 1000) {
       const a = momentAt(s, t).card;
       const b = momentAt(s, t + 1 / 1000).card;
+      assert.ok(Math.abs(b.scale - a.scale) < 0.004 && Math.abs(momentAt(s, t + 1 / 1000).charge - momentAt(s, t).charge) < 0.01 && Math.abs(momentAt(s, t + 1 / 1000).cam.z - momentAt(s, t).cam.z) < 0.02 && momentAt(s, t + 1 / 1000).flow >= momentAt(s, t).flow, `${r} ${t}`);
       // いちばん速く回る所でも、1/1000秒に2度まで
       assert.ok(Math.abs(b.spin - a.spin) < Math.PI / 90 && Math.abs(b.tilt - a.tilt) < Math.PI / 360, `${r} ${t}`);
     }

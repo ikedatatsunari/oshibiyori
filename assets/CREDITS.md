@@ -13,10 +13,7 @@
 | assets/gacha/cardbg.jpg | カードの背景（450×630） | 自社制作 | できる |
 | assets/gacha/fabric.png | 祭壇・痛バの布の質感（96×96、くり返し） | 自社制作 | できる |
 | assets/gacha/stage-*.jpg（10枚） | 祭壇ステージを選ぶときの小さな見本（360×270） | 自社制作（アプリの3Dをそのまま写した絵） | できる |
-| assets/gacha/charge.wav | 開封のためる音（1.2秒） | 自社制作 | できる |
-| assets/gacha/burst.wav | 開封の破裂音（1.4秒） | 自社制作 | できる |
 | assets/gacha/reveal.wav | カードが出る音（1.0秒） | 自社制作 | できる |
-| assets/gacha/ur.wav | URの音（2.0秒） | 自社制作 | できる |
 | assets/gacha/flip.wav | カードをめくる音（0.12秒） | 自社制作 | できる |
 
 - 2026-12-18 にガチャを作ったとき（コミット 97e6580）、Claude がプログラムで描いた画像と、プログラムで合成した音です。外部の素材サイト・素材集・AI画像生成サービスは使っていません。
@@ -103,9 +100,9 @@
 | ファイル | 中身 |
 |---|---|
 | assets/gacha3d/open-back.png・open-back-bump.png | カードの裏の箔押しの線と、その盛り上がりの向き（640×896） |
-| assets/gacha/open-one-0〜3.wav・open-ten-2・3.wav、open-turn.wav・open-shine.wav・open-sweep.wav | 開封の始まりから終わりまでの曲（1回はレア度ごとに4つ、10回は2つ）と、めくる音・きらめき・まとめてめくる音（32,000Hz・16bit・モノラル） |
+| assets/gacha/open-one-0〜3.wav・open-ten-2・3.wav、open-turn.wav・open-shine.wav・open-sweep.wav | 開封の始まりから終わりまでの曲（1回はレア度ごとに4つ、10回は2つ）と、めくる音・きらめき・まとめてめくる音・大きいカードの溜めの音（open-tease・open-tease-brisk）・虹に変わる音（open-rise）（32,000Hz・16bit・モノラル） |
 
-- 出所: 自社制作（2026-12-27、音は2027-01-01に作り直し）。外部の素材・フォント・録音・AI生成サービスは使わず、計算だけで作った。作り方は scripts/gen-gacha-open-art.py と scripts/gen-gacha-open-sound.py。
+- 出所: 自社制作（2026-12-27、音は2027-01-01に2回作り直し）。外部の素材・フォント・録音・AI生成サービスは使わず、計算だけで作った。作り方は scripts/gen-gacha-open-art.py と scripts/gen-gacha-open-sound.py。
 - 商用利用: できる（自社の著作物）。
 - 舞台・ペンライト・結晶・銀テープ・紙ふぶき・レア度の立体文字は、コードで描いている（src/components/gacha3d/open-*.ts、open3d.tsx）。文字もフォントを使わず線から作った形。
 

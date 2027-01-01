@@ -18,7 +18,6 @@ function loudness(name: string) {
     return Math.sqrt(sum / n);
   });
 }
-const peak = (v: number[], from: number, to: number) => Math.max(...v.slice(Math.round(from * 200), Math.round(to * 200)));
 
 const SONGS: [string, Show][] = [
   ...([0, 1, 2, 3] as GachaRarity[]).map((r): [string, Show] => [`one-${r}`, showOf(r)]),
@@ -35,11 +34,23 @@ test('開封の曲: はじける音は、はじける時刻に鳴る（時間割
   }
 });
 
-test('開封の曲: ためる音は、はじける前（URは暗転の前）に盛り上がりきる。URの暗転の間は静か', () => {
+test('開封の曲: ためる音は区切りごとに盛り上がりきり、息をのむ間に静かになる', () => {
   for (const [name, s] of SONGS) {
     const v = loudness(name);
-    const end = s.hush ?? s.burst;
-    assert.ok(peak(v, end - 0.3, end) > peak(v, 0, 0.3) * 1.3, name);
-    if (s.hush !== null) assert.ok(peak(v, s.hush + 0.14, s.hush + 0.22) < peak(v, s.hush - 0.3, s.hush) * 0.75, name);
+    const mean = (from: number, to: number) => { const x = v.slice(Math.round(from * 200), Math.round(to * 200)); return x.reduce((a, b) => a + b, 0) / x.length; };
+    s.gates.forEach((g, i) => {
+      const from = i ? s.gates[i - 1].at : 0;
+      // 鼓動と鼓動の間どうしを比べる
+      assert.ok(mean(g.hold - 0.06, g.hold - 0.03) > mean(from + 0.5, from + 0.6), `${name} ${i}`);
+      assert.ok(mean(g.hold + 0.1, g.beats.at(-1)! - 0.02) < mean(g.hold - 0.3, g.hold) * 0.55, `${name} ${i}`);
+    });
+  }
+});
+
+test('開封の曲: はじけるか上がるかの瞬間までは、どのレア度の曲も同じ', () => {
+  for (const r of [0, 1, 2] as GachaRarity[]) {
+    const [a, b] = [loudness(`one-${r}`), loudness(`one-${r + 1}`)];
+    const n = Math.round((showOf(r).burst - 0.04) * 200);
+    for (let i = 0; i < n; i++) assert.ok(Math.abs(a[i] - b[i]) < 0.001, `${r} ${i}`);
   }
 });

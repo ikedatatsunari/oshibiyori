@@ -15,6 +15,7 @@ import { EquippedMark, useEquip } from './equip-dock';
 import { CARD_RATIO, GachaItemView, oshiMain, type GachaOshi } from './items';
 import { GRID_GAP, gridCardWidth, OkButton, OpenAllButton, RarityTotals, SkipButton, SmallFace, Zoom } from './open-sequence';
 import { useBlink, useOpenStage, type StageEvents } from './open-stage';
+import { songOf } from './sound';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 const ART_PX = 1080;
@@ -39,8 +40,7 @@ export default function OpenTenView({ results, oshi, onClose, wait, ...events }:
   // 写すカードの立体のアイテムの絵を読み終えたかを数える
   const [stills] = useState(makeStillLoads);
   const best = first.show.rarity;
-  // 10回は必ずSSR以上が入るので、曲は2つ
-  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: ART_PX, height: Math.round((ART_PX * CARD_RATIO * ATLAS.rows) / ATLAS.cols) }, best === 3 ? 'ten-3' : best === 2 ? 'ten-2' : null, events, stills);
+  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: ART_PX, height: Math.round((ART_PX * CARD_RATIO * ATLAS.rows) / ATLAS.cols) }, songOf(best, true), events, stills);
   const { dark, blink } = useBlink();
 
   const root = useRef<ComponentRef<typeof View>>(null);

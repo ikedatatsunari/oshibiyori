@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { equipArea } from '@/lib/equip';
 import { GACHA_RARITIES, typeLabel, type GachaItem, type GachaRarity } from '@/lib/gacha/catalog';
+import { beatsOf, cuesOf, edgesOf, showOf } from '@/lib/gacha/open-show';
+import { bigFlow, flipLength, planTen, tapTen, tenCues } from '@/lib/gacha/open-ten';
 import { bestRarity, newGachaState, ownedFor, type PullResult } from '@/lib/gacha/engine';
 
 import { useReduceMotion } from '../decor-art';
@@ -16,7 +18,7 @@ import { dockHeight, EquipDock, EquippedMark, useArmed, useEquip, type EquipSess
 import { GoodsPhotoEditor, PhotoButton } from './goods-photo-editor';
 import { FlatCard, FlipFaces, flipAnim, HoloCard, UrRim } from './holo';
 import { RarityCrest, SoftRays } from './card-frame';
-import { openSong, sfx, warmSfx } from './sound';
+import { openSong, sfx, songOf, touch, warmSfx } from './sound';
 import { CARD_RATIO, CardBack, GACHA_IMAGES, GachaItemView, ShardIcon, type GachaOshi } from './items';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -33,8 +35,8 @@ function glowOf(r: GachaRarity) {
   return r === 3 ? '#E9D8FF' : GACHA_RARITIES[r].glow;
 }
 
-/** 平面の演出で、光がはじけるまで */
-const BURST_MS = 1400;
+/** 曲が鳴り出すのを待つ長さの上限 */
+const SONG_WAIT_MS = 350;
 /** めくり始めてから、カードが真横を向くまで（flipAnim の前半）と、めくる音の鳴らし始めから山まで */
 const EDGE_MS = 200;
 const FAST_EDGE_MS = 140;
@@ -64,6 +66,10 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
     if (reduce) raysLoop.current?.stop();
   }, [reduce]);
   const many = results.length > 1;
+  // 3Dの演出と同じ時間割・同じ曲で進める
+  const [plan] = useState(() => planTen(results.map((x) => x.item.rarity)));
+  const [show] = useState(() => (many ? plan.show : showOf(best)));
+  const music = useRef<ReturnType<typeof openSong> | null>(null);
 
   const [charge] = useState(() => new Animated.Value(0));
   const [flash] = useState(() => new Animated.Value(0));
@@ -76,6 +82,9 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
   const [flip] = useState(() => new Animated.Value(instant ? 1 : 0));
   const [after1] = useState(() => new Animated.Value(instant ? 1 : 0));
   const [pulse] = useState(() => new Animated.Value(0));
+  // 鼓動のふくらみと、息をのむ間の暗さ
+  const [beat] = useState(() => new Animated.Value(0));
+  const [dim] = useState(() => new Animated.Value(0));
   // 1回の結果: カードが出てくる動き、めくれた瞬間にはじける輪（SSR以上）
   const [enter] = useState(() => new Animated.Value(instant ? 1 : 0));
   const [ring] = useState(() => new Animated.Value(0));
@@ -97,9 +106,6 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
 
   const explode = () => {
     setPhase('burst');
-    sfx('burst');
-    if (best === 3) sfx('ur', 0.9);
-    Haptics.notificationAsync(best >= 2 ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     if (best >= 2 && !reduceRef.current) doShake(best === 3);
     flash.setValue(reduceRef.current ? 0.25 : best >= 2 ? 0.75 : 0.55);
     Animated.parallel([
@@ -109,8 +115,6 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
       Animated.timing(burst, { toValue: 1, duration: 1300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.spring(label, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
     ]).start();
-    // Rは大きな文字を出さずに早めにめくる
-    after(best === 0 ? 650 : best === 1 ? 1150 : 1500, reveal);
   };
 
   const reveal = () => {
@@ -119,32 +123,70 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
       return;
     }
     setPhase('reveal');
-    after(EDGE_MS - TURN_TOP_MS, () => sfx('open-turn', 0.8));
     // 大きな文字は消えながら、裏のカードが手前に出てくる（急に切り替わらないように）
     Animated.timing(label, { toValue: 0, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     Animated.timing(enter, { toValue: 1, duration: 240, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
-    flipAnim(flip).start();
-    after(260, () => {
-      sfx('reveal');
-      if (one.item.rarity >= 2) Haptics.impactAsync(one.item.rarity === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    // 曲の「返る音」で真横を向き、「きらめき」で表が見える
+    const toFace = (show.face - 0.1 - edgesOf(show).at(-1)!) * 1000;
+    Animated.sequence([
+      Animated.timing(flip, { toValue: 0.5, duration: EDGE_MS, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(flip, { toValue: 1, duration: toFace, easing: Easing.out(Easing.back(1.3)), useNativeDriver: true }),
+    ]).start();
+    after(EDGE_MS + toFace, () => {
       if (one.item.rarity >= 2 && !reduceRef.current) {
         ring.setValue(0);
         Animated.timing(ring, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       }
+      Animated.timing(after1, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     });
-    after(320, () => Animated.timing(after1, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start());
+  };
+
+  /** 曲の from 秒の所から、時間割どおりに進める */
+  const play = (from: number) => {
+    const at = (t: number, f: () => void) => after(Math.max(0, (t - from) * 1000), f);
+    const ease = (v: Animated.Value, toValue: number, duration: number, easing = Easing.inOut(Easing.quad)) => Animated.timing(v, { toValue, duration, easing, useNativeDriver: true });
+    for (const c of many ? tenCues(plan) : cuesOf(show)) if (c.touch) at(c.at, () => touch(c.touch!));
+    // 最初は青。SR以上は銀、SSR以上は金、URは暗転の中で金から白に化ける
+    show.steps.forEach((t, i) => at(t, () => setHint(GACHA_RARITIES[i + 1].glow)));
+    if (show.hush !== null) {
+      at(show.hush, () => ease(dim, 0.6, 180).start());
+      at((show.hush + show.burst) / 2, () => setHint('#FFFFFF'));
+    }
+    beatsOf(show).forEach((t) => at(t, () => Animated.sequence([ease(beat, 1, 60, Easing.out(Easing.quad)), ease(beat, 0, 200)]).start()));
+    // 区切りごとに光の粒を吸いこみ、色が上がると少しほどけて、また集まる
+    const ends = [...show.gates, ...(show.hush === null ? [] : [{ hold: show.burst - 0.12, at: show.burst }])];
+    ends.forEach((g, i) => {
+      const prev = i ? ends[i - 1].at : 0;
+      const fill = (ms: number) => ease(charge, 1, ms, Easing.in(Easing.quad));
+      at(prev, () => (i ? Animated.sequence([ease(charge, 0.3, 350, Easing.out(Easing.quad)), fill((g.hold - prev) * 1000 - 350)]) : fill((g.hold - from) * 1000)).start());
+    });
+    show.gates.forEach((g) => {
+      at(g.hold, () => ease(dim, 0.45, 160).start());
+      if (g.at !== show.hush) at(g.at, () => ease(dim, 0, 140).start());
+    });
+    at(show.burst, () => {
+      dim.setValue(0);
+      explode();
+    });
+    at(many ? plan.leave[0] : edgesOf(show).at(-1)! - EDGE_MS / 1000, reveal);
   };
 
   useEffect(() => {
-    // 最初は青。SR以上は銀、SSR以上は金、URは金から白に化ける
-    if (!instant && best >= 1) after(500, () => setHint(GACHA_RARITIES[Math.min(best, 2)].glow));
-    if (!instant && best === 3) after(1050, () => setHint('#FFFFFF'));
-    warmSfx(['burst', 'ur', 'reveal', 'open-turn']);
-    // ためる音の盛り上がりが、はじける瞬間（1.4秒）につながるように、少し遅らせて鳴らす
-    const charging = openSong(instant ? null : 'charge', 0.6);
-    if (!instant) after(BURST_MS - 1200, charging.start);
-    if (!instant) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    Animated.timing(charge, { toValue: 1, duration: BURST_MS, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+    warmSfx(['open-turn', 'reveal', 'open-tease', 'open-tease-brisk', 'open-rise']);
+    const song = openSong(instant ? null : songOf(best, many));
+    music.current = song;
+    let poll = 0;
+    if (!instant) {
+      // 曲が鳴り出したら、その所に合わせて動き始める。鳴らないときは音なしで進める
+      const pressed = Date.now();
+      song.start();
+      const wait = () => {
+        const heard = song.heard();
+        if (heard !== null || Date.now() - pressed > SONG_WAIT_MS) play(heard ?? 0);
+        else poll = requestAnimationFrame(wait);
+      };
+      wait();
+    }
     // くり返しのアニメは、閉じたら止める（光の筋や背後の光が出ないままのときは、自然には止まらない）。
     // 「視差効果を減らす」のときは光の筋を回さない（止まった筋のまま）
     raysLoop.current = reduceRef.current ? null : Animated.loop(Animated.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
@@ -158,10 +200,10 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
       ),
     ];
     loops.forEach((l) => l.start());
-    if (!instant) after(BURST_MS, explode);
     return () => {
+      cancelAnimationFrame(poll);
       clear();
-      charging.close();
+      song.close();
       loops.forEach((l) => l.stop());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -169,7 +211,9 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
 
   const skip = () => {
     clear();
+    music.current?.fade();
     flash.setValue(0);
+    dim.setValue(0);
     label.setValue(0);
     if (many) setPhase('list');
     else {
@@ -281,6 +325,9 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
             ))
           : null}
 
+        {/* 息をのむ間は、カードのまわりが暗くなる */}
+        <Animated.View pointerEvents="none" style={[fill, { backgroundColor: '#01030A', opacity: dim }]} />
+
         {/* 中央：裏面（光がはじけると大きくなって消える） */}
         {phase === 'charge' || phase === 'burst' ? (
           <View style={[fill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
@@ -291,7 +338,7 @@ export function FlatOpen({ results, oshi, instant = false, onClose }: { results:
                 shadowRadius: 20,
                 opacity: backOut.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
                 transform: [
-                  { scale: Animated.add(charge.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 0.9, 1.05] }), backOut.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] })) },
+                  { scale: Animated.add(Animated.add(charge.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 0.9, 1.05] }), beat.interpolate({ inputRange: [0, 1], outputRange: [0, 0.05] })), backOut.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] })) },
                   { rotate: charge.interpolate({ inputRange: [0, 0.8, 0.85, 0.9, 0.95, 1], outputRange: ['0deg', '0deg', '-2deg', '2deg', '-2deg', '0deg'] }) },
                 ],
               }}>
@@ -591,12 +638,62 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
   const sounds = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => sounds.current.forEach(clearTimeout), []);
 
+  // めくる順番と溜めは、3Dの10回と同じ時間割を使う
+  const [first] = useState(() => planTen(results.map((x) => x.item.rarity)));
+  const plan = useRef(first);
+  const from = useRef(0);
+  /** 時間割の、いまの時刻（秒） */
+  const clock = () => (Date.now() - from.current) / 1000;
+  const [teases] = useState(() => results.map(() => new Animated.Value(0)));
+  const [front, setFront] = useState<number | null>(null);
+  const [rained, setRained] = useState<boolean[]>(() => results.map(() => false));
+  const started = useRef<boolean[]>(results.map(() => false));
+  const tease = (i: number) => {
+    const f = bigFlow(results[i].item.rarity, plan.current.brisk[i]);
+    const at = (t: number, go: () => void) => sounds.current.push(setTimeout(() => opened.current[i] || go(), t * 1000));
+    setFront(i);
+    sfx(plan.current.brisk[i] ? 'open-tease-brisk' : 'open-tease', 0.75);
+    Animated.timing(teases[i], { toValue: 1, duration: f.hold * 1000, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+    f.beats.forEach((t, k) => at(t, () => touch(k === f.beats.length - 1 ? 'medium' : 'light')));
+    if (f.rain !== null)
+      at(f.rain, () => {
+        setRained((x) => x.with(i, true));
+        sfx('open-rise', 0.7);
+        touch('heavy');
+      });
+    at(f.turn, () => flipOne(i));
+  };
+  /** 時間割どおりに、まだめくっていないカードを予約し直す */
+  const arm = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = results.flatMap((_, i) =>
+      started.current[i]
+        ? []
+        : setTimeout(
+            () => {
+              started.current[i] = true;
+              if (plan.current.big[i]) tease(i);
+              else flipOne(i);
+            },
+            Math.max(0, (plan.current.at[i] - clock()) * 1000),
+          ),
+    );
+    const end = Math.max(...plan.current.at.map((a, i) => a + flipLength(plan.current, i)));
+    timers.current.push(setTimeout(() => setAllOpen(true), (end - clock()) * 1000));
+  };
+  const tap = (i: number) => {
+    if (started.current[i]) return;
+    plan.current = tapTen(plan.current, i, clock());
+    arm();
+  };
+
   const flipOne = (i: number, fast = false) => {
     if (opened.current[i]) return;
     opened.current[i] = true;
     setOpen(opened.current.slice());
     const r = results[i].item.rarity;
     flipAnim(flips[i], fast).start();
+    Animated.timing(teases[i], { toValue: 0, duration: 320, delay: fast ? 0 : 620, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
     if (r >= 2) {
       rings[i].setValue(0);
       Animated.timing(rings[i], { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -614,21 +711,14 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
   };
 
   useEffect(() => {
+    from.current = Date.now() - first.leave[0] * 1000;
     // 配る（裏向き）
     Animated.stagger(
       45,
       deal.map((d) => Animated.spring(d, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true })),
     ).start();
-    // 1枚ずつめくる。SSR以上の前は少し間をとる
-    let t = 700;
-    results.forEach((r, i) => {
-      if (r.item.rarity >= 2) t += 260;
-      timers.current.push(setTimeout(() => flipOne(i), t));
-      t += r.item.rarity >= 2 ? 420 : 170;
-    });
-    timers.current.push(setTimeout(() => setAllOpen(true), t + 300));
-    const ids = timers.current;
-    return () => ids.forEach(clearTimeout);
+    arm();
+    return () => timers.current.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -638,6 +728,7 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
     sounds.current.push(setTimeout(() => sfx('open-turn', 0.8), FAST_EDGE_MS - TURN_TOP_MS));
     results.forEach((_, i) => flipOne(i, true));
     setAllOpen(true);
+    setFront(null);
   };
 
   return (
@@ -648,19 +739,22 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
         {results.map((r, i) => {
           const rar = r.item.rarity;
           const g = glowOf(rar);
-          const backGlow = rar >= 2 ? g : BACK_GLOW;
+          // URも、めくる前は金のまま。溜めの最後に変わる
+          const lit = rar === 3 && !rained[i] && !open[i] ? glowOf(2) : g;
+          const backGlow = rar >= 2 ? lit : BACK_GLOW;
           return (
             <Pressable
               key={i}
               accessibilityRole="button"
               accessibilityLabel={open[i] ? `${GACHA_RARITIES[rar].label} ${r.item.name}${session.stateOf(r.item).on ? '、装備中' : ''}` : `${i + 1}枚目をめくる`}
-              onPress={() => (open[i] ? onOpen(i) : flipOne(i))}>
+              onPress={() => (open[i] ? onOpen(i) : tap(i))}
+              style={{ zIndex: front === i ? 1 : 0 }}>
               <Animated.View
                 style={{
                   width: w,
                   height: h,
                   opacity: deal[i],
-                  transform: [{ translateY: deal[i].interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }, { scale: deal[i].interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+                  transform: [{ translateY: deal[i].interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }, { scale: deal[i].interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }, { scale: teases[i].interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }],
                 }}>
                 {/* 後ろの光（SSR以上） */}
                 {rar >= 2 ? (
@@ -674,9 +768,9 @@ function ResultGrid({ session, results, oshi, top, bottom, onOpen }: { session: 
                       height: h - 2,
                       borderRadius: w * 0.08,
                       backgroundColor: '#000',
-                      shadowColor: g,
+                      shadowColor: lit,
                       shadowOpacity: 1,
-                      shadowRadius: rar === 3 ? 12 : 9,
+                      shadowRadius: lit === g && rar === 3 ? 12 : 9,
                       // めくっている途中（カードが細いとき）は消す
                       opacity: flips[i].interpolate({ inputRange: [0, 0.3, 0.38, 0.62, 0.7, 1], outputRange: [1, 1, 0, 0, 1, 1], extrapolate: 'clamp' }),
                     }}

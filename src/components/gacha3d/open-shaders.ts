@@ -3,7 +3,7 @@
 
 /** どの描き方にも共通で渡す値と、よく使う計算 */
 export const COMMON = /* glsl */ `
-uniform float uT, uSince, uCharge, uHouse, uSpread, uRain, uTier, uRest;
+uniform float uT, uFlow, uSince, uCharge, uHouse, uSpread, uRain, uTier, uRest;
 uniform vec3 uCol, uPrev, uOshi;
 /* 2乗。pow は負の数を渡すと、機種によって真っ白になる */
 float sq(float x) { return x * x; }
@@ -210,7 +210,7 @@ vec3 at(float k) {
 }
 void main() {
   float sp = 0.75 + aSeed.y * 0.6;
-  float raw = uT * sp * (0.7 + uCharge * 0.5) + aSeed.x * 3.7;
+  float raw = uFlow * sp + aSeed.x * 3.7;
   float k = fract(raw);
   vec3 a = (modelViewMatrix * vec4(at(k), 1.0)).xyz, b = (modelViewMatrix * vec4(at(max(0.0, k - 0.05 - 0.05 * k)), 1.0)).xyz;
   vec2 d = a.xy - b.xy; float l = max(length(d), 1e-3); d /= l;

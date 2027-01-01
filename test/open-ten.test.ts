@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { GachaRarity } from '../src/lib/gacha/catalog.ts';
 import { momentAt } from '../src/lib/gacha/open-show.ts';
-import { allSettledAt, flipMid, hitsOf, openTen, planTen, poseTen, settled, sweepOf, tapTen, tenCues } from '../src/lib/gacha/open-ten.ts';
+import { allSettledAt, bigFlow, flipLength, flipMid, hitsOf, openTen, planTen, poseTen, settled, sweepOf, tapTen, tenCues } from '../src/lib/gacha/open-ten.ts';
 
 const ROLL: GachaRarity[] = [0, 1, 0, 2, 0, 0, 3, 1, 0, 0];
 
@@ -20,9 +20,9 @@ test('3Dの10回: 何もしなくても全部めくれて、裏のまま残ら�
   const end = allSettledAt(p);
   ROLL.forEach((_, i) => {
     assert.ok(settled(p, i, end));
-    assert.deepEqual({ ...poseTen(p, i, end), since: 0 }, { deal: 1, flip: 1, lift: 0, print: 1, since: 0 });
+    assert.deepEqual({ ...poseTen(p, i, end), since: 0, beat: 0 }, { deal: 1, flip: 1, lift: 0, print: 1, rain: ROLL[i] === 3 ? 1 : 0, strain: 0, beat: 0, since: 0 });
   });
-  assert.ok(end < 9, `${end}`);
+  assert.ok(end < 14, `${end}`);
 });
 
 test('3Dの10回: 手前に大きく出るカードは、同時に1枚だけ', () => {
@@ -78,4 +78,29 @@ test('3Dの10回: めくる音は1枚に1回。「すべてめくる」では流
   assert.equal(sweepOf(q)?.sound, 'sweep');
   assert.deepEqual(all.filter((h) => h.sound).map((h) => h.sound), ['shine']);
   assert.equal(all.filter((h) => h.touch).length, ROLL.filter((r) => r >= 2).length);
+});
+
+test('3Dの10回: 手前に出たSSRとURは、虹に変わるかめくれるかの瞬間まで見分けがつかない', () => {
+  const [a, b] = [planTen([2, 2, 3, 0, 0, 0, 0, 0, 0, 0]), planTen([2, 3, 2, 0, 0, 0, 0, 0, 0, 0])];
+  const until = bigFlow(2, true).turn;
+  assert.equal(a.at[1], b.at[1]);
+  for (let t = a.at[1]; t < a.at[1] + until - 1e-6; t += 1 / 60) assert.deepEqual({ ...poseTen(a, 1, t), since: 0 }, { ...poseTen(b, 1, t), since: 0 });
+});
+
+test('3Dの10回: SSR以上を自分でめくると、溜めてからめくれて、残りはその後に続く', () => {
+  const p = planTen(ROLL);
+  const now = p.dealt + 0.05;
+  const q = tapTen(p, 6, now);
+  assert.ok(q.big[6]);
+  ROLL.forEach((_, i) => assert.ok(i === 6 || q.at[i] >= now + flipLength(q, 6)));
+  for (let t = now; t < allSettledAt(q); t += 1 / 60) assert.ok(q.big.filter((b, i) => b && poseTen(q, i, t).lift > 0.3).length <= 1);
+  // 手前に出ている間に別のSSR以上をめくったら、溜めずにその場でめくる
+  assert.equal(tapTen(q, 3, now + 0.5).big[3], false);
+});
+
+test('3Dの10回: 鼓動・虹・めくりの音は、時刻の順に鳴る', () => {
+  for (const r of [2, 3] as GachaRarity[]) {
+    const at = hitsOf(planTen([r, 0, 0, 0, 0, 0, 0, 0, 0, 2]), 0).map((h) => h.at);
+    assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  }
 });

@@ -14,8 +14,8 @@ import { EquipDock, useArmed, useEquip } from './equip-dock';
 import { HoloCard } from './holo';
 import { CARD_RATIO, GachaItemView, oshiMain, type GachaOshi } from './items';
 import { holoFor, ItemCaption, OkButton, okSpace, oneCardWidth, SkipButton, tapEquip, Twinkles } from './open-sequence';
-import { touch, useBlink, useOpenStage, type StageEvents } from './open-stage';
-import { sfx } from './sound';
+import { useBlink, useOpenStage, type StageEvents } from './open-stage';
+import { sfx, songOf, touch } from './sound';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -46,7 +46,7 @@ export default function OpenShowView({
 
   // 写すカードの立体のアイテムの絵を読み終えたかを数える
   const [stills] = useState(makeStillLoads);
-  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, `one-${item.rarity}`, events, stills);
+  const { face, shot, go, music, onFrame, onLoaded, onHit } = useOpenStage(oshi, { width: 720, height: Math.round(720 * CARD_RATIO) }, songOf(item.rarity, false), events, stills);
   const { dark, blink } = useBlink();
   const [skipped, setSkipped] = useState(false);
   const [done, setDone] = useState(false);

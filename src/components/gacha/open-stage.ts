@@ -1,28 +1,18 @@
 // 3Dの開封演出の画面で共通に使う、始めるきっかけ・カードの絵の写し取り・音と振動
-import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, type View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { openTooSlow } from '@/components/gacha3d/open3d';
-import type { Cue } from '@/lib/gacha/open-show';
 import type { Hit } from '@/lib/gacha/open-ten';
 import type { StillLoads } from '@/lib/item3d';
 import { deleteFileQuietly } from '@/lib/photos';
 
 import { nextFrame, preload } from './capture';
 import type { GachaOshi } from './items';
-import { openSong, sfx, warmSfx, type SfxName, type SongName } from './sound';
+import { openSong, sfx, touch, warmSfx, type SfxName, type SongName } from './sound';
 
-const SOUND: Record<NonNullable<Hit['sound']>, SfxName> = { turn: 'open-turn', shine: 'open-shine', sweep: 'open-sweep' };
-
-export function touch(kind: NonNullable<Cue['touch']>) {
-  const h =
-    kind === 'success'
-      ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      : Haptics.impactAsync({ light: Haptics.ImpactFeedbackStyle.Light, medium: Haptics.ImpactFeedbackStyle.Medium, heavy: Haptics.ImpactFeedbackStyle.Heavy }[kind]);
-  h.catch(() => {});
-}
+const SOUND: Record<NonNullable<Hit['sound']>, SfxName> = { turn: 'open-turn', shine: 'open-shine', sweep: 'open-sweep', tease: 'open-tease', brisk: 'open-tease-brisk', rise: 'open-rise' };
 
 /** 3Dの最初のコマが、この時間で出なければ平面にする（待たせない） */
 const START_LIMIT = Platform.OS === 'web' ? 20_000 : 2200;
@@ -55,7 +45,7 @@ export function useOpenStage(oshi: GachaOshi | undefined, art: { width: number; 
     if (openTooSlow()) onGiveUp('前の回が遅かった');
   }, [onGiveUp]);
   useEffect(() => {
-    warmSfx(['open-turn', 'open-shine', 'open-sweep']);
+    warmSfx(Object.values(SOUND));
     return () => music.close();
   }, [music]);
   useEffect(() => {

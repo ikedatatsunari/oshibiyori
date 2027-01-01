@@ -63,17 +63,18 @@ def write(name, x):
     print(name, round(len(x) / SR, 2), 's')
 
 
-def rise(sec):
-    """ためる: 低いうなりと、上がっていく風の音。ちょうど sec で盛り上がりきって、すっと引く"""
+def rise(sec, step=0):
+    """ためる: 低いうなりと、上がっていく風の音。ちょうど sec で盛り上がりきって、すっと引く。step: 何区切り目か（高く、強くなっていく）"""
     t = T(sec)
     k = t / sec
-    sweep = np.cumsum(70 + 160 * k**2) / SR * 2 * np.pi
+    f = 1.26**step
+    sweep = np.cumsum((70 + 110 * k**2) * f) / SR * 2 * np.pi
     low = np.sin(sweep) * 0.5 + np.sin(sweep * 1.5) * 0.25 + np.sin(sweep * 2.01) * 0.2
-    air = sum(band(noise(sec), lo, lo * 1.6)[: len(t)] * np.exp(-(((k - c) / 0.2) ** 2)) for lo, c in ((400, 0.1), (900, 0.35), (1800, 0.6), (3400, 0.85), (5200, 1.05)))
+    air = sum(band(noise(sec), lo * f, lo * f * 1.6)[: len(t)] * np.exp(-(((k - c) / 0.2) ** 2)) for lo, c in ((400, 0.1), (900, 0.35), (1800, 0.6), (3200, 0.85), (4200, 1.05)))
     air /= np.abs(air).max()
-    x = (low * (0.25 + 0.75 * k) + air * 0.7 * k) * np.minimum(1, t * 6)
+    x = (low * (0.15 + 0.85 * k**1.5) + air * 0.75 * k**1.5) * np.minimum(1, t * 6)
     x = x / np.abs(x).max() * 0.7
-    n = int(SR * 0.05)
+    n = int(SR * 0.07)
     x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n))
     return x
 
@@ -84,13 +85,23 @@ for i, f in enumerate((587.3, 880, 1174.7, 1760)):
     put(b, bell(f, 0.8, 0.8), 0.018 * i, 0.8 - 0.12 * i)
 keep('step', hall(b, 1.0, 0.4, 0.4), 0.7, 0.03)
 
-# 暗転: 吸いこまれる
-b = band(noise(0.3), 500, 3000) * np.linspace(0, 1, int(SR * 0.3)) ** 3
-keep('hush', b, 0.35, 0.2)
+# 暗転: 明かりが落ちて、音が遠のく（暗転より先に鳴って、URだと分からないようにする）
+b = band(noise(0.45), 300, 2200) * np.linspace(1, 0, int(SR * 0.45)) ** 3 * np.minimum(1, T(0.45) * 200)
+keep('hush', b, 0.35, 0)
+
+# 息を吸う音: 区切りの瞬間へ向かってふくらみ、そこで切れる
+b = band(noise(0.26), 1200, 5200) * np.linspace(0, 1, int(SR * 0.26)) ** 2.5
+n = int(SR * 0.012)
+b[-n:] *= np.linspace(1, 0, n)
+x = b / np.abs(b).max()
+PART['inhale'] = (x, 0.26)
 
 # 心臓の音
 tt = T(0.35)
-keep('beat', np.sin(2 * np.pi * (46 * tt + 9 * (1 - np.exp(-tt * 22)) / 22 * 6)) * np.exp(-tt * 11), 0.9, 0.02)
+# iPhoneのスピーカーでも聞こえるよう、ひずませて倍音を足し、胸をたたくような低い雑音を重ねる
+tone = np.tanh(2.6 * np.sin(2 * np.pi * (58 * tt + 90 * (1 - np.exp(-tt * 30)) / 30))) * np.exp(-tt * 13)
+thud = band(noise(0.35), 130, 520) * np.exp(-tt * 26)
+keep('beat', tone * 0.7 + thud / np.abs(thud).max() * 0.6, 0.62, 0.015)
 
 # はじける: 低い衝撃と、広い響き
 tt = T(1.3)
@@ -150,13 +161,15 @@ TABLE = json.loads(
         [
             'node', '--input-type=module', '-e',
             """
-import { cuesOf, showOf, swellEnd } from './src/lib/gacha/open-show.ts';
-import { planTen, tenCues } from './src/lib/gacha/open-ten.ts';
+import { cuesOf, showOf, swellsOf } from './src/lib/gacha/open-show.ts';
+import { bigFlow, planTen, tenCues } from './src/lib/gacha/open-ten.ts';
 const ten = (best) => planTen([0, 0, 0, 0, 0, 0, 0, 0, 0, best]);
-const song = (show, cues) => ({ swell: swellEnd(show), cues: cues.filter((c) => c.sound) });
+const song = (show, cues) => ({ swells: swellsOf(show), cues: cues.filter((c) => c.sound) });
 console.log(JSON.stringify({
   ...Object.fromEntries([0, 1, 2, 3].map((r) => [`one-${r}`, song(showOf(r), cuesOf(showOf(r)))])),
   ...Object.fromEntries([2, 3].map((r) => [`ten-${r}`, song(ten(r).show, tenCues(ten(r)))])),
+  tease: bigFlow(2, false),
+  brisk: bigFlow(2, true),
 }));
 """,
         ],
@@ -164,8 +177,20 @@ console.log(JSON.stringify({
         stderr=subprocess.DEVNULL,
     )
 )
+FLOWS = {'open-tease': TABLE.pop('tease'), 'open-tease-brisk': TABLE.pop('brisk')}
+# 同じ区切りの音は、どの曲でも同じ物を使う（音の違いで先に分からないように）
+SWELLS = {}
+
+
+def swell(sec, step):
+    key = (round(sec, 3), step)
+    if key not in SWELLS:
+        SWELLS[key] = rise(sec, step)
+    return SWELLS[key]
+
+
 for name, song in TABLE.items():
-    at = [(rise(song['swell']), 0, 0.6)]
+    at = [(swell(w['to'] - w['from'], i), w['from'], 0.42 + 0.12 * i + (0.12 if name.startswith('ten') else 0)) for i, w in enumerate(song['swells'])]
     for c in song['cues']:
         x, top = PART[c['sound']]
         at.append((x, max(0, c['at'] - top), c['volume']))
@@ -186,3 +211,19 @@ for i in range(10):
     x = turn(0.08, 0.03 + 0.001 * i)
     put(b, x / np.abs(x).max(), 0.08 + 0.035 * i, 0.55 + 0.05 * i)
 write('sweep', b / np.abs(b).max() * 0.6)
+
+# 手前に大きく出たカードの溜め: 風が引いて、鼓動が速くなり、静けさの中で1つだけ鳴る
+for name, f in FLOWS.items():
+    b = np.zeros(int(SR * (f['hold'] + 0.5)))
+    put(b, rise(f['hold'] - 0.15, 1), 0.15, 0.6)
+    for i, at in enumerate(f['beats']):
+        x, top = PART['beat']
+        put(b, x, at - top, 1.0 if i == len(f['beats']) - 1 else 0.7)
+    write(name.removeprefix('open-'), b)
+
+# 金から虹へ変わる音: 明るい和音が上へ開く
+b = np.zeros(int(SR * 1.0))
+for i, f in enumerate((880, 1174.7, 1480, 1760, 2349)):
+    put(b, bell(f, 0.9, 0.8), 0.03 * i, 0.8 - 0.1 * i)
+b = hall(b, 1.0, 0.4, 0.4)
+write('rise', b / np.abs(b).max() * 0.7)

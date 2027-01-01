@@ -1,21 +1,26 @@
 // ガチャの音。消音スイッチ中は鳴らない。音が出せなくても、演出は最後まで続ける
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+
+import type { GachaRarity } from '@/lib/gacha/catalog';
+import type { Cue } from '@/lib/gacha/open-show';
 
 const SFX = {
-  burst: require('../../../assets/gacha/burst.wav'),
   reveal: require('../../../assets/gacha/reveal.wav'),
-  ur: require('../../../assets/gacha/ur.wav'),
   flip: require('../../../assets/gacha/flip.wav'),
   // 3Dの開封で、めくった時に鳴らす物
   'open-turn': require('../../../assets/gacha/open-turn.wav'),
   'open-shine': require('../../../assets/gacha/open-shine.wav'),
   'open-sweep': require('../../../assets/gacha/open-sweep.wav'),
+  // 手前に大きく出たカードの溜め（2枚目からは短い方）と、金から虹に変わる音
+  'open-tease': require('../../../assets/gacha/open-tease.wav'),
+  'open-tease-brisk': require('../../../assets/gacha/open-tease-brisk.wav'),
+  'open-rise': require('../../../assets/gacha/open-rise.wav'),
 };
 export type SfxName = keyof typeof SFX;
 
-/** 3Dの開封の始まりから終わりまでを、時間割どおりに1本にした曲（scripts/gen-gacha-open-sound.py）。charge は平面の開封のためる音 */
+/** 3Dの開封の始まりから終わりまでを、時間割どおりに1本にした曲（scripts/gen-gacha-open-sound.py） */
 const SONGS = {
-  charge: require('../../../assets/gacha/charge.wav'),
   'one-0': require('../../../assets/gacha/open-one-0.wav'),
   'one-1': require('../../../assets/gacha/open-one-1.wav'),
   'one-2': require('../../../assets/gacha/open-one-2.wav'),
@@ -24,6 +29,8 @@ const SONGS = {
   'ten-3': require('../../../assets/gacha/open-ten-3.wav'),
 };
 export type SongName = keyof typeof SONGS;
+/** 引いた物に合う曲。10回は必ずSSR以上が入るので2つだけ */
+export const songOf = (best: GachaRarity, many: boolean): SongName | null => (!many ? `one-${best}` : best === 3 ? 'ten-3' : best === 2 ? 'ten-2' : null);
 
 /** 続けて鳴らす音は、前の音の途中を切らないよう、何人かで順番に鳴らす */
 const VOICES: Partial<Record<SfxName, number>> = { flip: 3, 'open-turn': 3, 'open-shine': 2, reveal: 2 };
@@ -105,13 +112,10 @@ export type Song = {
 };
 
 /** 開封1回分の曲。出ている間は音の出口を開けたままにする（閉じると、次の音の出だしが遅れる） */
-export function openSong(name: SongName | null, volume = 1): Song {
+export function openSong(name: SongName | null): Song {
   let p: AudioPlayer | null = null;
   try {
-    if (name) {
-      p = createAudioPlayer(SONGS[name], { ...QUIET, keepAudioSessionActive: true });
-      p.volume = volume;
-    }
+    if (name) p = createAudioPlayer(SONGS[name], { ...QUIET, keepAudioSessionActive: true });
   } catch {
     // 音なしで進める
   }
@@ -134,4 +138,13 @@ export function openSong(name: SongName | null, volume = 1): Song {
       p = null;
     },
   };
+}
+
+/** 手ごたえ（振動） */
+export function touch(kind: NonNullable<Cue['touch']>) {
+  const h =
+    kind === 'success'
+      ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      : Haptics.impactAsync({ light: Haptics.ImpactFeedbackStyle.Light, medium: Haptics.ImpactFeedbackStyle.Medium, heavy: Haptics.ImpactFeedbackStyle.Heavy }[kind]);
+  h.catch(() => {});
 }

@@ -140,7 +140,7 @@ function useShared(color: string) {
   return useMemo(() => {
     const oshi = raw(color).lerp(raw('#FFFFFF'), 0.12);
     return {
-      uT: { value: 0 }, uSince: { value: -9 }, uCharge: { value: 0 }, uHouse: { value: 0 }, uSpread: { value: 1 }, uRain: { value: 0 }, uTier: { value: 0 },
+      uT: { value: 0 }, uFlow: { value: 0 }, uSince: { value: -9 }, uCharge: { value: 0 }, uHouse: { value: 0 }, uSpread: { value: 1 }, uRain: { value: 0 }, uTier: { value: 0 },
       uCol: { value: oshi.clone() }, uPrev: { value: oshi.clone() }, uOshi: { value: oshi },
       uHit: { value: HOME.clone() }, uFlash: { value: 0 }, uAspect: { value: 0.5 }, uPower: { value: 1 }, uForm: { value: 0 },
       uPrint: { value: 0 }, uHas: { value: 0 }, uCell: { value: new THREE.Vector4(0, 0, 1, 1) }, uGlare: { value: -2 }, uAlpha: { value: 1 }, uRest: { value: 0 }, uLift: { value: 0 },
@@ -275,6 +275,7 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, 
     // 始まる前の何コマかは、あとで出る物も全部描いておく（初めて描く時の準備を、演出の途中でさせない）
     for (const o of gates.current) o.visible = (o.userData.when as When)(m);
     u.uT.value = now;
+    u.uFlow.value = m.flow;
     u.uSince.value = m.since;
     u.uCharge.value = m.charge;
     u.uHouse.value = m.house;
@@ -288,7 +289,7 @@ function Hall({ show, ten, color, face, rect, go, skipped, covered, size, song, 
     u.uGlare.value = -1.2 + Math.max(0, now - show.face + 0.3) * 3;
     u.uRest.value = ten ? 0 : Math.max(0, Math.min(1, (now - show.done) / 0.5));
     u.uPower.value = [0.35, 0.6, 0.9, 1.1][r];
-    u.uForm.value = show.hush === null ? 0 : Math.max(0, Math.min(1, (now - show.hush - 0.05) / 0.5));
+    u.uForm.value = show.hush === null ? 0 : Math.max(0, Math.min(1, (now - show.hush - 0.05) / 0.75));
 
     // カメラ
     const sh = m.cam.shake * 0.07;
@@ -576,7 +577,10 @@ function Deck({ ref, shared, ten, size, covered, onHit }: { ref: Ref<DeckHandle>
         if (lift > 0) tmp.at.lerp(plan.big[i] ? place(tmp.end, size.w / 2, size.h * 0.46, BIG_D) : place(tmp.end, cx, cy, BIG_D), lift);
         const grid = (slot.w * 2 * GRID_D * TAN) / size.h;
         const bigS = (size.w * 0.6 * 2 * BIG_D * TAN) / size.h;
-        const s = (0.92 + (grid - 0.92) * p.deal) * (1 - lift) + (plan.big[i] ? bigS : grid) * lift;
+        const s = ((0.92 * m.card.scale + (grid - 0.92 * m.card.scale) * p.deal) * (1 - lift) + (plan.big[i] ? bigS : grid) * lift) * (1 + 0.04 * p.beat);
+        // 溜めている間は、満ちるほど細かくふるえる。息をのむ間はぴたりと止まる
+        const shiver = (p.strain + (1 - p.deal) * m.card.shake) * 0.012;
+        if (shiver > 0) tmp.at.addScaledVector(right, Math.sin(now * 53 + i) * shiver).addScaledVector(up, Math.sin(now * 47 + 2 + i) * shiver);
         c.group.position.copy(tmp.at);
         tmp.q.setFromEuler(tmp.e.set(Math.sin(p.flip * Math.PI) * 0.12 + arc * 0.5, Math.PI + p.flip * Math.PI + arc * fan * 0.07, (1 - p.deal) * -fan * 0.045 * open - arc * fan * 0.09));
         c.group.quaternion.identity().slerp(camera.quaternion, p.deal).multiply(tmp.q);
@@ -598,7 +602,12 @@ function Deck({ ref, shared, ten, size, covered, onHit }: { ref: Ref<DeckHandle>
         u.uGlare.value = -1.2 + Math.max(0, p.since - 0.3) * 2.8;
         u.uFlip.value = p.since;
         // 平面のカードに替わったあとも、後ろの光は残す
-        u.uGlowOn.value = p.deal * (r >= 2 ? 0.6 : p.flip * [0.12, 0.3][r]);
+        u.uGlowOn.value = p.deal * (r >= 2 ? 0.6 + 0.55 * p.strain + 0.25 * p.beat : p.flip * [0.12, 0.3][r]);
+        // URも、めくる前は金のまま。溜めの最後に虹へ変わる
+        if (r === 3) {
+          u.uRain.value = p.rain;
+          u.uIris.value = p.rain;
+        }
       });
       if (focus > 0.05 !== near.current) {
         near.current = focus > 0.05;
@@ -651,8 +660,10 @@ function TenCard({ ref, shared, index, rarity, body, plane }: { ref: Ref<CardHan
   const order = useRef(0);
   // 1枚ごとの値（光の色・めくれ具合・絵の中の場所）。会場と同じ名前の値を、自分の物に差し替える
   const [own] = useState(() => ({
-    uCol: { value: rarity ? raw(TIER_HEX[rarity]) : shared.uOshi.value.clone() },
-    uRain: { value: rarity === 3 ? 1 : 0 },
+    // URの色は uRain で虹にする。それまではSSRと同じ金
+    uCol: { value: rarity ? raw(TIER_HEX[Math.min(rarity, 2)]) : shared.uOshi.value.clone() },
+    uRain: { value: 0 },
+    uIris: { value: 0 },
     uPrint: { value: 0 },
     uGlare: { value: -2 },
     uFlip: { value: -1 },
@@ -674,9 +685,9 @@ function TenCard({ ref, shared, index, rarity, body, plane }: { ref: Ref<CardHan
       group.current?.traverse((o) => (o.renderOrder = n + 1));
     },
   }));
-  const rim = useLook(shared, S.METAL, { blend: 'over', uniforms: { uMetal: { value: rarity ? raw(METAL_HEX[rarity]) : shared.uOshi.value }, uIris: { value: rarity === 3 ? 1 : 0 }, uAlpha: { value: 1 }, uGlare: { value: -9 } } });
+  const rim = useLook(shared, S.METAL, { blend: 'over', uniforms: { uMetal: { value: rarity ? raw(METAL_HEX[Math.min(rarity, 2)]) : shared.uOshi.value }, uIris: own.uIris, uAlpha: { value: 1 }, uGlare: { value: -9 } } });
   const glow = useLook(shared, S.CARD_LIGHT, { onTop: true, uniforms: own });
-  // SSR以上は、めくる前から裏の箔が光る（今までの10回と同じ予告）。RとSRは同じ裏
+  // SSR以上は、めくる前から裏の箔が金に光る（今までの10回と同じ予告）。SSRかURかは、めくるまで分からない。RとSRは同じ裏
   const hint = rarity >= 2 ? own : { uCol: { value: raw('#CFE0FF') }, uRain: { value: 0 } };
   return (
     <>
