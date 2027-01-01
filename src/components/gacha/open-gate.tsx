@@ -1,7 +1,7 @@
 // 開封演出の入口。3Dで見せるか、平面で見せるかを決める。
 // 引いた物は、ここへ来る前にもう保存されている（gacha/index.tsx の doPull）。演出の途中でアプリが閉じても失われない。
 import { modelId } from 'expo-device';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Modal, useWindowDimensions, View } from 'react-native';
 
 import { Load3DBoundary } from '@/components/gacha3d/use3d';
@@ -43,10 +43,7 @@ export function OpenSequence({ results, oshi, onClose }: Props) {
     Animated.timing(out, { toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(onClose);
   }, [out, onClose]);
   const p = { results, oshi, onClose: close };
-  const [glow] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.timing(glow, { toValue: 1, duration: 3000, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [glow]);
+  const [glow] = useState(() => ({ v: new Animated.Value(0), from: Date.now() }));
   const wait = <Waiting glow={glow} color={oshiMain(oshi)} />;
   // 「視差効果を減らす」は少し遅れて届く。届く前に3Dを始めないよう、決まるまで待つ
   const [calm, setCalm] = useState<boolean | null>(null);
@@ -71,20 +68,35 @@ export function OpenSequence({ results, oshi, onClose }: Props) {
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
+/** 幕の光の進みぐあい（0〜1、時間どおり）と、始めた時刻 */
+type Glow = { v: Animated.Value; from: number };
+const GLOW_MS = 3000;
+/** だんだんゆっくりふくらむ */
+const SWELL = [0, 0.1, 0.2, 0.35, 0.5, 0.7, 1];
+const swell = (f: (p: number) => number) => ({ inputRange: SWELL, outputRange: SWELL.map((t) => f(1 - (1 - t) ** 3)) });
+const GLOW_OPACITY = swell((p) => (p < 0.6 ? p / 1.2 : 0.35 + p / 4));
+const GLOW_SCALE = swell((p) => 0.35 + 0.65 * p);
+
 /** 3Dの用意ができるまでの幕。真っ暗で待たせず、推し色の光がふくらんでいく。lift で上がる */
-function Waiting({ glow, lift, color }: { glow: Animated.Value; lift?: Animated.Value; color: string }) {
+function Waiting({ glow, lift, color }: { glow: Glow; lift?: Animated.Value; color: string }) {
   const { width } = useWindowDimensions();
+  // 幕は用意が進むたびに作り直される。作り直すと動きが止まるので、始めてからの時間で続きから動かす
+  useLayoutEffect(() => {
+    const t = Math.min(1, (Date.now() - glow.from) / GLOW_MS);
+    glow.v.setValue(t);
+    Animated.timing(glow.v, { toValue: 1, duration: GLOW_MS * (1 - t), easing: Easing.linear, useNativeDriver: true }).start();
+  }, [glow]);
   const s = width * 1.1;
   return (
     <Animated.View pointerEvents="none" style={[fill, { backgroundColor: '#03040E', alignItems: 'center', justifyContent: 'center', opacity: lift ? lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1 }]}>
-      <Animated.View style={{ width: s, height: s, opacity: glow.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0.5, 0.6] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }] }}>
+      <Animated.View style={{ width: s, height: s, opacity: glow.v.interpolate(GLOW_OPACITY), transform: [{ scale: glow.v.interpolate(GLOW_SCALE) }] }}>
         <Image source={GLOW_IMG} style={{ width: s, height: s, tintColor: color }} />
       </Animated.View>
     </Animated.View>
   );
 }
 
-function Try3D({ glow, ...p }: Props & { glow: Animated.Value }) {
+function Try3D({ glow, ...p }: Props & { glow: Glow }) {
   const [lift] = useState(() => new Animated.Value(0));
   const onStart = useCallback(() => Animated.timing(lift, { toValue: 1, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(), [lift]);
   const wait = <Waiting glow={glow} lift={lift} color={oshiMain(p.oshi)} />;
