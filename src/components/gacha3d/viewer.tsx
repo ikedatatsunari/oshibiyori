@@ -199,7 +199,7 @@ export function ViewStage({ session, scene, bg, exposure = 1.05, children }: { s
               <color attach="background" args={[bg]} />
               <FrameLog label="眺める" active={visible} onFrame={onFrame} />
               {/* 長く触っていなければコマを減らして、熱と電池を抑える */}
-              <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={resting ? 12 : q === 'high' ? 30 : 24} />
+              <FrameDriver active={visible} touchAtRef={touchAt} reduce={still} idleFps={resting ? 12 : undefined} />
               <ViewRig stateRef={stateRef} wide={wide} stops={stops} resting={resting} still={still} />
               <QualityWatch touchAtRef={touchAt} />
               <RainbowFlow still={still} />

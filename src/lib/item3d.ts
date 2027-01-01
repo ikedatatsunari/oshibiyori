@@ -36,23 +36,73 @@ export const FRAME3D_FIT = { art: 1.214, window: 0.872, corner: 0.085 };
 export type LoopShape = { frames: number; cols: number; secs: number };
 
 /**
- * コマを並べた絵を、1コマ分の窓の中で段々に動かすための表（0〜1の時刻 → 位置）。
- * phase だけ進んだコマから始める。止まった絵とつなげるときは 0。height: 1コマが正方形でないときの高さ
+ * コマを並べた絵（w×h）を、横幅 want の点で出すときに読む大きさ（もとの何倍か）。小さく出すだけなら、半分か4分の3で足りる。
+ * 1コマの境目が点の境目からずれると、となりのコマがにじむので、そろうときだけ縮める
  */
-export function stepTable({ frames: n, cols }: LoopShape, size: number, phase = 0, height = size) {
-  const at: number[] = [];
-  const x: number[] = [];
-  const y: number[] = [];
+export function sheetScale(w: number, h: number, { frames, cols }: LoopShape, want: number) {
+  const rows = Math.ceil(frames / cols);
+  return [0.5, 0.75].find((k) => want <= w * k && ((w * k) / cols) % 1 === 0 && ((h * k) / rows) % 1 === 0) ?? 1;
+}
+
+/** となりのコマへ移る時間のうち、絵の濃さを変える割合（scripts/item3d/blend.py で、変わり方がいちばん均等だった値） */
+const BLEND = 0.7;
+
+/**
+ * コマのあいだをなめらかにつなぐ、2枚重ねの表。コマは1秒に3〜16枚しかないので、段々に替えると止まって見える。
+ * 下の層は偶数番目、上の層は奇数番目のコマを出し、交代で濃くしたりうすくしたりする。絵の場所は、その層が見えていない瞬間にだけ替える。
+ * ふつうの絵は、どの瞬間もどちらかの層がすき間なく見えるようにして、途中で透けないようにする。
+ * glow（花火や光の玉のように、もともと透けている絵）は、同じ速さで入れ替えて、重なった所が光りすぎないようにする。
+ * phase だけ進んだコマから始める（止まった絵とつなげるときは 0）。height: 1コマが正方形でないときの高さ。コマ数は偶数
+ */
+export function blendTable({ frames: n, cols, glow }: LoopShape & { glow?: boolean }, size: number, phase = 0, height = size) {
   const from = Math.round(phase * n) % n;
-  for (let i = 0; i < n; i++) {
+  const cell = (i: number) => {
     const k = (i + from) % n;
-    at.push(i / n, (i + 0.999) / n);
-    x.push(-(k % cols) * size, -(k % cols) * size);
-    y.push(-Math.floor(k / cols) * height, -Math.floor(k / cols) * height);
+    // 引き算の 0 は -0 になる
+    return [-(k % cols) * size || 0, -Math.floor(k / cols) * height || 0] as const;
+  };
+  return ([0, 1] as const).map((layer) => {
+    const at: number[] = [];
+    const x: number[] = [];
+    const y: number[] = [];
+    const put = (t: number, i: number) => {
+      at.push(t / n);
+      x.push(cell(i)[0]);
+      y.push(cell(i)[1]);
+    };
+    // コマ i は、時刻 i-1 から i+1 まで見える
+    for (let i = layer; i <= n; i += 2) {
+      put(Math.max(0, i - 1), i);
+      put(i + 1 >= n ? n : i + 1 - 1e-3, i);
+    }
+    const on: number[] = [];
+    const opacity: number[] = [];
+    const key = (t: number, v: number) => {
+      on.push(t / n);
+      opacity.push(v);
+    };
+    for (let i = 0; i < n; i++) {
+      key(i, i % 2 === layer ? 1 : 0);
+      if (!glow) key(i % 2 ? i + 1 - BLEND : i + BLEND, 1);
+    }
+    key(n, layer ? 0 : 1);
+    return { at, x, y, on, opacity };
+  });
+}
+
+/**
+ * 動きの表の、線の折れ目をなめらかにする。どの点でも、ゆっくり止まってからゆっくり動き出す（振り子・明滅のように行って戻る動き用）。
+ * 折れ線のままだと、向きが変わる瞬間にカクッと見える
+ */
+export function smooth(keys: readonly (readonly [number, number])[], n = 6): [number, number][] {
+  const out: [number, number][] = [[keys[0][0], keys[0][1]]];
+  for (let i = 1; i < keys.length; i++) {
+    const [a, va] = keys[i - 1];
+    const [b, vb] = keys[i];
+    if (va === vb) out.push([b, vb]);
+    else for (let k = 1; k <= n; k++) out.push([a + ((b - a) * k) / n, k === n ? vb : va + ((vb - va) * (1 - Math.cos((Math.PI * k) / n))) / 2]);
   }
-  at[at.length - 1] = 1;
-  // 引き算の 0 は -0 になる
-  return { at, x: x.map((v) => v || 0), y: y.map((v) => v || 0) };
+  return out;
 }
 
 /**

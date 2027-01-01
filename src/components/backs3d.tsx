@@ -8,7 +8,7 @@ import { Animated } from 'react-native';
 import { gradientColors } from '@/lib/colors';
 import { fadeTable, type Back3DId } from '@/lib/item3d';
 
-import { useCycle, useLive3D } from './item3d';
+import { useCycle, useKeep3D, useLive3D } from './item3d';
 import { BACKS } from './item3d-assets';
 import { StarryArt } from './starry';
 
@@ -28,13 +28,14 @@ export function Back3D({ id, colors, w, h }: { id: Back3DId; colors?: string[]; 
 
 /** 3枚の絵を順に重ねかえる。止まっているときは1枚目だけ。solid は、すき間のない絵（下の絵を隠せる） */
 export function FadeLoop({ images, secs, solid = false, wide }: { images: readonly number[]; secs: number; solid?: boolean; wide?: `${number}%` }) {
-  const live = useLive3D();
+  const keep = useKeep3D();
   const [ready, setReady] = useState(0);
-  const moving = live && ready >= images.length - 1;
-  const v = useCycle(secs, moving);
+  if (!keep && ready) setReady(0);
+  const moving = keep && ready >= images.length - 1;
+  const v = useCycle(secs, useLive3D() && moving);
   const at = wide ? ({ left: '50%', top: wide } as const) : 'center';
   return images.map((src, i) => {
-    if (i && !live) return null;
+    if (i && !keep) return null;
     const t = fadeTable(i, images.length, solid);
     return (
       <Animated.View key={i} pointerEvents="none" style={[fill, { opacity: moving ? v.interpolate({ inputRange: t.at, outputRange: t.out }) : i ? 0 : 1 }]}>
