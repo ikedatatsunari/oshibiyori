@@ -10,7 +10,7 @@ import { dayCountSince, formatYMD, parseYMD, toLocalDate } from '@/lib/dates';
 import { deleteFileQuietly, pickPhoto, storeOshiPhoto } from '@/lib/photos';
 import { newId, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
-import { draftDaysLeft, type GuideDraft, type GuideKind, type GuideStep } from '@/lib/tutorial';
+import { draftDaysLeft, type GuideDraft, type GuideKind, type GuideStep, withSan } from '@/lib/tutorial';
 import { KIND_LABELS } from '@/lib/types';
 
 import { FramedPhoto } from '../decor';
@@ -64,7 +64,7 @@ export function RegisterStep({ step, still, onDraft, onSave, onGo }: Props) {
       }>
       {step === 'greet' ? (
         <>
-          <Bubble still={still} line={`……${CHARA.name}だ。\nお前の推しの大事な日は、\n俺が覚えておく。`} small="入れるのは写真・名前・記念日だけです" />
+          <Bubble still={still} line={`${CHARA.name}です。\nあなたの推しの大切な日は、\n僕が覚えておきます。`} small="入れるのは写真・名前・記念日だけです" />
           <GlowButton title="はじめる" hint="ここをタップ" onPress={() => onGo('photo')} />
         </>
       ) : choosing ? (
@@ -186,7 +186,7 @@ function usePhoto(draft: GuideDraft, onDraft: (d: GuideDraft) => void): Photo {
 
 function PhotoStep({ draft, still, photo: { pick, busy, note }, onGo }: { draft: GuideDraft; still: boolean; photo: Photo; onGo: Props['onGo'] }) {
   const has = !!draft.photoUri;
-  const line = note === 'failed' ? 'その写真は読めなかった。\n別の一枚を選べ。' : has ? '……いい顔だ。\n大事にしろ。' : note === 'none' ? '急がなくていい。\n写真は、あとからでも入る。' : 'まず、顔だ。\nいちばん好きな一枚を選べ。';
+  const line = note === 'failed' ? '写真を読み込めませんでした。\n別の一枚を選んでください。' : has ? 'すてきな一枚ですね。\n大切にしてください。' : note === 'none' ? '急がなくて大丈夫です。\n写真はあとからでも入ります。' : 'まず、写真から始めましょう。\nお気に入りを選んでください。';
   return (
     <>
       <Bubble still={still} line={line} small={has ? undefined : '写真は端末の中だけに保存されます'} />
@@ -209,7 +209,7 @@ function NameStep({ name, setName, still, onGo, onDone }: { name: string; setNam
   };
   return (
     <>
-      <Bubble still={still} line={trimmed ? `${trimmed}。\n……覚えた。` : '名前を教えろ。\n間違えずに呼ぶ。'} />
+      <Bubble still={still} line={trimmed ? `${withSan(trimmed)}ですね。\n覚えました。` : 'お名前を教えてください。\n間違えずにお呼びします。'} />
       <Glow on={!trimmed} radius={16} hint={focused ? undefined : 'ここに入力'}>
         <TextInput
           value={name}
@@ -234,7 +234,7 @@ function NameStep({ name, setName, still, onGo, onDone }: { name: string; setNam
   );
 }
 
-const LINES: Record<GuideKind, string> = { birthday: '誕生日は、いつだ。', 'oshi-start': '推し始めた日は、いつだ。', debut: 'デビューした日は、いつだ。' };
+const LINES: Record<GuideKind, string> = { birthday: '誕生日はいつですか？', 'oshi-start': '推し始めた日はいつですか？', debut: 'デビューした日はいつですか？' };
 
 function DayStep({ draft, still, onDraft, onGo, onSave }: { draft: GuideDraft } & Omit<Props, 'step'>) {
   const [now] = useState(() => new Date());
@@ -252,7 +252,7 @@ function DayStep({ draft, still, onDraft, onGo, onSave }: { draft: GuideDraft } 
   const count = draft.date ? (draft.kind === 'oshi-start' ? `推して ${dayCountSince(draft.date, now).toLocaleString('ja-JP')}日目` : left === 0 ? `${KIND_LABELS[draft.kind]}は 今日！` : `${KIND_LABELS[draft.kind]}まで あと${left}日`) : undefined;
   return (
     <>
-      <Bubble still={still} line={draft.date ? `${m}月${d}日か。\nもう忘れない。` : `${draft.name}の\n${LINES[draft.kind]}`} small={count} />
+      <Bubble still={still} line={draft.date ? `${m}月${d}日ですね。\nもう忘れません。` : `${withSan(draft.name)}の\n${LINES[draft.kind]}`} small={count} />
       <HomePanel radius={20} style={{ padding: 10, gap: 6, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
           {KINDS.map((k) => (

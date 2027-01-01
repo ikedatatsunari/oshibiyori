@@ -9,7 +9,7 @@ import { ensurePermission } from '@/lib/notifications';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { bringSpot, HOME_TOP, homeToTop, type Spot, type SpotRect } from '@/lib/tour-spot';
-import type { GuideStep } from '@/lib/tutorial';
+import { type GuideStep, withSan } from '@/lib/tutorial';
 
 import { ItemImg } from '../decor';
 import { HOME_ICON_ART, type HomeIconKind } from '../home-icons';
@@ -86,18 +86,18 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
   const name = oshi?.name ?? '推し';
   const body: { line: string; small?: string; extra?: ReactNode; button: ReactNode; other?: ReactNode } = {
     home: {
-      line: mine ? `ここが、${name}の場所だ。\n開くたびに会える。` : '今は俺が立ってる。\nお前の推しが来たら代わる。',
+      line: mine ? `${withSan(name)}の場所です。\n開くたびに会えます。` : '今は、僕が立っています。\n推しが来たら交代します。',
       small: mine ? '写真は「編集」から変えられます' : 'ホームの「自分の推しに変える」から、いつでも登録できます',
       button: <GlowButton title="つぎへ" hint="ここをタップ" onPress={onNext} />,
     },
     count: {
-      line: hasDay ? 'あと何日かは、ここで数える。\n前の日と当日に知らせる。' : '記念日を入れたら数える。\n前の日と当日に知らせる。',
+      line: hasDay ? 'あと何日か、ここで数えます。\n前の日と当日に知らせます。' : '記念日を入れると数えます。\n前の日と当日に知らせます。',
       small: '100日・1000日のキリ番も数えます',
       button: <GlowButton title="通知を受け取る" disabled={asking} onPress={askNotify} />,
       other: <PlainButton title="通知はあとで" disabled={asking} onPress={onNext} />,
     },
     make: {
-      line: '推し活は、\nここから全部できる。',
+      line: '推し活は、\nここから全部できます。',
       extra: (
         <HomePanel radius={20} style={{ paddingVertical: 6, paddingHorizontal: 12 }}>
           {MAKE.map(([kind, title, text]) => (
@@ -116,7 +116,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     tabs: {
-      line: '下のタブで切り替えろ。\nマイホームは、3Dの部屋だ。',
+      line: '下のタブで切り替えられます。\nマイホームは3Dの部屋です。',
       extra: (
         <Rows
           rows={[
@@ -129,7 +129,7 @@ export function TourStep({ step, still, top, onBack, onNext, last }: { step: Tou
       button: <GlowButton title="つぎへ" onPress={onNext} />,
     },
     widget: {
-      line: 'iPhoneの画面にも出せる。\n毎日、顔が目に入る。',
+      line: 'iPhoneの画面にも出せます。\n毎日、顔を見られます。',
       extra: (
         <Rows
           rows={[

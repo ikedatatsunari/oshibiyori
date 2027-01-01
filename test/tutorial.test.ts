@@ -5,7 +5,7 @@ import { GACHA_ITEMS, gachaItemById } from '../src/lib/gacha/catalog.ts';
 import { diamonds, newGachaState, oddsTable, ownedFor, pull, pullStarter, restoreGacha, STARTER_FLOOR } from '../src/lib/gacha/engine.ts';
 import { shouldShowLoginBonus } from '../src/lib/login-bonus.ts';
 import { removeOshi } from '../src/lib/oshi-ops.ts';
-import { draftDay, draftDaysLeft, endGuide, giftOshiId, guideNext, guideOpen, guideStep, guideSteps, guideWaiting, pauseGuide, register, restartGuide, restoredGuide, setGuide, type GuideDraft, type GuideStep } from '../src/lib/tutorial.ts';
+import { draftDay, draftDaysLeft, endGuide, giftOshiId, guideNext, guideOpen, guideStep, guideSteps, guideWaiting, pauseGuide, register, restartGuide, restoredGuide, setGuide, withSan, type GuideDraft, type GuideStep } from '../src/lib/tutorial.ts';
 import type { AppData, Oshi } from '../src/lib/types.ts';
 
 const CHARA = { id: 'ryusei', name: '水ノ都 龍青' };
@@ -182,4 +182,10 @@ test('龍青のうちに引いた景品は、推しを登録すると推しの�
 test('復元したデータの案内は、開かずに「つづき」になる', () => {
   assert.equal(restoredGuide(undefined), undefined);
   assert.deepEqual(restoredGuide({ step: 'make', open: true }), { step: 'make', open: false });
+});
+
+test('龍青は推しを「さん」付けで呼び、敬称の付いた名前には重ねない', () => {
+  assert.equal(withSan('星宮ひかり'), '星宮ひかりさん');
+  assert.equal(withSan(' みなと '), 'みなとさん');
+  for (const n of ['ひかりちゃん', 'みなとくん', 'レイ様', '葵さん']) assert.equal(withSan(n), n);
 });

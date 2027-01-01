@@ -162,3 +162,6 @@ export function giftOshiId(d: AppData, chara: Chara): string {
   if (d.homeOshiId !== chara.id && has(d.homeOshiId)) return d.homeOshiId!;
   return d.oshis.find((o) => o.id !== chara.id)?.id ?? chara.id;
 }
+
+/** 龍青が推しを呼ぶときの名前。もう敬称の付いた名前には「さん」を重ねない */
+export const withSan = (name: string) => (/(さん|ちゃん|くん|君|さま|様|たん|先生|先輩)$/.test(name.trim()) ? name.trim() : `${name.trim()}さん`);
