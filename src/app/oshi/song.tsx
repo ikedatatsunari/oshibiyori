@@ -87,7 +87,7 @@ export default function SongScreen() {
           />
         </Card>
       ) : null}
-      {/* ほかのサービスへのリンクは、Appleの試聴・ジャケットの板とは分ける（それらをほかのサービスの宣伝に使わない決まり） */}
+      {/* 検索した曲では Apple Music だけが出る（lib/songs の listenLinks） */}
       {oshi.song && !oshi.song.fileUri ? (
         <View style={{ gap: 8 }}>
           <Text style={{ color: T.sub, fontSize: 12 }}>フルで聴く</Text>

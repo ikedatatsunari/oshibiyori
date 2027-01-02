@@ -40,11 +40,12 @@ export function storeLink(s: ThemeSong): string {
   return `${url}${url.includes('?') ? '&' : '?'}app=itunes`;
 }
 
-/** フルで聴くためのリンク */
+/** フルで聴くためのリンク。Appleの試聴・ジャケットを出している画面では、ほかのサービスへは案内しない */
 export function listenLinks(s: ThemeSong): { label: string; url: string }[] {
   const q = encodeURIComponent([s.title, s.artist].filter(Boolean).join(' '));
   const out: { label: string; url: string }[] = [];
   out.push({ label: 'Apple Music', url: applePage(s) });
+  if (isPreview(s)) return out;
   out.push({ label: 'Spotify', url: `https://open.spotify.com/search/${q}` });
   out.push({ label: 'YouTube', url: `https://www.youtube.com/results?search_query=${q}` });
   return out;

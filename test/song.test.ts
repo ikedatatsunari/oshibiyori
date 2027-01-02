@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { songEngine, type SongAudio } from '../src/lib/song-engine.ts';
-import { isPreview, storeLink } from '../src/lib/songs.ts';
+import { isPreview, listenLinks, storeLink } from '../src/lib/songs.ts';
 import type { ThemeSong } from '../src/lib/types.ts';
 
 const searched: ThemeSong = { title: '検索した曲', previewUrl: 'https://p/a.m4a', storeUrl: 'https://music.apple.com/jp/album/a/1?i=2&uo=4' };
@@ -147,4 +147,8 @@ test('流す用意の間に裏へ回った試聴も、あとから流れ出さ�
   s.hide();
   await wait;
   assert.ok(!s.sounding() && !s.engine.playing(searched));
+});
+
+test('検索した曲のフルで聴くリンクは Apple Music だけ', () => {
+  assert.deepEqual(listenLinks(searched), [{ label: 'Apple Music', url: searched.storeUrl }]);
 });
