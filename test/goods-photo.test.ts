@@ -15,7 +15,7 @@ import { swapChara } from '../src/lib/starter.ts';
 import type { AppData, Oshi } from '../src/lib/types.ts';
 
 const photo = (id: string): GoodsPhoto => ({ id, uri: `file:///d/photos/gp-${id}.jpg`, small: `file:///d/photos/gp-${id}-s.jpg`, w: 900, h: 1200 });
-const use = (id: string) => ({ id, ...FIRST_CROP });
+const placed = (id: string) => ({ id, ...FIRST_CROP });
 const oshi = (id: string): Oshi => ({ id, name: id, colors: ['#1E9BFF'], createdAt: '', photoUri: `file:///d/photos/${id}.jpg` });
 const gacha = (over: Partial<GachaState> = {}): GachaState => ({
   ...newGachaState(),
@@ -23,7 +23,7 @@ const gacha = (over: Partial<GachaState> = {}): GachaState => ({
   oshiOwned: { ryusei: { 'badge-gold': 2, 'cheki-white': 1 }, b: { 'badge-gold': 1 } },
   oshiAltar: { ryusei: ['badge-gold', null, null, null, null, null, null, null, null] },
   photos: [photo('p1'), photo('p2'), photo('p3')],
-  photoUse: { ryusei: { 'badge-gold': use('p1'), 'cheki-white': use('p2') }, b: { 'badge-gold': use('p1') } },
+  photoUse: { ryusei: { 'badge-gold': placed('p1'), 'cheki-white': placed('p2') }, b: { 'badge-gold': placed('p1') } },
   ...over,
 });
 const app = (g = gacha()): AppData => ({ version: 1, oshis: [oshi('ryusei'), oshi('b')], anniversaries: [], homeOshiId: 'ryusei', gacha: g });
@@ -89,10 +89,10 @@ test('マイホーム: 写真を替えたグッズの絵だけ作り直す。飾
   const art = { 'badge-gold:ryusei:k1': 'file:///d/photos/a1.png', 'cheki-white:ryusei:k2': 'file:///d/photos/a2.png', 'badge-gold:b:k3': 'file:///d/photos/a3.png' };
   const room3d = { wall: '#FFF', floor: 'wood', slots: { 'floor-c': { kind: 'gacha', ref: art['badge-gold:ryusei:k1'] } } };
   const d = { ...app(gacha({ art })), home: { oshiIds: [], props: [], room3d } } as unknown as AppData;
-  const a = choosePhoto(d, 'ryusei', 'badge-gold', use('p3'));
+  const a = choosePhoto(d, 'ryusei', 'badge-gold', placed('p3'));
   assert.deepEqual(a.files, []);
   assert.deepEqual(needsRedraw(a.data.gacha!.art, a.data.home!.room3d!).map((x) => x.itemId), ['badge-gold']);
-  const b = choosePhoto(d, 'ryusei', 'cheki-white', use('p3'));
+  const b = choosePhoto(d, 'ryusei', 'cheki-white', placed('p3'));
   assert.deepEqual(b.files, [art['cheki-white:ryusei:k2']]);
   assert.equal(needsRedraw(b.data.gacha!.art, b.data.home!.room3d!).length, 0);
 });
@@ -103,7 +103,7 @@ test('祭壇の3D: 飾っているカードの写真や位置が変わると写�
   assert.equal(photoMark(newGachaState(), 'ryusei', ids), '');
   const m = photoMark(g, 'ryusei', ids);
   assert.notEqual(m, '');
-  assert.notEqual(photoMark(choosePhoto(app(), 'ryusei', 'cheki-white', { ...use('p2'), zoom: 1.4 }).data.gacha, 'ryusei', ids), m);
+  assert.notEqual(photoMark(choosePhoto(app(), 'ryusei', 'cheki-white', { ...placed('p2'), zoom: 1.4 }).data.gacha, 'ryusei', ids), m);
   assert.notEqual(bdayCaptureKey(oshi('ryusei'), 'x|' + m, ['frame-basic']), bdayCaptureKey(oshi('ryusei'), 'x|', ['frame-basic']));
 });
 
@@ -141,7 +141,7 @@ test('バックアップ: 写真のファイルが入り、場所を付け替え
 
 test('復元: 端末のほうが進んでいても、バックアップの写真と端末の写真のどちらも残る', () => {
   const restored = JSON.parse(rebaseFileUris(JSON.stringify(app()), (u) => u.replace('gp-', 'r-gp-'))) as AppData;
-  const device = app(gacha({ total: 99, photos: [photo('p1'), photo('n1')], photoUse: { ryusei: { 'badge-gold': use('n1'), 'uchiwa-look': use('n1') } } }));
+  const device = app(gacha({ total: 99, photos: [photo('p1'), photo('n1')], photoUse: { ryusei: { 'badge-gold': placed('n1'), 'uchiwa-look': placed('n1') } } }));
   const { gacha: g } = restoreProgress(device, restored, '2026-12-30', 'ryusei');
   assert.equal(g.total, 99);
   assert.deepEqual(g.photos!.map((p) => p.id).sort(), ['n1', 'p1', 'p2', 'p3']);
@@ -154,7 +154,7 @@ test('復元: 端末のほうが進んでいても、バックアップの写真
 });
 
 test('壊れたデータ: おかしな行だけ外し、ほかの写真と景品は残す', () => {
-  const s = normalizeGachaState({ ...gacha(), photos: [photo('p1'), null, { id: 3 }], photoUse: { ryusei: { 'badge-gold': { id: 'p1', x: 'a', y: 9, zoom: null }, 'cheki-white': use('none') }, b: null } });
+  const s = normalizeGachaState({ ...gacha(), photos: [photo('p1'), null, { id: 3 }], photoUse: { ryusei: { 'badge-gold': { id: 'p1', x: 'a', y: 9, zoom: null }, 'cheki-white': placed('none') }, b: null } });
   assert.deepEqual(s.photos, [photo('p1')]);
   assert.deepEqual(s.photoUse, { ryusei: { 'badge-gold': { id: 'p1', x: 0.5, y: 1, zoom: 1 } } });
   assert.deepEqual(s.oshiOwned, gacha().oshiOwned);

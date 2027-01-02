@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deleteFileQuietly } from '@/lib/photos';
 import { playSong, stopSong, useSongPlaying } from '@/lib/song-player';
+import { isPreview, songSrc } from '@/lib/songs';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { SpotRect } from '@/lib/tour-spot';
@@ -21,10 +22,10 @@ async function sampleSong(): Promise<ThemeSong> {
   return { title: '見本の曲', fileUri: a.localUri ?? a.uri };
 }
 
-/** この段の曲。推しに曲があればその曲、なければ見本を鳴らす。段を離れると、見本は止まる */
+/** この段の曲。推しに曲があればその曲、なければ見本を鳴らす。段を離れると、見本とAppleの試聴は止まる */
 export function useGuideSong(oshi: Oshi | undefined, here: boolean) {
   const [sample, setSample] = useState<ThemeSong>();
-  const [heard, setHeard] = useState(false);
+  const [heard, setHeard] = useState<(string | undefined)[]>([]);
   const tune = oshi?.song ?? sample;
   const on = useSongPlaying(tune);
   useEffect(() => {
@@ -38,15 +39,19 @@ export function useGuideSong(oshi: Oshi | undefined, here: boolean) {
     };
   }, [here]);
   const sampling = useSongPlaying(sample);
+  const leaveOff = sampling || (on && isPreview(oshi?.song));
   useEffect(() => {
-    if (!here && sampling) stopSong();
-  }, [here, sampling]);
+    if (!here && leaveOff) stopSong();
+  }, [here, leaveOff]);
   return {
     on: on && !!tune,
-    heard,
+    /** この段で、何か1曲は聴いた */
+    heard: heard.length > 0,
+    /** 検索で選んだ曲を、まだ▶で聴いていない（自分で取り込んだ曲と違い、ひとりでには流れない） */
+    fresh: isPreview(oshi?.song) && !heard.includes(songSrc(oshi?.song)),
     /** 見本が読めなかったときも先へ進めるように、聴いたことにする */
     listen: () => {
-      setHeard(true);
+      setHeard((h) => [...h, songSrc(tune)]);
       if (tune) playSong(tune);
     },
     stop: stopSong,
@@ -84,11 +89,13 @@ function Note({ left, d, size, g, h, color, still }: (typeof NOTES)[number] & { 
 export function SongStage({ hole, chip, oshi, on, still }: { hole: Hole; chip: SpotRect; oshi?: Oshi; on: boolean; still: boolean }) {
   const color = oshi?.colors[0] ?? '#FF5C9A';
   if (!on) return null;
+  // Appleのバッジとジャケットに光や音符を重ねない（絵を変えない決まり）
+  const h = isPreview(oshi?.song) ? Math.max(0, chip.y - 4 - hole.y) : hole.h;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: hole.h, borderRadius: 24, overflow: 'hidden' }}>
-      <SoftGlow color={color} style={{ left: '-20%', bottom: -hole.h * 0.3, width: '140%', height: hole.h * 0.8, opacity: 0.55 }} />
+    <View pointerEvents="none" style={{ position: 'absolute', left: hole.x, top: hole.y, width: hole.w, height: h, borderRadius: 24, overflow: 'hidden' }}>
+      <SoftGlow color={color} style={{ left: '-20%', bottom: -h * 0.3, width: '140%', height: h * 0.8, opacity: 0.55 }} />
       {NOTES.map((n) => (
-        <Note key={n.left} {...n} h={hole.h} color={color} still={still} />
+        <Note key={n.left} {...n} h={h} color={color} still={still} />
       ))}
       {oshi?.song ? null : (
         <View style={{ position: 'absolute', left: 0, right: 0, top: chip.y - hole.y, height: chip.h, justifyContent: 'center' }}>
@@ -123,7 +130,7 @@ export function SongPicker({ oshi, top, onDone }: { oshi: Oshi; top: number; onD
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 12 }}>
           <SongSearch name={oshi.name} onChoose={choose} />
-          <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: T.sub, fontSize: 12, lineHeight: 18 }}>手持ちの音声ファイルも使えます。あとで、ホームの写真の下の札から選んでください。</Text>
+          <Text maxFontSizeMultiplier={FONT_MAX} style={{ color: T.sub, fontSize: 12, lineHeight: 18 }}>手持ちの音声ファイルなら、ホームを開くと自動で流れます。あとで、ホームの写真の下の札から選べます。</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

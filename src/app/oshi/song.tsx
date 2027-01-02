@@ -5,12 +5,13 @@ import { useEffect } from 'react';
 // 外のサイトの画像は React Native の Image（iOS 標準の読み込み）で出す。expo-image は AVIF を古い libavif で開くため（lib/image-format.ts）
 import { Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
+import { ItunesCredit } from '@/components/itunes-credit';
 import { openLink } from '@/components/oshi-feed';
 import { SongSearch } from '@/components/song-search';
 import { Button, Card, s } from '@/components/ui';
 import { deleteFileQuietly } from '@/lib/photos';
 import { playSong, stopSong, useSongPlaying } from '@/lib/song-player';
-import { listenLinks } from '@/lib/songs';
+import { isPreview, listenLinks } from '@/lib/songs';
 import { useOshi, useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import type { ThemeSong } from '@/lib/types';
@@ -64,19 +65,17 @@ export default function SongScreen() {
               <Text style={{ color: '#fff', fontSize: 18 }}>{currentNow ? '❚❚' : '▶'}</Text>
             </Pressable>
           </View>
-          {!oshi.song.fileUri ? (
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              {listenLinks(oshi.song).map((l) => (
-                <Pressable key={l.label} accessibilityRole="link" onPress={() => openLink(l.url)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: T.accentSoft }}>
-                  <Text style={{ color: T.accent, fontWeight: '700', fontSize: 12 }}>{l.label}でフルで聴く</Text>
-                </Pressable>
-              ))}
+          {isPreview(oshi.song) ? (
+            <>
+              <ItunesCredit song={oshi.song} />
+              <Text style={{ color: T.sub, fontSize: 12, lineHeight: 18 }}>ホームの「▶ 試聴」を押すと、30秒の試聴が1回流れます。</Text>
+            </>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: T.text }}>ホームを開いたら流す</Text>
+              <Switch value={data.songAutoplay !== false} onValueChange={(v) => update((d) => ({ ...d, songAutoplay: v }))} />
             </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ color: T.text }}>ホームを開いたら流す</Text>
-            <Switch value={data.songAutoplay !== false} onValueChange={(v) => update((d) => ({ ...d, songAutoplay: v }))} />
-          </View>
+          )}
           <Button
             title="テーマソングを外す"
             kind="danger"
@@ -88,13 +87,26 @@ export default function SongScreen() {
           />
         </Card>
       ) : null}
+      {/* ほかのサービスへのリンクは、Appleの試聴・ジャケットの板とは分ける（それらをほかのサービスの宣伝に使わない決まり） */}
+      {oshi.song && !oshi.song.fileUri ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: T.sub, fontSize: 12 }}>フルで聴く</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {listenLinks(oshi.song).map((l) => (
+              <Pressable key={l.label} accessibilityRole="link" accessibilityLabel={`${l.label}でフルで聴く`} onPress={() => openLink(l.url)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: T.accentSoft }}>
+                <Text style={{ color: T.accent, fontWeight: '700', fontSize: 12 }}>{l.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       <Text style={s.h2}>曲をさがす</Text>
       <SongSearch name={oshi.song ? '' : oshi.name} onChoose={choose} />
 
       <Card style={{ gap: 8 }}>
         <Text style={{ fontWeight: '800', color: T.text }}>手持ちの音声ファイルを使う</Text>
-        <Text style={{ color: T.sub, fontSize: 12 }}>「ファイル」アプリにある音声（ボイスメモや自分で用意した音源など）を選べます。音楽アプリで購入・ダウンロードした曲は保護されているため選べません。</Text>
+        <Text style={{ color: T.sub, fontSize: 12 }}>「ファイル」アプリにある音声（ボイスメモや自分で用意した音源など）を選べます。音楽アプリで購入・ダウンロードした曲は保護されているため選べません。選んだ曲は、ホームを開くと自動で流せます。</Text>
         <Button title="ファイルから選ぶ" kind="secondary" onPress={pickFile} />
       </Card>
     </ScrollView>

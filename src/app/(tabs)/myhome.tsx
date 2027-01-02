@@ -219,7 +219,7 @@ export default function MyHome() {
           ) : null
         ) : (
           <>
-            {ready ? <Text style={[s.sub, { textAlign: 'center' }]}>指で左右になぞると部屋が回ります・2本指で拡大{mainOshi?.song ? ' · テーマソング中はライトが光ります' : ''}</Text> : null}
+            {ready ? <Text style={[s.sub, { textAlign: 'center' }]}>指で左右になぞると部屋が回ります・2本指で拡大{mainOshi?.song?.fileUri ? ' · テーマソング中はライトが光ります' : ''}</Text> : null}
             <SwapOshiButton />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button title="壁紙として保存" style={{ flex: 1 }} onPress={saveImage} disabled={!ready} />

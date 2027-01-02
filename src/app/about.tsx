@@ -74,6 +74,8 @@ export default function About() {
               </Text>
             </Card>
           ))}
+          <Text style={{ color: T.text, fontWeight: '800' }}>Apple の商標</Text>
+          <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>Apple, Apple Music, and iTunes Store are trademarks of Apple Inc., registered in the U.S. and other countries.</Text>
           <Text style={{ color: T.text, fontWeight: '800' }}>MIT License</Text>
           <Text style={[s.sub, { fontSize: 11, lineHeight: 16 }]}>{MIT}</Text>
           <Text style={{ color: T.text, fontWeight: '800' }}>Apache License 2.0</Text>

@@ -8,6 +8,7 @@ import { itunesSearchUrl, parseItunes, type SongHit } from '@/lib/songs';
 import { T } from '@/lib/theme';
 import type { ThemeSong } from '@/lib/types';
 
+import { ItunesCredit } from './itunes-credit';
 import { Button, s } from './ui';
 
 /** name は、はじめに入れておく言葉（推しの名前） */
@@ -34,7 +35,7 @@ export function SongSearch({ name, onChoose }: { name: string; onChoose: (song: 
   const toggleTry = (song: ThemeSong) => {
     if (trying?.previewUrl === song.previewUrl && tryingNow) return stopSong();
     setTrying(song);
-    playSong(song, false);
+    playSong(song, true);
   };
 
   return (
@@ -44,6 +45,7 @@ export function SongSearch({ name, onChoose }: { name: string; onChoose: (song: 
         <Button title="検索" onPress={search} disabled={busy} />
       </View>
       {busy ? <ActivityIndicator /> : null}
+      {hits?.length ? <Text style={{ color: T.sub, fontSize: 12, lineHeight: 18 }}>▶で30秒の試聴が流れます。設定した曲も、ホームの▶を押すと1回流れます。</Text> : null}
       {hits && !hits.length ? <Text style={s.sub}>見つかりませんでした。別の言葉で探してみてください。</Text> : null}
       {hits?.map((h) => {
         const on = tryingNow && trying?.previewUrl === h.previewUrl;
@@ -62,6 +64,9 @@ export function SongSearch({ name, onChoose }: { name: string; onChoose: (song: 
               <Text numberOfLines={1} style={{ color: T.sub, fontSize: 12 }}>
                 {h.artist}
               </Text>
+              <View style={{ marginTop: 6 }}>
+                <ItunesCredit song={h} small />
+              </View>
             </View>
             <Pressable accessibilityRole="button" onPress={() => onChoose(h)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: T.accent }}>
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>設定</Text>
@@ -69,7 +74,6 @@ export function SongSearch({ name, onChoose }: { name: string; onChoose: (song: 
           </View>
         );
       })}
-      {hits?.length ? <Text style={{ color: T.sub, fontSize: 11 }}>試聴は Apple Music の公式30秒プレビューです。</Text> : null}
     </>
   );
 }

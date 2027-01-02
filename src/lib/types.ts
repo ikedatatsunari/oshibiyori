@@ -38,7 +38,7 @@ export type ThemeSong = {
   artwork?: string;
   /** Apple の試聴音源（30秒） */
   previewUrl?: string;
-  /** Apple Music の曲ページ */
+  /** Apple の曲ページ。iTunes Store で開くには lib/songs の storeLink を使う */
   storeUrl?: string;
   /** 自分で選んだ音声ファイル */
   fileUri?: string;
@@ -241,7 +241,7 @@ export type AppData = {
   tutorialDone?: boolean;
   /** 龍青の案内の途中（終わると消える。lib/tutorial.ts） */
   tutorial?: GuideState;
-  /** ホームでテーマソングを自動で流す（初期値オン） */
+  /** 自分で取り込んだテーマソングを、ホームで自動で流す（初期値オン）。検索した曲は自動では流さない */
   songAutoplay?: boolean;
   goods?: GoodsItem[];
   stories?: StoryChapter[];

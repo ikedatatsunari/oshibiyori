@@ -180,3 +180,15 @@ assets/widget/（推しカフェのテーブル、ときめきレター、ふわ
 | assets/guide/sample-song.m4a | テーマソングの紹介で流す短い曲（17秒、くり返し） | 自社制作 | できる |
 
 - 2027-01-01 に、メロディー・和音・音色をすべて scripts/gen-sample-song.py の計算で作りました。実在の曲・録音・音源集・AI音楽生成サービスは使っていません。
+
+## iTunes Store の公式バッジ（Apple）
+
+| ファイル | 中身 | 出所 | 商用利用 |
+|---|---|---|---|
+| assets/itunes/US_UK_iTunes_Store_Get_Badge_RGB_012618.svg | 「Get it on iTunes Store」のバッジ | Apple | できる（曲のページへのリンクにだけ） |
+| assets/itunes/iTunes_Store_Small_Badge_RGB_012318.svg | 狭い所と一覧のための、小さいバッジ | Apple | 同上 |
+
+- 2027-01-02 に、オーナーが Apple の「iTunes Store Identity Guidelines」（https://marketing.services.apple/itunes-identity-guidelines ）から取った us_uk.zip の中の絵です。1バイトも変えていません。
+- 同じページに、アプリの中で使ってよいと書いてあります（"Use the iTunes Store badge in your email, digital ads, apps, websites"）。権利は Apple にあり、自社の素材ではありません。
+- 決まり: 自作・翻訳・色や形の変更・かたむけ・動き・影は不可。バッジは iTunes Store の曲のページへリンクする。すき間は高さの1割以上、大きさはデジタルで高さ30以上（小さいバッジは、とても狭い所と曲の一覧だけ）。英語の絵を日本で使うことを禁じる文はなく、各国語版も配られている。
+- 商標の表示は、アプリ内の「ライセンス」（src/app/about.tsx）に入れています。

@@ -16,7 +16,7 @@ import { newGachaState, pullStarter, type PullResult } from '@/lib/gacha/engine'
 import { deleteFileQuietly } from '@/lib/photos';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useStore } from '@/lib/store';
-import { playSong, stopSong } from '@/lib/song-player';
+import { autoPlaySong, stopSong } from '@/lib/song-player';
 import { homeToTop } from '@/lib/tour-spot';
 import { trail } from '@/lib/trail';
 import { CHAPTERS, endGuide, giftOshiId, guideNext, guideOpen, guideStep, guideSteps, pauseGuide, register, setGuide, type GuideDraft, type GuideStep } from '@/lib/tutorial';
@@ -123,7 +123,7 @@ function GuideBody() {
     Animated.timing(root, { toValue: 0, duration: CLOSE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
     setTimeout(after, CLOSE_MS + 20);
   };
-  // 推しの曲は紹介の間も流したままにし、ガチャの音と重ならないように、ガチャの章では止める
+  // 自分で取り込んだ曲は紹介の間も流したままにし（Appleの試聴は曲の段だけ）、ガチャの音と重ならないように、ガチャの章では止める
   const inGift = step === 'gift' || step === 'offer';
   useEffect(() => {
     if (inGift) stopSong();
@@ -148,7 +148,7 @@ function GuideBody() {
       });
       files.forEach(deleteFileQuietly);
       // はじめての人の曲は、ホームが自分で流し始める。見直した人は、ガチャの章で止めた曲を戻す
-      if (!toGacha && data.tutorialDone && data.songAutoplay !== false && home?.song) playSong(home.song);
+      if (!toGacha && data.tutorialDone && data.songAutoplay !== false && home) autoPlaySong(home.song);
     });
   };
   const forward = () => {

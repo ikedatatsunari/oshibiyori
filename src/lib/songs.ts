@@ -15,7 +15,8 @@ type ItunesTrack = {
 /** iTunes Search API の結果を曲の候補に直す */
 export function parseItunes(json: { results?: ItunesTrack[] }): SongHit[] {
   return (json.results ?? [])
-    .filter((r) => r.kind === 'song' && r.trackName && r.previewUrl)
+    // 曲のページがない曲は、バッジのリンク先がなく、Appleの条件を満たせないので出さない
+    .filter((r) => r.kind === 'song' && r.trackName && r.previewUrl && r.trackViewUrl)
     .map((r) => ({
       id: r.trackId,
       title: r.trackName!,
@@ -28,11 +29,22 @@ export function parseItunes(json: { results?: ItunesTrack[] }): SongHit[] {
 
 export const itunesSearchUrl = (q: string) => `https://itunes.apple.com/search?${new URLSearchParams({ term: q.trim(), country: 'JP', media: 'music', entity: 'song', limit: '25', lang: 'ja_jp' })}`;
 
+export const songSrc = (s?: ThemeSong) => s?.fileUri ?? s?.previewUrl;
+/** 検索で選んだ曲（Appleの30秒の試聴）か。自分で取り込んだ曲と見本の曲は false */
+export const isPreview = (s?: ThemeSong) => !!s && !s.fileUri && !!s.previewUrl;
+
+const applePage = (s: ThemeSong) => s.storeUrl ?? `https://music.apple.com/jp/search?term=${encodeURIComponent([s.title, s.artist].filter(Boolean).join(' '))}`;
+/** その曲を買える iTunes Store のページ。app=itunes を付けないと Apple Music が開く */
+export function storeLink(s: ThemeSong): string {
+  const url = applePage(s);
+  return `${url}${url.includes('?') ? '&' : '?'}app=itunes`;
+}
+
 /** フルで聴くためのリンク */
 export function listenLinks(s: ThemeSong): { label: string; url: string }[] {
   const q = encodeURIComponent([s.title, s.artist].filter(Boolean).join(' '));
   const out: { label: string; url: string }[] = [];
-  out.push({ label: 'Apple Music', url: s.storeUrl ?? `https://music.apple.com/jp/search?term=${q}` });
+  out.push({ label: 'Apple Music', url: applePage(s) });
   out.push({ label: 'Spotify', url: `https://open.spotify.com/search/${q}` });
   out.push({ label: 'YouTube', url: `https://www.youtube.com/results?search_query=${q}` });
   return out;

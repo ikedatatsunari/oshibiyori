@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CHARA } from '@/lib/chara';
 import { ensurePermission } from '@/lib/notifications';
-import { playSong } from '@/lib/song-player';
+import { autoPlaySong, stopSong } from '@/lib/song-player';
+import { isPreview, songSrc } from '@/lib/songs';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
 import { bringSpot, HOME_TOP, homeToTop, type Spot, type SpotRect } from '@/lib/tour-spot';
@@ -65,9 +66,9 @@ export function TourStep({ step, still, reduce, top, onBack, onNext, last, onLit
     return () => {
       live = false;
     };
-    // reduce は動かし方だけなので、変わっても測り直さない
+    // 曲を選ぶとホームの札の高さが変わるので、曲が変わったら測り直す。reduce は動かし方だけなので、変わっても測り直さない
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, top, width, height, insets.top, insets.bottom, oshi?.id]);
+  }, [step, top, width, height, insets.top, insets.bottom, oshi?.id, songSrc(oshi?.song)]);
 
   const ready = found?.step === step;
   const raw = ready ? found.rect : null;
@@ -109,10 +110,10 @@ export function TourStep({ step, still, reduce, top, onBack, onNext, last, onLit
       button: <GlowButton title="つぎへ" hint="ここをタップ" onPress={onNext} />,
     },
     song: {
-      line: oshi?.song && song.heard ? 'いい曲だね。\n次からこれで始まるよ。' : song.heard ? 'こんなふうに、\nホームを開くと流れるんだ。' : 'で、ここ。俺のお気に入り。\n推しの曲を流せるんだ。',
+      line: oshi?.song && song.heard ? (isPreview(oshi.song) ? 'いい曲だね。\n聴きたくなったら、ここの▶。' : 'いい曲だね。\n次からこれで始まるよ。') : song.heard ? 'こんなふうに、\n推しの曲をここに置けるんだ。' : 'で、ここ。俺のお気に入り。\n推しの曲を流せるんだ。',
       small: song.heard ? (oshi?.song ? '曲は、写真の下の札から変えられます' : mine ? '聞こえないときは、消音スイッチを確認' : '推しを登録したら、好きな曲を選べます') : '推しごとに1曲、決められます',
-      button: !song.heard ? <GlowButton title={oshi?.song ? 'この推しの曲を流す' : '見本を聴いてみる'} hint="ここをタップ" onPress={song.listen} /> : mine && !oshi?.song ? <GlowButton title="推しの曲をさがす" onPress={() => { song.stop(); setPicking(true); }} /> : <GlowButton title="つぎへ" onPress={onNext} />,
-      other: !song.heard || (mine && !oshi?.song) ? <PlainButton title={song.heard ? '曲はあとで' : '聴かずにつぎへ'} onPress={onNext} /> : mine && oshi?.song ? <PlainButton title="ほかの曲にする" onPress={() => { song.stop(); setPicking(true); }} /> : undefined,
+      button: !song.heard || song.fresh ? <GlowButton title={oshi?.song ? (song.fresh ? '▶ 試聴してみる' : 'この推しの曲を流す') : '見本を聴いてみる'} hint="ここをタップ" onPress={song.listen} /> : mine && !oshi?.song ? <GlowButton title="推しの曲をさがす" onPress={() => { song.stop(); setPicking(true); }} /> : <GlowButton title="つぎへ" onPress={onNext} />,
+      other: !song.heard || song.fresh || (mine && !oshi?.song) ? <PlainButton title={song.heard && !oshi?.song ? '曲はあとで' : '聴かずにつぎへ'} onPress={onNext} /> : mine && oshi?.song ? <PlainButton title="ほかの曲にする" onPress={() => { song.stop(); setPicking(true); }} /> : undefined,
     },
     count: {
       line: hasDay ? 'あと何日か、ここに出るよ。\n前の日と当日に声かける。' : '記念日を入れたら数えるよ。\n前の日と当日に声かける。',
@@ -194,8 +195,9 @@ export function TourStep({ step, still, reduce, top, onBack, onNext, last, onLit
             top={top}
             onDone={(s) => {
               setPicking(false);
-              if (s) playSong(s);
-              else song.stop();
+              // 取り込んだ曲はすぐ流し、検索で選んだ曲は▶を待つ
+              stopSong();
+              void autoPlaySong(s);
             }}
           />
         </Fade>

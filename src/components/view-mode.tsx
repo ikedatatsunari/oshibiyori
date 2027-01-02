@@ -8,7 +8,7 @@ import { AccessibilityInfo, Animated, AppState, Pressable, Text, useWindowDimens
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { playSong } from '@/lib/song-player';
+import { autoPlaySong } from '@/lib/song-player';
 import { trail } from '@/lib/trail';
 import type { ThemeSong } from '@/lib/types';
 import { awakeKeeper, clampFlat, zoomFlat, type Flat, type Size } from '@/lib/view-mode';
@@ -102,7 +102,7 @@ export function ViewScreen() {
   const song = t?.kind === 'room' ? t.song : undefined;
   useEffect(() => {
     if (!song) return;
-    const timer = setTimeout(() => void playSong(song), 400);
+    const timer = setTimeout(() => void autoPlaySong(song), 400);
     return () => clearTimeout(timer);
   }, [song]);
   useEffect(() => {

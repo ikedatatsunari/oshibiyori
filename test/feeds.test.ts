@@ -57,6 +57,7 @@ test('itunes parse', () => {
   const hits = parseItunes({ results: [{ trackId: 1, kind: 'song', trackName: '曲', artistName: '推し', artworkUrl100: 'https://a/100x100bb.jpg', previewUrl: 'https://p.m4a', trackViewUrl: 'https://music.apple.com/x' }, { trackId: 2, kind: 'music-video', trackName: 'MV', previewUrl: 'x' }] });
   assert.equal(hits.length, 1);
   assert.equal(hits[0].artwork, 'https://a/300x300bb.jpg');
+  assert.equal(parseItunes({ results: [{ trackId: 3, kind: 'song', trackName: 'ページなし', previewUrl: 'https://p.m4a' }] }).length, 0, '曲のページがなければ出さない');
   assert.ok(itunesSearchUrl('推し 曲').includes('country=JP'));
   assert.equal(listenLinks({ title: 'A', artist: 'B' })[1].url, 'https://open.spotify.com/search/A%20B');
 });

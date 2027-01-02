@@ -26,7 +26,8 @@ export function placeholderTex() {
   return t;
 }
 
-// 動作の記録に残す、画像の通し番号と、これまでに渡した大きさの合計（縮小用の画像も含めた見積もり）
+// 動作の記録に残す、画像の通し番号と、これまでに渡した大きさの、のべ（縮小用の画像も含めた見積もり。片付けた分も引かないので、いま使っている量ではない）。
+// いま使っている量の目安は、残っている枚数で見る
 let loads = 0;
 const sources = new Map<string, { n: number; src: Src }>();
 let gone: (src: Src) => void = () => {};
@@ -72,7 +73,7 @@ export function protectGL(renderer: THREE.WebGLRenderer, onFail?: (message: stri
       }
       // 落ちるとしたらこの直後なので、渡す前に残す
       if (ok) sentBytes += (width * height * 4 * 4) / 3;
-      if (ok) trail(`${IMAGE}${sources.get(uri)?.n ?? '?'} 渡す 合計${Math.round(sentBytes / 1e6)}MB`);
+      if (ok) trail(`${IMAGE}${sources.get(uri)?.n ?? '?'} 渡す のべ${Math.round(sentBytes / 1e6)}MB いま${renderer.info.memory.textures}枚`);
       return ok;
     },
     (uri) => {
