@@ -14,7 +14,7 @@ const mine: ThemeSong = { title: '取り込んだ曲', fileUri: 'file:///d/songs
 /** 音の代わり。end() で曲の終わりまで進める。くり返しなら頭に戻って流れ続ける */
 function speaker() {
   const heard: string[] = [];
-  const a = { src: '', on: false, atEnd: false, tell: (_: { didJustFinish: boolean; error?: unknown }) => {} };
+  const a = { src: '', on: false, atEnd: false, back: false, gone: 0, tell: (_: { didJustFinish: boolean; error?: unknown }) => {} };
   const audio: SongAudio = {
     loop: false,
     volume: 1,
@@ -24,6 +24,10 @@ function speaker() {
       heard.push(a.src);
     },
     pause: () => void (a.on = false),
+    remove() {
+      a.gone++;
+      a.on = a.atEnd = a.back = false;
+    },
     replace(src) {
       a.src = src;
       a.atEnd = false;
@@ -45,7 +49,17 @@ function speaker() {
     a.atEnd = true;
     a.tell({ didJustFinish: true });
   };
-  return { engine, heard, end, sounding: () => a.on, fail: () => a.tell({ didJustFinish: false, error: 'x' }) };
+  /** expo-audio と同じ動き: 裏に回ると止め、戻ると、手放していない限り自分で続きを流す */
+  const hide = () => {
+    a.back = a.on;
+    a.on = false;
+    engine.background();
+  };
+  const show = () => {
+    if (a.back) a.on = true;
+    a.back = false;
+  };
+  return { engine, heard, end, hide, show, sounding: () => a.on, fail: () => a.tell({ didJustFinish: false, error: 'x' }) };
 }
 
 test('検索した曲は、画面を開いただけでは流れない。取り込んだ曲は流れて、くり返す', async () => {
@@ -108,4 +122,29 @@ test('バッジは Apple が配っている絵から変えていない', () => {
   const sha = (f: string) => createHash('sha256').update(readFileSync(new URL(`../assets/itunes/${f}`, import.meta.url))).digest('hex');
   assert.equal(sha('US_UK_iTunes_Store_Get_Badge_RGB_012618.svg'), '1509ad061e178ab3acb8095ef5488cdc02f8a3b8c196b6e44b661051ae8bbd4f');
   assert.equal(sha('iTunes_Store_Small_Badge_RGB_012318.svg'), '35013ee9a557b4f68e4a8e6572672766e5aa5e40d268ec41ca514c1c55bd3355');
+});
+
+test('試聴はアプリが裏に回ると終わり、戻っても流れない。もう一度▶で頭から1回。取り込んだ曲は今までどおり続きから', async () => {
+  const s = speaker();
+  await s.engine.play(searched);
+  s.hide();
+  assert.ok(!s.engine.playing(searched));
+  s.show();
+  assert.ok(!s.sounding());
+  await s.engine.play(searched);
+  assert.ok(s.sounding() && s.engine.playing(searched));
+  s.end();
+  assert.ok(!s.engine.playing(searched));
+  await s.engine.auto(mine);
+  s.hide();
+  s.show();
+  assert.ok(s.sounding() && s.engine.playing(mine));
+});
+
+test('流す用意の間に裏へ回った試聴も、あとから流れ出さない', async () => {
+  const s = speaker();
+  const wait = s.engine.play(searched);
+  s.hide();
+  await wait;
+  assert.ok(!s.sounding() && !s.engine.playing(searched));
 });

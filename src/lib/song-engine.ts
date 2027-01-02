@@ -8,6 +8,7 @@ export type SongAudio = {
   volume: number;
   play(): void;
   pause(): void;
+  remove(): void;
   replace(src: string): void;
   seekTo(seconds: number): Promise<void>;
   addListener(event: 'playbackStatusUpdate', f: (s: { didJustFinish: boolean; error?: unknown }) => void): unknown;
@@ -20,6 +21,7 @@ export function songEngine(create: (src: string) => SongAudio, prepare: () => Pr
   let playing = false;
   let ended = false;
   let turn = 0;
+  let wanted: ThemeSong | undefined;
   let ready: Promise<void> | undefined;
   const subs = new Set<() => void>();
   const set = (on: boolean) => {
@@ -32,6 +34,7 @@ export function songEngine(create: (src: string) => SongAudio, prepare: () => Pr
     const src = songSrc(s);
     if (!src) return;
     const me = ++turn;
+    wanted = s;
     await (ready ??= prepare().catch(() => {}));
     if (me !== turn) return;
     const loop = !once && !isPreview(s);
@@ -69,6 +72,18 @@ export function songEngine(create: (src: string) => SongAudio, prepare: () => Pr
       turn++;
       player?.pause();
       set(false);
+    },
+    /**
+     * アプリが裏に回ったとき。Appleの試聴はここで終わりにする。
+     * expo-audio は、止めても戻ったときに自分で続きを流すので、部品ごと手放す。自分の音声は expo-audio に任せる（戻ると続きから）
+     */
+    background() {
+      if (!isPreview(wanted)) return;
+      turn++;
+      player?.pause();
+      player?.remove();
+      player = null;
+      if (playing) set(false);
     },
     playing: (s?: ThemeSong) => playing && current === songSrc(s),
     subscribe(f: () => void) {

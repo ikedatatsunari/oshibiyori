@@ -1,5 +1,6 @@
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { songEngine } from './song-engine';
 import type { ThemeSong } from './types';
@@ -9,6 +10,10 @@ const engine = songEngine(
   (src) => createAudioPlayer(src),
   () => setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }),
 );
+
+AppState.addEventListener('change', (st) => {
+  if (st === 'background') engine.background();
+});
 
 export const playSong = engine.play;
 export const autoPlaySong = engine.auto;

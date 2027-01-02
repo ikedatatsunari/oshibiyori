@@ -2,8 +2,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Animated, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FramedPhoto, ItemImg } from '@/components/decor';
@@ -28,6 +28,7 @@ import { SITE_URL } from '@/lib/config';
 import { countdownLabel, formatJP, upcoming } from '@/lib/dates';
 import { useAppFont } from '@/lib/fonts';
 import { tomorrowBonus } from '@/lib/login-bonus';
+import { isPreview } from '@/lib/songs';
 import { currentTheme } from '@/lib/starter';
 import { useStore } from '@/lib/store';
 import { T } from '@/lib/theme';
@@ -74,6 +75,11 @@ export default function Home() {
   const todos = openTodos(data.todos);
   useHomeSong(oshi, data.songAutoplay !== false && !!data.tutorialDone);
   const now = new Date();
+  // 検索した曲の札には Apple のバッジとジャケットがあり、上に絵を重ねられない。そのときだけ、エフェクトをスクロールの中に入れて札の後ろを通す。
+  // 画面に止まって見えるように、スクロールした分だけ下げる
+  const badge = isPreview(oshi?.song);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }));
 
   if (!oshi) {
     return (
@@ -92,6 +98,8 @@ export default function Home() {
   const birthday = mine.find((x) => x.anniversary.kind === 'birthday');
   const start = data.anniversaries.find((a) => a.oshiId === oshi.id && a.kind === 'oshi-start')?.date;
 
+  const effect = theme.fxItem ? <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="front" /> : <FallingEffect kind={theme.effect} oshi={oshi} front />;
+
   return (
     <Live3D>
     <View style={{ flex: 1 }}>
@@ -101,7 +109,7 @@ export default function Home() {
       <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="back" />
       {/* 暗い背景（星空・ナイト・龍青コラボ）では時計・電池を白に */}
       <FocusStatusBar light={tc.text === '#FFFFFF'} />
-      <ScrollView ref={markScroll} contentContainerStyle={{ paddingTop: insets.top + HOME_TOP, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
+      <Animated.ScrollView ref={markScroll} onScroll={onScroll} scrollEventThrottle={1} contentContainerStyle={{ paddingTop: insets.top + HOME_TOP, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}>
         {/* 推しの切り替え（長押しで並び替え） */}
         <View ref={markTop} collapsable={false}>
         <OshiSwitcher
@@ -136,7 +144,7 @@ export default function Home() {
         </View>
         <GuideCard />
         <SwapOshiButton />
-        <View ref={markSong} collapsable={false}>
+        <View ref={markSong} collapsable={false} style={badge ? { zIndex: 1 } : undefined}>
         <SongChip oshi={oshi} />
         </View>
 
@@ -234,9 +242,10 @@ export default function Home() {
           </>
         ) : null}
         <FooterLinks color={tc.sub} />
-      </ScrollView>
+        {badge ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height, transform: [{ translateY: scrollY }] }}>{effect}</Animated.View> : null}
+      </Animated.ScrollView>
       {/* カードの上に重ねる（下に置くとカードに隠れて、すき間にしか見えなかった）。タップは下に通す */}
-      {theme.fxItem ? <HomeItemEffect id={theme.fxItem} colors={oshi.colors} layer="front" /> : <FallingEffect kind={theme.effect} oshi={oshi} front />}
+      {badge ? null : effect}
     </View>
     </Live3D>
   );
