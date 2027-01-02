@@ -1,0 +1,102 @@
+# SNS用の動画を、iOSシミュレータの本物のアプリで撮る（scripts/sns-video）。
+# sns-video-run という枝に push したときだけ動く。ふだんの作業の枝に push しても動かない。
+# 署名・ストア・Expo の鍵は使わず、EAS も呼ばない（ビルド番号は進まない）。TestFlight にも審査にも出さない。
+# このリポジトリは公開なので、動画は成果物（誰でも落とせる）ではなく、下書きリリース（書き込める人だけが見られる）に置く。
+name: SNS video
+
+on:
+  push:
+    branches: [sns-video-run]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sns-video
+  cancel-in-progress: false
+
+env:
+  # 撮る中身。ビルド45と同じコミット
+  APP_COMMIT: a91b25698353bd67af2f18b89cac6f9e75389441
+
+jobs:
+  film:
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: The app is exactly the same as build 45
+        run: |
+          git cat-file -e "$APP_COMMIT"
+          git diff --quiet "$APP_COMMIT" HEAD -- . ':(exclude)scripts/sns-video' ':(exclude).github/workflows/sns-video.yml'
+          sudo systemsetup -settimezone Asia/Tokyo >/dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/out"
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # 台本が組み立てられるかを、時間のかかるアプリより先に確かめる
+      - name: Build the script of taps
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcodebuild build-for-testing -project scripts/sns-video/uitest/SNS.xcodeproj -scheme SNS \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/uitest" ARCHS=arm64 \
+            2>&1 | tee "$RUNNER_TEMP/out/uitest-build.log" | tail -25
+
+      - name: Build the app for the simulator
+        timeout-minutes: 55
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tail -3
+          npx expo prebuild --platform ios --no-install 2>&1 | tail -5
+          (cd ios && pod install 2>&1 | tail -5)
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild build -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/app" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$RUNNER_TEMP/out/app-build.log" 2>&1 || { grep -nE "error:|BUILD FAILED" "$RUNNER_TEMP/out/app-build.log" | head -40; tail -30 "$RUNNER_TEMP/out/app-build.log"; exit 1; }
+          APP=$(ls -d "$RUNNER_TEMP"/app/Build/Products/Release-iphonesimulator/*.app | grep -v Runner | head -1)
+          test -f "$APP/main.jsbundle"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' -c 'Print CFBundleIdentifier' "$APP/Info.plist" | tee "$RUNNER_TEMP/out/app-version.txt"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+
+      # 撮れなかったときに、ビルドをやり直さずに撮り直せるよう、先に置いておく
+      - name: Keep the app in a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd "$(dirname "$APP")" && ditto -c -k --keepParent "$(basename "$APP")" "$RUNNER_TEMP/sim-app.zip")
+          gh release create "sns-video-run${GITHUB_RUN_NUMBER}" "$RUNNER_TEMP/sim-app.zip" --draft --target "$GITHUB_SHA" \
+            --title "SNS video (run ${GITHUB_RUN_NUMBER})" --notes "app commit ${APP_COMMIT}（シミュレータ用。ストアには出さない）"
+
+      - name: Film
+        timeout-minutes: 85
+        run: python3 scripts/sns-video/record.py --app "$APP" --out "$RUNNER_TEMP/out" --derived "$RUNNER_TEMP/uitest" --minutes 75
+
+      - name: Put everything in the draft release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="sns-video-run${GITHUB_RUN_NUMBER}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "SNS video (run ${GITHUB_RUN_NUMBER})" --notes "app commit ${APP_COMMIT}"
+          cd "$RUNNER_TEMP/out"
+          find . -type f | xargs ls -la
+          ditto -c -k . "$RUNNER_TEMP/sns-out.zip"
+          gh release upload "$TAG" "$RUNNER_TEMP/sns-out.zip" --clobber
