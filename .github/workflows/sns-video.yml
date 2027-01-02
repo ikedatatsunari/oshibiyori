@@ -18,6 +18,10 @@ concurrency:
 env:
   # 撮る中身。ビルド45と同じコミット
   APP_COMMIT: a91b25698353bd67af2f18b89cac6f9e75389441
+  # 1回目に組み立てたアプリ（同じコミット）を使い回す
+  APP_RELEASE: sns-video-run1
+  # リポジトリのフォルダの外でも gh が動くように、いつも渡しておく（1回目はこれが無く、録画を置けずに失った）
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   film:
@@ -36,11 +40,35 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           sudo mdutil -a -i off >/dev/null 2>&1 || true
 
+      # 撮る前に、置き場所へ本当に置けることを、置く係の台本そのもので確かめる。だめならここで止まる
+      - name: Check that footage can be saved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe/中の箱"
+          date > "$RUNNER_TEMP/probe/中の箱/試し.txt"
+          bash scripts/sns-video/save.sh "$RUNNER_TEMP/probe" probe
+
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
+      - name: Get the app built in the first run
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/saved"
+          if gh release download "$APP_RELEASE" --pattern sim-app.zip --dir "$RUNNER_TEMP/saved" && ditto -x -k "$RUNNER_TEMP/saved/sim-app.zip" "$RUNNER_TEMP/saved"; then
+            APP=$(ls -d "$RUNNER_TEMP"/saved/*.app | head -1)
+            test -f "$APP/main.jsbundle"
+            /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' "$APP/Info.plist" | tee "$RUNNER_TEMP/out/app-version.txt"
+            echo "APP=$APP" >> "$GITHUB_ENV"
+            echo "have=yes" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@v4
+        if: steps.app.outputs.have != 'yes'
         with:
           node-version: 22
           cache: npm
@@ -56,6 +84,7 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/out/uitest-build.log" | tail -25
 
       - name: Build the app for the simulator
+        if: steps.app.outputs.have != 'yes'
         timeout-minutes: 55
         env:
           CI: '1'
@@ -76,27 +105,15 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' -c 'Print CFBundleIdentifier' "$APP/Info.plist" | tee "$RUNNER_TEMP/out/app-version.txt"
           echo "APP=$APP" >> "$GITHUB_ENV"
 
-      # 撮れなかったときに、ビルドをやり直さずに撮り直せるよう、先に置いておく
-      - name: Keep the app in a draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          (cd "$(dirname "$APP")" && ditto -c -k --keepParent "$(basename "$APP")" "$RUNNER_TEMP/sim-app.zip")
-          gh release create "sns-video-run${GITHUB_RUN_NUMBER}" "$RUNNER_TEMP/sim-app.zip" --draft --target "$GITHUB_SHA" \
-            --title "SNS video (run ${GITHUB_RUN_NUMBER})" --notes "app commit ${APP_COMMIT}（シミュレータ用。ストアには出さない）"
-
       - name: Film
         timeout-minutes: 85
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/sns-video/record.py --app "$APP" --out "$RUNNER_TEMP/out" --derived "$RUNNER_TEMP/uitest" --minutes 75
 
+      # 機種ごとに撮り終えたところでも置いている（record.py）。これは最後の全部と、途中で止まったときの分
       - name: Put everything in the draft release
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="sns-video-run${GITHUB_RUN_NUMBER}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "SNS video (run ${GITHUB_RUN_NUMBER})" --notes "app commit ${APP_COMMIT}"
-          cd "$RUNNER_TEMP/out"
-          find . -type f | xargs ls -la
-          ditto -c -k . "$RUNNER_TEMP/sns-out.zip"
-          gh release upload "$TAG" "$RUNNER_TEMP/sns-out.zip" --clobber
+        run: bash scripts/sns-video/save.sh "$RUNNER_TEMP/out" all

@@ -14,7 +14,7 @@ BUNDLE = 'jp.oshikinenbi.app'
 SCENES = [
     ('test00Setup', False, 2), ('test01Star', True, 3), ('test02BuildNumber', False, 2),
     ('test05Create', True, 2), ('test06Home', True, 2), ('test09Trade', True, 2),
-    ('test03Gacha', True, 1), ('test04Ten', True, 1), ('test07Room', True, 2), ('test08Altar', True, 2),
+    ('test03Gacha', True, 1), ('test04Ten', True, 1), ('test07Room', True, 1), ('test08Altar', True, 1),
 ]
 DEVICES = {'17pro': ['iPhone 17 Pro', 'iPhone 17'], 'se': ['iPhone SE (3rd generation)', 'iPhone 17e']}
 T0 = time.time()
@@ -187,8 +187,12 @@ def main():
             save()
         finally:
             if udid:
-                # アプリが落ちた記録（あれば）
                 soft('shutdown', udid)
+            # 撮れた分は、機種ごとにすぐ外へ置く（あとの段で止まっても失わない）
+            try:
+                print(sh('bash', os.path.join(HERE, 'save.sh'), out, key, timeout=600)[-300:], flush=True)
+            except Exception as e:
+                log('置けなかった', repr(e)[:500])
     crash = os.path.expanduser('~/Library/Logs/DiagnosticReports')
     if os.path.isdir(crash):
         for f in os.listdir(crash):
